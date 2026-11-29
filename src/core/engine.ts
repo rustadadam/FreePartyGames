@@ -77,6 +77,10 @@ interface GameRun {
   id: string;
   /** Persisted so a game duration survives a Durable Object restart. */
   startedAt?: number;
+  /** Set only after setup succeeds, so failed starts do not count as played games. */
+  analyticsStarted?: boolean;
+  /** A setup that finishes immediately is recorded after the start event. */
+  endedAt?: number;
   state: unknown;
   playerIds: string[];
   /** Players the game was told left (onPlayerLeave), so return is reported once. */
@@ -627,7 +631,11 @@ export class Room {
       this.s.phase = 'lobby';
       return 'The game failed to start';
     }
+    this.s.game!.analyticsStarted = true;
     this.deps.gameStarted?.(def.manifest.id, players.length, startedAt);
+    if (this.s.game!.endedAt !== undefined) {
+      this.deps.gameEnded?.(def.manifest.id, players.length, startedAt, this.s.game!.endedAt);
+    }
     if (this.s.phase === 'playing' && seats.some((p) => p.isBot)) this.armBots();
     return null;
   }
@@ -635,7 +643,7 @@ export class Room {
   /** Clears the current game (state, game and bot timers). Leaves `phase` to the caller. */
   private endGame(): void {
     const game = this.s.game;
-    if (game && this.s.phase === 'playing' && game.startedAt !== undefined) {
+    if (game && this.s.phase === 'playing' && game.analyticsStarted && game.startedAt !== undefined) {
       this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, this.deps.now());
     }
     this.s.game = null;
@@ -736,9 +744,8 @@ export class Room {
     for (const seat of this.s.seats) seat.score += scores[seat.id] ?? 0;
     const ranking = [...game.playerIds].sort((a, b) => scores[b] - scores[a]);
     this.s.lastResult = { gameId: game.id, scores, ranking, ...(result.summary ? { summary: String(result.summary) } : {}) };
-    if (game.startedAt !== undefined) {
-      this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, this.deps.now());
-    }
+    game.endedAt = this.deps.now();
+    if (game.analyticsStarted && game.startedAt !== undefined) this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, game.endedAt);
     this.s.phase = 'results';
     for (const key of Object.keys(this.s.timers)) if (key.startsWith('g:') || key === 'bot') delete this.s.timers[key];
   }
