@@ -62,6 +62,9 @@ export class RoomDO extends DurableObject<Env> {
       games: serverGames,
       now: () => Date.now(),
       dev: this.env.DEV_BOTS === '1',
+      gameStarted: (gameId, playerCount) => this.writeUsage('start', gameId, playerCount, 0),
+      gameEnded: (gameId, playerCount, startedAt, endedAt) =>
+        this.writeUsage('end', gameId, playerCount, Math.max(0, (endedAt - startedAt) / 1000)),
       send: (connId: string, msg: ServerMsg) => {
         try {
           this.sockets.get(connId)?.send(JSON.stringify(msg));
@@ -83,6 +86,19 @@ export class RoomDO extends DurableObject<Env> {
       },
       log: (level: string, message: string, data?: unknown) => console.log(`[room ${code}] ${level}: ${message}`, data ?? ''),
     };
+  }
+
+  /** Analytics Engine writes are non-blocking and do not hold up game messages or timers. */
+  private writeUsage(event: 'start' | 'end', gameId: string, playerCount: number, durationSeconds: number): void {
+    try {
+      this.env.USAGE.writeDataPoint({
+        blobs: [event, gameId],
+        doubles: [playerCount, durationSeconds],
+        indexes: ['free-party-games'],
+      });
+    } catch (err) {
+      console.warn('usage metric write failed', err);
+    }
   }
 
   private async load(): Promise<void> {

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import wikiWhat, { type WikiState, type WikiView } from '../src/games/wiki-what/logic';
 import { QUESTIONS } from '../src/games/wiki-what/content';
-import { createHarness, findLeaks, recordViews, simulateGame } from '../src/core/testkit';
+import { MAX_EACH, planQuestions } from '../src/games/wiki-what/rules';
+import { createHarness, findLeaks, recordViews } from '../src/core/testkit';
 
 describe('wiki-what content pack', () => {
-  it('is a valid pack of at least 150 questions', () => {
-    expect(QUESTIONS.length).toBeGreaterThanOrEqual(150);
+  it('is a valid pack of at least 300 questions', () => {
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(300);
     expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(QUESTIONS.length);
     expect(new Set(QUESTIONS.map((q) => q.question.trim().toLowerCase())).size).toBe(QUESTIONS.length);
     for (const q of QUESTIONS) {
@@ -14,207 +15,217 @@ describe('wiki-what content pack', () => {
       expect(q.choices, q.id).toHaveLength(4);
       expect(new Set(q.choices.map((c) => c.trim().toLowerCase())).size, q.id).toBe(4);
       expect(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < 4, q.id).toBe(true);
+      // Fakes are written having seen only the question.
+      expect(q.question, q.id).not.toMatch(/which of these|of the following|\bNOT\b/);
     }
-  });
-
-  it('spreads the correct answer over all four positions', () => {
-    const n = [0, 0, 0, 0];
-    for (const q of QUESTIONS) n[q.answer]++;
-    for (const c of n) expect(c / QUESTIONS.length).toBeGreaterThan(0.15);
   });
 });
 
-type R = { state: WikiState };
-const moleOf = (r: R) => r.state.moles[r.state.round - 1];
-const qOf = (r: R) => QUESTIONS.find((x) => x.id === r.state.qids[(r.state.round - 1) * r.state.perRound + r.state.qi])!;
+describe('wiki-what question plan', () => {
+  it('gives every player the same number of fakes, three writers a question, at most 2 house fakes', () => {
+    for (let n = 3; n <= 20; n++) {
+      for (let target = 3; target <= 12; target++) {
+        const p = planQuestions(n, target);
+        expect(p.each).toBeGreaterThanOrEqual(1);
+        expect(p.each).toBeLessThanOrEqual(MAX_EACH);
+        expect(3 * p.questions).toBe(n * p.each + p.house);
+        expect(p.house).toBeLessThanOrEqual(2);
+        // A count that needs no house fakes is always used when one is as close to the target.
+        if (p.house) {
+          for (let k = 1; k <= MAX_EACH; k++) {
+            if ((n * k) % 3 === 0) expect(Math.abs((n * k) / 3 - target), `${n} players, target ${target}, ${k} each`).toBeGreaterThan(Math.abs(p.questions - target));
+          }
+        }
+      }
+    }
+    expect(planQuestions(6, 6)).toEqual({ each: 3, questions: 6, house: 0 });
+    expect(planQuestions(9, 6)).toEqual({ each: 2, questions: 6, house: 0 });
+    expect(planQuestions(20, 6)).toEqual({ each: 1, questions: 7, house: 1 });
+  });
+
+  it('deals each question to distinct writers, the same count for everyone', () => {
+    for (const players of [3, 4, 5, 8, 11, 20]) {
+      const h = start(players, players);
+      const s = h.st();
+      expect(s.writers).toHaveLength(s.qids.length);
+      for (const w of s.writers) {
+        expect(new Set(w).size).toBe(w.length);
+        expect(w.length).toBeGreaterThanOrEqual(2);
+      }
+      for (const id of h.ids) expect(s.writers.filter((w) => w.includes(id))).toHaveLength(s.each);
+      expect(s.writers.filter((w) => w.length < 3).length).toBeLessThanOrEqual(2);
+    }
+  });
+});
+
+function start(n: number, seed: number) {
+  const h = createHarness({ seed });
+  const ids = Array.from({ length: n }, (_, i) => h.join(`P${i + 1}`).id);
+  h.room.runHostCommand({ type: 'selectGame', gameId: 'wiki-what' });
+  h.room.runHostCommand({ type: 'start' });
+  const st = () => h.room.snapshot().game!.state as WikiState;
+  const view = (id: string) => wikiWhat.view(st(), { kind: 'player', id }) as WikiView;
+  /** Every player writes every fake as `${id}-q${q}`. */
+  const writeAll = () => {
+    for (const id of ids) {
+      st().writers.forEach((w, q) => {
+        if (w.includes(id)) h.room.runAction(id, { type: 'write', q, text: `${id}-q${q}` });
+      });
+    }
+  };
+  return { h, ids, st, view, writeAll };
+}
 
 describe('wiki-what secrets', () => {
   for (const players of [3, 6, 11]) {
     for (const seed of [1, 2, 3]) {
-      it(`hides answer and Mole before their reveals (${players} players, seed ${seed})`, () => {
+      it(`hides answers, authors and other fakes until their reveal (${players} players, seed ${seed})`, () => {
         const { records } = recordViews<WikiState>(wikiWhat, { players, seed, screen: true });
+        const qOf = (s: WikiState, qi: number) => QUESTIONS.find((x) => x.id === s.qids[qi])!;
 
-        // Answer: only the Mole's `answerIndex`, only while asking. Article and fun fact stay hidden until the reveal.
-        const answerLeaks = findLeaks(records, (r) => {
-          if (r.state.phase !== 'ask' || r.viewerKey === moleOf(r)) return null;
-          const x = qOf(r);
-          // Some questions name their topic in the question text itself, which is public by design.
-          const named = x.question.toLowerCase().includes(x.article.toLowerCase());
-          return { text: ['answerIndex', ...(named ? [] : [x.article]), ...(x.fact ? [x.fact] : [])] };
+        // Write: no real answer, article or fact anywhere, and nobody else's fake.
+        const writeLeaks = findLeaks(records, (r) => {
+          if (r.state.phase !== 'write') return null;
+          const mine = new Set(r.state.writers.flatMap((w, q) => (w.includes(r.viewerKey) ? [r.state.fakes[q][w.indexOf(r.viewerKey)]] : [])));
+          const others = r.state.fakes.flat().filter((t): t is string => t !== null && !mine.has(t));
+          const qs = r.state.qids.map((_, i) => qOf(r.state, i));
+          return { exact: [...qs.map((x) => x.choices[x.answer]), ...qs.map((x) => x.article), ...others], text: qs.flatMap((x) => (x.fact ? [x.fact] : [])) };
         });
-        expect(answerLeaks).toEqual([]);
+        expect(writeLeaks).toEqual([]);
 
-        // Mole identity: nothing role-like in any other view until the Mole reveal.
-        const moleLeaks = findLeaks(records, (r) => {
-          const hidden = ['role', 'ask', 'reveal', 'accuse'].includes(r.state.phase);
-          return hidden && r.viewerKey !== moleOf(r) ? { exact: ['mole', 'moleReveal'] } : null;
+        // Guess: which answer is real and who wrote what stay out of every view, as do the source and fact.
+        const guessLeaks = findLeaks(records, (r) => {
+          if (r.state.phase !== 'guess') return null;
+          const x = qOf(r.state, r.state.qi);
+          // Some articles are named in the question or are the answer itself, which is public among the options.
+          const art = x.article.toLowerCase();
+          const named = x.question.toLowerCase().includes(art) || r.state.opts[r.state.qi].some((o) => o.text.toLowerCase() === art);
+          return { exact: ['truth', 'by', 'pickers', ...(named ? [] : [x.article])], text: x.fact ? [x.fact] : [] };
         });
-        expect(moleLeaks).toEqual([]);
+        expect(guessLeaks).toEqual([]);
 
-        for (const r of records) {
-          if (!['role', 'ask', 'reveal', 'accuse'].includes(r.state.phase) || r.viewerKey === moleOf(r)) continue;
-          const v = r.view as WikiView;
-          expect(v.you ?? {}).not.toHaveProperty('mole');
-          expect(v.you ?? {}).not.toHaveProperty('answerIndex');
-          expect(v).not.toHaveProperty('scores');
-          expect(v.roundEnd).toBeNull();
-          // Points notes name sources, never the role.
-          expect(JSON.stringify(v.you?.note ?? [])).not.toMatch(/mole/i);
-        }
-
-        // Each non-Mole view (and the screen's) is identical whoever else the Mole is.
+        // Each guess view is identical whoever else wrote which fake.
         let compared = 0;
         for (const r of records) {
-          if (!['role', 'ask', 'reveal', 'accuse'].includes(r.state.phase) || r.viewerKey === moleOf(r)) continue;
-          const swap = r.state.playerIds.find((id) => id !== moleOf(r) && id !== r.viewerKey);
-          if (!swap) continue;
+          if (r.state.phase !== 'guess') continue;
+          const opts = r.state.opts[r.state.qi];
+          const others = opts.map((o, i) => (o.by && o.by !== r.viewerKey ? i : -1)).filter((i) => i >= 0);
+          if (others.length < 2) continue;
           const alt: WikiState = structuredClone(r.state);
-          alt.moles[alt.round - 1] = swap;
+          const [a, b] = others;
+          [alt.opts[alt.qi][a].by, alt.opts[alt.qi][b].by] = [opts[b].by, opts[a].by];
           expect(JSON.stringify(wikiWhat.view(alt, r.viewer)), `${r.viewerKey} at step ${r.step}`).toBe(r.json);
           compared++;
         }
         expect(compared).toBeGreaterThan(0);
-
-        // The role phase: the Mole's phone says so, nobody else's does, and no view leaks a pick from the last round.
-        const roleViews = records.filter((r) => r.state.phase === 'role');
-        expect(roleViews.length).toBeGreaterThan(0);
-        for (const r of roleViews) {
-          const v = r.view as WikiView;
-          expect(v.q).toBeNull();
-          expect(v.deadline).not.toBeNull();
-          if (r.viewerKey === moleOf(r)) expect(v.you?.mole).toBe(true);
-          if (r.viewerKey !== moleOf(r)) expect(v.you?.mole).toBeUndefined();
-          if (v.you) expect(v.you.pick).toBeNull();
-        }
-
-        const moleAsk = records.filter((r) => r.state.phase === 'ask' && r.viewerKey === moleOf(r));
-        expect(moleAsk.length).toBeGreaterThan(0);
-        for (const r of moleAsk) expect((r.view as WikiView).you?.answerIndex).toBe(qOf(r).answer);
       });
     }
   }
 });
 
 describe('wiki-what rules', () => {
-  it('never makes the same player Mole two rounds in a row', () => {
-    for (const seed of [1, 2, 3, 4]) {
-      const { records } = recordViews<WikiState>(wikiWhat, { players: 3, seed });
-      const moles = records.at(-1)!.state.moles;
-      expect(moles).toHaveLength(3);
-      for (let i = 1; i < moles.length; i++) expect(moles[i]).not.toBe(moles[i - 1]);
-    }
-  });
-
-  it('scores every seated player', () => {
-    const r = simulateGame(wikiWhat, { players: 5, seed: 5 });
-    expect(Object.keys(r.result.scores)).toHaveLength(5);
-    expect(Math.min(...Object.values(r.result.scores))).toBeGreaterThanOrEqual(0);
-  });
-});
-
-describe('wiki-what accusations', () => {
-  // If the Mole could not lock in, the "who has accused" pills (and the phase ending once
-  // everyone else had) would point straight at the Mole.
-  it('the Mole casts a decoy accusation: shown as locked in like anyone, never counted', () => {
-    const h = createHarness({ seed: 7 });
-    h.join('Screen', { role: 'screen' });
-    const ids = Array.from({ length: 5 }, (_, i) => h.join(`P${i + 1}`).id);
-    h.room.runHostCommand({ type: 'selectGame', gameId: 'wiki-what' });
-    h.room.runHostCommand({ type: 'start' });
-    const st = () => h.room.snapshot().game!.state as WikiState;
-    h.runUntil(() => st().phase === 'accuse');
-    const mole = st().moles[0];
-    const team = ids.filter((id) => id !== mole);
-    // Every team member accuses the same innocent player: the phase still waits for the Mole.
-    for (const id of team) h.room.runAction(id, { type: 'accuse', target: id === team[0] ? team[1] : team[0] });
-    expect(st().phase).toBe('accuse');
-    const screenView = wikiWhat.view(st(), { kind: 'screen' }) as WikiView;
-    expect(screenView.voted).not.toContain(mole);
-    // Only once the Mole has cast a decoy does the phase end.
-    h.room.runAction(mole, { type: 'accuse', target: team[1] });
-    const s = st();
-    expect(s.phase).toBe('moleReveal');
-    expect(s.caught).toBe(false);
-    const v = wikiWhat.view(s, { kind: 'screen' }) as WikiView;
-    expect(v.roundEnd?.accuse).not.toHaveProperty(mole);
-  });
-
-  it('a decoy never decides the vote', () => {
-    const h = createHarness({ seed: 3 });
-    const ids = Array.from({ length: 4 }, (_, i) => h.join(`P${i + 1}`).id);
-    h.room.runHostCommand({ type: 'selectGame', gameId: 'wiki-what' });
-    h.room.runHostCommand({ type: 'start' });
-    const st = () => h.room.snapshot().game!.state as WikiState;
-    h.runUntil(() => st().phase === 'accuse');
-    const mole = st().moles[0];
-    const [a, b, c] = ids.filter((id) => id !== mole);
-    // Mole gets 2 real accusations, b gets 1 real + the decoy: the decoy must not make it a tie.
-    h.room.runAction(a, { type: 'accuse', target: mole });
-    h.room.runAction(b, { type: 'accuse', target: mole });
-    h.room.runAction(c, { type: 'accuse', target: b });
-    h.room.runAction(mole, { type: 'accuse', target: b });
-    expect(st().phase).toBe('moleReveal');
-    expect(st().caught).toBe(true);
-  });
-});
-
-describe('wiki-what role phase and points notes', () => {
-  const start = (seed: number, n = 4) => {
-    const h = createHarness({ seed });
-    const ids = Array.from({ length: n }, (_, i) => h.join(`P${i + 1}`).id);
-    h.room.runHostCommand({ type: 'selectGame', gameId: 'wiki-what' });
-    h.room.runHostCommand({ type: 'start' });
-    const st = () => h.room.snapshot().game!.state as WikiState;
-    return { h, ids, st };
-  };
-  const view = (st: WikiState, id: string) => wikiWhat.view(st, { kind: 'player', id }) as WikiView;
-
-  it('opens every round with a timed role phase, before the first question', () => {
-    const { h, st } = start(11);
-    expect(st().phase).toBe('role');
-    expect(wikiWhat.view(st(), { kind: 'screen' })).toMatchObject({ q: null, you: null });
-    h.runUntil(() => st().phase === 'moleReveal');
-    h.runUntil(() => st().round === 2);
-    expect(st().phase).toBe('role');
-    expect(st().qi).toBe(0);
-  });
-
-  it('gives each player only their own point lines', () => {
-    const { h, ids, st } = start(13, 5);
-    h.runUntil(() => st().phase === 'ask');
-    const mole = st().moles[0];
-    const q = QUESTIONS.find((x) => x.id === st().qids[0])!;
-    const wrong = [0, 1, 2, 3].find((i) => i !== q.answer)!;
-    for (const id of ids) h.room.runAction(id, { type: 'pick', choice: wrong });
+  it('scores +1 to an author per player fooled, nothing for the real answer, and blocks picking your own', () => {
+    const { h, ids, st, view, writeAll } = start(4, 5);
+    writeAll();
+    expect(st().phase).toBe('guess');
+    const opts = st().opts[0];
+    const truth = opts.findIndex((o) => o.truth);
+    const fake = opts.findIndex((o) => o.by !== null);
+    const author = opts[fake].by!;
+    expect(view(author).you!.own).toBe(fake);
+    h.room.runAction(author, { type: 'pick', choice: fake }); // own fake: ignored
+    expect(st().picks[author]).toBeUndefined();
+    const others = ids.filter((id) => id !== author);
+    for (const id of others) h.room.runAction(id, { type: 'pick', choice: fake });
+    h.room.runAction(author, { type: 'pick', choice: truth });
     expect(st().phase).toBe('reveal');
-    // Team was wrong and the Mole earns for it, but the reveal reads the same on every phone:
-    // a Mole-only line would let anyone glancing at a phone spot the Mole.
-    for (const id of ids) expect(view(st(), id).you!.note).toEqual([]);
-    // Next question, everyone right: the same two lines for every viewer, Mole included.
-    h.runUntil(() => st().phase === 'ask' && st().qi === 1);
-    const q2 = QUESTIONS.find((x) => x.id === st().qids[1])!;
-    for (const id of ids) h.room.runAction(id, { type: 'pick', choice: q2.answer });
-    expect(new Set(ids.map((id) => JSON.stringify(view(st(), id).you!.note))).size).toBe(1);
-    expect(view(st(), ids[0]).you!.note.map((l) => l.pts)).toEqual([2, 1]);
-    // The Mole's +3 for the wrong answer is told at the Mole reveal, when everyone sees who it was.
-    h.runUntil(() => st().phase === 'moleReveal');
-    expect(view(st(), mole).you!.note).toEqual([
-      { pts: 3, why: expect.stringContaining('missed a question') },
-      { pts: 3, why: expect.stringContaining('stayed hidden') },
-    ]);
-    for (const id of ids.filter((i) => i !== mole)) expect(view(st(), id).you!.note).toEqual([]);
+    expect(st().points[author]).toBe(others.length);
+    expect(st().right[author]).toBe(1);
+    for (const id of others) expect(st().points[id] ?? 0).toBe(0);
+    expect(view(author).you!.note).toEqual([{ pts: others.length, why: `your fake fooled ${others.length} players` }]);
+    expect(view(others[0]).you!.note).toEqual([]);
   });
 
-  it('the accusation lines appear only at the Mole reveal', () => {
-    const { h, ids, st } = start(17, 5);
-    h.runUntil(() => st().phase === 'accuse');
-    const mole = st().moles[0];
-    const team = ids.filter((id) => id !== mole);
-    expect(view(st(), team[0]).you!.note).toEqual([]);
-    for (const id of team) h.room.runAction(id, { type: 'accuse', target: mole });
-    h.room.runAction(mole, { type: 'accuse', target: team[0] });
-    expect(st().phase).toBe('moleReveal');
-    expect(view(st(), team[0]).you!.note.map((l) => l.pts)).toEqual([3, 1]);
-    expect(view(st(), mole).you!.note.map((l) => l.pts)).toEqual([3]); // team line only: a caught Mole earns nothing
+  it('keeps a fake that matches the real answer as its own, identical-looking option', () => {
+    const { h, ids, st } = start(3, 9);
+    const real = (q: number) => {
+      const x = QUESTIONS.find((y) => y.id === st().qids[q])!;
+      return x.choices[x.answer];
+    };
+    const [a] = ids;
+    st().writers.forEach((w, q) => {
+      for (const id of w) h.room.runAction(id, { type: 'write', q, text: id === a ? real(q) : `${id}-q${q}` });
+    });
+    const opts = st().opts[0];
+    expect(opts.filter((o) => o.text === real(0))).toHaveLength(2);
+    const copy = opts.findIndex((o) => o.by === a);
+    for (const id of ids.slice(1)) h.room.runAction(id, { type: 'pick', choice: copy });
+    h.runUntil(() => st().phase === 'reveal');
+    expect(st().points[a]).toBe(2);
+    expect(st().right[ids[1]] ?? 0).toBe(0);
+  });
+
+  it('submits a half-typed fake at the deadline, never shows it to anyone else, and fills blanks with house fakes', () => {
+    const { h, ids, st, view } = start(5, 4);
+    const [a, b] = ids;
+    const q = st().writers.findIndex((w) => w.includes(a));
+    h.room.runAction(a, { type: 'draft', q, text: 'A draft about ducks' });
+    expect(st().phase).toBe('write');
+    expect(view(a).you!.write?.draft).toBe('A draft about ducks');
+    for (const id of ids.slice(1)) expect(JSON.stringify(view(id))).not.toContain('ducks');
+    expect(JSON.stringify(wikiWhat.view(st(), { kind: 'screen' }))).not.toContain('ducks');
+    h.runUntil(() => st().phase === 'guess');
+    expect(st().fakes[q][st().writers[q].indexOf(a)]).toBe('A draft about ducks');
+    expect(st().opts[q].some((o) => o.by === a && o.text === 'A draft about ducks')).toBe(true);
+    // Nobody else wrote anything: every other slot is a house fake, so every question still has four answers.
+    for (const o of st().opts) expect(o).toHaveLength(4);
+    expect(st().opts.flat().filter((o) => o.by === b)).toHaveLength(0);
+  });
+
+  it('a draft never counts as done and a leaver never stalls the writing', () => {
+    const { h, ids, st } = start(4, 2);
+    const [, , , last] = ids;
+    const q = st().writers.findIndex((w) => w.includes(last));
+    h.room.runAction(last, { type: 'draft', q, text: 'half' });
+    for (const id of ids.slice(0, 3)) {
+      st().writers.forEach((w, qi) => {
+        if (w.includes(id)) h.room.runAction(id, { type: 'write', q: qi, text: `${id}-${qi}` });
+      });
+    }
+    expect(st().phase).toBe('write');
+    h.room.runHostCommand({ type: 'kick', playerId: last });
+    expect(st().phase).toBe('guess');
+  });
+
+  it('gives 5/3/1 to the most right guesses, with ties sharing a place', () => {
+    const { h, ids, st, view, writeAll } = start(5, 6);
+    writeAll();
+    // Right picks wanted per player over the game: 3, 3, 2, 1, 0 (as far as the questions allow).
+    const want = [3, 3, 2, 1, 0].map((n) => Math.min(n, st().qids.length));
+    let qi = 0;
+    while (st().phase !== 'bonus') {
+      if (st().phase === 'guess') {
+        const opts = st().opts[st().qi];
+        const truth = opts.findIndex((o) => o.truth);
+        ids.forEach((id, i) => {
+          const wrong = opts.findIndex((o, j) => j !== truth && o.by !== id);
+          h.room.runAction(id, { type: 'pick', choice: qi < want[i] ? truth : wrong });
+        });
+        qi++;
+      }
+      if (st().phase !== 'bonus') h.step();
+    }
+    const r = st().right;
+    const levels = [...new Set(ids.map((id) => r[id] ?? 0).filter((n) => n > 0))].sort((a, b) => b - a);
+    for (const id of ids) {
+      const n = r[id] ?? 0;
+      const expected = n > 0 ? ([5, 3, 1][levels.indexOf(n)] ?? 0) : 0;
+      expect(st().bonus[id] ?? 0, id).toBe(expected);
+      if (expected) expect(view(id).you!.note[0].pts).toBe(expected);
+    }
+    expect(st().bonus[ids[0]]).toBe(5);
+    expect(st().bonus[ids[1]]).toBe(5);
+    h.runUntil(() => st().phase === 'done');
+    expect(wikiWhat.result(st())!.scores[ids[0]]).toBe(st().points[ids[0]]);
   });
 });

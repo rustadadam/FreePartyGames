@@ -57,6 +57,9 @@ export interface RoomDeps {
   log?(level: 'info' | 'warn' | 'error', message: string, data?: unknown): void;
   /** Tests: rethrow errors from game code instead of containing them. */
   strict?: boolean;
+  /** Optional, non-blocking usage metrics. Never include player identities. */
+  gameStarted?(gameId: string, playerCount: number, at: number): void;
+  gameEnded?(gameId: string, playerCount: number, startedAt: number, endedAt: number): void;
 }
 
 interface Seat {
@@ -72,6 +75,8 @@ interface Seat {
 
 interface GameRun {
   id: string;
+  /** Persisted so a game duration survives a Durable Object restart. */
+  startedAt?: number;
   state: unknown;
   playerIds: string[];
   /** Players the game was told left (onPlayerLeave), so return is reported once. */
@@ -610,8 +615,9 @@ export class Room {
     this.endGame();
     this.gameRng.state = this.rng.uint32();
     const players: PlayerInfo[] = seats.map(({ id, name, color, isBot }) => ({ id, name, color, isBot }));
+    const startedAt = this.deps.now();
     this.s.phase = 'playing';
-    this.s.game = { id: def.manifest.id, state: null, playerIds: players.map((p) => p.id), left: [] };
+    this.s.game = { id: def.manifest.id, startedAt, state: null, playerIds: players.map((p) => p.id), left: [] };
     const ok = this.callGame(() => {
       this.s.game!.state = def.setup(this.ctx, players, this.settingsFor(def));
     });
@@ -621,12 +627,17 @@ export class Room {
       this.s.phase = 'lobby';
       return 'The game failed to start';
     }
+    this.deps.gameStarted?.(def.manifest.id, players.length, startedAt);
     if (this.s.phase === 'playing' && seats.some((p) => p.isBot)) this.armBots();
     return null;
   }
 
   /** Clears the current game (state, game and bot timers). Leaves `phase` to the caller. */
   private endGame(): void {
+    const game = this.s.game;
+    if (game && this.s.phase === 'playing' && game.startedAt !== undefined) {
+      this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, this.deps.now());
+    }
     this.s.game = null;
     for (const key of Object.keys(this.s.timers)) if (key.startsWith('g:') || key === 'bot') delete this.s.timers[key];
   }
@@ -725,6 +736,9 @@ export class Room {
     for (const seat of this.s.seats) seat.score += scores[seat.id] ?? 0;
     const ranking = [...game.playerIds].sort((a, b) => scores[b] - scores[a]);
     this.s.lastResult = { gameId: game.id, scores, ranking, ...(result.summary ? { summary: String(result.summary) } : {}) };
+    if (game.startedAt !== undefined) {
+      this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, this.deps.now());
+    }
     this.s.phase = 'results';
     for (const key of Object.keys(this.s.timers)) if (key.startsWith('g:') || key === 'bot') delete this.s.timers[key];
   }

@@ -1,144 +1,143 @@
-// Wiki-what: team trivia from strange real Wikipedia topics, with a secret Mole.
+// Wiki-what: write fake answers to strange-but-true Wikipedia questions, then spot the real one.
 // Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 //
 // Rules (also shown in the Rules text of ui.tsx):
-//  - 3 rounds of 4 questions. Each round opens with a 5-second role card on every phone (the TV
-//    only says "check your phone"). Everyone picks one of 4 choices and may revise it until the
-//    question resolves.
-//  - Team answer = plurality of picks. Tie: the tied choice whose current votes arrived first wins.
-//    No picks at all = no team answer (counts as wrong, but nobody scores for it).
-//  - Right team answer: +2 team points. Each player who picked the right choice: +1 personal.
-//  - Each round one secret Mole sees the answer. Team wrong (with an answer given): Mole +3 personal.
-//  - After the round everyone accuses a player. The Mole accuses too, as a decoy that never
-//    counts, so who has locked in (and when the phase ends) cannot single the Mole out. The Mole
-//    is caught if strictly more players accused them than any other player. Caught: +3 team points and +1 to each correct
-//    accuser. Not caught: Mole +3 personal.
-//  - Each phone gets "where my points came from" lines (`you.note`) for its own points only. A
-//    question reveal reads the same on every phone whoever the Mole is (a Mole-only line would
-//    point at them); the Mole's lines wait for the Mole reveal.
+//  - The game plays a number of questions picked by `planQuestions` (rules.ts) so every player
+//    writes the same number of fakes. Each question gets three writers.
+//  - Write: one timed phase where every player writes a fake answer for each of their questions,
+//    one after another on their phone. They never see the real answer. A fake is kept exactly as
+//    typed: one that matches the real answer or another fake simply shows up as a second identical option.
+//    A blank (no fake by the deadline, a player who left, or a leftover slot from the plan) is filled with
+//    a house fake from the pack. Half-typed fakes are drafted and submitted at the deadline.
+//  - Guess: the questions one at a time. Every player picks one of four: the real answer and three
+//    fakes, shuffled. Your own fake is marked and can't be picked. You may change your pick while it is open.
+//  - Reveal: each fake is unmasked with its author and who fell for it, then the real answer.
+//  - Points: +1 to a fake's author for every other player who picked it. Picking the real answer
+//    scores nothing on its own: it counts toward the bonus.
+//  - Bonus: most right guesses +5, then +3, then +1 (dense places: ties share a place; 0 right gets nothing).
 //  - The game ends on the shell's podium: there is no final-standings page here.
-//  - Final score = personal points + the whole team total, for everyone who stayed.
-//  - The article title is hidden until the reveal (titles often give the answer away).
+//  - The real answer, the article and its fun fact stay hidden until the reveal; who wrote which
+//    fake stays hidden until the reveal; nobody sees another player's fake before the guessing.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
 import type { SettingField } from '../../shared/types';
 import { QUESTIONS, type Question } from './content';
+import { BONUS_MS, BONUS_PTS, GUESS_MS, MAX_FAKE_LEN, OPTIONS, REVEAL_MS, WRITE_MS, planQuestions } from './rules';
+
+const Fake = z.string().max(MAX_FAKE_LEN).refine((t) => t.trim().length > 0, 'empty');
+const QIndex = z.number().int().min(0).max(99);
 
 export const actionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('pick'), choice: z.number().int().min(0).max(3) }).strict(),
-  z.object({ type: z.literal('accuse'), target: z.string().min(1).max(64) }).strict(),
+  z.object({ type: z.literal('write'), q: QIndex, text: Fake }).strict(),
+  z.object({ type: z.literal('draft'), q: QIndex, text: Fake }).strict(),
+  z.object({ type: z.literal('pick'), choice: z.number().int().min(0).max(OPTIONS - 1) }).strict(),
 ]);
 export type WikiAction = z.infer<typeof actionSchema>;
 
 export interface WikiSettings {
-  rounds: number;
-  perRound: number;
-  /** Seconds to answer each question. */
-  askSeconds: number;
+  /** About how many questions; the game adjusts so everyone writes the same number of fakes. */
+  questions: number;
+  /** Seconds to write each fake. */
+  writeSeconds: number;
+  /** Seconds to guess each question. */
+  guessSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'rounds', label: 'Rounds', hint: 'One Mole per round', min: 1, max: 5, step: 1 },
-  { key: 'perRound', label: 'Questions per round', min: 1, max: 8, step: 1 },
-  { key: 'askSeconds', label: 'Answer time', hint: 'Per question', min: 10, max: 60, step: 5, unit: 's' },
+  { key: 'questions', label: 'Questions', hint: 'About this many: it adjusts so everyone writes the same number of fakes', min: 3, max: 12, step: 1 },
+  { key: 'writeSeconds', label: 'Write time', hint: 'Per fake', min: 15, max: 60, step: 5, unit: 's' },
+  { key: 'guessSeconds', label: 'Guess time', hint: 'Per question', min: 10, max: 45, step: 5, unit: 's' },
 ];
 
-export type Phase = 'role' | 'ask' | 'reveal' | 'accuse' | 'moleReveal' | 'done';
+export type Phase = 'write' | 'guess' | 'reveal' | 'bonus' | 'done';
 
-/** Default time to answer a question (the host can change it). */
-export const ASK_MS = 25_000;
-/** The private role card that opens every round. */
-export const ROLE_MS = 5_000;
-export const REVEAL_MS = 8_000;
-export const ACCUSE_MS = 25_000;
-export const MOLE_MS = 10_000;
-
-const TEAM_RIGHT = 2;
-const CAUGHT_BONUS = 3;
-const MOLE_WRONG = 3;
-const MOLE_HIDDEN = 3;
-const PICK_RIGHT = 1;
-const ACCUSE_RIGHT = 1;
+/** One of a question's four answers. `by` is the fake's author; null for the real answer and house fakes. */
+export interface Opt {
+  text: string;
+  by: string | null;
+  truth: boolean;
+}
 
 const BY_ID = new Map<string, Question>(QUESTIONS.map((q) => [q.id, q]));
 
 export interface WikiState {
   playerIds: string[];
   gone: string[];
-  rounds: number;
-  perRound: number;
-  /** Time to answer one question, in ms. */
-  askMs: number;
+  /** Fakes each player writes. */
+  each: number;
+  writeMs: number;
+  guessMs: number;
+  /** Questions in play order. */
   qids: string[];
-  /** 1-based; 0 before the first round starts. */
-  round: number;
-  /** 0-based question index within the round. */
-  qi: number;
+  /** writers[q]: the players writing a fake for question q (2 or 3; a missing one is a house fake). */
+  writers: string[][];
+  /** fakes[q][i]: what writers[q][i] wrote, null until written. */
+  fakes: (string | null)[][];
+  /** Each player's latest half-typed fake, kept out of every other view. */
+  drafts: Record<string, { q: number; text: string }>;
+  /** opts[q]: the four shuffled answers, built when the guessing starts. */
+  opts: Opt[][];
   phase: Phase;
-  /** Mole of each round so far. */
-  moles: string[];
+  /** 0-based question being guessed or revealed. */
+  qi: number;
   picks: Record<string, number>;
-  /** Order of each player's latest pick (ties go to the earliest current pick). */
+  /** Who has picked, in order (the "locked in" pills). */
   order: string[];
-  teamPick: number | null;
-  teamRight: boolean;
-  accuse: Record<string, string>;
-  caught: boolean;
-  caughtCount: number;
-  /** Questions this round the team got wrong (with an answer given): the Mole's +3 each, told at the Mole reveal. */
-  moleMisses: number;
-  team: number;
-  personal: Record<string, number>;
+  /** Right guesses per player so far. */
+  right: Record<string, number>;
+  points: Record<string, number>;
+  /** Bonus per player, set when the bonus phase starts. */
+  bonus: Record<string, number>;
   /** Server ms the current phase times out. */
   deadline: number;
 }
 
-/** One source of points, in plain words ("for you: ..." or "for the team: ..."). */
+/** One source of points, in plain words. */
 export interface NoteLine {
   pts: number;
   why: string;
 }
 
+export interface RevealOpt extends Opt {
+  /** Who picked this answer. */
+  pickers: string[];
+}
+
 export interface WikiView {
   phase: Phase;
-  round: number;
-  rounds: number;
   qi: number;
-  perRound: number;
-  /** Time to answer one question, for the timer ring. */
-  askMs: number;
+  questions: number;
+  /** Fakes each player writes. */
+  each: number;
+  /** Length of the whole write phase and of one guess, for the timer rings. */
+  writeTotal: number;
+  guessMs: number;
   deadline: number | null;
   players: string[];
   gone: string[];
-  team: number;
-  /** The current question without its answer or article. */
-  q: { text: string; choices: string[] } | null;
-  /** Who has locked in a pick (ask) or an accusation (accuse). */
+  /** Who is done: every fake written (write) or a pick made (guess). */
   voted: string[];
+  /** The current question and its four answers (guess and reveal). */
+  q: { text: string; options: string[] } | null;
   /** Per-viewer extras. null for the screen. */
   you: null | {
+    /** The next question to write a fake for; null when all are written (or outside the write phase). */
+    write: null | { q: number; n: number; text: string; draft: string };
+    written: number;
     pick: number | null;
-    accused: string | null;
-    /** Where this player's points came from in this reveal: own points only. */
+    /** Index of your own fake among the options, if you wrote one for this question. */
+    own: number | null;
+    right: number;
+    /** Where this player's points came from in this reveal or bonus: own points only. */
     note: NoteLine[];
-    mole?: true;
-    answerIndex?: number;
   };
-  reveal: null | {
-    article: string;
-    answerIndex: number;
-    fact: string | null;
-    teamPick: number | null;
-    right: boolean;
-    picks: Record<string, number>;
-    counts: number[];
-  };
-  roundEnd: null | { mole: string; caught: boolean; accuse: Record<string, string> };
+  reveal: null | { article: string; fact: string | null; options: RevealOpt[] };
+  /** Everyone with a right guess, best first, with their bonus (0 past third place). */
+  bonus: null | { id: string; right: number; pts: number }[];
 }
 
 const present = (s: WikiState): string[] => s.playerIds.filter((p) => !s.gone.includes(p));
-const currentMole = (s: WikiState): string => s.moles[s.round - 1] ?? '';
-const question = (s: WikiState): Question => BY_ID.get(s.qids[(s.round - 1) * s.perRound + s.qi]) as Question;
+const question = (s: WikiState, qi = s.qi): Question => BY_ID.get(s.qids[qi]) as Question;
 
 function arm(s: WikiState, ctx: GameCtx, ms: number): void {
   ctx.clearTimer('phase');
@@ -150,205 +149,208 @@ function add(map: Record<string, number>, id: string, n: number): void {
   map[id] = (map[id] ?? 0) + n;
 }
 
-function pickMole(s: WikiState, ctx: GameCtx): string {
-  const here = present(s);
-  const pool = here.length ? here : s.playerIds;
-  const last = s.moles[s.moles.length - 1];
-  const tiers = [
-    pool.filter((p) => !s.moles.includes(p)),
-    pool.filter((p) => p !== last),
-    pool,
-  ];
-  const tier = tiers.find((t) => t.length > 0) as string[];
-  return ctx.rng.pick(tier);
+/** The questions `p` writes for, in order. */
+const myQuestions = (s: WikiState, p: string): number[] => s.writers.flatMap((w, q) => (w.includes(p) ? [q] : []));
+
+function written(s: WikiState, p: string): number {
+  return myQuestions(s, p).filter((q) => s.fakes[q][s.writers[q].indexOf(p)] !== null).length;
+}
+
+function nextToWrite(s: WikiState, p: string): number | null {
+  return myQuestions(s, p).find((q) => s.fakes[q][s.writers[q].indexOf(p)] === null) ?? null;
+}
+
+const doneWriting = (s: WikiState, p: string): boolean => nextToWrite(s, p) === null;
+
+/**
+ * Deals writers to questions. Players are cycled in a shuffled order over the slots, so the three
+ * writers of a question are always different and each player writes `each` fakes on different
+ * questions. The `house` leftover slots go to separate questions, which are then shuffled in.
+ */
+function dealWriters(ids: string[], each: number, questions: number, house: number, ctx: GameCtx): string[][] {
+  const order = ctx.rng.shuffle(ids);
+  const perQ = Math.min(3, ids.length);
+  const out: string[][] = [];
+  let j = 0;
+  for (let q = 0; q < questions; q++) {
+    const n = perQ - (q < house ? 1 : 0);
+    const w: string[] = [];
+    for (let i = 0; i < n && j < ids.length * each; i++, j++) w.push(order[j % order.length]);
+    out.push(w);
+  }
+  return ctx.rng.shuffle(out);
+}
+
+function setFake(s: WikiState, p: string, q: number, text: string): boolean {
+  const i = s.writers[q]?.indexOf(p) ?? -1;
+  if (i < 0 || s.fakes[q][i] !== null) return false;
+  const t = text.trim().slice(0, MAX_FAKE_LEN);
+  if (!t) return false;
+  s.fakes[q][i] = t;
+  return true;
+}
+
+function startGuessing(s: WikiState, ctx: GameCtx, timedOut: boolean): void {
+  if (timedOut) {
+    // Half-typed fakes count, for anyone who did not submit that one.
+    for (const [p, d] of Object.entries(s.drafts)) setFake(s, p, d.q, d.text);
+  }
+  s.drafts = {};
+  s.opts = s.qids.map((_, q) => {
+    const x = question(s, q);
+    const house = ctx.rng.shuffle(x.choices.filter((_, i) => i !== x.answer));
+    const list: Opt[] = [{ text: x.choices[x.answer], by: null, truth: true }];
+    s.writers[q].forEach((p, i) => {
+      const t = s.fakes[q][i];
+      list.push(t !== null ? { text: t, by: p, truth: false } : { text: house.pop() as string, by: null, truth: false });
+    });
+    while (list.length < OPTIONS) list.push({ text: house.pop() as string, by: null, truth: false });
+    return ctx.rng.shuffle(list);
+  });
+  s.qi = 0;
+  startQuestion(s, ctx);
 }
 
 function startQuestion(s: WikiState, ctx: GameCtx): void {
-  s.phase = 'ask';
+  s.phase = 'guess';
   s.picks = {};
   s.order = [];
-  s.teamPick = null;
-  s.teamRight = false;
-  arm(s, ctx, s.askMs);
-}
-
-function startRound(s: WikiState, ctx: GameCtx): void {
-  s.round++;
-  s.qi = 0;
-  s.moles.push(pickMole(s, ctx));
-  s.accuse = {};
-  s.caught = false;
-  s.moleMisses = 0;
-  s.picks = {};
-  s.order = [];
-  s.teamPick = null;
-  s.teamRight = false;
-  s.phase = 'role';
-  arm(s, ctx, ROLE_MS);
+  arm(s, ctx, s.guessMs);
 }
 
 function resolveQuestion(s: WikiState, ctx: GameCtx): void {
-  const q = question(s);
-  const counts = [0, 0, 0, 0];
-  for (const c of Object.values(s.picks)) counts[c]++;
-  const top = Math.max(...counts);
-  if (top > 0) {
-    // Tie: the tied choice whose first supporter locked in earliest.
-    const tied = counts.map((n, i) => (n === top ? i : -1)).filter((i) => i >= 0);
-    const first = s.order.find((p) => tied.includes(s.picks[p])) as string;
-    s.teamPick = s.picks[first];
-  }
-  s.teamRight = s.teamPick === q.answer;
-  if (s.teamRight) s.team += TEAM_RIGHT;
-  else if (s.teamPick !== null) {
-    add(s.personal, currentMole(s), MOLE_WRONG);
-    s.moleMisses = (s.moleMisses ?? 0) + 1;
-  }
+  const opts = s.opts[s.qi];
   for (const [p, c] of Object.entries(s.picks)) {
-    if (c === q.answer) add(s.personal, p, PICK_RIGHT);
+    const o = opts[c];
+    if (o.truth) add(s.right, p, 1);
+    else if (o.by && o.by !== p) add(s.points, o.by, 1);
   }
   s.phase = 'reveal';
   arm(s, ctx, REVEAL_MS);
 }
 
-function resolveAccuse(s: WikiState, ctx: GameCtx): void {
-  const mole = currentMole(s);
-  const counts: Record<string, number> = {};
-  // The Mole's own accusation is a decoy: it never counts.
-  for (const [p, t] of Object.entries(s.accuse)) if (p !== mole) add(counts, t, 1);
-  const mine = counts[mole] ?? 0;
-  const others = Math.max(0, ...Object.entries(counts).filter(([id]) => id !== mole).map(([, n]) => n));
-  s.caught = mine > 0 && mine > others;
-  if (s.caught) {
-    s.team += CAUGHT_BONUS;
-    s.caughtCount++;
-    for (const [p, t] of Object.entries(s.accuse)) {
-      if (t === mole) add(s.personal, p, ACCUSE_RIGHT);
-    }
-  } else {
-    add(s.personal, mole, MOLE_HIDDEN);
+/** Dense places on right guesses: equal counts share a place, the next count is the next place. */
+function bonusTable(s: WikiState): { id: string; right: number; pts: number }[] {
+  const scored = s.playerIds.filter((p) => (s.right[p] ?? 0) > 0);
+  const levels = [...new Set(scored.map((p) => s.right[p]))].sort((a, b) => b - a);
+  return scored
+    .map((id) => ({ id, right: s.right[id], pts: BONUS_PTS[levels.indexOf(s.right[id])] ?? 0 }))
+    .sort((a, b) => b.right - a.right || s.playerIds.indexOf(a.id) - s.playerIds.indexOf(b.id));
+}
+
+function startBonus(s: WikiState, ctx: GameCtx): void {
+  s.bonus = {};
+  for (const row of bonusTable(s)) {
+    if (!row.pts) continue;
+    s.bonus[row.id] = row.pts;
+    add(s.points, row.id, row.pts);
   }
-  s.phase = 'moleReveal';
-  arm(s, ctx, MOLE_MS);
+  s.phase = 'bonus';
+  arm(s, ctx, BONUS_MS);
 }
 
 function checkDone(s: WikiState, ctx: GameCtx): void {
-  if (s.phase === 'ask') {
+  if (s.phase === 'write') {
+    if (present(s).every((p) => doneWriting(s, p))) startGuessing(s, ctx, false);
+  } else if (s.phase === 'guess') {
     if (present(s).every((p) => s.picks[p] !== undefined)) resolveQuestion(s, ctx);
-  } else if (s.phase === 'accuse') {
-    // Everyone, the Mole included: waiting on "everyone but one" would point at the Mole.
-    if (present(s).every((p) => s.accuse[p] !== undefined)) resolveAccuse(s, ctx);
   }
 }
 
-/** Where `me` earned points in the current reveal, from public rules and their own picks only. */
+const PLACE = ['the most right guesses', 'the 2nd most right guesses', 'the 3rd most right guesses'];
+
+/** Where `me` earned points in the current reveal or bonus. */
 function noteFor(s: WikiState, me: string): NoteLine[] {
-  const mole = currentMole(s);
-  const lines: NoteLine[] = [];
   if (s.phase === 'reveal') {
-    if (s.teamRight) lines.push({ pts: TEAM_RIGHT, why: 'for the team: the team was right' });
-    if (s.picks[me] === question(s).answer) lines.push({ pts: PICK_RIGHT, why: 'for you: you picked right' });
-    // Nothing Mole-only here: an extra line on one phone would point at the Mole. The Mole's
-    // points for wrong answers are told at the Mole reveal, when everyone sees who it was.
-  } else if (s.phase === 'moleReveal') {
-    const misses = s.moleMisses ?? 0;
-    if (me === mole && misses > 0) {
-      lines.push({ pts: MOLE_WRONG * misses, why: `for you: the team missed ${misses === 1 ? 'a question' : `${misses} questions`} (Mole)` });
-    }
-    if (s.caught) {
-      lines.push({ pts: CAUGHT_BONUS, why: 'for the team: the Mole was caught' });
-      if (s.accuse[me] === mole) lines.push({ pts: ACCUSE_RIGHT, why: 'for you: you accused the Mole' });
-    } else if (me === mole) lines.push({ pts: MOLE_HIDDEN, why: 'for you: you stayed hidden (Mole)' });
+    const own = s.opts[s.qi].findIndex((o) => o.by === me);
+    if (own < 0) return [];
+    const fooled = Object.entries(s.picks).filter(([p, c]) => c === own && p !== me).length;
+    return fooled ? [{ pts: fooled, why: fooled === 1 ? 'your fake fooled 1 player' : `your fake fooled ${fooled} players` }] : [];
   }
-  return lines;
-}
-
-function totals(s: WikiState): Record<string, number> {
-  return Object.fromEntries(s.playerIds.map((p) => [p, (s.personal[p] ?? 0) + (s.gone.includes(p) ? 0 : s.team)]));
+  if (s.phase === 'bonus' && s.bonus[me]) {
+    const place = BONUS_PTS.indexOf(s.bonus[me] as (typeof BONUS_PTS)[number]);
+    return [{ pts: s.bonus[me], why: `${PLACE[place]} (${s.right[me]})` }];
+  }
+  return [];
 }
 
 export default defineGame<WikiState, WikiAction, WikiSettings>({
   manifest: {
     id: 'wiki-what',
     title: 'Wiki-what',
-    tagline: 'Strange-but-true trivia, with a traitor on the team.',
+    tagline: 'Write fake answers to strange-but-true questions, then pick the real one.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',
     estMinutes: 12,
   },
-  defaultSettings: { rounds: 3, perRound: 4, askSeconds: ASK_MS / 1000 },
+  defaultSettings: { questions: 6, writeSeconds: WRITE_MS / 1000, guessSeconds: GUESS_MS / 1000 },
   settingsFields,
   actionSchema,
 
   setup(ctx, players, settings) {
-    const rounds = Math.min(5, Math.max(1, Math.floor(settings.rounds)));
-    const perRound = Math.min(8, Math.max(1, Math.floor(settings.perRound)));
-    const ids = ctx.rng.shuffle(QUESTIONS.map((q) => q.id)).slice(0, rounds * perRound);
+    const ids = players.map((p) => p.id);
+    const plan = planQuestions(ids.length, Math.round(settings.questions));
+    const writers = dealWriters(ids, plan.each, plan.questions, plan.house, ctx);
+    const writeMs = Math.round(settings.writeSeconds * 1000);
     const s: WikiState = {
-      playerIds: players.map((p) => p.id),
+      playerIds: ids,
       gone: [],
-      rounds,
-      perRound,
-      askMs: Math.round(settings.askSeconds * 1000),
-      qids: ids,
-      round: 0,
+      each: plan.each,
+      writeMs,
+      guessMs: Math.round(settings.guessSeconds * 1000),
+      qids: ctx.rng.shuffle(QUESTIONS.map((q) => q.id)).slice(0, plan.questions),
+      writers,
+      fakes: writers.map((w) => w.map(() => null)),
+      drafts: {},
+      opts: [],
+      phase: 'write',
       qi: 0,
-      phase: 'role',
-      moles: [],
       picks: {},
       order: [],
-      teamPick: null,
-      teamRight: false,
-      accuse: {},
-      caught: false,
-      caughtCount: 0,
-      moleMisses: 0,
-      team: 0,
-      personal: {},
-          deadline: 0,
+      right: {},
+      points: {},
+      bonus: {},
+      deadline: 0,
     };
-    startRound(s, ctx);
+    arm(s, ctx, writeMs * plan.each);
     return s;
   },
 
   onAction(s, ctx, playerId, a) {
     if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
-    if (a.type === 'pick') {
-      if (s.phase !== 'ask' || s.picks[playerId] === a.choice) return;
+    if (a.type === 'write' || a.type === 'draft') {
+      if (s.phase !== 'write' || a.q >= s.writers.length) return;
+      if (a.type === 'draft') {
+        // A draft never counts as done: it is only kept for the deadline.
+        if (s.writers[a.q].includes(playerId)) s.drafts[playerId] = { q: a.q, text: a.text };
+        return;
+      }
+      if (!setFake(s, playerId, a.q, a.text)) return;
+      if (s.drafts[playerId]?.q === a.q) delete s.drafts[playerId];
+    } else {
+      if (s.phase !== 'guess' || s.picks[playerId] === a.choice) return;
+      if (s.opts[s.qi][a.choice]?.by === playerId) return; // your own fake
       s.picks[playerId] = a.choice;
-      // A changed answer becomes the player's newest locked-in choice for tie-breaking.
       s.order = s.order.filter((id) => id !== playerId);
       s.order.push(playerId);
-    } else {
-      if (s.phase !== 'accuse' || s.accuse[playerId] === a.target) return;
-      if (a.target === playerId || !s.playerIds.includes(a.target)) return;
-      s.accuse[playerId] = a.target;
     }
     checkDone(s, ctx);
   },
 
   onTimer(s, ctx, key) {
     if (key !== 'phase') return;
-    if (s.phase === 'role') startQuestion(s, ctx);
-    else if (s.phase === 'ask') resolveQuestion(s, ctx);
+    if (s.phase === 'write') startGuessing(s, ctx, true);
+    else if (s.phase === 'guess') resolveQuestion(s, ctx);
     else if (s.phase === 'reveal') {
-      if (s.qi + 1 < s.perRound) {
+      if (s.qi + 1 < s.qids.length) {
         s.qi++;
         startQuestion(s, ctx);
-      } else {
-        s.phase = 'accuse';
-        s.accuse = {};
-        arm(s, ctx, ACCUSE_MS);
-        checkDone(s, ctx);
-      }
-    } else if (s.phase === 'accuse') resolveAccuse(s, ctx);
-    else if (s.phase === 'moleReveal') {
-      if (s.round >= s.rounds) {
-        s.phase = 'done';
-        ctx.clearTimer('phase');
-        s.deadline = 0;
-      } else startRound(s, ctx);
+      } else startBonus(s, ctx);
+    } else if (s.phase === 'bonus') {
+      s.phase = 'done';
+      ctx.clearTimer('phase');
+      s.deadline = 0;
     }
   },
 
@@ -363,88 +365,94 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
 
   view(s, viewer): WikiView {
     const me = viewer.kind === 'player' ? viewer.id : null;
-    const live = s.phase === 'ask' || s.phase === 'reveal';
-    const mole = currentMole(s);
-    const q = live ? question(s) : null;
-    const roundOver = s.phase === 'moleReveal' || s.phase === 'done';
+    const live = s.phase === 'guess' || s.phase === 'reveal';
+    const opts = live ? s.opts[s.qi] : null;
     let you: WikiView['you'] = null;
     if (me) {
+      let write: NonNullable<WikiView['you']>['write'] = null;
+      const next = s.phase === 'write' ? nextToWrite(s, me) : null;
+      if (next !== null) {
+        const d = s.drafts[me];
+        write = { q: next, n: written(s, me) + 1, text: question(s, next).question, draft: d?.q === next ? d.text : '' };
+      }
+      const own = opts ? opts.findIndex((o) => o.by === me) : -1;
       you = {
-        pick: s.picks[me] ?? null,
-        accused: s.accuse[me] ?? null,
+        write,
+        written: s.phase === 'write' ? written(s, me) : 0,
+        pick: live ? (s.picks[me] ?? null) : null,
+        own: own >= 0 ? own : null,
+        right: s.right[me] ?? 0,
         note: noteFor(s, me),
       };
-      if (me === mole && s.phase !== 'done') {
-        you.mole = true;
-        if (s.phase === 'ask' && q) you.answerIndex = q.answer;
-      }
     }
     let reveal: WikiView['reveal'] = null;
-    if (s.phase === 'reveal' && q) {
-      const counts = [0, 0, 0, 0];
-      for (const c of Object.values(s.picks)) counts[c]++;
+    if (s.phase === 'reveal' && opts) {
+      const x = question(s);
       reveal = {
-        article: q.article,
-        answerIndex: q.answer,
-        fact: q.fact ?? null,
-        teamPick: s.teamPick,
-        right: s.teamRight,
-        picks: s.picks,
-        counts,
+        article: x.article,
+        fact: x.fact ?? null,
+        options: opts.map((o, i) => ({ ...o, pickers: s.order.filter((p) => s.picks[p] === i) })),
       };
     }
     return {
       phase: s.phase,
-      round: s.round,
-      rounds: s.rounds,
       qi: s.qi,
-      perRound: s.perRound,
-      askMs: s.askMs,
+      questions: s.qids.length,
+      each: s.each,
+      writeTotal: s.writeMs * s.each,
+      guessMs: s.guessMs,
       deadline: s.deadline || null,
       players: s.playerIds,
       gone: s.gone,
-      team: s.team,
-      q: q ? { text: q.question, choices: q.choices } : null,
-      voted: s.phase === 'ask' ? s.order : s.phase === 'accuse' ? Object.keys(s.accuse) : [],
+      voted: s.phase === 'write' ? s.playerIds.filter((p) => doneWriting(s, p)) : s.phase === 'guess' ? s.order : [],
+      q: opts ? { text: question(s).question, options: opts.map((o) => o.text) } : null,
       you,
       reveal,
-      // The Mole's decoy accusation is left out: only accusations that counted are shown.
-      roundEnd: roundOver
-        ? {
-            mole,
-            caught: s.caught,
-            accuse: Object.fromEntries(Object.entries(s.accuse).filter(([p]) => p !== mole)),
-          }
-        : null,
+      bonus: s.phase === 'bonus' || s.phase === 'done' ? bonusTable(s) : null,
     };
   },
 
   result(s) {
     if (s.phase !== 'done') return null;
-    const scores = totals(s);
+    const fooled = s.playerIds.reduce((n, p) => n + (s.points[p] ?? 0) - (s.bonus[p] ?? 0), 0);
     return {
-      scores,
-      summary: `Team scored ${s.team} points and caught the Mole in ${s.caughtCount} of ${s.rounds} rounds`,
+      scores: Object.fromEntries(s.playerIds.map((p) => [p, s.points[p] ?? 0])),
+      summary: `${s.qids.length} questions, and the fakes fooled someone ${fooled} ${fooled === 1 ? 'time' : 'times'}`,
     };
   },
 
   bot: {
-    act(view, rng, me) {
+    act(view, rng) {
       const v = view as WikiView;
       if (!v.you) return null;
-      if (v.phase === 'ask' && v.you.pick === null && rng.chance(0.7)) {
-        if (v.you.mole && v.you.answerIndex !== undefined) {
-          const wrong = [0, 1, 2, 3].filter((i) => i !== v.you!.answerIndex);
-          return { type: 'pick', choice: rng.pick(wrong) };
-        }
-        return { type: 'pick', choice: rng.int(4) };
+      if (v.phase === 'write' && v.you.write && rng.chance(0.7)) {
+        return { type: 'write', q: v.you.write.q, text: rng.pick(BOT_FAKES) };
       }
-      // The Mole bot casts its decoy too.
-      if (v.phase === 'accuse' && v.you.accused === null && rng.chance(0.7)) {
-        const others = v.players.filter((p) => p !== me);
-        if (others.length) return { type: 'accuse', target: rng.pick(others) };
+      if (v.phase === 'guess' && v.you.pick === null && v.q && rng.chance(0.7)) {
+        const open = v.q.options.map((_, i) => i).filter((i) => i !== v.you!.own);
+        return { type: 'pick', choice: rng.pick(open) };
       }
       return null;
     },
   },
 });
+
+/** Plausible-sounding nonsense for bots to write. */
+const BOT_FAKES = [
+  'A wheel of cheese',
+  'Geese',
+  'Nobody knows for sure',
+  'A Belgian monk',
+  'About 400',
+  'Lisbon',
+  'A very old goat',
+  'Sewing machines',
+  'It was painted orange',
+  'The year 1611',
+  'A lighthouse keeper',
+  'Bees, mostly',
+  'Seaweed',
+  'Three kings and a dog',
+  'A copper kettle',
+  'Iceland',
+];
