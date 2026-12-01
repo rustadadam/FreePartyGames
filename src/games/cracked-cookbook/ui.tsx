@@ -237,6 +237,7 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
   const meal = you.meal ?? 'Dish';
   const [placed, setPlaced] = useState<Placed[]>([]);
   const [title, setTitle] = useState('');
+  const [naming, setNaming] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const next = useRef(1);
   const picked = placed.find((p) => p.uid === sel) ?? null;
@@ -265,9 +266,45 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
     if (picked) setPlaced([...placed.filter((p) => p.uid !== sel), picked]);
   };
 
+  // Naming is its own step, so the field is never mistaken for a pre-filled one. The in-progress
+  // title is part of the draft above, so running out of time while naming still saves the dish.
+  if (naming) {
+    return (
+      <section class="cc-phone cc-compose cc-naming">
+        <Ask eyebrow="Your order" text={meal} deadline={view.deadline} total={view.cookMs} />
+        <form
+          class="cc-name-step"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <label class="field">
+            <span class="cc-name-prompt">Name your dish</span>
+            <input
+              class="input"
+              autoFocus
+              value={title}
+              placeholder={meal}
+              maxLength={TITLE_MAX}
+              enterKeyHint="done"
+              onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
+            />
+          </label>
+          <button type="submit" class="btn btn-primary btn-block" data-must-see>
+            Serve “{title.trim() || meal}”
+          </button>
+          <button type="button" class="btn btn-block" onClick={() => setNaming(false)}>
+            Back to plating
+          </button>
+        </form>
+      </section>
+    );
+  }
+
   // Phone layout: the order line and the plate stay pinned under the header while the controls
   // below scroll, so the plate never scrolls away while a sticker is being moved or resized.
-  // Under the plate, top to bottom: the title, the selected prop's controls, the tray; the dock
+  // Under the plate, top to bottom: the selected prop's controls, the tray; the dock
   // holds "Serve it up". All of it fits a 390x844 phone without scrolling.
   return (
     <section class="cc-phone cc-compose">
@@ -287,17 +324,6 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
           ))}
         </div>
       </div>
-
-      <label class="field cc-name">
-        <span class="eyebrow">Name your dish</span>
-        <input
-          class="input"
-          value={title}
-          placeholder={meal}
-          maxLength={TITLE_MAX}
-          onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
-        />
-      </label>
 
       {picked ? (
         <div class="cc-adjust">
@@ -334,7 +360,7 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
       )}
 
       <div class="cc-dock cc-dock-cook">
-        <button type="button" class="btn btn-primary btn-block" disabled={!placed.length} onClick={submit}>
+        <button type="button" class="btn btn-primary btn-block" disabled={!placed.length} data-must-see onClick={() => setNaming(true)}>
           Serve it up ({placed.length}/{MAX_STICKERS})
         </button>
       </div>
@@ -610,7 +636,7 @@ function Rules() {
         'Two pantry rounds. First you get an ingredient, then a scene element. Draw it and name it. Every drawing goes into the shared pantry.',
         <>
           Then you cook. You get a meal order (Breakfast, Lunch or Dessert, with a twist) and a hand of props that other players drew. You do not
-          draw now: drag the props onto your plate, resize and turn them (up to {MAX_STICKERS}), and give your dish a name.
+          draw now: drag the props onto your plate, resize and turn them (up to {MAX_STICKERS}), then tap Serve it up and give your dish a name.
         </>,
         <>
           Everyone ranks their top {RANK_SLOTS} dishes: tap them best first. You cannot rank your own. With fewer dishes to choose from, you rank fewer.

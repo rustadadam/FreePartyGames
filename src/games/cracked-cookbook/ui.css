@@ -188,13 +188,18 @@
 .cc-dock-cook {
   padding-top: var(--s3);
 }
-/* A one-line text field with its label above it, kept short so it never hides under the dock. */
-.cc-name {
+.cc-name-step {
   display: grid;
-  gap: 2px;
+  gap: var(--s3);
 }
-.cc-name .eyebrow {
-  line-height: 1;
+.cc-name-prompt {
+  font-family: var(--font-display);
+  font-size: var(--t-m);
+  color: var(--accent);
+}
+.cc-name-step .field {
+  display: grid;
+  gap: var(--s2);
 }
 /* Compact: two sliders side by side, the two buttons under them. */
 .cc-adjust {
