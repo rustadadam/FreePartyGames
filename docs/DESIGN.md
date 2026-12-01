@@ -322,7 +322,7 @@ Exports `DEFAULT_COLORS` and `DEFAULT_WIDTHS`.
 
 | Hook | Returns |
 |---|---|
-| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 15 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. Cave Rave: schedule notes at `clock.toLocal(view.startAt)`. |
+| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. Cave Rave: schedule notes at `clock.toLocal(view.startAt)`. |
 | `useServerNow(everyMs = 250)` | Server ms, re-rendering on an interval (0 = no ticking). |
 | `useAssets(ids)` | The page-wide asset map. Missing ids are requested once (batched, shared across games and rooms, since ids are content hashes) and appear when they arrive. The `assets` prop that `Player` and `Screen` receive is the same map. |
 | `useAsset<T>(id)` | One asset, or `undefined` while loading. |

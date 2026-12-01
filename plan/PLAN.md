@@ -73,15 +73,17 @@ Validate every message with zod at the boundary.
   - `hello {code, token?, name, role}`
   - `action {payload}`
   - `host {cmd: selectGame|start|skip|kick|returnToLobby|addBots}`
-  - `ping {c}`
+  - `ping {c}` (clock sync)
+  - `hb` (heartbeat, every 5 s while visible; the Durable Object answers it at the edge)
   - `assetReq {ids}`
 - **Server to client:**
   - `welcome {you, token, serverNow}`
   - `room {lobby}`
-  - `view {gameView}`
+  - `view {gameId, gameView}`
   - `ephemeral {payload}`
   - `assets {...}`
   - `pong {c, s}`
+  - `hbAck`
   - `error`
 - **Full views.** Each viewer gets a full projected view whenever state changes. Views must stay small.
 - **Drawings.** Drawings are vector strokes, stored once as content-addressed assets through `ctx.putAsset`. Views reference them by id, and each client fetches and caches them once.

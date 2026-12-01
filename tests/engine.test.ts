@@ -260,6 +260,31 @@ describe('input validation', () => {
     expect(rest[0].all('view').length).toBe(viewsBefore);
   });
 
+  it('every view names the game of the lobby sent just before it, across a game switch', () => {
+    // Clients only render a view whose gameId matches lobby.currentGameId; a wrong or stale id
+    // would leave a phone on the loader with no error anywhere.
+    const echo = { ...tapDuel, manifest: { ...tapDuel.manifest, id: 'tap-echo' } } as AnyGame;
+    const h = createHarness({ games: { [GAME]: tapDuel as AnyGame, 'tap-echo': echo } });
+    const host = h.join('Host');
+    const p = h.join('P1');
+    const tv = h.join('TV', { role: 'screen' });
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    h.runUntil(() => h.lobby().phase === 'results');
+    // Straight from results into the other game: no lobby (null view) in between.
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: 'tap-echo' } });
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(h.lobby().currentGameId).toBe('tap-echo');
+    for (const c of [host, p, tv]) {
+      let current: string | null = null;
+      for (const m of c.messages) {
+        if (m.type === 'room') current = m.lobby.currentGameId;
+        if (m.type === 'view') expect(m.gameId).toBe(current);
+      }
+      expect(c.last('view')?.gameId).toBe('tap-echo');
+    }
+  });
+
   it('answers ping and only re-sends views that changed', () => {
     const { h, host } = hostPlayerRoom(1);
     h.send(host, { type: 'host', cmd: { type: 'start' } });
