@@ -83,8 +83,8 @@
   flex: none;
 }
 .view-screen .k-timer {
-  width: 9vh;
-  height: 9vh;
+  width: calc(9 * var(--u));
+  height: calc(9 * var(--u));
 }
 .k-timer-l {
   transform: scale(2);
@@ -117,7 +117,7 @@
   font-variant-numeric: tabular-nums;
 }
 .view-screen .k-timer-num {
-  font-size: 3.4vh;
+  font-size: calc(3.4 * var(--u));
 }
 .k-timer.is-urgent .k-timer-ring {
   stroke: var(--highlight);

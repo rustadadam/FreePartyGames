@@ -3,7 +3,7 @@
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 .tap-call .g-call {
-  font-size: 20vh;
+  font-size: calc(20 * var(--u));
   animation: k-pop var(--d-pop) var(--ease-pop) both;
 }
 /* "Wait" is chalk, "TAP!" is the accent: the change of color is the cue. */
@@ -13,11 +13,11 @@
 .tap-call-reveal,
 .tap-call-done {
   color: var(--highlight);
-  font-size: 12vh !important;
+  font-size: calc(12 * var(--u)) !important;
 }
 .tap-screen .k-reveal {
-  grid-template-columns: repeat(auto-fill, minmax(30vh, 1fr));
-  gap: 1.6vh;
+  grid-template-columns: repeat(auto-fill, minmax(calc(30 * var(--u)), 1fr));
+  gap: calc(1.6 * var(--u));
 }
 .tap-screen .k-chip,
 .tap-hit ~ .k-reveal .k-chip {

@@ -99,3 +99,4 @@ Don't weaken this test to get green. Fix the game.
 - Use `ctx.broadcastEphemeral` only for live, public, unstored traffic, such as in-progress stroke points. Spectators receive it too.
 - Validate any user-supplied keys (player ids, indices) against your own state.
 - Games are original: their own names, art, prompts and music.
+- Size TV (`Screen`) CSS in `calc(N * var(--u))`, the 16:9-safe unit, never `vh`, so it fits 4:3 and laptop windows too. Phone rules and full-frame heights (`100vh`) keep `vh`. See docs/DESIGN.md, Type.

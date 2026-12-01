@@ -53,6 +53,8 @@
   --r-l: 24px;
   --tap: 56px;
   --gutter: 16px;
+  /* TV unit (16:9-safe): see .view-screen below. On :root so portals and overlays share it. */
+  --u: min(1vh, 0.5625vw);
 
   /* safe areas */
   --safe-t: env(safe-area-inset-top, 0px);
@@ -67,15 +69,18 @@
   --d-pop: 420ms;
 }
 
-/* The screen view scales with the TV, not with pixels: 1080p -> these vh values. */
+/* The screen view scales with the TV, not with pixels. --u is 1vh on a 16:9 (or wider) frame and
+   shrinks with the width on anything narrower (16:10, 4:3, a laptop with its browser bar), so a
+   layout drawn for 1080p never comes out wider than its columns. TV sizes use --u, never vh;
+   phones keep px/vh; full-frame heights (100vh) stay vh. */
 .view-screen {
-  --t-mega: 16vh;
-  --t-xl: 7vh;
-  --t-l: 4.4vh;
-  --t-m: 3vh;
-  --t-s: 2.2vh;
-  --tap: 6vh;
-  --gutter: 3.5vh;
+  --t-mega: calc(16 * var(--u));
+  --t-xl: calc(7 * var(--u));
+  --t-l: calc(4.4 * var(--u));
+  --t-m: calc(3 * var(--u));
+  --t-s: calc(2.2 * var(--u));
+  --tap: calc(6 * var(--u));
+  --gutter: calc(3.5 * var(--u));
 }
 
 /* Per-game sub-palettes (docs/DESIGN.md, Games). Ids are manifest ids. */

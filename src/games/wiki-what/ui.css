@@ -36,13 +36,13 @@
   line-height: 1.15;
 }
 .ww-q-l {
-  padding: 3vh 4vh;
+  padding: calc(3 * var(--u)) calc(4 * var(--u));
   border-radius: var(--r-l);
   background: var(--stage);
   border: 2px solid var(--line);
 }
 .ww-q-l .ww-q-text {
-  font-size: 5.2vh;
+  font-size: calc(5.2 * var(--u));
 }
 /* Footnote: hairline, then the citation in mono. */
 .ww-cite {
@@ -87,7 +87,7 @@
 }
 .ww-choices-l {
   grid-template-columns: 1fr 1fr;
-  gap: 2vh;
+  gap: calc(2 * var(--u));
 }
 .ww-choice {
   position: relative;
@@ -285,29 +285,29 @@
 .ww-stage {
   display: grid;
   align-content: center;
-  gap: 2.4vh;
+  gap: calc(2.4 * var(--u));
 }
 .ww-screen .ww-choice {
-  font-size: 3.6vh;
-  padding: 2.4vh 2.6vh;
+  font-size: calc(3.6 * var(--u));
+  padding: calc(2.4 * var(--u)) calc(2.6 * var(--u));
 }
 .ww-screen .ww-lede {
   font-size: var(--t-m);
 }
 .ww-reveal.is-l .k-reveal {
   grid-template-columns: 1fr 1fr;
-  gap: 2vh;
+  gap: calc(2 * var(--u));
 }
 .ww-reveal.is-l .ww-card {
-  padding: 2vh 2.6vh;
-  gap: 0.8vh;
+  padding: calc(2 * var(--u)) calc(2.6 * var(--u));
+  gap: calc(0.8 * var(--u));
 }
 .ww-reveal.is-l .ww-card-text {
-  font-size: 3.6vh;
+  font-size: calc(3.6 * var(--u));
 }
 .ww-reveal.is-l .ww-card-who {
-  min-height: 4.6vh;
-  gap: 0.6vh;
+  min-height: calc(4.6 * var(--u));
+  gap: calc(0.6 * var(--u));
 }
 .ww-reveal.is-l .ww-card-by,
 .ww-reveal.is-l .ww-none,
@@ -316,9 +316,9 @@
   font-size: var(--t-s);
 }
 .ww-bonus.is-l {
-  width: min(100%, 120vh);
+  width: min(100%, calc(120 * var(--u)));
 }
 .ww-bonus.is-l .ww-ranks li {
-  padding: 1.4vh 2vh;
+  padding: calc(1.4 * var(--u)) calc(2 * var(--u));
   font-size: var(--t-m);
 }
