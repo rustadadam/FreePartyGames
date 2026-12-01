@@ -73,7 +73,7 @@ export function ScreenView({ client, lobby, view }: { client: RoomClient; lobby:
                 <button type="button" class="btn btn-s" onClick={() => client.host({ type: 'returnToLobby' })}>
                   Back to lobby
                 </button>
-                <button type="button" class="btn btn-s btn-primary" onClick={() => client.host({ type: 'start' })}>
+                <button type="button" class="btn btn-s btn-primary" data-must-see="" onClick={() => client.host({ type: 'start' })}>
                   Play again
                 </button>
               </>

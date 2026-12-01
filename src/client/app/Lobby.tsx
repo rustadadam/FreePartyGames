@@ -191,7 +191,7 @@ export function StartButton({ lobby, client, label = 'Start game' }: { lobby: Lo
   return (
     <div class="start">
       {note && <p class="start-note">{note}</p>}
-      <button type="button" class="btn btn-primary btn-block btn-start" disabled={!!blocker} onClick={() => client.host({ type: 'start' })}>
+      <button type="button" class="btn btn-primary btn-block btn-start" data-must-see="" disabled={!!blocker} onClick={() => client.host({ type: 'start' })}>
         {blocker ?? label}
       </button>
     </div>

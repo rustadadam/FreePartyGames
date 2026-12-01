@@ -25,7 +25,7 @@ export function Ticket({ code, layout = 'vertical', noQr, maxPlayers = 30, class
     <div class={`ticket ticket-${layout}${cls ? ` ${cls}` : ''}`}>
       <div class="ticket-main">
         <span class="ticket-eyebrow">Room code</span>
-        <span class="ticket-code" aria-label={`Room code ${code.split('').join(' ')}`}>
+        <span class="ticket-code" data-must-see="" aria-label={`Room code ${code.split('').join(' ')}`}>
           {code}
         </span>
         {layout === 'vertical' && <span class="ticket-url">{prettyUrl(code)}</span>}

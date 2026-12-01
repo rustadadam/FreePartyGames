@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 
+// FPG_WORKER_PORT points the dev proxy at another wrangler port (the browser sim starts its own).
+const worker = `localhost:${process.env.FPG_WORKER_PORT ?? 8787}`;
+
 export default defineConfig({
   plugins: [preact()],
   build: { outDir: 'dist', target: 'es2020' },
@@ -8,8 +11,8 @@ export default defineConfig({
   // the API and sockets to wrangler. /dev/kit.html is a kit preview (dev only, not built).
   server: {
     proxy: {
-      '^/api/': 'http://localhost:8787',
-      '^/ws/': { target: 'ws://localhost:8787', ws: true },
+      '^/api/': `http://${worker}`,
+      '^/ws/': { target: `ws://${worker}`, ws: true },
     },
   },
   test: {

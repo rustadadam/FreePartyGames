@@ -189,7 +189,7 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
                 <button type="button" class="btn" onClick={() => client.host({ type: 'returnToLobby' })}>
                   Lobby
                 </button>
-                <button type="button" class="btn btn-primary" onClick={() => client.host({ type: 'start' })}>
+                <button type="button" class="btn btn-primary" data-must-see="" onClick={() => client.host({ type: 'start' })}>
                   Play again
                 </button>
               </div>

@@ -68,6 +68,7 @@ export function Timer({ deadline, total, size = 'm', urgentAt = 5, onExpire, lab
     <div
       class={`k-timer k-timer-${size}${secs <= urgentAt ? ' is-urgent' : ''}${left === 0 ? ' is-done' : ''}`}
       role="timer"
+      data-must-see=""
       aria-label={`${label}: ${secs} seconds`}
     >
       <svg viewBox="0 0 50 50" aria-hidden="true">

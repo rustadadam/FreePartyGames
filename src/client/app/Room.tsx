@@ -36,6 +36,19 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
     !state.ended &&
     (state.you?.kind === 'screen' || (state.you?.kind === 'player' && client.isHost && !state.lobby?.screenConnected));
   useRoomAudio(state.lobby ?? null, playsAudio);
+  // Dev only (the browser party simulator): mirror this connection into window.__fpg.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let detach: (() => void) | null = null;
+    let live = true;
+    void import('../dev/simHooks').then((m) => {
+      if (live) detach = m.attach(client);
+    });
+    return () => {
+      live = false;
+      detach?.();
+    };
+  }, [client]);
 
   if (state.ended) {
     const e = ENDED[state.ended];
