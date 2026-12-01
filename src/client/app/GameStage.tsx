@@ -5,6 +5,7 @@ import { useCallback } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
 import { useAssets } from '../kit/hooks';
 import type { RoomClient } from '../net/room';
+import { telemetry } from '../net/telemetry';
 import { useGameModule } from './useGameModule';
 
 /** Which game the held view belongs to, and whether a fresh one is still on its way. */
@@ -18,6 +19,7 @@ class Boundary extends Component<{ children: ComponentChildren; resetKey: unknow
   override state = { failed: false };
   override componentDidCatch(err: unknown) {
     console.error('game UI crashed', err);
+    telemetry.snag();
     this.setState({ failed: true });
   }
   override componentDidUpdate(prev: { resetKey: unknown }) {

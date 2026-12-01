@@ -122,6 +122,7 @@ describe('host controls', () => {
   it('screen holds host controls in screen mode', () => {
     const h = createHarness();
     const tv = h.join('TV', { role: 'screen' });
+    h.join('Remote'); // the first phone is the remote (see 'phone remote' below)
     const p = h.join('Pat');
     expect(h.lobby().mode).toBe('screen');
     expect(h.lobby().host).toEqual({ kind: 'screen' });
@@ -220,6 +221,71 @@ describe('host controls', () => {
     expect(host.last('error')?.code).toBe('bad_command');
     expect(h.lobby().players).toHaveLength(1);
     expect(h.lobby().games.some((g) => g.id === GAME)).toBe(false); // hidden game
+  });
+});
+
+describe('phone remote (screen mode)', () => {
+  /** TV first, then a bot, then humans: the first human (not the bot) holds the remote. */
+  function tvRoom(humans = 2) {
+    const h = createHarness();
+    const tv = h.join('TV', { role: 'screen' });
+    h.send(tv, { type: 'host', cmd: { type: 'addBots', count: 1 } });
+    const ps = Array.from({ length: humans }, (_, i) => h.join(`P${i + 1}`));
+    return { h, tv, ps };
+  }
+
+  it('the first human to join becomes the remote, never a bot; none in host-player mode', () => {
+    const { h, ps } = tvRoom();
+    expect(h.lobby().remoteId).toBe(ps[0].id);
+    expect(h.lobby().host).toEqual({ kind: 'screen' }); // the TV keeps its own controls
+    expect(hostPlayerRoom().h.lobby().remoteId).toBeNull();
+  });
+
+  it('the remote can run host commands; other players cannot', () => {
+    const { h, tv, ps } = tvRoom();
+    h.send(ps[0], { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    expect(h.lobby().selectedGameId).toBe(GAME);
+    h.send(ps[1], { type: 'host', cmd: { type: 'start' } });
+    expect(ps[1].last('error')?.code).toBe('not_host');
+    h.send(tv, { type: 'host', cmd: { type: 'start' } });
+    expect(h.lobby().phase).toBe('playing');
+  });
+
+  it('passes on when the remote leaves, is kicked or is gone past the grace (not while away in grace)', () => {
+    const { h, tv, ps } = tvRoom(3);
+    h.send(ps[0], { type: 'leave' });
+    expect(h.lobby().remoteId).toBe(ps[1].id);
+    h.send(tv, { type: 'host', cmd: { type: 'kick', playerId: ps[1].id } });
+    expect(h.lobby().remoteId).toBe(ps[2].id);
+    ps[2].disconnect();
+    expect(h.lobby().remoteId).toBe(ps[2].id); // away inside the grace: keeps it, like the host-player
+    h.clock.advance(LEAVE_GRACE_MS);
+    h.room.fireDueTimers();
+    expect(h.lobby().remoteId).toBeNull(); // no eligible human left
+    const late = h.join('Late');
+    expect(h.lobby().remoteId).toBe(late.id);
+  });
+
+  it('setRemote: the TV or the remote hands it to a human; others and bots are refused', () => {
+    const { h, tv, ps } = tvRoom();
+    const bot = h.lobby().players.find((p) => p.isBot)!;
+    h.send(tv, { type: 'host', cmd: { type: 'setRemote', playerId: ps[1].id } });
+    expect(h.lobby().remoteId).toBe(ps[1].id);
+    h.send(ps[0], { type: 'host', cmd: { type: 'setRemote', playerId: ps[0].id } });
+    expect(ps[0].last('error')?.code).toBe('not_host');
+    h.send(ps[1], { type: 'host', cmd: { type: 'setRemote', playerId: ps[0].id } });
+    expect(h.lobby().remoteId).toBe(ps[0].id);
+    h.send(ps[0], { type: 'host', cmd: { type: 'setRemote', playerId: bot.id } });
+    expect(ps[0].last('error')?.code).toBe('bad_command');
+    expect(h.lobby().remoteId).toBe(ps[0].id);
+  });
+
+  it('an old snapshot without remoteId restores with no remote', () => {
+    const { h } = tvRoom();
+    const { remoteId: _r, ...old } = JSON.parse(JSON.stringify(h.room.snapshot()));
+    const room = Room.restore(old, h.deps);
+    expect(room.getLobby().remoteId).toBeNull();
+    expect(room.snapshot().remoteId).toBeNull();
   });
 });
 

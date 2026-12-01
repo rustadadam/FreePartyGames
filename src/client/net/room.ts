@@ -7,6 +7,7 @@ import { ActionOutbox } from './actionOutbox';
 import { assetCache } from './assets';
 import { ServerClock, localNow } from './clock';
 import { clearSession, saveSession } from './session';
+import { telemetry } from './telemetry';
 
 /**
  * `syncing`: a fresh socket is on its way to (or just got) `welcome`, and the screen still shows
@@ -95,6 +96,8 @@ export class RoomClient {
   /** When the current socket was opened; resume events landing right after it skip a resync. */
   private socketStartedAt = 0;
   private hiddenAt: number | null = null;
+  /** When the last resync started, until the room's current state is back (telemetry: catch-up time). */
+  private resyncAt: number | null = null;
   private disposed = false;
   private readonly outbox: ActionOutbox;
 
@@ -105,17 +108,20 @@ export class RoomClient {
     token?: string,
   ) {
     this.token = token;
+    telemetry.install(role);
     this.outbox = new ActionOutbox(
       (id, payload) => this.sendAction(id, payload),
       (pendingActions) => this.set({ pendingActions }),
-      () =>
+      () => {
+        telemetry.actionTimeout();
         this.set({
           notice: {
             code: 'delivery_timeout',
             message: 'Could not confirm that action. Check the game before tapping again.',
             at: Date.now(),
           },
-        }),
+        });
+      },
       // A missing ack alone is not proof: a slow but alive link still delivers something (an hb
       // reply, a broadcast). Only total silence since the send means the socket is dead.
       (sentAt) => {
@@ -152,8 +158,18 @@ export class RoomClient {
     this.send({ type: 'host', cmd });
   }
 
-  /** True when this device holds host controls. */
+  /**
+   * True when this device holds host controls: the screen or host-player (`lobby.host`), or the
+   * phone remote (`lobby.remoteId`) in a TV room. Use `isRoomHost` for "the one main device".
+   */
   get isHost(): boolean {
+    const { lobby, you } = this.state;
+    if (you?.kind === 'player' && lobby?.remoteId === you.id) return true;
+    return this.isRoomHost;
+  }
+
+  /** True when this device is `lobby.host` itself (the TV, or the host-player), not merely the remote. */
+  get isRoomHost(): boolean {
     const { lobby, you } = this.state;
     const h = lobby?.host;
     if (!h || !you) return false;
@@ -164,11 +180,12 @@ export class RoomClient {
    * Replace the connection with a fresh one: the room re-sends the lobby and this device's view,
    * and unconfirmed actions are re-sent after the welcome. Shows "Catching up…" meanwhile.
    */
-  // `reason` is the hook for field telemetry (plan step 7): it will count resyncs by reason here.
   resync(reason: ResyncReason = 'manual'): void {
     if (this.disposed || this.state.ended) return;
     // First join still in flight: a second token-less hello would take a second seat.
     if (!this.token && this.ws && !this.welcomed) return;
+    telemetry.resync(reason, Date.now() - this.lastHeard);
+    this.resyncAt ??= Date.now();
     this.abandonSocket();
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -266,11 +283,14 @@ export class RoomClient {
         this.ping();
         return;
       case 'room': {
+        telemetry.lobby(msg.lobby);
         const caughtUp = this.welcomed && this.state.status === 'syncing' && !this.awaitsView(msg.lobby);
+        if (caughtUp) this.caughtUp();
         return this.set(caughtUp ? { lobby: msg.lobby, status: 'open' } : { lobby: msg.lobby });
       }
       case 'view': {
         const caughtUp = this.welcomed && this.state.status === 'syncing';
+        if (caughtUp) this.caughtUp();
         return this.set({ view: msg.gameView, viewGameId: msg.gameId, ...(caughtUp ? { status: 'open' as const } : {}) });
       }
       case 'hbAck':
@@ -294,6 +314,11 @@ export class RoomClient {
         return;
       }
     }
+  }
+
+  private caughtUp(): void {
+    if (this.resyncAt !== null) telemetry.caughtUp(Date.now() - this.resyncAt);
+    this.resyncAt = null;
   }
 
   /** True when this device has a game view the room will send after `room` (seated, or the TV). */

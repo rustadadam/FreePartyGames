@@ -3,7 +3,7 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
-import { planSeats } from '../../shared/seating';
+import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
 import type { RoomClient } from '../net/room';
 import { useGameModule } from './useGameModule';
@@ -90,8 +90,8 @@ function PlayerPunch({ p, size, me }: { p: LobbyPlayer; size: string; me: boolea
 export function startBlocker(lobby: Lobby): string | null {
   const g = lobby.games.find((m) => m.id === lobby.selectedGameId);
   if (!g) return 'Pick a game';
-  const plan = planSeats(lobby.players, g.maxPlayers);
-  const n = plan.seated.length + plan.watching.length;
+  // Only players here right now count: one whose phone dropped (inside the grace) can't make a game startable.
+  const n = readyCount(lobby.players);
   if (n < g.minPlayers) return `Needs ${g.minPlayers - n} more player${g.minPlayers - n === 1 ? '' : 's'}`;
   if (g.screen === 'required' && !lobby.screenConnected) return 'This game needs the TV screen';
   return null;
@@ -196,6 +196,11 @@ export function StartButton({ lobby, client, label = 'Start game' }: { lobby: Lo
       </button>
     </div>
   );
+}
+
+/** Screen mode: the player whose phone is the remote (holds host controls beside the TV), or null. */
+export function remotePlayer(lobby: Lobby): LobbyPlayer | null {
+  return lobby.players.find((p) => p.id === lobby.remoteId) ?? null;
 }
 
 /** Lobby phase name of who holds host controls, for "waiting for X". */

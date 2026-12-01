@@ -33,6 +33,8 @@ export const HostCmdSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start') }).strict(),
   z.object({ type: z.literal('skip') }).strict(),
   z.object({ type: z.literal('kick'), playerId: Id }).strict(),
+  /** Screen mode: hand the phone remote (host controls beside the TV) to another human player. */
+  z.object({ type: z.literal('setRemote'), playerId: Id }).strict(),
   z.object({ type: z.literal('returnToLobby') }).strict(),
   z.object({ type: z.literal('addBots'), count: z.number().int().min(1).max(MAX_BOTS_PER_REQUEST) }).strict(),
 ]);

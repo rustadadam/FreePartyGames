@@ -32,9 +32,10 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
   useWakeLock(state.status !== 'ended');
   // One device per room plays music and sound effects: the TV, or the host's phone when no TV
   // is connected. Every other phone stays silent; the room's sound comes from the main screen.
+  // `isRoomHost`, not `isHost`: the phone remote holds host controls but is not the main device.
   const playsAudio =
     !state.ended &&
-    (state.you?.kind === 'screen' || (state.you?.kind === 'player' && client.isHost && !state.lobby?.screenConnected));
+    (state.you?.kind === 'screen' || (state.you?.kind === 'player' && client.isRoomHost && !state.lobby?.screenConnected));
   useRoomAudio(state.lobby ?? null, playsAudio);
   // Dev only (the browser party simulator): mirror this connection into window.__fpg.
   useEffect(() => {

@@ -1,6 +1,8 @@
 // Worker entry: tiny router. Static assets (with SPA fallback) are served by the
 // assets binding; only /api/* and /ws/* reach this code (run_worker_first).
+import { serverGames } from '../games/registry.server';
 import { generateCode, isValidCode, normalizeCode } from '../shared/roomCode';
+import { TELEMETRY_MAX_BYTES, TelemetrySchema } from '../shared/telemetry';
 import type { Env, RoomInfo } from './env';
 
 export { RoomDO } from './RoomDO';
@@ -24,9 +26,68 @@ function codeParam(raw: string): string | null {
   return isValidCode(code) ? code : null;
 }
 
+/**
+ * POST /api/t: one anonymous field-telemetry summary (docs/ANALYTICS.md). Validated, written to
+ * Analytics Engine, never near a room. 204 when written, 400 for anything malformed.
+ */
+async function telemetry(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+  if (Number(request.headers.get('content-length') ?? 0) > TELEMETRY_MAX_BYTES) return json({ error: 'too_large' }, 400);
+  const text = await readCapped(request, TELEMETRY_MAX_BYTES);
+  if (text === null) return json({ error: 'too_large' }, 400);
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ error: 'bad_json' }, 400);
+  }
+  const parsed = TelemetrySchema.safeParse(body);
+  const known = parsed.success && (parsed.data.g === 'lobby' || Object.prototype.hasOwnProperty.call(serverGames, parsed.data.g));
+  if (!parsed.success || !known) return json({ error: 'bad_payload' }, 400);
+  const t = parsed.data;
+  try {
+    // blob1 'telemetry' keeps these rows out of the usage queries (blob1 'start' / 'end').
+    env.USAGE.writeDataPoint({
+      blobs: ['telemetry', t.g, t.d, t.r, t.t],
+      doubles: [t.manual, t.resume, t.pageshow, t.online, t.silent, t.ackOverdue, t.staleMs, t.catchUpMs, t.reloads, t.snags, t.timeouts],
+      indexes: ['fpg-telemetry'],
+    });
+  } catch (err) {
+    console.warn('telemetry write failed', err);
+  }
+  return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+}
+
+/** The body as text, or null once it passes `max` bytes (stops reading there). */
+async function readCapped(request: Request, max: number): Promise<string | null> {
+  if (!request.body) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+
+    if (pathname === '/api/t') return telemetry(request, env);
 
     if (pathname === '/api/rooms') {
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);

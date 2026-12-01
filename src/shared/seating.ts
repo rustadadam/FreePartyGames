@@ -38,3 +38,12 @@ export function planSeats<T extends SeatCandidate>(players: readonly T[], maxPla
   );
   return { seated: present.filter((p) => chosen.has(p)), watching: present.filter((p) => !chosen.has(p)) };
 }
+
+/**
+ * Players who count toward a game's minimum: present and connected right now (bots always are).
+ * Someone whose phone dropped, still inside the disconnect grace, keeps a seat (planSeats) but
+ * does not make a game startable. The lobby's Start button and the engine's start() both use this.
+ */
+export function readyCount(players: readonly SeatCandidate[]): number {
+  return players.filter((p) => !p.away && (p.isBot || p.connected)).length;
+}

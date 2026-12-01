@@ -10,7 +10,7 @@ import {
 } from '../shared/protocol';
 import type { LastResult, Lobby, LobbyPlayer, Phase, PlayerInfo, RoomMode, Viewer } from '../shared/types';
 import { normalizeCode } from '../shared/roomCode';
-import { planSeats } from '../shared/seating';
+import { planSeats, readyCount } from '../shared/seating';
 import { clampSetting } from '../shared/settings';
 import type { AnyGame, GameCtx, GameRegistry } from './game';
 import { contentId } from './hash';
@@ -92,6 +92,11 @@ export interface RoomSnapshot {
   code: string;
   mode: RoomMode | null;
   hostId: string | null;
+  /**
+   * Screen mode: the player whose phone also holds host controls (the "remote"), so nobody has to
+   * walk to the TV. The first human to join gets it; it passes on like hostId. Null otherwise.
+   */
+  remoteId: string | null;
   seats: Seat[];
   screen: { token: string; away: boolean } | null;
   phase: Phase;
@@ -147,6 +152,7 @@ export class Room {
       code: deps.code,
       mode: null,
       hostId: null,
+      remoteId: null,
       seats: [],
       screen: null,
       phase: 'lobby',
@@ -172,6 +178,7 @@ export class Room {
     const room = new Room(deps, structuredClone(snapshot));
     room.s.settings ??= {}; // snapshots from before game settings
     room.s.recentActionIds ??= {};
+    room.s.remoteId ??= null; // snapshots from before the phone remote
     for (const [id, data] of assets ?? []) room.assets.set(id, data);
     return room;
   }
@@ -283,6 +290,7 @@ export class Room {
       mode: this.s.mode,
       host,
       players,
+      remoteId: this.s.mode === 'screen' ? this.s.remoteId : null,
       hasScreen: this.s.screen !== null,
       screenConnected: this.s.screen !== null && this.isConnected('screen'),
       phase: this.s.phase,
@@ -363,7 +371,7 @@ export class Room {
       }
       case 'host': {
         if (!this.isHost(who)) return this.error(connId, 'not_host', 'Only the host can do that');
-        const err = this.runHostCommand(msg.cmd);
+        const err = this.runHostCommand(msg.cmd, who);
         if (err) this.error(connId, 'bad_command', err);
         return;
       }
@@ -398,8 +406,8 @@ export class Room {
    * Runs a host command without an authorization check (handleMessage checks first).
    * Also used by trusted callers such as the testkit. Returns an error message or null.
    */
-  runHostCommand(cmd: HostCmd): string | null {
-    const err = this.hostCommand(cmd);
+  runHostCommand(cmd: HostCmd, by?: ConnIdentity): string | null {
+    const err = this.hostCommand(cmd, by);
     this.commit();
     return err;
   }
@@ -432,6 +440,7 @@ export class Room {
       }
     }
     if (this.s.mode === 'hostPlayer' && this.s.hostId === null) this.s.hostId = seat.id;
+    if (this.s.mode === 'screen' && this.s.remoteId === null) this.s.remoteId = seat.id;
     this.bind(connId, { kind: 'player', id: seat.id }, seat.token, now);
     if (seat.away) {
       seat.away = false;
@@ -515,6 +524,7 @@ export class Room {
       this.callGame((def) => def.onPlayerLeave?.(game.state, this.ctx, id));
     }
     if (this.s.hostId === id) this.s.hostId = this.nextHost(id);
+    if (this.s.remoteId === id) this.s.remoteId = this.nextHost(id);
   }
 
   private playerReturned(id: string): void {
@@ -526,17 +536,26 @@ export class Room {
 
   // ---------- host ----------
 
-  /** Screen mode: the screen while present, else the first present human. Host-player mode: hostId. */
+  /**
+   * Screen mode: the screen while present, else the remote while connected, else the first present
+   * human. Host-player mode: hostId. The remote also holds host controls beside it (isHost).
+   */
   private host(): Viewer | null {
     if (this.s.mode === 'screen') {
       if (this.s.screen && !this.s.screen.away) return { kind: 'screen' };
-      const fallback = this.s.seats.find((p) => !p.isBot && !p.away && this.isConnected(p.id));
+      const remote = this.s.remoteId ? this.seat(this.s.remoteId) : undefined;
+      const fallback =
+        remote && !remote.away && this.isConnected(remote.id)
+          ? remote
+          : this.s.seats.find((p) => !p.isBot && !p.away && this.isConnected(p.id));
       return fallback ? { kind: 'player', id: fallback.id } : null;
     }
     return this.s.hostId ? { kind: 'player', id: this.s.hostId } : null;
   }
 
+  /** Holds host controls: the host (see host()) or, in screen mode, the remote. */
   private isHost(who: ConnIdentity): boolean {
+    if (who.kind === 'player' && this.s.mode === 'screen' && who.id === this.s.remoteId) return true;
     const host = this.host();
     if (!host) return false;
     return host.kind === 'screen' ? who.kind === 'screen' : who.kind === 'player' && who.id === host.id;
@@ -552,7 +571,8 @@ export class Room {
     return (order.find((p) => this.isConnected(p.id)) ?? order[0])?.id ?? null;
   }
 
-  private hostCommand(cmd: HostCmd): string | null {
+  /** `by`: who sent it (absent for trusted callers). */
+  private hostCommand(cmd: HostCmd, by?: ConnIdentity): string | null {
     switch (cmd.type) {
       case 'selectGame': {
         if (this.s.phase === 'playing') return 'Finish or end the current game first';
@@ -582,8 +602,17 @@ export class Room {
         const seat = this.seat(cmd.playerId);
         if (!seat) return 'No such player';
         const host = this.host();
-        if (host?.kind === 'player' && host.id === seat.id) return 'You cannot kick yourself';
+        if ((host?.kind === 'player' && host.id === seat.id) || (by?.kind === 'player' && by.id === seat.id)) {
+          return 'You cannot kick yourself';
+        }
         this.removePlayer(seat.id, 'You were removed by the host', 'kicked', false);
+        return null;
+      }
+      case 'setRemote': {
+        if (this.s.mode !== 'screen') return 'Only a room with a TV has a remote';
+        const seat = this.seat(cmd.playerId);
+        if (!seat || seat.isBot || seat.away) return 'Pick a player who is here';
+        this.s.remoteId = seat.id;
         return null;
       }
       case 'returnToLobby':
@@ -614,8 +643,7 @@ export class Room {
     // The room may hold more players than this game: the first maxPlayers by planSeats play, the rest spectate.
     const seated = new Set(planSeats(this.getLobby().players, maxPlayers).seated.map((p) => p.id));
     const seats = this.s.seats.filter((p) => seated.has(p.id));
-    const present = this.s.seats.filter((p) => !p.away).length;
-    if (present < minPlayers) return `Needs at least ${minPlayers} players`;
+    if (readyCount(this.getLobby().players) < minPlayers) return `Needs at least ${minPlayers} players`;
     if (screen === 'required' && !(this.s.screen && this.isConnected('screen'))) return 'This game needs a screen';
 
     this.endGame();

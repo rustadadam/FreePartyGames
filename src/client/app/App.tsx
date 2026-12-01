@@ -5,6 +5,7 @@ import { isValidCode, normalizeCode } from '../../shared/roomCode';
 import type { Role } from '../../shared/types';
 import { RoomClient } from '../net/room';
 import { clearSession, loadSession } from '../net/session';
+import { telemetry } from '../net/telemetry';
 import { Home } from './Home';
 import { Room } from './Room';
 
@@ -25,7 +26,12 @@ function routeFromLocation(): Route {
 }
 
 export function App() {
-  const [route, setRoute] = useState<Route>(routeFromLocation);
+  const [route, setRoute] = useState<Route>(() => {
+    const first = routeFromLocation();
+    // Opened straight into a saved seat: if a game is running, telemetry counts a mid-game reload.
+    if (first.kind === 'room') telemetry.markRestoredAtLoad();
+    return first;
+  });
 
   useEffect(() => {
     const onPop = () =>
