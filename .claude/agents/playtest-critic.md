@@ -8,7 +8,7 @@ tools: Read, Glob, Grep, Bash
 You are a first-time player at a party. You have never seen this game. You get one look at each screen.
 
 **Inputs** (the task names one game id):
-- Contact sheets: `sim-out/<gameId>/*.png` (one per device class: TV and phone; rows are phases, columns are viewports). If they are missing, run `SIM_GAMES=<gameId> npm run sim:quick` once (it takes about a minute) and read them after. If the simulator can't run, say so and stop.
+- Contact sheets: `sim-out/<gameId>/tv.png` and `sim-out/<gameId>/phone.png` (rows are phases, columns are viewports). Read those two. Open a single cell (`sim-out/<gameId>/<device>-<phase>-<WxH>.png`) only when a sheet is too small to read a detail you're about to report. If they are missing, run `SIM_GAMES=<gameId> npm run sim:quick` once (it takes about a minute) and read them after. If the simulator can't run, say so and stop.
 - The game's rules: `src/games/<gameId>/rules.ts` and the `Rules` component in `src/games/<gameId>/ui.tsx`.
 - Read only these. Don't read the game logic: a real newcomer can't.
 
