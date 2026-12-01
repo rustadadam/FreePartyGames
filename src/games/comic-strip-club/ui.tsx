@@ -22,7 +22,7 @@ import {
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps, AssetMap } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
-import type { CscAction, CscView, Panel, Remix, StripView } from './logic';
+import { rankStrips, type CscAction, type CscView, type Panel, type Remix, type StripView } from './logic';
 import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS } from './constants';
 import { PREMISES } from './content';
 import { play } from './sfx';
@@ -63,8 +63,10 @@ function PanelBox({ asset, assets, label, animate }: { asset: string | null; ass
 function Caption({ children, auto }: { children: string; auto?: boolean }) {
   return (
     <p class="cs-caption">
-      {children}
-      {auto && <span class="cs-auto"> (random premise)</span>}
+      <span class="cs-cap-text">
+        {children}
+        {auto && <span class="cs-auto"> (random premise)</span>}
+      </span>
     </p>
   );
 }
@@ -83,20 +85,25 @@ function ArtistRow({ panels, lobby }: { panels: Panel[]; lobby: Lobby }) {
   );
 }
 
-/** A finished strip, all panels shown (vote options, tally). */
-function Strip({ strip, assets, lobby }: { strip: StripView | Remix; assets: AssetMap; lobby: Lobby }) {
+/** A finished strip, all panels shown (vote options, tally). `compact` is the thumbnail used on the TV grids. */
+function Strip({ strip, assets, lobby, compact, credits = true }: { strip: StripView | Remix; assets: AssetMap; lobby: Lobby; compact?: boolean; credits?: boolean }) {
   const caption = 'prompt' in strip ? strip.prompt : strip.title;
   return (
-    <figure class="cs-strip">
+    <figure class={`cs-strip${compact ? ' is-compact' : ''}`}>
       <Caption auto={'auto' in strip && strip.auto}>{caption}</Caption>
       <div class="cs-row">
         {strip.panels.map((p, i) => (
           <PanelBox key={i} asset={p.asset} assets={assets} />
         ))}
       </div>
-      <ArtistRow panels={strip.panels} lobby={lobby} />
+      {credits && <ArtistRow panels={strip.panels} lobby={lobby} />}
     </figure>
   );
+}
+
+/** Vote-wall columns: big for a small room, denser as strips pile up so 20 fit one TV screen. */
+export function wallColumns(n: number): number {
+  return n <= 2 ? 2 : n <= 6 ? 3 : n <= 12 ? 4 : n <= 20 ? 5 : 6;
 }
 
 /** Which strip of a server-clock timeline is on right now. */
@@ -228,21 +235,28 @@ function RemixView({ view, assets, lobby, screen }: { view: CscView; assets: Ass
   );
 }
 
-/** The best strips and their votes. The TV shows three; a phone with no TV shows the winner. */
+/** Every strip, ranked, with its votes. The TV shows a grid that fits one screen; a phone with no TV scrolls the list. */
 function Tally({ view, assets, lobby, screen }: { view: CscView; assets: AssetMap; lobby: Lobby; screen: boolean }) {
-  const strips = [...(view.strips ?? [])].sort((a, b) => (view.counts?.[b.id] ?? 0) - (view.counts?.[a.id] ?? 0));
-  const shown = strips.slice(0, screen ? 3 : 1);
+  const ranked = rankStrips(view.strips ?? [], view.counts);
+  const n = ranked.length;
+  // Same columns as the vote wall (Results.columnsFor is tuned for one-line list rows: too few columns for 4:3 strips).
+  const cols = screen ? Math.max(1, Math.min(n, wallColumns(n))) : 1;
   return (
-    <section class={screen ? 'cs-stage' : 'g-stack'}>
+    <section class={screen ? `cs-stage${n > 12 ? ' is-dense' : ''}` : 'g-stack'}>
       <p class="g-title">The votes are in</p>
-      <div class={screen ? 'cs-tally' : 'g-stack'}>
-        {shown.map((s, i) => (
-          <div key={s.id} class={`cs-rank${i === 0 && (view.counts?.[s.id] ?? 0) > 0 ? ' is-top' : ''}`}>
-            <span class="cs-votes">{view.counts?.[s.id] ?? 0}</span>
-            <Strip strip={s} assets={assets} lobby={lobby} />
-          </div>
+      <ol class={screen ? 'cs-tally' : 'cs-tally is-phone'} data-cols={cols} style={{ '--cols': String(cols), '--rows': String(Math.ceil(n / cols)) } as Record<string, string>}>
+        {ranked.map(({ strip, votes, place }) => (
+          <li key={strip.id} class={`cs-rank${place === 1 && votes > 0 ? ' is-top' : ''}`}>
+            <span class="cs-place" aria-label={`Place ${place}`}>
+              {place}
+            </span>
+            <span class="cs-votes" aria-label={`${votes} votes`}>
+              {votes}
+            </span>
+            <Strip strip={strip} assets={assets} lobby={lobby} compact={screen} credits={!screen || n <= 6} />
+          </li>
         ))}
-      </div>
+      </ol>
     </section>
   );
 }
@@ -421,23 +435,29 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
       );
     case 'reveal':
       return <RevealScreen view={view} assets={assets} lobby={lobby} />;
-    case 'vote':
+    case 'vote': {
+      const strips = view.strips ?? [];
+      const dense = strips.length > 12;
+      const cols = wallColumns(strips.length);
       return (
-        <section class="cs-stage">
-          <div class="g-spread">
+        <section class={`cs-stage${dense ? ' is-dense' : ''}`}>
+          <div class="g-spread cs-vote-head">
             <p class="g-title">Vote for your favourite strip</p>
-            <Timer deadline={view.deadline} total={40_000} size="m" />
+            <div class="cs-vote-meta">
+              <p class="g-muted cs-voted">
+                {view.voted.length} of {view.players.length - view.gone.length} voted
+              </p>
+              <Timer deadline={view.deadline} total={40_000} size="m" />
+            </div>
           </div>
-          <div class="cs-wall">
-            {(view.strips ?? []).map((s) => (
-              <Strip key={s.id} strip={s} assets={assets} lobby={lobby} />
+          <div class="cs-wall" data-cols={cols} style={{ '--cols': String(cols) } as Record<string, string>}>
+            {strips.map((s) => (
+              <Strip key={s.id} strip={s} assets={assets} lobby={lobby} compact credits={strips.length <= 6} />
             ))}
           </div>
-          <p class="g-muted">
-            {view.voted.length} of {view.players.length - view.gone.length} voted
-          </p>
         </section>
       );
+    }
     case 'tally':
       return (
         <Tally view={view} assets={assets} lobby={lobby} screen />
