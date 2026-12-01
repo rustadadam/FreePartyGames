@@ -24,7 +24,7 @@
 // (frames dropped both ways, no close), like a Wi-Fi to cellular handoff.
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { chromium, type Browser } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import { serverGames } from '../../src/games/registry.server';
 import { ROOT, wranglerLogTail } from '../lib/wrangler';
 import { CHAOS_MODES, layoutProblems, lobbySyncProblems, runChaos, SYNC_MS, type ChaosMode, type ChaosResult, type Failure } from './checks';
@@ -60,6 +60,7 @@ const OUT = resolve(ROOT, env('SIM_OUT') ?? 'sim-out');
 /** Settle time after a phase change before checks and screenshots (chunk load, entry animations). */
 const SETTLE_MS = 700;
 const RESULTS_SETTLE_MS = 2_500;
+const WIDE_CODE_TRIES = 12;
 /** After a resize, before checking and shooting. */
 const RESIZE_MS = 200;
 
@@ -127,13 +128,39 @@ async function phaseKey(party: Party): Promise<{ key: string; phase: string | nu
   return { key: `${s.phase ?? '?'}${s.viewPhase ? `/${s.viewPhase}` : ''}`, phase: s.phase };
 }
 
-async function playItem(browser: Browser, app: string, api: string, item: string): Promise<GameReport> {
+/**
+ * Opens a few rooms and keeps the one whose code renders widest in the ticket's display font, so
+ * the ticket is checked near its worst case rather than whatever code chance hands out (HGGG
+ * spills where EQHQ fits). Spare rooms just expire.
+ */
+async function wideRoom(api: string, measure: Page): Promise<string> {
+  const codes: string[] = [];
+  for (let i = 0; i < WIDE_CODE_TRIES; i++) {
+    const res = await fetch(`${api}/api/rooms`, { method: 'POST' });
+    if (res.status !== 201) throw new Error(`POST /api/rooms -> ${res.status}`);
+    codes.push(((await res.json()) as { code: string }).code);
+  }
+  const widths = await measure.evaluate(async (list) => {
+    const el = document.createElement('span');
+    el.className = 'ticket-code';
+    el.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap';
+    document.body.append(el);
+    await document.fonts.load(`100px ${getComputedStyle(el).fontFamily}`, list.join(''));
+    const out = list.map((c) => {
+      el.textContent = c;
+      return el.getBoundingClientRect().width;
+    });
+    el.remove();
+    return out;
+  }, codes);
+  return codes[widths.indexOf(Math.max(...widths))];
+}
+
+async function playItem(browser: Browser, measure: Page, app: string, api: string, item: string): Promise<GameReport> {
   const t0 = Date.now();
   const rep: GameReport = { game: item, phases: [], shots: [], sheets: {}, seconds: 0 };
   mkdirSync(join(OUT, item), { recursive: true });
-  const res = await fetch(`${api}/api/rooms`, { method: 'POST' });
-  if (res.status !== 201) throw new Error(`POST /api/rooms -> ${res.status}`);
-  const { code } = (await res.json()) as { code: string };
+  const code = await wideRoom(api, measure);
   const chaosHere = CHAOS_IN === item ? CHAOS : [];
   const min = item === 'lobby' ? 1 : serverGames[item].manifest.minPlayers;
   const phones = Math.max(PHONES, min);
@@ -247,9 +274,13 @@ async function main(): Promise<number> {
   const reports: GameReport[] = [];
   try {
     browser = await chromium.launch({ headless: env('SIM_HEADED') !== '1' });
+    // A blank app page with the shell's fonts and styles, for measuring room codes.
+    const measure = await browser.newPage();
+    await measure.goto(servers.app);
+    await measure.evaluate(() => document.fonts.ready.then(() => undefined));
     for (const item of ITEMS) {
       try {
-        reports.push(await playItem(browser, servers.app, servers.api, item));
+        reports.push(await playItem(browser, measure, servers.app, servers.api, item));
       } catch (err) {
         fail({ game: item, check: 'flow', page: '-', detail: `sim error: ${err instanceof Error ? err.message : String(err)}` });
       }

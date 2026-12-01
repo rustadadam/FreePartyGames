@@ -7,7 +7,7 @@ Tracks `plan/ROBUSTNESS.md` steps 1–9 for the unattended cloud run (`plan/robu
 | Step | Status | Evidence |
 |---|---|---|
 | 0. Baseline green | done | Master did not pass: `npm ci` failed (lockfile out of sync), typecheck failed (`PlayerView.tsx` orientation narrowing; `RoomDO.ts` untyped `deps()`), and `tests/forgery.test.ts` failed (word `cape` sits inside the view literal `escaped`). Fixed: `npm install`, `lock` bound before the closure, `deps(): RoomDeps`, `cape` → `cloak` (added to the guess list). After: typecheck clean; `Tests 410 passed (410)`; `✓ built in 1.58s`. |
-| 1. Browser party simulator | pending | |
+| 1. Browser party simulator | done | `npm run sim` (≈4 min, lobby + all games), `sim:quick` (lobby ≈9 s; one game ≈25 s), `SIM_CHAOS_ONLY=1 npm run sim` (≈55 s). Shared `scripts/lib/wrangler.ts` used by smoke + sim. Agent run: typecheck clean; `Tests 410 passed (410)`; `✓ built in 2.24s`; no `autopilot`/`__fpg` in `dist/`; `smoke: all 8 game(s) passed`. **Baseline (pre-fix sync code):** offline 10 s → resync 0.02–0.05 s (pass); CDP freeze 20 s → 0.01 s (pass); **halfopen → 33.7–37.2 s (FAIL, 8/8 runs)**. Layout baseline on pre-step-3 CSS: lobby room code off the ticket at 1280×800, 1024×768, 1280×720 (all codes), 1920×1080 (8/9 codes), 1366×657 (3 codes); no other failures. On HEAD with step 3+5: only failure is halfopen chaos (1 failure, 244 s). |
 | 2. Sync robustness | pending | |
 | 3. TV fits any screen (`--u`) | done (re-verify with sim) | `af67ca0`. Room code left–right inside ticket at every TV size (1024×768: code 91–346 inside ticket 39–405; before it ran 74 px past). No horizontal overflow at 1920×1080, 1366×657, 1024×768, 1280×800. Comic Strip vote wall with 20 strips still about 2× too tall: handed to step 4. TSX-set `vh` sizes (Avatar `size="Nvh"`, `Lobby.tsx` `wallSize`, `Results.tsx` size map) still in `vh`: they cause no overflow; left for a later pass. |
 | 4. Comic Strip Club | pending | |
@@ -24,6 +24,12 @@ Tracks `plan/ROBUSTNESS.md` steps 1–9 for the unattended cloud run (`plan/robu
 - **Install.** `npm ci` fails on master (lockfile out of sync), so the run uses `npm install`; the updated lockfile is committed.
 - **Playwright** is pinned to `1.63.0`, the version whose Chromium is preinstalled in `/opt/pw-browsers`, so no browser download is needed.
 - **Forgery word.** `cape` replaced by `cloak` so the content test holds without loosening it.
+- **Sim (step 1): dev server.** Browsers load the app from a Vite dev server (`createServer`, proxy target from `FPG_WORKER_PORT`, default 8787) in front of `wrangler dev`, so `import.meta.env.DEV` is true; the hooks live in `src/client/dev/simHooks.ts`, imported only inside `DEV` branches (checked: no `autopilot`/`__fpg` in `dist/`).
+- **Sim: joining.** Pages are seeded with a `fpg:room:CODE` session (name + role, no token), so they route straight into the room and keep `?autopilot=1`; the TV joins first, so the room is in screen mode.
+- **Sim: "match".** The TV is never disturbed and lobby messages are the same for every viewer, so the TV's lobby log is the server's lobby history. Sync: each page must hold the TV's lobby version (or newer) 2 s after the TV got it. Chaos: after resume a throwaway "pulse" player joins over a raw socket; the phone matches once its socket is open and it holds a lobby that includes the pulse. Lobby and view share one ordered socket and a fresh socket gets both on hello, so that also proves its view caught up.
+- **Sim: third chaos mode `halfopen`.** Chromium keeps the socket through `setOffline` and CDP freeze (frames are held, then delivered), so neither reproduces the stale phone. `halfopen` routes the phone's socket through `page.routeWebSocket` and silently drops every frame both ways (no close) from t=0; after 10 s new sockets work again. This is the field bug.
+- **Sim: room code.** Each room is picked from 12 new rooms by the widest code in the ticket font, so the ticket is checked near its worst case (HGGG spills where EQHQ fits).
+- **Sim: must-see.** A `data-must-see` element fails if its box or text is outside the viewport, clipped by an overflow ancestor, or spills off the nearest box that paints a background (the ticket's dark code on the dark page). Only shell/kit elements carry the attribute: ticket code, Timer, Start, Play again.
 
 ## Cuts
 
