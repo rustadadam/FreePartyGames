@@ -4,7 +4,7 @@ import { Room, LEAVE_GRACE_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS 
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
 import { CODE_ALPHABET, generateCode, isValidCode, normalizeCode } from '../src/shared/roomCode';
-import { MAX_MESSAGE_BYTES } from '../src/shared/protocol';
+import { HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES } from '../src/shared/protocol';
 import { planSeats } from '../src/shared/seating';
 import { inkOn } from '../src/client/kit/Avatar';
 import { Rng } from '../src/core/rng';
@@ -292,6 +292,15 @@ describe('input validation', () => {
     h.send(host, { type: 'ping', c: 123 });
     expect(host.last('pong')).toMatchObject({ c: 123, s: h.clock.now() });
     expect(host.all('view').length).toBe(n);
+  });
+
+  it('answers the exact hb string the edge auto-response matches, byte for byte', () => {
+    // RoomDO's setWebSocketAutoResponse compares raw strings: drift here breaks production only.
+    expect(HB_REQUEST).toBe(JSON.stringify({ type: 'hb' }));
+    expect(HB_RESPONSE).toBe(JSON.stringify({ type: 'hbAck' }));
+    const { h, host } = hostPlayerRoom(1);
+    h.room.handleMessage(host.connId, HB_REQUEST);
+    expect(host.last('hbAck')).toEqual(JSON.parse(HB_RESPONSE));
   });
 });
 

@@ -46,6 +46,8 @@ const PING_EVERY_MS = 60_000;
 const HB_EVERY_MS = 5_000;
 /** Nothing at all heard for this long on a socket means it is dead (half-open): replace it. */
 const SILENT_MS = 12_000;
+/** Resume events within this long of opening a socket reuse it instead of opening another. */
+const FRESH_SOCKET_MS = 1_000;
 /** Back on the page after being hidden this long: assume the socket died and resync at once. */
 const RESUME_RESYNC_MS = 2_000;
 /** Ended states where the saved seat token is useless; dropped so a reload does not silently re-seat. */
@@ -90,6 +92,8 @@ export class RoomClient {
   private lastHeard = 0;
   /** The current socket got `welcome`. */
   private welcomed = false;
+  /** When the current socket was opened; resume events landing right after it skip a resync. */
+  private socketStartedAt = 0;
   private hiddenAt: number | null = null;
   private disposed = false;
   private readonly outbox: ActionOutbox;
@@ -115,7 +119,7 @@ export class RoomClient {
       // A missing ack alone is not proof: a slow but alive link still delivers something (an hb
       // reply, a broadcast). Only total silence since the send means the socket is dead.
       (sentAt) => {
-        if (this.welcomed && this.ws?.readyState === WebSocket.OPEN && this.lastHeard <= sentAt) this.dropSocket('ackOverdue');
+        if (this.welcomed && this.ws?.readyState === WebSocket.OPEN && this.lastHeard < sentAt) this.dropSocket('ackOverdue');
       },
     );
     this.hiddenAt = document.visibilityState === 'visible' ? null : Date.now();
@@ -163,6 +167,8 @@ export class RoomClient {
   // `reason` is the hook for field telemetry (plan step 7): it will count resyncs by reason here.
   resync(reason: ResyncReason = 'manual'): void {
     if (this.disposed || this.state.ended) return;
+    // First join still in flight: a second token-less hello would take a second seat.
+    if (!this.token && this.ws && !this.welcomed) return;
     this.abandonSocket();
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
@@ -201,6 +207,7 @@ export class RoomClient {
     }
     this.ws = ws;
     this.welcomed = false;
+    this.socketStartedAt = Date.now();
     // The silence watchdog also covers a connect attempt that never opens or never gets welcome.
     this.lastHeard = Date.now();
     this.armSilence();
@@ -212,8 +219,13 @@ export class RoomClient {
     };
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
+      // The edge answers hb even when the room never answers hello: before welcome, only the
+      // room's own messages count, or a stuck join would sit on "Joining…" with no retry.
+      if (ev.data === HB_RESPONSE) {
+        if (this.welcomed) this.lastHeard = Date.now();
+        return;
+      }
       this.lastHeard = Date.now();
-      if (ev.data === HB_RESPONSE) return;
       let msg: ServerMsg;
       try {
         msg = JSON.parse(String(ev.data)) as ServerMsg;
@@ -363,7 +375,7 @@ export class RoomClient {
     const hiddenFor = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
     this.hiddenAt = null;
     // Phones often report a socket killed in the background as open: don't trust it.
-    if (hiddenFor >= RESUME_RESYNC_MS) return this.resync('resume');
+    if (hiddenFor >= RESUME_RESYNC_MS) return this.autoResync('resume');
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.heartbeat();
       this.armSilence();
@@ -377,10 +389,19 @@ export class RoomClient {
 
   /** Restored from the back/forward cache: whatever the page held is old. */
   private onPageShow = (ev: PageTransitionEvent): void => {
-    if (ev.persisted) this.resync('pageshow');
+    if (ev.persisted) this.autoResync('pageshow');
   };
 
-  private onOnline = (): void => this.resync('online');
+  private onOnline = (): void => this.autoResync('online');
+
+  /**
+   * Resume, pageshow and online often fire together (bfcache restore, then the radio comes back):
+   * one fresh socket is enough, so a socket younger than FRESH_SOCKET_MS is kept.
+   */
+  private autoResync(reason: ResyncReason): void {
+    if (this.ws && Date.now() - this.socketStartedAt < FRESH_SOCKET_MS) return;
+    this.resync(reason);
+  }
 
   private async checkGone(): Promise<void> {
     try {
