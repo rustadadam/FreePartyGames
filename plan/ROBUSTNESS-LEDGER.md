@@ -9,7 +9,7 @@ Tracks `plan/ROBUSTNESS.md` steps 1–9 for the unattended cloud run (`plan/robu
 | 0. Baseline green | done | Master did not pass: `npm ci` failed (lockfile out of sync), typecheck failed (`PlayerView.tsx` orientation narrowing; `RoomDO.ts` untyped `deps()`), and `tests/forgery.test.ts` failed (word `cape` sits inside the view literal `escaped`). Fixed: `npm install`, `lock` bound before the closure, `deps(): RoomDeps`, `cape` → `cloak` (added to the guess list). After: typecheck clean; `Tests 410 passed (410)`; `✓ built in 1.58s`. |
 | 1. Browser party simulator | pending | |
 | 2. Sync robustness | pending | |
-| 3. TV fits any screen (`--u`) | pending | |
+| 3. TV fits any screen (`--u`) | done (re-verify with sim) | `af67ca0`. Room code left–right inside ticket at every TV size (1024×768: code 91–346 inside ticket 39–405; before it ran 74 px past). No horizontal overflow at 1920×1080, 1366×657, 1024×768, 1280×800. Comic Strip vote wall with 20 strips still about 2× too tall: handed to step 4. TSX-set `vh` sizes (Avatar `size="Nvh"`, `Lobby.tsx` `wallSize`, `Results.tsx` size map) still in `vh`: they cause no overflow; left for a later pass. |
 | 4. Comic Strip Club | pending | |
 | 5. Cracked Cookbook name step | pending | |
 | 6. Phone remote | pending | |
