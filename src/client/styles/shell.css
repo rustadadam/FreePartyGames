@@ -986,6 +986,12 @@ button.host-option:active:not(:disabled) {
   align-content: start;
   gap: var(--s4);
 }
+/* Reconnected, fresh view on its way: the held screen stays, dimmed and inert (GameStage).
+   The dim waits a beat so a quick catch-up never flickers; it lifts at once. */
+.stage-player.is-syncing {
+  opacity: 0.5;
+  transition: opacity var(--d-fast) 150ms;
+}
 .stage-msg {
   display: grid;
   justify-items: center;

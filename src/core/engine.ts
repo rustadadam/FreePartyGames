@@ -334,6 +334,8 @@ export class Room {
     }
     const msg = parsed.data;
     if (msg.type === 'ping') return this.deps.send(connId, { type: 'pong', c: msg.c, s: this.deps.now() });
+    // Production answers hb at the edge (RoomDO auto-response); this keeps dev and tests the same.
+    if (msg.type === 'hb') return this.deps.send(connId, { type: 'hbAck' });
 
     const who = this.conns.get(connId);
     if (msg.type === 'hello') {
@@ -781,6 +783,9 @@ export class Room {
     const lobbyChanged = lobbyJson !== this.lastLobbyJson;
     this.lastLobbyJson = lobbyJson;
     if (lobbyChanged) this.lobbyChanges++;
+    // The game id is part of what was "last sent", so a new game always sends a fresh view
+    // even when it projects the same data (e.g. null for a viewer outside both games).
+    const gameId = this.s.game?.id ?? null;
     const cache = new Map<string, string>();
     for (const [connId, who] of this.conns) {
       if (lobbyChanged) this.deps.send(connId, { type: 'room', lobby });
@@ -790,9 +795,10 @@ export class Room {
         json = this.viewJson(who);
         cache.set(key, json);
       }
-      if (this.lastView.get(connId) !== json) {
-        this.lastView.set(connId, json);
-        this.deps.send(connId, { type: 'view', gameView: JSON.parse(json) });
+      const sent = `${gameId ?? ''}\n${json}`;
+      if (this.lastView.get(connId) !== sent) {
+        this.lastView.set(connId, sent);
+        this.deps.send(connId, { type: 'view', gameId, gameView: JSON.parse(json) });
       }
     }
   }

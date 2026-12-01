@@ -144,7 +144,8 @@ export function attach(client: RoomClient): () => void {
       const s = client.state;
       const me = s.you?.kind === 'player' ? s.you.id : null;
       const id = s.lobby?.currentGameId;
-      if (s.status !== 'open' || !me || !id || s.lobby?.phase !== 'playing' || s.view == null || !s.lobby.inGame.includes(me)) return;
+      if (s.status !== 'open' || !me || !id || s.lobby?.phase !== 'playing' || s.view == null || s.viewGameId !== id || !s.lobby.inGame.includes(me))
+        return;
       busy = true;
       void import('../../games/registry.server')
         .then(({ serverGames }) => {

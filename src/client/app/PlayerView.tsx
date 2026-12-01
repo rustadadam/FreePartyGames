@@ -4,7 +4,7 @@ import type { Lobby } from '../../shared/types';
 import { Avatar } from '../kit/Avatar';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
-import { GameStage } from './GameStage';
+import { GameStage, type StageSync } from './GameStage';
 import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
@@ -13,7 +13,19 @@ import { ShareButton, Ticket, TicketStub } from './Ticket';
 // These one-column, text-and-card phone games are designed around a portrait layout.
 const PORTRAIT_GAME_IDS = new Set(['alphabet-soup', 'wiki-what', 'second-witness']);
 
-export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; lobby: Lobby; view: unknown; meId: string }) {
+export function PlayerView({
+  client,
+  lobby,
+  view,
+  sync,
+  meId,
+}: {
+  client: RoomClient;
+  lobby: Lobby;
+  view: unknown;
+  sync: StageSync;
+  meId: string;
+}) {
   const isHost = client.isHost;
   const me = lobby.players.find((p) => p.id === meId);
   const game = lobby.games.find((g) => g.id === lobby.currentGameId);
@@ -167,7 +179,7 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
 
         {playing &&
           (seated ? (
-            <GameStage lobby={lobby} view={view} client={client} kind="player" />
+            <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="player" />
           ) : (
             <section class="phone-spectate">
               <span class="eyebrow">Game in progress</span>

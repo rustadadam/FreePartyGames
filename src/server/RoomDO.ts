@@ -17,7 +17,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { Room, type ConnIdentity, type RoomDeps, type RoomSnapshot } from '../core/engine';
 import { serverGames } from '../games/registry.server';
-import type { ServerMsg } from '../shared/protocol';
+import { HB_REQUEST, HB_RESPONSE, type ServerMsg } from '../shared/protocol';
 import type { Env, RoomInfo } from './env';
 
 /** Storage keys: one snapshot, one key per asset, and the idle deadline. */
@@ -52,6 +52,8 @@ export class RoomDO extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // Heartbeats are answered at the edge: they never wake the object or reach webSocketMessage.
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(HB_REQUEST, HB_RESPONSE));
     // Runs on every (re)start, including wake from hibernation. Blocks events until loaded.
     ctx.blockConcurrencyWhile(() => this.load());
   }

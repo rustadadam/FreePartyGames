@@ -2,13 +2,13 @@
 import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
-import { GameStage } from './GameStage';
+import { GameStage, type StageSync } from './GameStage';
 import { AddBots, DENSE_WALL, GamePicker, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
 import { prettyUrl, Ticket } from './Ticket';
 
-export function ScreenView({ client, lobby, view }: { client: RoomClient; lobby: Lobby; view: unknown }) {
+export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; lobby: Lobby; view: unknown; sync: StageSync }) {
   const isHost = client.isHost;
   const kick = (id: string) => client.host({ type: 'kick', playerId: id });
 
@@ -58,7 +58,7 @@ export function ScreenView({ client, lobby, view }: { client: RoomClient; lobby:
             <Results lobby={lobby} kind="screen" />
           </div>
         ) : (
-          <GameStage lobby={lobby} view={view} client={client} kind="screen" />
+          <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="screen" />
         )}
       </div>
       <footer class="rail">

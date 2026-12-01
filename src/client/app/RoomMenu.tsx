@@ -1,7 +1,8 @@
 // The one menu on every device: a gear that opens a panel with, top to bottom,
 //   1. Game settings  (the host, between games, when the selected game has any),
 //   2. Sound          (only the device that plays the room's audio: Music and Sound effects),
-//   3. the caller's own room actions (`children`: share, skip, end the game, leave).
+//   3. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
+//      skip, end the game, leave).
 // Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
@@ -34,7 +35,8 @@ export function RoomMenu({
   const panelId = useId();
   const fx = useSfxState();
   const m = useMusicState();
-  const actions = typeof children === 'function' ? children(() => setOpen(false)) : children;
+  const close = () => setOpen(false);
+  const actions = typeof children === 'function' ? children(close) : children;
   const settings = client.isHost && lobby.phase !== 'playing' ? lobby.settings : null;
 
   // Close on a tap outside or Escape.
@@ -49,9 +51,6 @@ export function RoomMenu({
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
-
-  // Nothing to put in the panel (a TV that is not the host and plays no sound): no gear.
-  if (!settings && !fx.device && !head && !children) return null;
 
   return (
     <section ref={root} class={`menu menu-${placement}`} aria-label="Menu">
@@ -89,7 +88,17 @@ export function RoomMenu({
               />
             </div>
           )}
-          {actions && <div class="menu-section menu-actions">{actions}</div>}
+          <div class="menu-section menu-actions">
+            {/* The safety net when a screen looks wrong: a fresh connection re-sends everything. */}
+            <button
+              type="button"
+              class={`btn${placement === 'phone' ? '' : ' btn-s'} btn-block btn-ghost`}
+              onClick={() => (client.resync(), close())}
+            >
+              Refresh my screen
+            </button>
+            {actions}
+          </div>
         </div>
       )}
     </section>

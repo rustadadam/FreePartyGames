@@ -71,21 +71,22 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
     );
   }
 
-  const reconnecting = state.status === 'reconnecting' && !!state.lobby;
+  const bannered = (state.status === 'reconnecting' || state.status === 'syncing') && !!state.lobby;
+  const sync = { viewGameId: state.viewGameId, syncing: state.status === 'syncing' };
   return (
     <RoomContext.Provider value={client}>
       <ReconnectBanner state={state} />
       <Toast state={state} />
-      <div class={reconnecting ? 'is-reconnecting' : undefined}>
+      <div class={bannered ? 'is-reconnecting' : undefined}>
         {!state.lobby || !state.you ? (
           <main class="arriving" aria-busy="true">
             <span class="ticket-mini">{client.code}</span>
             <p>{state.status === 'reconnecting' ? 'Trying to reach the room…' : 'Joining the room…'}</p>
           </main>
         ) : state.you.kind === 'screen' ? (
-          <ScreenView client={client} lobby={state.lobby} view={state.view} />
+          <ScreenView client={client} lobby={state.lobby} view={state.view} sync={sync} />
         ) : (
-          <PlayerView client={client} lobby={state.lobby} view={state.view} meId={state.you.id} />
+          <PlayerView client={client} lobby={state.lobby} view={state.view} sync={sync} meId={state.you.id} />
         )}
       </div>
     </RoomContext.Provider>
@@ -94,7 +95,15 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
 
 function ReconnectBanner({ state }: { state: RoomState }) {
   // Only after a first successful join: the "arriving" screen covers the first connect.
-  if (state.status !== 'reconnecting' || !state.lobby) return null;
+  if (!state.lobby) return null;
+  if (state.status === 'syncing')
+    return (
+      <div class="banner" role="status">
+        <span class="banner-dot" aria-hidden="true" />
+        <span>Catching up…</span>
+      </div>
+    );
+  if (state.status !== 'reconnecting') return null;
   return (
     <div class="banner" role="status">
       <span class="banner-dot" aria-hidden="true" />

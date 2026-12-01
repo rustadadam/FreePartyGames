@@ -7,6 +7,13 @@ import { useAssets } from '../kit/hooks';
 import type { RoomClient } from '../net/room';
 import { useGameModule } from './useGameModule';
 
+/** Which game the held view belongs to, and whether a fresh one is still on its way. */
+export interface StageSync {
+  viewGameId: string | null;
+  /** Reconnected, waiting for the room's current view: controls stay visible but inert. */
+  syncing: boolean;
+}
+
 class Boundary extends Component<{ children: ComponentChildren; resetKey: unknown }, { failed: boolean }> {
   override state = { failed: false };
   override componentDidCatch(err: unknown) {
@@ -27,7 +34,19 @@ class Boundary extends Component<{ children: ComponentChildren; resetKey: unknow
   }
 }
 
-export function GameStage({ lobby, view, client, kind }: { lobby: Lobby; view: unknown; client: RoomClient; kind: 'player' | 'screen' }) {
+export function GameStage({
+  lobby,
+  view,
+  sync,
+  client,
+  kind,
+}: {
+  lobby: Lobby;
+  view: unknown;
+  sync: StageSync;
+  client: RoomClient;
+  kind: 'player' | 'screen';
+}) {
   const id = lobby.currentGameId;
   const { mod, error, retry } = useGameModule(id);
   const assets = useAssets();
@@ -44,7 +63,8 @@ export function GameStage({ lobby, view, client, kind }: { lobby: Lobby; view: u
         </button>
       </div>
     );
-  else if (!mod || view == null)
+  // A view from another game (the lobby switched first, or the reverse) is never handed to this game.
+  else if (!mod || view == null || sync.viewGameId !== id)
     body = (
       <div class="stage-msg" aria-busy="true">
         <span class="loader" aria-hidden="true" />
@@ -62,7 +82,7 @@ export function GameStage({ lobby, view, client, kind }: { lobby: Lobby; view: u
       </Boundary>
     );
   return (
-    <div class={`stage stage-${kind}`} data-game={id ?? undefined}>
+    <div class={`stage stage-${kind}${sync.syncing ? ' is-syncing' : ''}`} data-game={id ?? undefined} inert={sync.syncing}>
       {body}
     </div>
   );

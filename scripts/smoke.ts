@@ -8,7 +8,7 @@ import WebSocket from 'ws';
 import { MAX_PLAYERS } from '../src/core/engine';
 import { Rng } from '../src/core/rng';
 import { serverGames } from '../src/games/registry.server';
-import type { ClientMsgInput, ServerMsg } from '../src/shared/protocol';
+import { HB_REQUEST, type ClientMsgInput, type ServerMsg } from '../src/shared/protocol';
 import type { Lobby, Viewer } from '../src/shared/types';
 import { startWrangler, stopWrangler, wranglerLogTail } from './lib/wrangler';
 
@@ -23,6 +23,7 @@ const FATAL_ERRORS = new Set(['bad_message', 'bad_action', 'game_error', 'not_jo
 
 class Client {
   view: unknown = null;
+  viewGameId: string | null = null;
   viewChangedAt = Date.now();
   lobby: Lobby | null = null;
   you: Viewer | null = null;
@@ -35,6 +36,7 @@ class Client {
       const msg = JSON.parse(String(data)) as ServerMsg;
       if (msg.type === 'view') {
         this.view = msg.gameView;
+        this.viewGameId = msg.gameId;
         this.viewChangedAt = Date.now();
         this.views.push(msg.gameView);
       } else if (msg.type === 'room') this.lobby = msg.lobby;
@@ -59,6 +61,10 @@ class Client {
 
   send(msg: ClientMsgInput): void {
     this.ws.send(JSON.stringify(msg));
+  }
+
+  sendRaw(text: string): void {
+    this.ws.send(text);
   }
 
   waitFor(pred: (m: ServerMsg) => boolean, timeoutMs = 10_000): Promise<ServerMsg> {
@@ -118,6 +124,10 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
   const pong = screen.waitFor((m) => m.type === 'pong');
   screen.send({ type: 'ping', c: 1 });
   await pong;
+  // Heartbeat: answered at the edge by the Durable Object's auto-response, byte for byte.
+  const hbAck = players[0].waitFor((m) => m.type === 'hbAck', 5_000);
+  players[0].sendRaw(HB_REQUEST);
+  await hbAck;
 
   screen.send({ type: 'host', cmd: { type: 'selectGame', gameId } });
   screen.send({ type: 'host', cmd: { type: 'start' } });
@@ -165,6 +175,9 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
       assetNote = `assets ok (${new Set(assetIds).size} ids)`;
     }
 
+    const wrongGame = players.filter((p) => started.lobby.inGame.includes(p.id) && p.viewGameId !== gameId);
+    if (wrongGame.length) throw new Error(`${wrongGame.length} seated player(s) hold a view for ${wrongGame[0].viewGameId}, not ${gameId}`);
+
     const watchers = rest();
     const lateViews = watchers.filter((p) => p.view !== null);
     if (lateViews.length) throw new Error(`${lateViews.length} spectator(s) were sent a game view`);
@@ -176,7 +189,7 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
     const names = new Map(lobby.players.map((p) => [p.id, p.name]));
     const scores = lobby.lastResult.ranking.map((id) => `${names.get(id) ?? id}=${lobby.lastResult!.scores[id]}`).join(', ');
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    return `PASS ${gameId} room ${code} in ${secs}s, ${lobby.inGame.length} seated + ${watchers.length} watching, ${skips} skips, ${assetNote}; scores: ${scores}`;
+    return `PASS ${gameId} room ${code} in ${secs}s, ${lobby.inGame.length} seated + ${watchers.length} watching, ${skips} skips, hb ok, ${assetNote}; scores: ${scores}`;
   } finally {
     clearInterval(tick);
     for (const c of all) c.close();
