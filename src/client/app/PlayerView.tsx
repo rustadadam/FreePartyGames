@@ -27,7 +27,8 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
       lock?: (orientation: string) => Promise<void>;
       unlock?: () => void;
     }) | undefined;
-    if (!orientation?.lock) return;
+    const lock = orientation?.lock?.bind(orientation);
+    if (!orientation || !lock) return;
 
     let active = true;
     let attempts = 0;
@@ -39,8 +40,7 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
       attempts++;
       inFlight = true;
       try {
-        void orientation
-          .lock('portrait')
+        void lock('portrait')
           .then(() => {
             if (!active) {
               orientation.unlock?.();

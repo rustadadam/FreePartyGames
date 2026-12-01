@@ -204,6 +204,7 @@ const BASE_GUESS_WORDS: readonly string[] = [
   'cliff',
   'climbing frame',
   'climbing wall',
+  'cloak',
   'clock',
   'clock tower',
   'clothesline',
