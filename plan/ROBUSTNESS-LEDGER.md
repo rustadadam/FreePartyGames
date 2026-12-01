@@ -14,7 +14,7 @@ Tracks `plan/ROBUSTNESS.md` steps 1–9 for the unattended cloud run (`plan/robu
 | 5. Cracked Cookbook name step | done (re-verify with sim) | `1ab1c7e`. Name field removed from Compose; "Serve it up" opens a name step (order + timer kept, autofocused input, `Serve "<name>"` / "Back to plating", both `data-must-see`). Fits 360×640 and 390×844 with no scroll (buttons end ≈374 px). Rules text updated. Agent run: `Tests 410 passed (410)`, `✓ built in 1.81s`. Pre-existing: at 360×640 the pinned plate covers the Size/Turn sliders until scrolled (not changed). |
 | 6. Phone remote | pending | |
 | 7. Field telemetry | pending | |
-| 8. playtest-critic agent | pending | |
+| 8. playtest-critic agent | done | `.claude/agents/playtest-critic.md` (Sonnet; reads `sim-out/<game>/tv.png` + `phone.png` and the Rules). Ran once on `cracked-cookbook`: 10 ranked findings, in the report; not acted on. It noted the sheets miss the new name step and the vote ballot (autopilot acts instantly). |
 | 9. Small first-time fixes | pending | |
 | Report + draft PR | pending | |
 
