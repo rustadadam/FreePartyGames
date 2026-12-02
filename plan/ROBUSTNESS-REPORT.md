@@ -108,7 +108,7 @@ The name field left the plating screen. "Serve it up" opens a name step with the
 2. Play one real game night with real phones and check the Unverified list above, especially iPhone lock and unlock, and a smart-TV browser with the phone remote.
 3. After that night, query the `fpg-telemetry` rows (`docs/ANALYTICS.md`): mid-game reloads and manual resyncs should be near zero.
 4. Decide on the TV "how to play" intro, using the critic's findings below.
-5. Optionally act on the critic's Cookbook findings. The pre-filled ingredient name in the draw phase is the same trap the dish name was.
+5. Check the Cookbook critic fixes on a real phone (done after the run, in `7afaeaf`).
 
 ## Decisions made
 
@@ -123,7 +123,7 @@ All are in the ledger's Decisions section. The ones the owner may want to revisi
 
 ## playtest-critic findings: Cracked Cookbook
 
-The sheets covered the lobby, draw, cook, reveal and results. They missed the name step and the vote ballot. These findings are reported as the critic gave them and were not acted on.
+The sheets covered the lobby, draw, cook, reveal and results. They missed the name step and the vote ballot. These findings are reported as the critic gave them. **Follow-up (owner request, after the run):** items 1–9 were fixed in `7afaeaf` (plating layout, hint copy, Serve state, draw layout and empty name field, larger TV text, a reveal explainer). Item 9 was not a bug: the sim captures the first TV frames during the 1.5 s reveal lead-in. The phone reveal countdown was removed, since players have nothing to do then.
 
 | # | Phase, device | Problem | Suggested fix |
 |---|---|---|---|
