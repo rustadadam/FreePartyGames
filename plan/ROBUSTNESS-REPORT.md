@@ -7,7 +7,7 @@ The unattended run of `plan/ROBUSTNESS.md`, steps 1–9, on branch `claude/robus
 - **The stale-phone bug is reproduced and fixed.** A phone whose socket dies silently (the field bug) stayed on the wrong screen for **33.7–37.2 s** on the old code (8 of 8 runs failed). It now catches up in **0.05–0.15 s** mid-game and about **2 s** in the lobby.
 - **Every TV size fits.** The lobby room code no longer falls off the ticket, and Comic Strip Club's vote wall and tally fit 20 strips at 1024×768 through 1920×1080.
 - **First-time groups:** Cracked Cookbook names the dish as its own step. A phone remote means nobody walks to the laptop. "How to play" and "Refresh my screen" are in every menu.
-- **Final checks:** FINAL_CHECKS
+- **Final checks (all green, on a clean `npm ci` install):** typecheck clean; `Tests 418 passed (418)`; `✓ built in 1.52s`; `smoke: all 8 game(s) passed` (each `hb ok`); `sim: chaos offline=0.08s freeze=0.02s halfopen=0.10s` and `sim: all checks passed in 214s`.
 
 ## What shipped, per step
 
@@ -75,7 +75,7 @@ The name field left the plating screen. "Serve it up" opens a name step with the
 
 ## Tests
 
-- **Final:** FINAL_TESTS
+- **Final:** `Test Files 12 passed (12)`, `Tests 418 passed (418)` (410 at the baseline).
 - **Tests written** (all guard silent breakage):
   - a view's `gameId` matches the preceding `room` across game switches;
   - `HB_REQUEST`/`HB_RESPONSE` match the JSON byte for byte, and the engine answers the raw `hb` string;
