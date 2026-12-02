@@ -330,8 +330,13 @@
   display: contents;
 }
 .cc-draw .k-draw-paper {
-  width: min(100%, max(200px, calc(100svh - 410px)));
+  width: min(100%, max(180px, calc(100svh - 440px)));
   justify-self: center;
+}
+/* Solid and compact: the name field stays visible above the dock on a 360x640 phone. */
+.cc-draw .cc-dock {
+  padding-top: var(--s2);
+  background: var(--bg);
 }
 /* The tools sit on a cream tray, so the ink swatches and brush dots read (the kit's dark
    ink on the dark page did not). Brushes are labelled Thin, Medium and Thick. */
@@ -383,8 +388,21 @@
   border-color: var(--cc-ink);
   background: color-mix(in srgb, var(--cc-ink) 10%, transparent);
 }
-.cc-draw .k-draw-undo {
+/* Undo sits on the cream tray: dark ink label, ink outline. Disabled is dimmer but still legible. */
+.cc-draw .k-draw-undo,
+.cc-draw .k-draw-undo:disabled {
   margin-left: auto;
+  min-height: 44px;
+  padding-inline: var(--s3);
+  background: #fff;
+  color: var(--cc-ink);
+  border: 2px solid var(--cc-ink);
+  font-weight: 700;
+  opacity: 1;
+}
+.cc-draw .k-draw-undo:disabled {
+  border-color: color-mix(in srgb, var(--cc-ink) 45%, transparent);
+  color: color-mix(in srgb, var(--cc-ink) 60%, #fff);
 }
 .cc-name {
   display: grid;
