@@ -2,6 +2,7 @@
 // the player wall, the game picker, the host bar, and the selected-game card.
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
+import { Gamepad2 } from 'lucide-preact';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
 import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
@@ -19,21 +20,30 @@ export function wallSize(n: number, kind: 'screen' | 'phone'): string {
 /** Past this many players the wall tightens its gaps, and the TV lobby trades the Next-up rules for room. */
 export const DENSE_WALL = 14;
 
+/** "Make remote" applies: a TV room, and a human who is here and is not the remote already. */
+export function canBeRemote(lobby: Lobby, p: LobbyPlayer): boolean {
+  return lobby.mode === 'screen' && !p.isBot && p.connected && p.id !== lobby.remoteId;
+}
+
 export function PlayerWall({
   lobby,
   meId,
   canKick,
   onKick,
+  onMakeRemote,
   size,
 }: {
   lobby: Lobby;
   meId?: string;
   canKick: boolean;
   onKick(id: string): void;
+  /** Host controls in a TV room: the picker also offers "Make remote". */
+  onMakeRemote?(id: string): void;
   size: string;
 }) {
   const [picked, setPicked] = useState<string | null>(null);
   const pickedPlayer = lobby.players.find((p) => p.id === picked);
+  const remotable = !!onMakeRemote && !!pickedPlayer && canBeRemote(lobby, pickedPlayer);
   if (!lobby.players.length) return <p class="empty">Nobody yet. Scan the code or open the link to join.</p>;
   return (
     <div class={`wall${lobby.players.length > DENSE_WALL ? ' wall-dense' : ''}`} style={{ '--punch': size } as JSX.CSSProperties}>
@@ -47,10 +57,10 @@ export function PlayerWall({
                 aria-pressed={picked === p.id}
                 onClick={() => setPicked(picked === p.id ? null : p.id)}
               >
-                <PlayerPunch p={p} size={size} me={p.id === meId} />
+                <PlayerPunch p={p} size={size} me={p.id === meId} remote={p.id === lobby.remoteId} />
               </button>
             ) : (
-              <PlayerPunch p={p} size={size} me={p.id === meId} />
+              <PlayerPunch p={p} size={size} me={p.id === meId} remote={p.id === lobby.remoteId} />
             )}
           </li>
         ))}
@@ -58,6 +68,19 @@ export function PlayerWall({
       {canKick && pickedPlayer && (
         <div class="wall-action">
           <span>{pickedPlayer.name}</span>
+          {remotable && (
+            <button
+              type="button"
+              class="btn btn-s"
+              onClick={() => {
+                onMakeRemote(pickedPlayer.id);
+                setPicked(null);
+              }}
+            >
+              <Gamepad2 class="btn-icon" aria-hidden="true" strokeWidth={2.25} />
+              Make remote
+            </button>
+          )}
           <button
             type="button"
             class="btn btn-danger btn-s"
@@ -77,13 +100,23 @@ export function PlayerWall({
   );
 }
 
-function PlayerPunch({ p, size, me }: { p: LobbyPlayer; size: string; me: boolean }) {
+/** The remote wears the host ring (it holds host controls) and a controller beside its name. */
+function PlayerPunch({ p, size, me, remote }: { p: LobbyPlayer; size: string; me: boolean; remote: boolean }) {
   return (
-    <span class={`punch${me ? ' is-me' : ''}`}>
-      <Avatar name={p.name} color={p.color} size={size} host={p.isHost} away={!p.connected} bot={p.isBot} pop />
-      <span class="punch-name">{me ? `${p.name} (you)` : p.name}</span>
+    <span class={`punch${me ? ' is-me' : ''}${remote ? ' is-remote' : ''}`}>
+      <Avatar name={p.name} color={p.color} size={size} host={p.isHost || remote} away={!p.connected} bot={p.isBot} pop />
+      <span class="punch-name">
+        {remote && <RemoteMark />}
+        {me ? `${p.name} (you)` : p.name}
+        {remote && <span class="sr-only"> (remote)</span>}
+      </span>
     </span>
   );
+}
+
+/** The phone-remote marker: a small controller glyph. */
+export function RemoteMark() {
+  return <Gamepad2 class="remote-mark" aria-hidden="true" strokeWidth={2.5} />;
 }
 
 /** Why Start is disabled, or null when the game can start. */
@@ -142,28 +175,33 @@ export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby
 }
 
 function GameRules({ id }: { id: string }) {
-  const { mod } = useGameModule(id);
-  const Rules = mod?.Rules;
   return (
     <div class="picker-rules" data-game={id}>
       <span class="eyebrow">How to play</span>
-      {Rules ? <Rules /> : null}
+      <LazyRules id={id} />
     </div>
   );
+}
+
+/** A game's own Rules component, loaded with its UI chunk (the picker, Next up and the menu share it). */
+export function LazyRules({ id }: { id: string }) {
+  const { mod } = useGameModule(id);
+  const Rules = mod?.Rules;
+  return Rules ? <Rules /> : null;
 }
 
 /** The selected game: title, tagline and its Rules component (lazy). */
 export function SelectedGame({ lobby, seating }: { lobby: Lobby; seating?: boolean }) {
   const g = lobby.games.find((m) => m.id === lobby.selectedGameId);
-  const { mod } = useGameModule(g?.id ?? null);
   if (!g) return null;
-  const Rules = mod?.Rules;
   return (
     <section class="selected" data-game={g.id} aria-label="Next game">
       <span class="eyebrow">Next up</span>
       <h2 class="selected-title">{g.title}</h2>
       <p class="selected-tag">{g.tagline}</p>
-      <div class="selected-rules">{Rules ? <Rules /> : null}</div>
+      <div class="selected-rules">
+        <LazyRules id={g.id} />
+      </div>
       <span class="selected-meta">
         {playersLabel(g)} · about {g.estMinutes} min
       </span>
@@ -203,8 +241,10 @@ export function remotePlayer(lobby: Lobby): LobbyPlayer | null {
   return lobby.players.find((p) => p.id === lobby.remoteId) ?? null;
 }
 
-/** Lobby phase name of who holds host controls, for "waiting for X". */
+/** Who the phones wait on, for "waiting for X": the remote's name in a TV room that has one. */
 export function hostName(lobby: Lobby): string {
+  const remote = remotePlayer(lobby);
+  if (remote) return remote.name;
   const h = lobby.host;
   if (!h) return 'the host';
   if (h.kind === 'screen') return 'the TV';

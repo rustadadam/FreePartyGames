@@ -5,7 +5,7 @@ import { Avatar } from '../kit/Avatar';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
-import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
+import { AddBots, GamePicker, hostName, PlayerWall, RemoteMark, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
 import { ShareButton, Ticket, TicketStub } from './Ticket';
@@ -27,6 +27,9 @@ export function PlayerView({
   meId: string;
 }) {
   const isHost = client.isHost;
+  // The phone remote in a TV room: host controls, but not the room's main device.
+  const isRemote = lobby.remoteId === meId;
+  const tvRoom = lobby.mode === 'screen';
   const me = lobby.players.find((p) => p.id === meId);
   const game = lobby.games.find((g) => g.id === lobby.currentGameId);
   const playing = lobby.phase === 'playing';
@@ -108,7 +111,7 @@ export function PlayerView({
               {me && <Avatar name={me.name} color={me.color} size="36px" host={me.isHost} />}
               <span>
                 {me?.name ?? 'You'} in room <strong>{lobby.code}</strong>
-                {isHost && <span class="badge">Host</span>}
+                {isRemote ? <span class="badge">Remote</span> : isHost && <span class="badge">Host</span>}
               </span>
             </p>
           }
@@ -141,6 +144,14 @@ export function PlayerView({
             <section class="phone-welcome">
               <span class="eyebrow">You're in</span>
               <h1 class="phone-hello">{me ? `Hi, ${me.name}` : 'Hi'}</h1>
+              {isRemote && (
+                <p class="remote-note">
+                  <RemoteMark />
+                  <span>
+                    <strong>You're the remote.</strong> Pick a game, and start when everyone's in.
+                  </span>
+                </p>
+              )}
             </section>
             {!lobby.screenConnected && (
               <section class="phone-share">
@@ -157,9 +168,10 @@ export function PlayerView({
                 meId={meId}
                 canKick={isHost}
                 onKick={(id) => client.host({ type: 'kick', playerId: id })}
+                onMakeRemote={tvRoom ? (id) => client.host({ type: 'setRemote', playerId: id }) : undefined}
                 size={wallSize(lobby.players.length, 'phone')}
               />
-              {isHost && <p class="hint">Tap a player to remove them.</p>}
+              {isHost && <p class="hint">{tvRoom ? 'Tap a player to pass them the remote, or to remove them.' : 'Tap a player to remove them.'}</p>}
             </section>
             {isHost ? (
               <section aria-labelledby="phone-pick">

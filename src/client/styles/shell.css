@@ -336,6 +336,36 @@ button.host-option:active:not(:disabled) {
 .punch.is-me .punch-name {
   color: var(--highlight);
 }
+/* The phone remote: a controller glyph before the name (the avatar wears the host ring). */
+.remote-mark {
+  display: inline-block; /* base.css makes svg a block */
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.2em;
+  vertical-align: -0.2em;
+  color: var(--highlight);
+}
+.remote-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding: var(--s3);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  font-size: var(--t-s);
+}
+.remote-note .remote-mark {
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0;
+}
+.btn-icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
 .wall-btn {
   margin: -4px; /* the padding and border must not make a kickable punch wider than a plain one */
   padding: 2px;
@@ -643,6 +673,28 @@ button.host-option:active:not(:disabled) {
   flex: 1;
   display: grid;
 }
+/* "How to play": one folded row; the game's Rules open inside the panel, in the game's palette. */
+.menu-row-icon,
+.menu-chevron {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+.menu-row-icon {
+  color: var(--accent);
+}
+.menu-chevron {
+  color: var(--muted);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.menu-disclose[aria-expanded='true'] .menu-chevron {
+  transform: rotate(180deg);
+}
+.menu-rules-body {
+  padding: var(--s2) 0 var(--s3);
+  font-size: var(--t-s);
+}
+
 .switch-hint {
   color: var(--muted);
   font-size: var(--t-s);
@@ -890,11 +942,21 @@ button.host-option:active:not(:disabled) {
 .is-crowded .screen-host-row {
   margin-top: calc(1.2 * var(--u));
 }
+/* Title and players on one line, the tagline (the one-line summary) full width under them. */
 .is-crowded .selected {
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   column-gap: calc(2 * var(--u));
+  row-gap: calc(0.6 * var(--u));
   padding: calc(1.4 * var(--u)) calc(3 * var(--u));
+}
+.is-crowded .selected-meta {
+  grid-row: 1;
+  grid-column: 2;
+}
+.is-crowded .selected-tag,
+.is-crowded .selected-seating {
+  grid-column: 1 / -1;
 }
 .is-crowded .selected > .eyebrow,
 .is-crowded .selected-rules {
@@ -923,6 +985,16 @@ button.host-option:active:not(:disabled) {
 .view-screen .btn-s {
   min-height: calc(5 * var(--u));
   font-size: var(--t-s);
+}
+.screen-h-note {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--t-s);
+  font-weight: 700;
+}
+.screen-h-note strong {
+  color: var(--text);
 }
 .screen-wait {
   color: var(--muted);

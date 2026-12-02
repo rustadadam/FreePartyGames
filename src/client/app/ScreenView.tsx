@@ -3,7 +3,7 @@ import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
-import { AddBots, DENSE_WALL, GamePicker, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
+import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
 import { prettyUrl, Ticket } from './Ticket';
@@ -11,6 +11,8 @@ import { prettyUrl, Ticket } from './Ticket';
 export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; lobby: Lobby; view: unknown; sync: StageSync }) {
   const isHost = client.isHost;
   const kick = (id: string) => client.host({ type: 'kick', playerId: id });
+  const makeRemote = (id: string) => client.host({ type: 'setRemote', playerId: id });
+  const remote = remotePlayer(lobby);
 
   if (lobby.phase === 'lobby') {
     return (
@@ -29,11 +31,19 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
                 {lobby.players.length}/{lobby.maxPlayers}
               </span>
             </h2>
-            <PlayerWall lobby={lobby} canKick={isHost} onKick={kick} size={wallSize(lobby.players.length, 'screen')} />
+            <PlayerWall lobby={lobby} canKick={isHost} onKick={kick} onMakeRemote={makeRemote} size={wallSize(lobby.players.length, 'screen')} />
           </section>
           {isHost ? (
             <section class="screen-host" aria-label="Host controls">
-              <h2 class="screen-h">Pick a game</h2>
+              <h2 class="screen-h">
+                Pick a game
+                {remote && (
+                  <span class="screen-h-note">
+                    <RemoteMark />
+                    or from <strong>{remote.name}</strong>'s phone
+                  </span>
+                )}
+              </h2>
               <GamePicker lobby={lobby} client={client} compact />
               <div class="screen-host-row">
                 {lobby.dev && <AddBots client={client} />}
