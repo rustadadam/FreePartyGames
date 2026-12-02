@@ -33,7 +33,9 @@ function codeParam(raw: string): string | null {
 async function telemetry(request: Request, env: Env): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
   if (Number(request.headers.get('content-length') ?? 0) > TELEMETRY_MAX_BYTES) return json({ error: 'too_large' }, 400);
-  const text = await readCapped(request, TELEMETRY_MAX_BYTES);
+  // A body stream that errors (client aborted mid-upload) is a bad request, never a 500.
+  const text = await readCapped(request, TELEMETRY_MAX_BYTES).catch(() => undefined);
+  if (text === undefined) return json({ error: 'bad_body' }, 400);
   if (text === null) return json({ error: 'too_large' }, 400);
   let body: unknown;
   try {

@@ -96,9 +96,10 @@ class Telemetry {
     if (t !== 'results' && !interesting) return; // results always report, so rates have a denominator
     // A phone locking mid-game is routine and usually comes back: results or pagehide will report.
     if (t === 'hidden' && this.phase === 'playing') return;
-    const counts = Object.fromEntries(Object.entries(this.c).map(([k, n]) => [k, Math.min(n, MAX_COUNT)])) as Counts;
-    const payload: TelemetryPayload = { v: 1, g: this.gameId ?? 'lobby', d: deviceClass(), r: this.role, t, ...counts };
+    // flush('results') runs inside the room message handler: nothing here may throw into it.
     try {
+      const counts = Object.fromEntries(Object.entries(this.c).map(([k, n]) => [k, Math.min(n, MAX_COUNT)])) as Counts;
+      const payload: TelemetryPayload = { v: 1, g: this.gameId ?? 'lobby', d: deviceClass(), r: this.role, t, ...counts };
       if (!navigator.sendBeacon?.('/api/t', JSON.stringify(payload))) return;
     } catch {
       return;
