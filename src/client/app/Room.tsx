@@ -35,7 +35,10 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
   // `isRoomHost`, not `isHost`: the phone remote holds host controls but is not the main device.
   const playsAudio =
     !state.ended &&
-    (state.you?.kind === 'screen' || (state.you?.kind === 'player' && client.isRoomHost && !state.lobby?.screenConnected));
+    // A TV whose socket died goes quiet once it notices (12 s), before the server hands the
+    // sound to a phone (30 s grace), so two devices never play at once.
+    ((state.you?.kind === 'screen' && state.status !== 'reconnecting') ||
+      (state.you?.kind === 'player' && client.isRoomHost && !state.lobby?.screenConnected));
   useRoomAudio(state.lobby ?? null, playsAudio);
   // Dev only (the browser party simulator): mirror this connection into window.__fpg.
   useEffect(() => {
