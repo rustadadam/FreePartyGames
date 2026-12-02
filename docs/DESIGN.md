@@ -145,6 +145,12 @@ understood in one glance. Check each screen against these before shipping it.
 9. **The shell owns the ending.** Every game ends on the shell's podium (top three) and then the
    full ranking on every phone. A game does not build its own final-standings page.
 10. **Works from 3 to 30.** Player lists, walls and vote grids wrap. Nothing assumes a fixed count.
+11. **The main thing is the main thing.** Every working page has one surface the player works on
+    (the drawing canvas, the plate). It gets as much of the screen as the page can give, and
+    everything else shrinks around it. Anything that competes with it for space moves to its own
+    step: naming a drawing or a dish is a separate page after the work, never a field below it.
+12. **One meaning per control.** A control shows one thing. A brush size is a dot of that size,
+    not a dot plus a word. If a control needs a label to be understood, rethink the control.
 
 ## Results: the podium
 

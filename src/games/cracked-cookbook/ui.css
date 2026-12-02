@@ -324,22 +324,23 @@
   color: var(--muted);
 }
 
-/* ---- draw (phone): canvas, tools, name and dock. The canvas root is display: contents, so its
+/* ---- draw (phone): the canvas is the main thing, so it takes every pixel the order line, the
+   tools and the dock leave (naming is its own step). The canvas root is display: contents, so its
    paper and tools sit in this page's grid and can be placed in landscape. ---- */
 .cc-draw .cc-draw-canvas {
   display: contents;
 }
 .cc-draw .k-draw-paper {
-  width: min(100%, max(180px, calc(100svh - 440px)));
+  width: min(100%, max(200px, calc(100svh - 330px)));
   justify-self: center;
 }
-/* Solid and compact: the name field stays visible above the dock on a 360x640 phone. */
+/* Solid and compact, so the canvas keeps the height. */
 .cc-draw .cc-dock {
   padding-top: var(--s2);
   background: var(--bg);
 }
 /* The tools sit on a cream tray, so the ink swatches and brush dots read (the kit's dark
-   ink on the dark page did not). Brushes are labelled Thin, Medium and Thick. */
+   ink on the dark page did not). A brush is just its dot: one meaning per control. */
 .cc-draw .k-draw-tools {
   display: grid;
   gap: var(--s2);
@@ -360,29 +361,8 @@
   gap: var(--s2);
 }
 .cc-draw .k-width {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  justify-items: center;
-  align-items: center;
-  width: 60px;
-  height: 50px;
-  padding: 2px 0;
-  border: 2px solid color-mix(in srgb, var(--cc-ink) 30%, transparent);
+  border-color: color-mix(in srgb, var(--cc-ink) 30%, transparent);
   background: transparent;
-}
-.cc-draw .k-width::after {
-  content: 'Thin';
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--cc-ink);
-}
-.cc-draw .k-width:nth-child(2)::after {
-  content: 'Medium';
-}
-.cc-draw .k-width:nth-child(3)::after {
-  content: 'Thick';
 }
 .cc-draw .k-width.is-on {
   border-color: var(--cc-ink);
@@ -403,10 +383,6 @@
 .cc-draw .k-draw-undo:disabled {
   border-color: color-mix(in srgb, var(--cc-ink) 45%, transparent);
   color: color-mix(in srgb, var(--cc-ink) 60%, #fff);
-}
-.cc-name {
-  display: grid;
-  gap: var(--s2);
 }
 
 /* ---- reveal (phone) ---- */
@@ -597,13 +573,13 @@
     min-height: 0;
   }
 
-  /* Canvas on the left; the tools across the top right; the name and Submit side by side below. */
+  /* Canvas on the left, as tall as the page allows; the tools and Done drawing on the right. */
   .cc-draw {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: min(calc(100svh - 180px), 55%) minmax(0, 1fr);
     grid-template-areas:
-      'ask ask ask'
-      'paper tools tools'
-      'paper name dock';
+      'ask ask'
+      'paper tools'
+      'paper dock';
     align-items: start;
   }
   .cc-draw .cc-ask {
@@ -612,13 +588,10 @@
   .cc-draw .k-draw-paper {
     grid-area: paper;
     justify-self: start;
-    width: min(100%, calc(100svh - 190px));
+    width: 100%;
   }
   .cc-draw .k-draw-tools {
     grid-area: tools;
-  }
-  .cc-draw .cc-name {
-    grid-area: name;
   }
   .cc-draw .cc-dock {
     grid-area: dock;

@@ -153,36 +153,93 @@ function Ask({ eyebrow, text, deadline, total, class: cls }: { eyebrow: string; 
   );
 }
 
+/**
+ * Naming is a page of its own (docs/DESIGN.md, "The main thing is the main thing"): the field never
+ * shares a page with the work it names. Shared by the drawing and the dish.
+ */
+function NameStep(props: {
+  ask: ComponentChildren;
+  heading: string;
+  value: string;
+  placeholder: string;
+  max: number;
+  onInput(v: string): void;
+  onSubmit(): void;
+  submitLabel: string;
+  onBack(): void;
+  backLabel: string;
+}) {
+  return (
+    <section class="cc-phone cc-naming">
+      {props.ask}
+      <form
+        class="cc-name-step"
+        onSubmit={(e) => {
+          e.preventDefault();
+          props.onSubmit();
+        }}
+      >
+        <label class="field">
+          <span class="cc-name-prompt">{props.heading}</span>
+          <input
+            class="input"
+            autoFocus
+            value={props.value}
+            placeholder={props.placeholder}
+            maxLength={props.max}
+            enterKeyHint="done"
+            onInput={(e) => props.onInput((e.target as HTMLInputElement).value)}
+          />
+        </label>
+        <button type="submit" class="btn btn-primary btn-block" data-must-see>
+          {props.submitLabel}
+        </button>
+        <button type="button" class="btn btn-block" onClick={props.onBack}>
+          {props.backLabel}
+        </button>
+      </form>
+    </section>
+  );
+}
+
 function DrawProp({ view, send }: { view: CookView; send(a: CookAction): void }) {
   const prompt = view.you?.prompt ?? 'Mystery item';
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   // Starts empty: the prompt is the placeholder, and an empty name is the prompt (the server
   // falls back to it too, see submitProp), so an untouched name is still the prompt.
   const [name, setName] = useState('');
+  const [naming, setNaming] = useState(false);
   const submit = () => strokes.length && send({ type: 'prop', strokes, name: name.trim() || prompt, round: view.round });
-  // Half a drawing is still a drawing: it is saved when the page hides and just before time is up.
+  // Half a drawing is still a drawing: it is saved when the page hides and just before time is up,
+  // including while naming (strokes and name both live here, above the two steps).
   useDraft({ strokes, name }, (d) => send({ type: 'draft', strokes: d.strokes, name: d.name.trim() || prompt, round: view.round }), {
     deadline: view.deadline,
     isEmpty: (d) => d.strokes.length === 0,
   });
+  const ask = <Ask class="cc-ask" eyebrow={`Draw this · ${view.round} of ${view.rounds}`} text={prompt} deadline={view.deadline} total={view.drawMs} />;
+  if (naming) {
+    return (
+      <NameStep
+        ask={ask}
+        heading="Name your drawing"
+        value={name}
+        placeholder={prompt}
+        max={NAME_MAX}
+        onInput={setName}
+        onSubmit={submit}
+        submitLabel={`Submit “${name.trim() || prompt}”`}
+        onBack={() => setNaming(false)}
+        backLabel="Back to drawing"
+      />
+    );
+  }
   return (
     <section class="cc-phone cc-draw">
-      <Ask class="cc-ask" eyebrow={`Draw this · ${view.round} of ${view.rounds}`} text={prompt} deadline={view.deadline} total={view.drawMs} />
+      {ask}
       <DrawingCanvas class="cc-draw-canvas" strokes={strokes} onChange={setStrokes} colors={INK} aspect={1} label={`Drawing of ${prompt}`} />
-      <label class="field cc-name">
-        <span class="eyebrow">Name it (optional)</span>
-        <input
-          class="input"
-          value={name}
-          placeholder={prompt}
-          maxLength={NAME_MAX}
-          enterKeyHint="done"
-          onInput={(e) => setName((e.target as HTMLInputElement).value)}
-        />
-      </label>
       <div class="cc-dock">
-        <button type="button" class="btn btn-primary btn-block" disabled={!strokes.length} onClick={submit}>
-          Submit drawing
+        <button type="button" class="btn btn-primary btn-block" disabled={!strokes.length} onClick={() => setNaming(true)} data-must-see>
+          Done drawing
         </button>
       </div>
     </section>
@@ -276,35 +333,18 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
   // title is part of the draft above, so running out of time while naming still saves the dish.
   if (naming) {
     return (
-      <section class="cc-phone cc-compose cc-naming">
-        <Ask eyebrow="Your order" text={meal} deadline={view.deadline} total={view.cookMs} />
-        <form
-          class="cc-name-step"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <label class="field">
-            <span class="cc-name-prompt">Name your dish</span>
-            <input
-              class="input"
-              autoFocus
-              value={title}
-              placeholder={meal}
-              maxLength={TITLE_MAX}
-              enterKeyHint="done"
-              onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
-            />
-          </label>
-          <button type="submit" class="btn btn-primary btn-block" data-must-see>
-            Serve “{title.trim() || meal}”
-          </button>
-          <button type="button" class="btn btn-block" onClick={() => setNaming(false)}>
-            Back to plating
-          </button>
-        </form>
-      </section>
+      <NameStep
+        ask={<Ask eyebrow="Your order" text={meal} deadline={view.deadline} total={view.cookMs} />}
+        heading="Name your dish"
+        value={title}
+        placeholder={meal}
+        max={TITLE_MAX}
+        onInput={setTitle}
+        onSubmit={submit}
+        submitLabel={`Serve “${title.trim() || meal}”`}
+        onBack={() => setNaming(false)}
+        backLabel="Back to plating"
+      />
     );
   }
 
@@ -673,7 +713,7 @@ function Rules() {
     <RulesSheet
       story="The kitchen is empty, and the guests are already seated. So everyone stocks the pantry with their own drawings, then cooks dinner from whatever the others left behind. Put it on a plate, give it a name worth ordering, and let the table decide."
       how={[
-        'Two pantry rounds. First you get an ingredient, then a scene element. Draw it and name it. Every drawing goes into the shared pantry.',
+        'Two pantry rounds. First you get an ingredient, then a scene element. Draw it, tap Done drawing, then name it. Every drawing goes into the shared pantry.',
         <>
           Then you cook. You get a meal order (Breakfast, Lunch or Dessert, with a twist) that is yours alone, and a hand of props that other
           players drew. You do not draw now. Tap a prop to put it on your plate, drag it to move it, and use Size and Turn to adjust it (up to{' '}

@@ -123,7 +123,7 @@ All are in the ledger's Decisions section. The ones the owner may want to revisi
 
 ## playtest-critic findings: Cracked Cookbook
 
-The sheets covered the lobby, draw, cook, reveal and results. They missed the name step and the vote ballot. These findings are reported as the critic gave them. **Follow-up (owner request, after the run):** items 1–9 were fixed in `7afaeaf` (plating layout, hint copy, Serve state, draw layout and empty name field, larger TV text, a reveal explainer). Item 9 was not a bug: the sim captures the first TV frames during the 1.5 s reveal lead-in. The phone reveal countdown was removed, since players have nothing to do then.
+The sheets covered the lobby, draw, cook, reveal and results. They missed the name step and the vote ballot. These findings are reported as the critic gave them. **Follow-up (owner request, after the run):** items 1–9 were fixed in `7afaeaf` (plating layout, hint copy, Serve state, draw layout and empty name field, larger TV text, a reveal explainer). Item 9 was not a bug: the sim captures the first TV frames during the 1.5 s reveal lead-in. The phone reveal countdown was removed, since players have nothing to do then. Owner follow-up: the brush sizes are plain dots again (no Thin/Medium/Thick labels), the canvas takes the space the name field used (about 312 px square at 360×640, up from about 200), and naming a drawing is its own step after "Done drawing", sharing one `NameStep` component with the dish. Both principles ("The main thing is the main thing", "One meaning per control") are now in `docs/DESIGN.md`.
 
 | # | Phase, device | Problem | Suggested fix |
 |---|---|---|---|
