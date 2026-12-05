@@ -417,7 +417,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
     const fooled = s.playerIds.reduce((n, p) => n + (s.points[p] ?? 0) - (s.bonus[p] ?? 0), 0);
     return {
       scores: Object.fromEntries(s.playerIds.map((p) => [p, s.points[p] ?? 0])),
-      summary: `${s.qids.length} questions, and the fakes fooled someone ${fooled} ${fooled === 1 ? 'time' : 'times'}`,
+      summary: fooled ? `Fakes fooled players ${fooled} ${fooled === 1 ? 'time' : 'times'}` : 'No fake fooled anyone',
     };
   },
 

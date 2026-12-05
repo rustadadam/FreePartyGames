@@ -2,7 +2,8 @@
 // mono under a hairline, and at the reveal every fake gets a tilted "citation needed" stamp, with its
 // author named and its victims shown as punches.
 import { useState } from 'preact/hooks';
-import { Avatar, PointsNote, RevealStage, RulesSheet, Timer, playerOf, sfx, useDraft, useSfxCount, useSfxCue } from '../../client/kit';
+import { ArrowRight, Check, Library, Pencil, Trophy, Tv, UserX, Users, X } from 'lucide-preact';
+import { Avatar, DoneWall, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useSfxCount, useSfxCue } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
@@ -16,7 +17,8 @@ const MARKS = ['[1]', '[2]', '[3]', '[4]'];
 const STEP_MS = 1_800;
 
 const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someone';
-const waitingFor = (view: WikiView) => Math.max(0, view.players.filter((p) => !view.gone.includes(p) && !view.voted.includes(p)).length);
+const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
+const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.includes(id));
 
 /** Sound (room audio device only): a tick per fake finished or pick made; points at the bonus. */
 function useWikiCues(view: WikiView) {
@@ -24,59 +26,52 @@ function useWikiCues(view: WikiView) {
   useSfxCue(view.phase, (p) => p === 'bonus' && view.bonus?.length && sfx.play('score', { delay: 400 }));
 }
 
+/** Where we are, as symbols: a dot per fake while writing, a dot per question after, a trophy at the end. */
 function Header({ view, big }: { view: WikiView; big?: boolean }) {
   const total = view.phase === 'write' ? view.writeTotal : view.phase === 'guess' ? view.guessMs : view.phase === 'reveal' ? REVEAL_MS : BONUS_MS;
-  const label =
-    view.phase === 'write'
-      ? big
-        ? 'Writing fakes'
-        : `Your fakes · ${Math.min(view.you?.written ?? 0, view.each)} of ${view.each} written`
-      : view.phase === 'bonus' || view.phase === 'done'
-        ? 'Final count'
-        : `Question ${view.qi + 1} of ${view.questions}`;
+  const dots = big ? u(1.8) : undefined;
+  let lead = null;
+  if (view.phase === 'write') {
+    if (!big && view.each > 1) lead = <RoundDots round={Math.min((view.you?.written ?? 0) + 1, view.each)} rounds={view.each} noun="Fake" size={dots} />;
+  } else if (view.phase === 'bonus' || view.phase === 'done') {
+    lead = <Trophy class="ww-trophy" aria-label="Final count" />;
+  } else {
+    lead = <RoundDots round={view.qi + 1} rounds={view.questions} noun="Question" size={dots} />;
+  }
   return (
     <div class="g-spread ww-head">
-      <span class="eyebrow">{label}</span>
-      {view.you && view.phase !== 'write' && (
-        <span class="ww-score">
-          <b>{view.you.right}</b> right
-        </span>
-      )}
+      <span class="ww-lead-row">{lead}</span>
       {view.phase !== 'done' && <Timer deadline={view.deadline} total={total} size={big ? 'l' : 'm'} urgentAt={5} quiet={view.phase === 'reveal' || view.phase === 'bonus'} />}
     </div>
   );
 }
 
-function Question({ text, big }: { text: string; big?: boolean }) {
+function Question({ text, big, small }: { text: string; big?: boolean; small?: boolean }) {
   return (
-    <div class={`g-panel ww-q${big ? ' ww-q-l' : ''}`}>
+    <div class={`g-panel ww-q${big ? ' ww-q-l' : ''}${small ? ' ww-q-s' : ''}`}>
       <p class="ww-q-text">{text}</p>
     </div>
   );
 }
 
+/** One answer. On the phone it is a button; on the TV it is a big numbered tile. */
 function Choice({ i, text, state, onPick }: { i: number; text: string; state: 'open' | 'mine' | 'own' | 'locked'; onPick?: () => void }) {
-  const tag = state === 'mine' ? 'Your pick' : state === 'own' ? 'Your fake' : null;
   return (
     <button type="button" class={`ww-choice is-${state}`} disabled={state === 'own' || state === 'locked'} onClick={onPick} aria-pressed={state === 'mine'}>
       <sup class="ww-mark">{MARKS[i]}</sup>
       <span class="ww-choice-text">{text}</span>
-      {tag && <span class="ww-tag">{tag}</span>}
+      {state === 'mine' && <Check class="ww-choice-icon" strokeWidth={3} aria-label="Your pick" />}
+      {state === 'own' && <Pencil class="ww-choice-icon" aria-label="Your fake" />}
     </button>
   );
 }
 
-function Pills({ ids, lobby, voted, size, label }: { ids: string[]; lobby: Lobby; voted: string[]; size: string; label: string }) {
+/** A big glyph with at most a few words: the "look at the screen" page. */
+function LookAtTv({ words }: { words?: string }) {
   return (
-    <div class="ww-pills" aria-label={label}>
-      {ids.map((id) => {
-        const p = playerOf(lobby, id);
-        return (
-          <span key={id} class={`ww-pill${voted.includes(id) ? ' is-in' : ''}`}>
-            <Avatar name={p?.name ?? '?'} color={p?.color ?? '#9aa5b1'} size={size} />
-          </span>
-        );
-      })}
+    <div class="ww-look">
+      <Tv class="ww-look-glyph" aria-hidden="true" />
+      {words && <p class="ww-look-words">{words}</p>}
     </div>
   );
 }
@@ -87,6 +82,7 @@ function WriteForm({ view, send }: { view: WikiView; send(a: WikiAction): void }
   const w = view.you!.write!;
   const [text, setText] = useState(w.draft);
   const t = text.trim();
+  const last = w.n >= view.each;
   // A half-typed fake is sent when the page hides and just before time is up, and submitted for you then.
   useDraft(t, (d) => send({ type: 'draft', q: w.q, text: d }), { deadline: view.deadline });
   const submit = (e: Event) => {
@@ -106,12 +102,20 @@ function WriteForm({ view, send }: { view: WikiView; send(a: WikiAction): void }
           placeholder="Your fake answer"
           autocomplete="off"
           autocapitalize="sentences"
-          enterkeyhint="send"
+          enterkeyhint={last ? 'done' : 'next'}
           aria-label="Your fake answer"
           onInput={(e) => setText((e.target as HTMLInputElement).value)}
         />
-        <button type="submit" class="btn btn-primary btn-block" disabled={!t}>
-          {w.n < view.each ? 'Submit and write the next' : 'Submit fake'}
+        <button type="submit" class="btn btn-primary btn-block ww-next" disabled={!t}>
+          {last ? (
+            <>
+              <Check aria-hidden="true" /> Done
+            </>
+          ) : (
+            <>
+              Next <ArrowRight aria-hidden="true" />
+            </>
+          )}
         </button>
       </form>
     </>
@@ -127,41 +131,90 @@ function revealOrder(options: RevealOpt[]): number[] {
   return [...fakes, ...idx.filter((i) => options[i].truth)];
 }
 
+/** Who wrote the fake: a big punch (the TV) or a small one; the real answer gets a check; a house fake a shelf of books. */
+function CardLead({ o, lobby, big }: { o: RevealOpt; lobby: Lobby; big?: boolean }) {
+  if (o.truth)
+    return (
+      <span class="ww-lead ww-lead-real" role="img" aria-label="The real answer">
+        <Check strokeWidth={3} />
+      </span>
+    );
+  if (o.by === null)
+    return (
+      <span class="ww-lead ww-lead-house" role="img" aria-label="A house fake">
+        <Library />
+      </span>
+    );
+  return (
+    <span class="ww-lead" role="img" aria-label={`${nameOf(lobby, o.by)}'s fake`}>
+      <Avatar name={nameOf(lobby, o.by)} color={colorOf(lobby, o.by)} size={big ? u(8) : '36px'} />
+    </span>
+  );
+}
+
 function RevealCard({ o, i, lobby, me, big }: { o: RevealOpt; i: number; lobby: Lobby; me?: string; big?: boolean }) {
-  const mine = me !== undefined && o.pickers.includes(me);
+  const mine = me !== undefined && o.by === me;
   const who = o.pickers.map((p) => (p === me ? 'you' : nameOf(lobby, p)));
+  const fooled = `${o.truth ? 'Found by' : 'Fooled'} ${who.join(', ')}`;
   return (
     <div class={`ww-card ${o.truth ? 'is-truth' : 'is-fake'}${mine ? ' is-mine' : ''}`}>
+      <CardLead o={o} lobby={lobby} big={big} />
+      <p class="ww-card-text">
+        <sup class="ww-mark">{MARKS[i]}</sup> {o.text}
+      </p>
+      {big ? (
+        // The TV: the players who fell for it, as punches. Nothing when nobody did.
+        <div class="ww-card-who" aria-label={who.length ? fooled : o.truth ? 'Nobody found it' : 'Fooled nobody'}>
+          {o.pickers.map((id) => (
+            <Avatar key={id} name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(5)} />
+          ))}
+        </div>
+      ) : (
+        <span class="ww-count" role="img" aria-label={who.length ? fooled : o.truth ? 'Nobody found it' : 'Fooled nobody'}>
+          <Users aria-hidden="true" /> {o.pickers.length}
+        </span>
+      )}
       {!o.truth && (
         <span class="ww-stamp" aria-hidden="true">
           citation needed
         </span>
       )}
-      <p class="ww-card-text">
-        <sup class="ww-mark">{MARKS[i]}</sup> {o.text}
-      </p>
-      <p class="ww-card-by">
-        {o.truth ? (
-          <span class="ww-real">The real answer</span>
-        ) : o.by === null ? (
-          'A house fake'
-        ) : o.by === me ? (
-          'Your fake'
-        ) : (
-          `${nameOf(lobby, o.by)}'s fake`
-        )}
-      </p>
-      {/* Who picked it, as punches; the names are there for screen readers. */}
-      <div class="ww-card-who" aria-label={who.length ? `${o.truth ? 'Found by' : 'Fooled'} ${who.join(', ')}` : o.truth ? 'Nobody found it' : 'Fooled nobody'}>
-        {o.pickers.length ? (
-          o.pickers.map((id) => {
-            const p = playerOf(lobby, id);
-            return <Avatar key={id} name={p?.name ?? '?'} color={p?.color ?? '#9aa5b1'} size={big ? '4.6vh' : '28px'} />;
-          })
-        ) : (
-          <span class="ww-none">{o.truth ? 'Nobody found it' : 'Fooled nobody'}</span>
-        )}
-      </div>
+    </div>
+  );
+}
+
+/** With a TV, a phone shows only this player's own result: their fake and what it earned, and whether their pick was right. */
+function MyResult({ view, lobby, me }: { view: WikiView; lobby: Lobby; me?: string }) {
+  const r = view.reveal!;
+  const own = view.you?.own ?? null;
+  const pick = view.you?.pick ?? null;
+  const mine = own !== null ? r.options[own] : null;
+  const n = mine ? mine.pickers.length : 0;
+  if (!mine && pick === null) return <LookAtTv words="Look at the screen" />;
+  return (
+    <div class="ww-mine">
+      {mine && (
+        <div class="ww-card is-fake is-mine ww-card-mine">
+          <span class="ww-lead" role="img" aria-label="Your fake">
+            <Avatar name={nameOf(lobby, me ?? '')} color={colorOf(lobby, me ?? '')} size="44px" />
+          </span>
+          <p class="ww-card-text">
+            <sup class="ww-mark">{MARKS[own!]}</sup> {mine.text}
+          </p>
+          {n > 0 ? (
+            <b class="ww-plus" aria-label={`Your fake fooled ${n}`}>
+              +{n}
+            </b>
+          ) : (
+            <UserX class="ww-nobody" aria-label="Fooled nobody" />
+          )}
+        </div>
+      )}
+      {pick !== null && (
+        <div class={`ww-verdict ${r.options[pick].truth ? 'is-right' : 'is-wrong'}`} role="img" aria-label={r.options[pick].truth ? 'You found the real answer' : 'You missed the real answer'}>
+          {r.options[pick].truth ? <Check strokeWidth={3.5} /> : <X strokeWidth={3.5} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -193,32 +246,41 @@ function Reveal({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: s
 
 // ---------- bonus ----------
 
-function Bonus({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: string; big?: boolean }) {
-  const rows = view.bonus ?? [];
-  const top = rows.filter((r) => r.pts > 0);
+type BonusRow = NonNullable<WikiView['bonus']>[number];
+
+function BonusLine({ r, lobby, me, big, named = true }: { r: BonusRow; lobby: Lobby; me?: string; big?: boolean; named?: boolean }) {
+  return (
+    <li class={r.id === me ? 'is-you' : ''}>
+      <Avatar name={nameOf(lobby, r.id)} color={colorOf(lobby, r.id)} size={big ? u(7) : '44px'} />
+      {named ? <span class="ww-rank-name">{nameOf(lobby, r.id)}</span> : <span />}
+      <span class="ww-rank-right" role="img" aria-label={`${r.right} right`}>
+        <Check strokeWidth={3} /> {r.right}
+      </span>
+      <b class="ww-rank-pts">+{r.pts}</b>
+    </li>
+  );
+}
+
+/** The TV, or a phone with no TV, shows the whole list; a phone with a TV shows only its own line. */
+function Bonus({ view, lobby, me, big, own }: { view: WikiView; lobby: Lobby; me?: string; big?: boolean; own?: boolean }) {
+  const top = (view.bonus ?? []).filter((r) => r.pts > 0);
+  const mine = top.find((r) => r.id === me);
+  if (own) {
+    return mine ? (
+      <ol class="ww-ranks ww-ranks-own">
+        <BonusLine r={mine} lobby={lobby} me={me} named={false} />
+      </ol>
+    ) : (
+      <LookAtTv words="Look at the screen" />
+    );
+  }
   return (
     <div class={`g-stack ww-bonus${big ? ' is-l' : ''}`}>
       <h2 class="g-title">{top.length ? 'Best eyes for the truth' : 'Nobody found a real answer'}</h2>
-      {top.length > 0 && (
-        <p class="g-muted">
-          Most right guesses: +{BONUS_PTS[0]}, then +{BONUS_PTS[1]}, then +{BONUS_PTS[2]}.
-        </p>
-      )}
       <ol class="ww-ranks">
-        {top.map((r) => {
-          const p = playerOf(lobby, r.id);
-          return (
-            <li key={r.id} class={r.id === me ? 'is-you' : ''}>
-              <Avatar name={p?.name ?? '?'} color={p?.color ?? '#9aa5b1'} size={big ? '7vh' : '36px'} />
-              <span class="ww-rank-name">
-                {p?.name ?? 'Someone'}
-                {r.id === me ? ' (you)' : ''}
-              </span>
-              <span class="ww-rank-right">{r.right} right</span>
-              <b class="ww-rank-pts">+{r.pts}</b>
-            </li>
-          );
-        })}
+        {top.map((r) => (
+          <BonusLine key={r.id} r={r} lobby={lobby} me={me} big={big} />
+        ))}
       </ol>
     </div>
   );
@@ -241,15 +303,14 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
           <WriteForm key={you.write.q} view={view} send={send} />
         ) : (
           <>
-            <h2 class="g-title">Your fakes are in</h2>
-            <p class="g-muted">Waiting for {waitingFor(view)} more. Next, everyone tries to pick the real answers.</p>
-            {!room && <Pills ids={view.players} lobby={lobby} voted={view.voted} size="28px" label="Who has written all their fakes" />}
+            {room ? <LookAtTv words="Fakes are in" /> : <h2 class="g-title">Fakes are in</h2>}
+            {!room && <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size="36px" />}
           </>
         ))}
 
       {view.phase === 'guess' && q && (
         <>
-          <p class="ww-instruct">{you?.pick != null ? `Picked. You can still change it. Waiting for ${waitingFor(view)} more.` : 'Pick the real answer.'}</p>
+          <p class="ww-instruct">Pick the real answer.</p>
           <Question text={q.text} />
           <div class="ww-choices">
             {q.options.map((c, i) => (
@@ -262,24 +323,25 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
               />
             ))}
           </div>
-          {!room && <Pills ids={view.players} lobby={lobby} voted={view.voted} size="28px" label="Who has picked" />}
+          {!room && <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size="32px" />}
         </>
       )}
 
       {view.phase === 'reveal' && q && view.reveal && (
         <>
-          {!room && <Question text={q.text} />}
-          <Reveal view={view} lobby={lobby} me={me} />
-          <PointsNote lines={you?.note ?? []} />
+          {room ? (
+            <MyResult view={view} lobby={lobby} me={me} />
+          ) : (
+            <>
+              <Question text={q.text} />
+              <Reveal view={view} lobby={lobby} me={me} />
+              <PointsNote lines={you?.note ?? []} />
+            </>
+          )}
         </>
       )}
 
-      {(view.phase === 'bonus' || view.phase === 'done') && (
-        <>
-          <Bonus view={view} lobby={lobby} me={me} />
-          <PointsNote lines={you?.note ?? []} />
-        </>
-      )}
+      {(view.phase === 'bonus' || view.phase === 'done') && <Bonus view={view} lobby={lobby} me={me} own={room} />}
     </section>
   );
 }
@@ -291,26 +353,25 @@ function Screen({ view, lobby }: ScreenProps<WikiView>) {
     <section class="g-stack ww-screen">
       <Header view={view} big />
       {view.phase === 'write' && (
-        <div class="g-center">
+        <div class="g-center ww-write-tv">
           <h2 class="g-call">Write your fakes</h2>
-          <p class="ww-lede">Everyone is writing fake answers on their phone. Make them sound real.</p>
-          <Pills ids={view.players} lobby={lobby} voted={view.voted} size="9vh" label="Who has written all their fakes" />
+          <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size={u(10)} />
         </div>
       )}
       {view.phase === 'guess' && q && (
-        <div class="ww-stage">
+        <div class="ww-stage ww-stage-guess">
           <Question text={q.text} big />
-          <div class="ww-choices ww-choices-l">
+          <div class="ww-choices ww-choices-l" style={{ '--cols': q.options.length <= 1 ? 1 : q.options.length <= 4 ? 2 : 3 }}>
             {q.options.map((c, i) => (
               <Choice key={i} i={i} text={c} state="locked" />
             ))}
           </div>
-          <Pills ids={view.players} lobby={lobby} voted={view.voted} size="6vh" label="Who has picked" />
+          <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size={u(6)} />
         </div>
       )}
       {view.phase === 'reveal' && q && view.reveal && (
-        <div class="ww-stage">
-          <Question text={q.text} big />
+        <div class="ww-stage ww-stage-reveal">
+          <Question text={q.text} big small />
           <Reveal view={view} lobby={lobby} big />
         </div>
       )}
