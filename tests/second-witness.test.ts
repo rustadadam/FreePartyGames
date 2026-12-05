@@ -252,7 +252,7 @@ describe('second-witness rounds', () => {
     expect(new Set(prompts).size).toBe(ROUNDS);
     expect(e.st().phase).toBe('done');
     expect(Object.values(result(e)!.scores)).toEqual([3 * ROUNDS, 0, 0]);
-    expect(result(e)!.summary).toBe(`${ROUNDS} words found a second witness over ${ROUNDS} rounds`);
+    expect(result(e)!.summary).toBe(`${ROUNDS} words matched`);
   });
 
   it('starts each round clean: no answers, marks, Done or drafts carry over', () => {

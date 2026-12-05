@@ -307,9 +307,8 @@ export default defineGame<SWState, SWAction, SWSettings>({
   result(s) {
     if (s.phase !== 'done') return null;
     const scores = Object.fromEntries(s.playerIds.map((p) => [p, s.totals[p] ?? 0]));
-    const n = s.promptIds.length;
     const words = s.witnessed === 1 ? '1 word' : `${s.witnessed} words`;
-    return { scores, summary: `${words} found a second witness over ${n} ${n === 1 ? 'round' : 'rounds'}` };
+    return { scores, summary: `${words} matched` };
   },
 
   bot: {
