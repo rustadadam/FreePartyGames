@@ -58,7 +58,7 @@ export const CATEGORIES: Category[] = [
   { title: 'Pirates', words: ['treasure', 'parrot', 'compass', 'world map', 'ship', 'cannon', 'anchor', 'island', 'captain', 'gold coins'] },
   { title: 'Dinosaurs', words: ['fossil', 'volcano', 'swamp', 'footprint', 'eggshell', 'meteor', 'skeleton', 'claw', 'tooth', 'jungle'] },
   { title: 'Halloween', words: ['pumpkin', 'cauldron', 'broomstick', 'haunted house', 'candle', 'skeleton', 'cobweb', 'candy', 'costume', 'lantern'] },
-  { title: 'Superheroes', words: ['cape', 'mask', 'villain', 'sidekick', 'emblem', 'shield', 'headquarters', 'secret identity', 'rescue', 'city skyline'] },
+  { title: 'Superheroes', words: ['cloak', 'mask', 'villain', 'sidekick', 'emblem', 'shield', 'headquarters', 'secret identity', 'rescue', 'city skyline'] },
   { title: 'Sports', words: ['ball', 'referee', 'scoreboard', 'jersey', 'trophy', 'whistle', 'stadium', 'coach', 'goalpost', 'medal'] },
   { title: 'Men', words: ['steak', 'pants', 'weapons', 'necktie', 'beard', 'hammer', 'wallet', 'briefcase', 'wrench', 'lawnmower'] },
   { title: 'Women', words: ['oven', 'bread', 'dolls', 'flower', 'lipstick', 'handbag', 'apron', 'sewing machine', 'necklace', 'purse'] },

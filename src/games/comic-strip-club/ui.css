@@ -141,33 +141,73 @@
 .cs-waiting {
   gap: var(--s2);
 }
-.cs-votes {
+.cs-votes,
+.cs-place {
   display: inline-grid;
   place-items: center;
   min-width: 2.2em;
   padding: 0 var(--s2);
   border-radius: 999px;
-  background: var(--accent-2);
-  color: #14101f;
   font-family: var(--font-display);
   font-size: var(--t-l);
+  line-height: 1.5;
+}
+.cs-votes {
+  background: var(--accent-2);
+  color: #14101f;
+}
+.cs-place {
+  background: #14101f;
+  color: #fffdf7;
+  border: 3px solid #fffdf7;
+}
+.cs-tally {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s4);
 }
 .cs-rank {
+  position: relative;
   display: grid;
-  gap: var(--s2);
-  justify-items: start;
+  min-width: 0;
+}
+.cs-rank > .cs-place,
+.cs-rank > .cs-votes {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  transform: translateY(-40%);
+}
+.cs-rank > .cs-place {
+  left: var(--s2);
+}
+.cs-rank > .cs-votes {
+  right: var(--s2);
 }
 .cs-rank.is-top .cs-strip {
   box-shadow: 0 0 0 4px var(--accent-2);
+}
+.cs-tally.is-phone {
+  gap: var(--s6);
+}
+.cs-tally.is-phone .cs-rank {
+  padding-top: var(--s3);
+}
+/* The phone list is long (every strip): captions one step smaller than a lone strip's. */
+.cs-tally.is-phone .cs-caption {
+  font-size: var(--t-m);
+  margin-bottom: var(--s3);
 }
 
 /* ---- screen ---- */
 .cs-stage {
   display: grid;
-  gap: 2.4vh;
+  gap: calc(2.4 * var(--u));
   align-content: start;
   height: 100%;
-  padding: 2vh 0;
+  padding: calc(2 * var(--u)) 0;
 }
 .cs-center {
   align-content: center;
@@ -175,8 +215,8 @@
   text-align: center;
 }
 .cs-stage .cs-caption {
-  font-size: 5vh;
-  border-width: 0.6vh;
+  font-size: calc(5 * var(--u));
+  border-width: calc(0.6 * var(--u));
   max-width: 90%;
 }
 .cs-board {
@@ -186,10 +226,10 @@
 .cs-overlay {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.6vh;
-  padding: 1.6vh;
+  gap: calc(1.6 * var(--u));
+  padding: calc(1.6 * var(--u));
   background: #14101f;
-  border-radius: 1vh;
+  border-radius: var(--u);
 }
 .cs-ghosts span {
   aspect-ratio: 4 / 3;
@@ -207,7 +247,10 @@
 }
 .cs-pane {
   display: grid;
-  gap: 0.6vh;
+  gap: 0.6vh; /* also used by the phone remix, so it stays vh; the TV overrides it below */
+}
+.cs-overlay .cs-pane {
+  gap: calc(0.6 * var(--u));
 }
 .cs-pane .cs-panel {
   border-width: 0;
@@ -219,30 +262,124 @@
   color: #fffdf7;
   text-align: center;
 }
+/* Compact strips (TV vote wall and tally): every size in --u, no tails, short captions. The wall
+   and tally pick --cols from the strip count (ui.tsx), so 20 strips fit one 16:9 screen. */
+.cs-strip.is-compact {
+  gap: calc(0.6 * var(--u));
+  padding: calc(0.8 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background-size: calc(1.1 * var(--u)) calc(1.1 * var(--u));
+}
+.cs-strip.is-compact .cs-row {
+  gap: calc(0.5 * var(--u));
+  padding: calc(0.5 * var(--u));
+  border-radius: calc(0.6 * var(--u));
+}
+.cs-strip.is-compact .cs-caption {
+  margin: 0;
+  padding: calc(0.5 * var(--u)) calc(1.1 * var(--u));
+  border-width: calc(0.35 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  font-size: var(--cap, var(--t-s));
+  line-height: 1.15;
+}
+/* Clamp the text itself, not the padded box: overflow on the box would show a sliver of line 3. */
+.cs-strip.is-compact .cs-cap-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 2);
+  overflow: hidden;
+}
+.cs-strip.is-compact .cs-caption::after {
+  display: none;
+}
+.cs-strip.is-compact .cs-credits {
+  margin: 0;
+  font-size: var(--t-s);
+}
+.cs-strip.is-compact .cs-blank {
+  font-size: calc(1.2 * var(--u));
+  letter-spacing: 0;
+}
+.cs-vote-meta {
+  display: flex;
+  align-items: center;
+  gap: calc(2 * var(--u));
+}
+.cs-voted {
+  margin: 0;
+  font-size: var(--t-m);
+}
+/* Many strips: a smaller title and tighter gaps, so 20 strips and the header fit a 16:9 screen. */
+.cs-stage.is-dense {
+  gap: calc(1.4 * var(--u));
+}
+.cs-stage.is-dense .g-title {
+  font-size: var(--t-l);
+}
+.cs-stage.is-dense .k-timer {
+  width: calc(6.5 * var(--u));
+  height: calc(6.5 * var(--u));
+}
+.cs-stage.is-dense .k-timer-num {
+  font-size: calc(2.4 * var(--u));
+}
+/* Never wider than a 16:9 screen's content box: a wide window must not grow the panels, and so the height. */
+.cs-wall,
+.cs-tally:not(.is-phone) {
+  width: 100%;
+  max-width: calc(160 * var(--u));
+  margin-inline: auto;
+}
 .cs-wall {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(34vh, 1fr));
-  gap: 2vh;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: calc(1.6 * var(--u));
+  align-content: start;
+  --cap: calc(2.2 * var(--u));
 }
-.cs-wall .cs-caption {
-  font-size: var(--t-s);
-  border-width: 3px;
-  padding: 0.8vh 1.4vh;
+/* Few strips: roomy, bigger captions. Many: the 3 m floor (--t-s) and two lines. */
+.cs-wall:is([data-cols='2'], [data-cols='3']),
+.cs-tally:is([data-cols='2'], [data-cols='3']):not(.is-phone) {
+  --cap: calc(3.4 * var(--u));
+  --lines: 3;
+}
+.cs-wall[data-cols='4'],
+.cs-tally[data-cols='4'] {
+  --cap: calc(2.8 * var(--u));
+}
+.cs-tally:not(.is-phone) {
+  margin-top: calc(0.8 * var(--u));
+}
+.cs-tally:not(.is-phone) .cs-strip {
+  padding-top: calc(1.5 * var(--u));
+}
+.cs-tally:not(.is-phone) .cs-rank > .cs-place,
+.cs-tally:not(.is-phone) .cs-rank > .cs-votes {
+  transform: translateY(-50%);
+  line-height: 1.3;
 }
 .cs-tally {
-  display: grid;
-  gap: 2vh;
+  gap: calc(2 * var(--u)) calc(1.6 * var(--u));
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  align-content: start;
+  --cap: calc(2.2 * var(--u));
 }
-.cs-tally .cs-rank {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
+.cs-tally:not(.is-phone) .cs-rank > .cs-place,
+.cs-tally:not(.is-phone) .cs-rank > .cs-votes {
+  font-size: calc(2.4 * var(--u));
+  border-width: calc(0.3 * var(--u));
 }
-.cs-tally .cs-strip {
-  width: 100%;
+.cs-tally[data-cols='1'] {
+  --cap: calc(3.4 * var(--u));
 }
-.cs-tally .cs-caption {
-  font-size: 3vh;
-  margin-bottom: 1vh;
+.cs-tally[data-cols='1']:not(.is-phone) {
+  /* A lone strip: keep it a sensible width instead of stretching across the TV. */
+  width: min(100%, calc(95 * var(--u)));
+  justify-self: center;
+}
+.cs-tally.is-phone {
+  grid-template-columns: minmax(0, 1fr);
 }
 @media (prefers-reduced-motion: reduce) {
   .cs-panel {

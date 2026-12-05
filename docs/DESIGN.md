@@ -58,16 +58,23 @@ Contrast: chalk on night 16:1, haze on night 7.6:1, night on raffle 6.3:1, night
 
 All three are self-hosted from `@fontsource/*` (latin subset only, imported in `src/client/fonts.ts`), about 60 KB woff2 in total.
 
-Scale (phone / screen). Inside `.view-screen` the same tokens switch to `vh` values, so text
-keeps its size relative to the TV, not to its pixel count.
+Scale (phone / screen). Inside `.view-screen` the same tokens switch to `--u` values, so text
+keeps its size relative to the TV, not to its pixel count. `--u` is `min(1vh, 0.5625vw)`: exactly
+`1vh` on a 16:9 (or wider) frame, and smaller on anything narrower (16:10, 4:3, a laptop with its
+browser bar), so a layout drawn for 1080p never comes out wider than its columns.
+
+**Unit convention.** TV sizes use `calc(N * var(--u))`, never `Nvh`. Phones keep `px` (and `vh`
+where they already use it). Full-frame heights (`height: 100vh`, `100dvh`, `min-height` of a
+whole frame, `max-height` that caps an overlay to the viewport) stay `vh`, since they are the frame,
+not something drawn in it.
 
 | Step | Phone | Screen | Use |
 |---|---|---|---|
-| `--t-mega` | 64px | 16vh | Room code, the big call |
-| `--t-xl` | 36px | 7vh | Titles, winner |
-| `--t-l` | 24px | 4.4vh | Prompts, card titles |
-| `--t-m` | 18px | 3vh | Body, buttons |
-| `--t-s` | 14px | 2.2vh | Captions, eyebrows (minimum on the screen view) |
+| `--t-mega` | 64px | 16u | Room code, the big call |
+| `--t-xl` | 36px | 7u | Titles, winner |
+| `--t-l` | 24px | 4.4u | Prompts, card titles |
+| `--t-m` | 18px | 3u | Body, buttons |
+| `--t-s` | 14px | 2.2u | Captions, eyebrows (minimum on the screen view) |
 
 Nothing on the screen view is smaller than `--t-s` (about 24px at 1080p): that is the 3 m floor.
 
@@ -138,6 +145,12 @@ understood in one glance. Check each screen against these before shipping it.
 9. **The shell owns the ending.** Every game ends on the shell's podium (top three) and then the
    full ranking on every phone. A game does not build its own final-standings page.
 10. **Works from 3 to 30.** Player lists, walls and vote grids wrap. Nothing assumes a fixed count.
+11. **The main thing is the main thing.** Every working page has one surface the player works on
+    (the drawing canvas, the plate). It gets as much of the screen as the page can give, and
+    everything else shrinks around it. Anything that competes with it for space moves to its own
+    step: naming a drawing or a dish is a separate page after the work, never a field below it.
+12. **One meaning per control.** A control shows one thing. A brush size is a dot of that size,
+    not a dot plus a word. If a control needs a label to be understood, rethink the control.
 
 ## Results: the podium
 
@@ -213,8 +226,10 @@ sub-palette). `src/games/_template/ui.tsx` is the worked example.
   / `playerOf(lobby, id)`.
 - **Theming is automatic.** The shell wraps `Player`, `Screen` and `Rules` in
   `data-game="<id>"`; use `var(--accent)`, `var(--accent-2)`, `var(--stage)`, never hex.
-- **Screen sizes.** Inside `Screen` the type tokens (`--t-*`) are already vh-based. For your
-  own sizes on the screen use `vh`, and keep text at `--t-s` (2.2vh) or larger.
+- **Screen sizes.** Inside `Screen` the type tokens (`--t-*`, `--tap`, `--gutter`) are already
+  `--u`-based. For your own sizes on the screen use `calc(N * var(--u))`, not `vh`, and keep text
+  at `--t-s` (2.2u) or larger. Only full-frame heights stay `vh`. Check 1366×657 and 1024×768 as
+  well as 1080p.
 - **Game CSS** goes in a `ui.css` next to `ui.tsx` (imported from it); it ships in the game's
   lazy chunk. Prefix your classes with a short game prefix (`tap-`, `fg-`, ...).
 - **No-screen play.** When `lobby.screenConnected` is false, the `Player` view must also show
@@ -223,7 +238,7 @@ sub-palette). `src/games/_template/ui.tsx` is the worked example.
 ### Components
 
 **`<Avatar name color size? label? host? away? bot? pop? />`**: a player "punch" (seat-colored
-circle with the initial). `size` is a CSS length (default `44px`; use `vh` on the screen).
+circle with the initial). `size` is a CSS length (default `44px`; use `calc(N * var(--u))` on the screen).
 `host` adds the marquee ring, `away` dims it with a dashed ring, `bot` adds a tag, `label` shows
 the name under it, and `pop` animates it in. Helpers: `inkOn(hex)` returns readable text color on
 a seat color; `initialOf(name)`.
@@ -313,7 +328,7 @@ Exports `DEFAULT_COLORS` and `DEFAULT_WIDTHS`.
 
 | Hook | Returns |
 |---|---|
-| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 15 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. Cave Rave: schedule notes at `clock.toLocal(view.startAt)`. |
+| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. Cave Rave: schedule notes at `clock.toLocal(view.startAt)`. |
 | `useServerNow(everyMs = 250)` | Server ms, re-rendering on an interval (0 = no ticking). |
 | `useAssets(ids)` | The page-wide asset map. Missing ids are requested once (batched, shared across games and rooms, since ids are content hashes) and appear when they arrive. The `assets` prop that `Player` and `Screen` receive is the same map. |
 | `useAsset<T>(id)` | One asset, or `undefined` while loading. |

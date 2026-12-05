@@ -4,7 +4,7 @@ import { Room, LEAVE_GRACE_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS 
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
 import { CODE_ALPHABET, generateCode, isValidCode, normalizeCode } from '../src/shared/roomCode';
-import { MAX_MESSAGE_BYTES } from '../src/shared/protocol';
+import { HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES } from '../src/shared/protocol';
 import { planSeats } from '../src/shared/seating';
 import { inkOn } from '../src/client/kit/Avatar';
 import { Rng } from '../src/core/rng';
@@ -122,6 +122,7 @@ describe('host controls', () => {
   it('screen holds host controls in screen mode', () => {
     const h = createHarness();
     const tv = h.join('TV', { role: 'screen' });
+    h.join('Remote'); // the first phone is the remote (see 'phone remote' below)
     const p = h.join('Pat');
     expect(h.lobby().mode).toBe('screen');
     expect(h.lobby().host).toEqual({ kind: 'screen' });
@@ -223,6 +224,71 @@ describe('host controls', () => {
   });
 });
 
+describe('phone remote (screen mode)', () => {
+  /** TV first, then a bot, then humans: the first human (not the bot) holds the remote. */
+  function tvRoom(humans = 2) {
+    const h = createHarness();
+    const tv = h.join('TV', { role: 'screen' });
+    h.send(tv, { type: 'host', cmd: { type: 'addBots', count: 1 } });
+    const ps = Array.from({ length: humans }, (_, i) => h.join(`P${i + 1}`));
+    return { h, tv, ps };
+  }
+
+  it('the first human to join becomes the remote, never a bot; none in host-player mode', () => {
+    const { h, ps } = tvRoom();
+    expect(h.lobby().remoteId).toBe(ps[0].id);
+    expect(h.lobby().host).toEqual({ kind: 'screen' }); // the TV keeps its own controls
+    expect(hostPlayerRoom().h.lobby().remoteId).toBeNull();
+  });
+
+  it('the remote can run host commands; other players cannot', () => {
+    const { h, tv, ps } = tvRoom();
+    h.send(ps[0], { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    expect(h.lobby().selectedGameId).toBe(GAME);
+    h.send(ps[1], { type: 'host', cmd: { type: 'start' } });
+    expect(ps[1].last('error')?.code).toBe('not_host');
+    h.send(tv, { type: 'host', cmd: { type: 'start' } });
+    expect(h.lobby().phase).toBe('playing');
+  });
+
+  it('passes on when the remote leaves, is kicked or is gone past the grace (not while away in grace)', () => {
+    const { h, tv, ps } = tvRoom(3);
+    h.send(ps[0], { type: 'leave' });
+    expect(h.lobby().remoteId).toBe(ps[1].id);
+    h.send(tv, { type: 'host', cmd: { type: 'kick', playerId: ps[1].id } });
+    expect(h.lobby().remoteId).toBe(ps[2].id);
+    ps[2].disconnect();
+    expect(h.lobby().remoteId).toBe(ps[2].id); // away inside the grace: keeps it, like the host-player
+    h.clock.advance(LEAVE_GRACE_MS);
+    h.room.fireDueTimers();
+    expect(h.lobby().remoteId).toBeNull(); // no eligible human left
+    const late = h.join('Late');
+    expect(h.lobby().remoteId).toBe(late.id);
+  });
+
+  it('setRemote: the TV or the remote hands it to a human; others and bots are refused', () => {
+    const { h, tv, ps } = tvRoom();
+    const bot = h.lobby().players.find((p) => p.isBot)!;
+    h.send(tv, { type: 'host', cmd: { type: 'setRemote', playerId: ps[1].id } });
+    expect(h.lobby().remoteId).toBe(ps[1].id);
+    h.send(ps[0], { type: 'host', cmd: { type: 'setRemote', playerId: ps[0].id } });
+    expect(ps[0].last('error')?.code).toBe('not_host');
+    h.send(ps[1], { type: 'host', cmd: { type: 'setRemote', playerId: ps[0].id } });
+    expect(h.lobby().remoteId).toBe(ps[0].id);
+    h.send(ps[0], { type: 'host', cmd: { type: 'setRemote', playerId: bot.id } });
+    expect(ps[0].last('error')?.code).toBe('bad_command');
+    expect(h.lobby().remoteId).toBe(ps[0].id);
+  });
+
+  it('an old snapshot without remoteId restores with no remote', () => {
+    const { h } = tvRoom();
+    const { remoteId: _r, ...old } = JSON.parse(JSON.stringify(h.room.snapshot()));
+    const room = Room.restore(old, h.deps);
+    expect(room.getLobby().remoteId).toBeNull();
+    expect(room.snapshot().remoteId).toBeNull();
+  });
+});
+
 describe('input validation', () => {
   it('rejects bad input with errors and never throws', () => {
     const h = createHarness();
@@ -260,6 +326,31 @@ describe('input validation', () => {
     expect(rest[0].all('view').length).toBe(viewsBefore);
   });
 
+  it('every view names the game of the lobby sent just before it, across a game switch', () => {
+    // Clients only render a view whose gameId matches lobby.currentGameId; a wrong or stale id
+    // would leave a phone on the loader with no error anywhere.
+    const echo = { ...tapDuel, manifest: { ...tapDuel.manifest, id: 'tap-echo' } } as AnyGame;
+    const h = createHarness({ games: { [GAME]: tapDuel as AnyGame, 'tap-echo': echo } });
+    const host = h.join('Host');
+    const p = h.join('P1');
+    const tv = h.join('TV', { role: 'screen' });
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    h.runUntil(() => h.lobby().phase === 'results');
+    // Straight from results into the other game: no lobby (null view) in between.
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: 'tap-echo' } });
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(h.lobby().currentGameId).toBe('tap-echo');
+    for (const c of [host, p, tv]) {
+      let current: string | null = null;
+      for (const m of c.messages) {
+        if (m.type === 'room') current = m.lobby.currentGameId;
+        if (m.type === 'view') expect(m.gameId).toBe(current);
+      }
+      expect(c.last('view')?.gameId).toBe('tap-echo');
+    }
+  });
+
   it('answers ping and only re-sends views that changed', () => {
     const { h, host } = hostPlayerRoom(1);
     h.send(host, { type: 'host', cmd: { type: 'start' } });
@@ -267,6 +358,15 @@ describe('input validation', () => {
     h.send(host, { type: 'ping', c: 123 });
     expect(host.last('pong')).toMatchObject({ c: 123, s: h.clock.now() });
     expect(host.all('view').length).toBe(n);
+  });
+
+  it('answers the exact hb string the edge auto-response matches, byte for byte', () => {
+    // RoomDO's setWebSocketAutoResponse compares raw strings: drift here breaks production only.
+    expect(HB_REQUEST).toBe(JSON.stringify({ type: 'hb' }));
+    expect(HB_RESPONSE).toBe(JSON.stringify({ type: 'hbAck' }));
+    const { h, host } = hostPlayerRoom(1);
+    h.room.handleMessage(host.connId, HB_REQUEST);
+    expect(host.last('hbAck')).toEqual(JSON.parse(HB_RESPONSE));
   });
 });
 

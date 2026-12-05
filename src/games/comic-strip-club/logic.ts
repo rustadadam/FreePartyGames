@@ -33,8 +33,8 @@ export const GRACE_MS = 3_000;
 const LEAD_MS = 2_500;
 /** Reveal: the prompt shows first, then a panel every STEP_MS, then a short hold. */
 export const STEP_MS = 2_400;
-export const STRIP_MS = 10_000;
-export const REMIX_STRIP_MS = 9_200;
+export const STRIP_MS = 12_000;
+export const REMIX_STRIP_MS = 11_200;
 const VOTE_MS = 40_000;
 const TALLY_MS = 8_000;
 const POINTS_PER_VOTE = 100;
@@ -483,3 +483,15 @@ export default defineGame<CscState, CscAction, CscSettings>({
     },
   },
 });
+
+/** Strips ranked by votes; ties share a place (1, 2, 2, 4). Stable, so equal votes keep their order. */
+export function rankStrips<T extends { id: string }>(strips: T[], counts: Record<string, number> | null | undefined): { strip: T; votes: number; place: number }[] {
+  const votes = (s: T) => counts?.[s.id] ?? 0;
+  const sorted = [...strips].sort((a, b) => votes(b) - votes(a));
+  return sorted.map((strip, i) => {
+    const v = votes(strip);
+    let first = i;
+    while (first > 0 && votes(sorted[first - 1]) === v) first--;
+    return { strip, votes: v, place: first + 1 };
+  });
+}

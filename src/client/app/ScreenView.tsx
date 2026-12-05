@@ -2,15 +2,17 @@
 import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
-import { GameStage } from './GameStage';
-import { AddBots, DENSE_WALL, GamePicker, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
+import { GameStage, type StageSync } from './GameStage';
+import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
 import { prettyUrl, Ticket } from './Ticket';
 
-export function ScreenView({ client, lobby, view }: { client: RoomClient; lobby: Lobby; view: unknown }) {
+export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; lobby: Lobby; view: unknown; sync: StageSync }) {
   const isHost = client.isHost;
   const kick = (id: string) => client.host({ type: 'kick', playerId: id });
+  const makeRemote = (id: string) => client.host({ type: 'setRemote', playerId: id });
+  const remote = remotePlayer(lobby);
 
   if (lobby.phase === 'lobby') {
     return (
@@ -29,11 +31,19 @@ export function ScreenView({ client, lobby, view }: { client: RoomClient; lobby:
                 {lobby.players.length}/{lobby.maxPlayers}
               </span>
             </h2>
-            <PlayerWall lobby={lobby} canKick={isHost} onKick={kick} size={wallSize(lobby.players.length, 'screen')} />
+            <PlayerWall lobby={lobby} canKick={isHost} onKick={kick} onMakeRemote={makeRemote} size={wallSize(lobby.players.length, 'screen')} />
           </section>
           {isHost ? (
             <section class="screen-host" aria-label="Host controls">
-              <h2 class="screen-h">Pick a game</h2>
+              <h2 class="screen-h">
+                Pick a game
+                {remote && (
+                  <span class="screen-h-note">
+                    <RemoteMark />
+                    or from <strong>{remote.name}</strong>'s phone
+                  </span>
+                )}
+              </h2>
               <GamePicker lobby={lobby} client={client} compact />
               <div class="screen-host-row">
                 {lobby.dev && <AddBots client={client} />}
@@ -58,7 +68,7 @@ export function ScreenView({ client, lobby, view }: { client: RoomClient; lobby:
             <Results lobby={lobby} kind="screen" />
           </div>
         ) : (
-          <GameStage lobby={lobby} view={view} client={client} kind="screen" />
+          <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="screen" />
         )}
       </div>
       <footer class="rail">
@@ -73,7 +83,7 @@ export function ScreenView({ client, lobby, view }: { client: RoomClient; lobby:
                 <button type="button" class="btn btn-s" onClick={() => client.host({ type: 'returnToLobby' })}>
                   Back to lobby
                 </button>
-                <button type="button" class="btn btn-s btn-primary" onClick={() => client.host({ type: 'start' })}>
+                <button type="button" class="btn btn-s btn-primary" data-must-see="" onClick={() => client.host({ type: 'start' })}>
                   Play again
                 </button>
               </>

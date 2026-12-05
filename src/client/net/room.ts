@@ -1,14 +1,23 @@
 // One WebSocket connection to a room, with hello/rejoin, reconnect backoff,
 // the server clock, the asset cache and ephemeral fan-out. UI reads `state`
 // through subscribe(); it never touches the socket.
-import type { ClientMsgInput, ErrorCode, HostCmd, ServerMsg } from '../../shared/protocol';
+import { HB_REQUEST, HB_RESPONSE, type ClientMsgInput, type ErrorCode, type HostCmd, type ServerMsg } from '../../shared/protocol';
 import type { Lobby, Role, Viewer } from '../../shared/types';
 import { ActionOutbox } from './actionOutbox';
 import { assetCache } from './assets';
 import { ServerClock, localNow } from './clock';
 import { clearSession, saveSession } from './session';
+import { telemetry } from './telemetry';
 
-export type ConnStatus = 'connecting' | 'open' | 'reconnecting' | 'ended';
+/**
+ * `syncing`: a fresh socket is on its way to (or just got) `welcome`, and the screen still shows
+ * what the device held before. Game controls stay inert until the room has sent everything it has
+ * for this device (welcome + view, or welcome + room when there is no game view to wait for).
+ */
+export type ConnStatus = 'connecting' | 'syncing' | 'open' | 'reconnecting' | 'ended';
+
+/** Why a live connection was replaced by a fresh one (counted by field telemetry, step 7). */
+export type ResyncReason = 'manual' | 'resume' | 'pageshow' | 'online' | 'silent' | 'ackOverdue';
 
 /** Why the connection will not come back on its own. */
 export type EndReason = 'kicked' | 'replaced' | 'left' | 'gone' | 'full' | 'screen_taken';
@@ -22,19 +31,26 @@ export interface RoomState {
   you: Viewer | null;
   lobby: Lobby | null;
   view: unknown;
+  /** The game `view` belongs to (null between games). Compare with `lobby.currentGameId` before rendering it. */
+  viewGameId: string | null;
   ended: EndReason | null;
   /** Last non-fatal server error, for a toast. `at` changes on each error. */
   notice: { code: ErrorCode | 'delivery_timeout'; message: string; at: number } | null;
 }
 
 const BACKOFF_MS = [400, 1000, 2000, 4000, 8000];
+/** Clock sync: a burst of server-time pings after each welcome, then one now and then. */
 const PING_BURST = 5;
 const PING_BURST_MS = 700;
-const PING_EVERY_MS = 15_000;
-/** No message for this long on an "open" socket means it is half-open (phone slept): reconnect. */
-const STALE_MS = PING_EVERY_MS * 2 + 5_000;
-/** After the tab comes back, the server must answer a ping within this or we reconnect. */
-const PROBE_MS = 5_000;
+const PING_EVERY_MS = 60_000;
+/** Heartbeat while the page is visible; the edge answers it without waking the room. */
+const HB_EVERY_MS = 5_000;
+/** Nothing at all heard for this long on a socket means it is dead (half-open): replace it. */
+const SILENT_MS = 12_000;
+/** Resume events within this long of opening a socket reuse it instead of opening another. */
+const FRESH_SOCKET_MS = 1_000;
+/** Back on the page after being hidden this long: assume the socket died and resync at once. */
+const RESUME_RESYNC_MS = 2_000;
 /** Ended states where the saved seat token is useless; dropped so a reload does not silently re-seat. */
 const FORGET_SEAT: ReadonlySet<EndReason> = new Set(['kicked', 'left', 'gone', 'full', 'screen_taken']);
 /** After this many failed attempts, ask the API whether the room still exists. */
@@ -52,7 +68,17 @@ export function wsUrl(code: string): string {
 
 export class RoomClient {
   readonly clock = new ServerClock();
-  state: RoomState = { status: 'connecting', attempt: 0, pendingActions: 0, you: null, lobby: null, view: null, ended: null, notice: null };
+  state: RoomState = {
+    status: 'connecting',
+    attempt: 0,
+    pendingActions: 0,
+    you: null,
+    lobby: null,
+    view: null,
+    viewGameId: null,
+    ended: null,
+    notice: null,
+  };
 
   private ws: WebSocket | null = null;
   private token: string | undefined;
@@ -60,9 +86,18 @@ export class RoomClient {
   private ephemeralListeners = new Set<(payload: unknown) => void>();
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setTimeout> | null = null;
+  private hbTimer: ReturnType<typeof setInterval> | null = null;
+  private silenceTimer: ReturnType<typeof setTimeout> | null = null;
   private pingsSent = 0;
+  /** When anything (hb reply included) last arrived on the current socket. */
   private lastHeard = 0;
-  private probeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The current socket got `welcome`. */
+  private welcomed = false;
+  /** When the current socket was opened; resume events landing right after it skip a resync. */
+  private socketStartedAt = 0;
+  private hiddenAt: number | null = null;
+  /** When the last resync started, until the room's current state is back (telemetry: catch-up time). */
+  private resyncAt: number | null = null;
   private disposed = false;
   private readonly outbox: ActionOutbox;
 
@@ -73,20 +108,30 @@ export class RoomClient {
     token?: string,
   ) {
     this.token = token;
+    telemetry.install(role);
     this.outbox = new ActionOutbox(
       (id, payload) => this.sendAction(id, payload),
       (pendingActions) => this.set({ pendingActions }),
-      () =>
+      () => {
+        telemetry.actionTimeout();
         this.set({
           notice: {
             code: 'delivery_timeout',
             message: 'Could not confirm that action. Check the game before tapping again.',
             at: Date.now(),
           },
-        }),
+        });
+      },
+      // A missing ack alone is not proof: a slow but alive link still delivers something (an hb
+      // reply, a broadcast). Only total silence since the send means the socket is dead.
+      (sentAt) => {
+        if (this.welcomed && this.ws?.readyState === WebSocket.OPEN && this.lastHeard < sentAt) this.dropSocket('ackOverdue');
+      },
     );
-    addEventListener('online', this.nudge);
-    document.addEventListener('visibilitychange', this.nudge);
+    this.hiddenAt = document.visibilityState === 'visible' ? null : Date.now();
+    addEventListener('online', this.onOnline);
+    addEventListener('pageshow', this.onPageShow);
+    document.addEventListener('visibilitychange', this.onVisibility);
     this.connect();
   }
 
@@ -113,12 +158,39 @@ export class RoomClient {
     this.send({ type: 'host', cmd });
   }
 
-  /** True when this device holds host controls. */
+  /**
+   * True when this device holds host controls: the screen or host-player (`lobby.host`), or the
+   * phone remote (`lobby.remoteId`) in a TV room. Use `isRoomHost` for "the one main device".
+   */
   get isHost(): boolean {
+    const { lobby, you } = this.state;
+    if (you?.kind === 'player' && lobby?.remoteId === you.id) return true;
+    return this.isRoomHost;
+  }
+
+  /** True when this device is `lobby.host` itself (the TV, or the host-player), not merely the remote. */
+  get isRoomHost(): boolean {
     const { lobby, you } = this.state;
     const h = lobby?.host;
     if (!h || !you) return false;
     return h.kind === 'screen' ? you.kind === 'screen' : you.kind === 'player' && h.id === you.id;
+  }
+
+  /**
+   * Replace the connection with a fresh one: the room re-sends the lobby and this device's view,
+   * and unconfirmed actions are re-sent after the welcome. Shows "Catching up…" meanwhile.
+   */
+  resync(reason: ResyncReason = 'manual'): void {
+    if (this.disposed || this.state.ended) return;
+    // First join still in flight: a second token-less hello would take a second seat.
+    if (!this.token && this.ws && !this.welcomed) return;
+    telemetry.resync(reason, Date.now() - this.lastHeard);
+    this.resyncAt ??= Date.now();
+    this.abandonSocket();
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
+    this.set({ status: 'syncing' });
+    this.connect();
   }
 
   /** Leave for good: frees the seat on the server. */
@@ -129,8 +201,9 @@ export class RoomClient {
 
   dispose(): void {
     this.disposed = true;
-    removeEventListener('online', this.nudge);
-    document.removeEventListener('visibilitychange', this.nudge);
+    removeEventListener('online', this.onOnline);
+    removeEventListener('pageshow', this.onPageShow);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     this.clearTimers();
     this.outbox.dispose();
     assetCache.setRequester(null);
@@ -150,11 +223,25 @@ export class RoomClient {
       return this.scheduleRetry();
     }
     this.ws = ws;
+    this.welcomed = false;
+    this.socketStartedAt = Date.now();
+    // The silence watchdog also covers a connect attempt that never opens or never gets welcome.
+    this.lastHeard = Date.now();
+    this.armSilence();
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.send({ type: 'hello', code: this.code, name: this.name, role: this.role, ...(this.token ? { token: this.token } : {}) });
+      if (this.hbTimer) clearInterval(this.hbTimer);
+      this.hbTimer = setInterval(this.heartbeat, HB_EVERY_MS);
     };
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
+      // The edge answers hb even when the room never answers hello: before welcome, only the
+      // room's own messages count, or a stuck join would sit on "Joining…" with no retry.
+      if (ev.data === HB_RESPONSE) {
+        if (this.welcomed) this.lastHeard = Date.now();
+        return;
+      }
       this.lastHeard = Date.now();
       let msg: ServerMsg;
       try {
@@ -167,13 +254,17 @@ export class RoomClient {
     ws.onclose = (ev) => {
       if (this.ws !== ws) return;
       this.ws = null;
+      this.welcomed = false;
       this.clearTimers();
       assetCache.setRequester(null);
       if (ev.code === 4000 && (ev.reason === 'kicked' || ev.reason === 'replaced')) return this.end(ev.reason);
       this.scheduleRetry();
     };
     ws.onerror = () => {
-      if (this.ws === ws) this.dropSocket();
+      if (this.ws !== ws) return;
+      // An error is not silence: back off like a closed socket instead of reconnecting at once.
+      this.abandonSocket();
+      this.scheduleRetry();
     };
   }
 
@@ -181,18 +272,29 @@ export class RoomClient {
     switch (msg.type) {
       case 'welcome':
         this.token = msg.token;
+        this.welcomed = true;
         saveSession(this.code, { token: msg.token, name: this.name, role: this.role });
         this.clock.seed(msg.serverNow);
         assetCache.setRequester((ids) => this.send({ type: 'assetReq', ids }));
-        this.set({ status: 'open', attempt: 0, you: msg.you });
+        // Not 'open' yet: the room and view that follow on this socket are what makes it current.
+        this.set({ status: 'syncing', attempt: 0, you: msg.you });
         this.outbox.reconnected();
         this.pingsSent = 0;
         this.ping();
         return;
-      case 'room':
-        return this.set({ lobby: msg.lobby });
-      case 'view':
-        return this.set({ view: msg.gameView });
+      case 'room': {
+        telemetry.lobby(msg.lobby);
+        const caughtUp = this.welcomed && this.state.status === 'syncing' && !this.awaitsView(msg.lobby);
+        if (caughtUp) this.caughtUp();
+        return this.set(caughtUp ? { lobby: msg.lobby, status: 'open' } : { lobby: msg.lobby });
+      }
+      case 'view': {
+        const caughtUp = this.welcomed && this.state.status === 'syncing';
+        if (caughtUp) this.caughtUp();
+        return this.set({ view: msg.gameView, viewGameId: msg.gameId, ...(caughtUp ? { status: 'open' as const } : {}) });
+      }
+      case 'hbAck':
+        return;
       case 'ephemeral':
         for (const fn of this.ephemeralListeners) fn(msg.payload);
         return;
@@ -203,7 +305,7 @@ export class RoomClient {
       case 'actionAck':
         return this.outbox.acknowledge(msg.id);
       case 'error': {
-        const fatal = this.state.status !== 'open' ? FATAL_HELLO[msg.code] : undefined;
+        const fatal = !this.welcomed ? FATAL_HELLO[msg.code] : undefined;
         if (fatal) return this.end(fatal);
         // End now rather than wait for the 4000 close: if that frame is lost, a retry with the
         // old token would silently take a fresh seat (kicked) or steal the seat back (replaced).
@@ -214,12 +316,42 @@ export class RoomClient {
     }
   }
 
+  private caughtUp(): void {
+    if (this.resyncAt !== null) telemetry.caughtUp(Date.now() - this.resyncAt);
+    this.resyncAt = null;
+  }
+
+  /** True when this device has a game view the room will send after `room` (seated, or the TV). */
+  private awaitsView(lobby: Lobby): boolean {
+    const you = this.state.you;
+    if (lobby.phase !== 'playing' || !you) return false;
+    return you.kind === 'screen' || lobby.inGame.includes(you.id);
+  }
+
   private ping = (): void => {
     if (this.ws?.readyState !== WebSocket.OPEN) return;
-    if (this.state.status === 'open' && Date.now() - this.lastHeard > STALE_MS) return this.dropSocket();
     this.send({ type: 'ping', c: localNow() });
     this.pingsSent++;
     this.pingTimer = setTimeout(this.ping, this.pingsSent < PING_BURST ? PING_BURST_MS : PING_EVERY_MS);
+  };
+
+  private heartbeat = (): void => {
+    if (document.visibilityState === 'visible' && this.ws?.readyState === WebSocket.OPEN) this.ws.send(HB_REQUEST);
+  };
+
+  /** Checks for silence when SILENT_MS will have passed since `lastHeard` (or after `delay`). */
+  private armSilence(delay = this.lastHeard + SILENT_MS - Date.now()): void {
+    if (this.silenceTimer) clearTimeout(this.silenceTimer);
+    this.silenceTimer = setTimeout(this.checkSilence, Math.max(0, delay));
+  }
+
+  private checkSilence = (): void => {
+    this.silenceTimer = null;
+    if (!this.ws) return;
+    // Hidden pages send no heartbeat and their timers are throttled: the return to the page decides.
+    if (document.visibilityState !== 'visible') return this.armSilence(SILENT_MS);
+    if (Date.now() - this.lastHeard >= SILENT_MS) return this.dropSocket('silent');
+    this.armSilence();
   };
 
   private scheduleRetry(): void {
@@ -237,10 +369,20 @@ export class RoomClient {
     );
   }
 
-  /** The socket looks open but is dead (no traffic): abandon it and reconnect. */
-  private dropSocket(): void {
+  /**
+   * The socket looks open but is dead. One that had been welcomed is replaced at once (resync);
+   * a connect attempt that never got that far backs off like any failed attempt.
+   */
+  private dropSocket(reason: ResyncReason): void {
+    if (this.welcomed) return this.resync(reason);
+    this.abandonSocket();
+    this.scheduleRetry();
+  }
+
+  private abandonSocket(): void {
     const ws = this.ws;
     this.ws = null;
+    this.welcomed = false;
     this.clearTimers();
     assetCache.setRequester(null);
     try {
@@ -248,21 +390,20 @@ export class RoomClient {
     } catch {
       /* already closed */
     }
-    this.scheduleRetry();
   }
 
-  /** Network back or tab visible again: retry now instead of waiting out the backoff. */
-  private nudge = (): void => {
-    if (document.visibilityState !== 'visible') return;
-    if (this.state.status === 'open' && this.ws?.readyState === WebSocket.OPEN) {
-      // After a phone sleeps the socket often looks open but is dead: prove it with a ping.
-      const asked = Date.now();
-      this.send({ type: 'ping', c: localNow() });
-      if (this.probeTimer) clearTimeout(this.probeTimer);
-      this.probeTimer = setTimeout(() => {
-        this.probeTimer = null;
-        if (this.state.status === 'open' && this.lastHeard < asked) this.dropSocket();
-      }, PROBE_MS);
+  private onVisibility = (): void => {
+    if (document.visibilityState !== 'visible') {
+      this.hiddenAt ??= Date.now();
+      return;
+    }
+    const hiddenFor = this.hiddenAt === null ? 0 : Date.now() - this.hiddenAt;
+    this.hiddenAt = null;
+    // Phones often report a socket killed in the background as open: don't trust it.
+    if (hiddenFor >= RESUME_RESYNC_MS) return this.autoResync('resume');
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.heartbeat();
+      this.armSilence();
       return;
     }
     if (this.state.status !== 'reconnecting' || this.ws) return;
@@ -270,6 +411,22 @@ export class RoomClient {
     this.retryTimer = null;
     this.connect();
   };
+
+  /** Restored from the back/forward cache: whatever the page held is old. */
+  private onPageShow = (ev: PageTransitionEvent): void => {
+    if (ev.persisted) this.autoResync('pageshow');
+  };
+
+  private onOnline = (): void => this.autoResync('online');
+
+  /**
+   * Resume, pageshow and online often fire together (bfcache restore, then the radio comes back):
+   * one fresh socket is enough, so a socket younger than FRESH_SOCKET_MS is kept.
+   */
+  private autoResync(reason: ResyncReason): void {
+    if (this.ws && Date.now() - this.socketStartedAt < FRESH_SOCKET_MS) return;
+    this.resync(reason);
+  }
 
   private async checkGone(): Promise<void> {
     try {
@@ -294,8 +451,9 @@ export class RoomClient {
   private clearTimers(): void {
     if (this.retryTimer) clearTimeout(this.retryTimer);
     if (this.pingTimer) clearTimeout(this.pingTimer);
-    if (this.probeTimer) clearTimeout(this.probeTimer);
-    this.retryTimer = this.pingTimer = this.probeTimer = null;
+    if (this.hbTimer) clearInterval(this.hbTimer);
+    if (this.silenceTimer) clearTimeout(this.silenceTimer);
+    this.retryTimer = this.pingTimer = this.hbTimer = this.silenceTimer = null;
   }
 
   private sendAction(id: string, payload: unknown): boolean {
@@ -305,7 +463,7 @@ export class RoomClient {
       ws.send(JSON.stringify({ type: 'action', id, payload }));
       return true;
     } catch {
-      if (this.ws === ws) this.dropSocket();
+      if (this.ws === ws) this.dropSocket('silent');
       return false;
     }
   }

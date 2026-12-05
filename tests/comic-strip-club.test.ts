@@ -1,6 +1,6 @@
 // Comic Strip Club invariants: chain rotation, what each panel's view may show, vote rules, scoring.
 import { describe, expect, it } from 'vitest';
-import game, { chainFor, type CscState, type CscView } from '../src/games/comic-strip-club/logic';
+import game, { chainFor, rankStrips, type CscState, type CscView } from '../src/games/comic-strip-club/logic';
 import { PREMISES } from '../src/games/comic-strip-club/content';
 import { contentId } from '../src/core/hash';
 import { Rng } from '../src/core/rng';
@@ -270,5 +270,14 @@ describe('comic-strip-club points reasons', () => {
     game.onAction(s, f.ctx, 'p1', { type: 'vote', strip: 'p0' });
     const lines = (game.view(s, { kind: 'player', id: blankBy } as never) as CscView).you!.earned!;
     expect(lines.some((l) => l.why.includes('"premise 1"'))).toBe(false);
+  });
+});
+
+describe('rankStrips', () => {
+  it('ranks by votes and ties share a place (1, 2, 2, 4)', () => {
+    const strips = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id }));
+    const ranked = rankStrips(strips, { a: 0, b: 2, c: 3, d: 2, e: 1 });
+    expect(ranked.map((r) => [r.strip.id, r.place])).toEqual([['c', 1], ['b', 2], ['d', 2], ['e', 4], ['a', 5]]);
+    expect(rankStrips(strips, null).every((r) => r.place === 1 && r.votes === 0)).toBe(true);
   });
 });

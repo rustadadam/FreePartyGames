@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "test": "vitest run",
     "smoke": "tsx scripts/smoke.ts",
+    "sim": "tsx scripts/sim/index.ts",
+    "sim:quick": "tsx scripts/sim/index.ts --quick",
     "deploy": "vite build && wrangler deploy",
     "worker": "wrangler dev --var DEV_BOTS:1"
   },
@@ -28,6 +30,7 @@
     "@preact/preset-vite": "2.10.6",
     "@types/node": "22.20.5",
     "@types/ws": "8.18.2",
+    "playwright": "1.63.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vite": "7.3.8",

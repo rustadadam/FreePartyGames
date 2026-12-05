@@ -84,6 +84,11 @@ export interface Lobby {
   mode: RoomMode | null;
   /** Who holds host controls right now. */
   host: Viewer | null;
+  /**
+   * Screen mode: the player whose phone is the remote. It holds host controls beside the TV
+   * (`host`), so the TV keeps its own. Null in host-player mode, or when no human is left.
+   */
+  remoteId: string | null;
   players: LobbyPlayer[];
   hasScreen: boolean;
   screenConnected: boolean;

@@ -4,8 +4,8 @@ import type { Lobby } from '../../shared/types';
 import { Avatar } from '../kit/Avatar';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
-import { GameStage } from './GameStage';
-import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
+import { GameStage, type StageSync } from './GameStage';
+import { AddBots, GamePicker, hostName, PlayerWall, RemoteMark, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
 import { ShareButton, Ticket, TicketStub } from './Ticket';
@@ -13,8 +13,23 @@ import { ShareButton, Ticket, TicketStub } from './Ticket';
 // These one-column, text-and-card phone games are designed around a portrait layout.
 const PORTRAIT_GAME_IDS = new Set(['alphabet-soup', 'wiki-what', 'second-witness']);
 
-export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; lobby: Lobby; view: unknown; meId: string }) {
+export function PlayerView({
+  client,
+  lobby,
+  view,
+  sync,
+  meId,
+}: {
+  client: RoomClient;
+  lobby: Lobby;
+  view: unknown;
+  sync: StageSync;
+  meId: string;
+}) {
   const isHost = client.isHost;
+  // The phone remote in a TV room: host controls, but not the room's main device.
+  const isRemote = lobby.remoteId === meId;
+  const tvRoom = lobby.mode === 'screen';
   const me = lobby.players.find((p) => p.id === meId);
   const game = lobby.games.find((g) => g.id === lobby.currentGameId);
   const playing = lobby.phase === 'playing';
@@ -27,7 +42,8 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
       lock?: (orientation: string) => Promise<void>;
       unlock?: () => void;
     }) | undefined;
-    if (!orientation?.lock) return;
+    const lock = orientation?.lock?.bind(orientation);
+    if (!orientation || !lock) return;
 
     let active = true;
     let attempts = 0;
@@ -39,8 +55,7 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
       attempts++;
       inFlight = true;
       try {
-        void orientation
-          .lock('portrait')
+        void lock('portrait')
           .then(() => {
             if (!active) {
               orientation.unlock?.();
@@ -96,7 +111,7 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
               {me && <Avatar name={me.name} color={me.color} size="36px" host={me.isHost} />}
               <span>
                 {me?.name ?? 'You'} in room <strong>{lobby.code}</strong>
-                {isHost && <span class="badge">Host</span>}
+                {isRemote ? <span class="badge">Remote</span> : isHost && <span class="badge">Host</span>}
               </span>
             </p>
           }
@@ -129,6 +144,14 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
             <section class="phone-welcome">
               <span class="eyebrow">You're in</span>
               <h1 class="phone-hello">{me ? `Hi, ${me.name}` : 'Hi'}</h1>
+              {isRemote && (
+                <p class="remote-note">
+                  <RemoteMark />
+                  <span>
+                    <strong>You're the remote.</strong> Pick a game, and start when everyone's in.
+                  </span>
+                </p>
+              )}
             </section>
             {!lobby.screenConnected && (
               <section class="phone-share">
@@ -145,9 +168,10 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
                 meId={meId}
                 canKick={isHost}
                 onKick={(id) => client.host({ type: 'kick', playerId: id })}
+                onMakeRemote={tvRoom ? (id) => client.host({ type: 'setRemote', playerId: id }) : undefined}
                 size={wallSize(lobby.players.length, 'phone')}
               />
-              {isHost && <p class="hint">Tap a player to remove them.</p>}
+              {isHost && <p class="hint">{tvRoom ? 'Tap a player to pass them the remote, or to remove them.' : 'Tap a player to remove them.'}</p>}
             </section>
             {isHost ? (
               <section aria-labelledby="phone-pick">
@@ -167,7 +191,7 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
 
         {playing &&
           (seated ? (
-            <GameStage lobby={lobby} view={view} client={client} kind="player" />
+            <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="player" />
           ) : (
             <section class="phone-spectate">
               <span class="eyebrow">Game in progress</span>
@@ -189,7 +213,7 @@ export function PlayerView({ client, lobby, view, meId }: { client: RoomClient; 
                 <button type="button" class="btn" onClick={() => client.host({ type: 'returnToLobby' })}>
                   Lobby
                 </button>
-                <button type="button" class="btn btn-primary" onClick={() => client.host({ type: 'start' })}>
+                <button type="button" class="btn btn-primary" data-must-see="" onClick={() => client.host({ type: 'start' })}>
                   Play again
                 </button>
               </div>

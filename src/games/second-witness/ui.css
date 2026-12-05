@@ -239,29 +239,29 @@
   gap: var(--s3);
 }
 
-/* ---- screen (vh sizes: readable at 3 m) ---- */
+/* ---- screen (--u sizes: readable at 3 m) ---- */
 .sw-screen {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 3vh;
+  gap: calc(3 * var(--u));
   min-height: 0;
 }
 .view-screen .sw-head-id {
-  font-size: 3vh;
+  font-size: calc(3 * var(--u));
 }
 .view-screen .sw-temple {
-  height: 5vh;
+  height: calc(5 * var(--u));
 }
 .sw-stage {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 3vh;
+  gap: calc(3 * var(--u));
   min-height: 0;
 }
 .sw-stage .sw-chapter {
-  width: min(100%, 150vh);
-  padding: 5vh 8vh;
+  width: min(100%, calc(150 * var(--u)));
+  padding: calc(5 * var(--u)) calc(8 * var(--u));
 }
 .sw-stage .sw-pills {
   justify-content: center;
@@ -269,6 +269,6 @@
 .sw-stage-hint {
   margin: 0;
   max-width: 60ch;
-  font-size: 3.4vh;
+  font-size: calc(3.4 * var(--u));
   text-align: center;
 }

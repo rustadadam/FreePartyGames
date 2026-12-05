@@ -4,120 +4,26 @@
 // cap and the rest spectate. SMOKE_GAMES=forgery,tap-duel plays only those games.
 // Players pick actions with the game's own bot.act() on the view they receive.
 // If no view changes for STALE_SKIP_MS the screen sends a `skip` host command (logged).
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { createServer } from 'node:net';
-import { resolve } from 'node:path';
 import WebSocket from 'ws';
 import { MAX_PLAYERS } from '../src/core/engine';
 import { Rng } from '../src/core/rng';
 import { serverGames } from '../src/games/registry.server';
-import type { ClientMsgInput, ServerMsg } from '../src/shared/protocol';
+import { HB_REQUEST, type ClientMsgInput, type ServerMsg } from '../src/shared/protocol';
 import type { Lobby, Viewer } from '../src/shared/types';
+import { startWrangler, stopWrangler, wranglerLogTail } from './lib/wrangler';
 
 const PLAYERS = Number(process.env.SMOKE_PLAYERS ?? 6);
 if (!Number.isInteger(PLAYERS) || PLAYERS < 1 || PLAYERS > MAX_PLAYERS) throw new Error(`SMOKE_PLAYERS must be 1-${MAX_PLAYERS}`);
 const BOT_INTERVAL_MS = 300;
 const STALE_SKIP_MS = 8_000;
 const GAME_TIMEOUT_MS = 240_000;
-const READY_TIMEOUT_MS = 90_000;
 const FATAL_ERRORS = new Set(['bad_message', 'bad_action', 'game_error', 'not_joined', 'wrong_room']);
-const ROOT = resolve(import.meta.dirname, '..');
-
-// ---------- wrangler lifecycle ----------
-
-let wrangler: ChildProcess | null = null;
-const wranglerLog: string[] = [];
-
-/** Signals the whole wrangler process group (npx -> wrangler -> workerd). False if it is gone. */
-function signalGroup(pid: number, sig: NodeJS.Signals | 0): boolean {
-  try {
-    process.kill(-pid, sig);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function killWrangler(): void {
-  if (wrangler?.pid) signalGroup(wrangler.pid, 'SIGTERM');
-  wrangler = null;
-}
-
-/** SIGTERM the wrangler process group, wait until every process in it exits, SIGKILL after 5 s. */
-async function stopWrangler(): Promise<void> {
-  const pid = wrangler?.pid;
-  if (!pid) return;
-  killWrangler();
-  for (let waited = 0; waited < 5000; waited += 100) {
-    if (!signalGroup(pid, 0)) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  signalGroup(pid, 'SIGKILL');
-}
-process.on('exit', killWrangler);
-for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(sig, () => {
-    killWrangler();
-    process.exit(130);
-  });
-}
-
-function freePort(): Promise<number> {
-  return new Promise((ok, fail) => {
-    const srv = createServer();
-    srv.unref();
-    srv.on('error', fail);
-    srv.listen(0, '127.0.0.1', () => {
-      const { port } = srv.address() as { port: number };
-      srv.close(() => ok(port));
-    });
-  });
-}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function startWrangler(): Promise<string> {
-  if (!existsSync(resolve(ROOT, 'dist/index.html'))) {
-    console.log('smoke: dist/ missing, running vite build');
-    const b = spawnSync('npx', ['vite', 'build'], { cwd: ROOT, stdio: 'inherit' });
-    if (b.status !== 0) throw new Error('vite build failed');
-  }
-  const port = await freePort();
-  const inspector = await freePort();
-  const args = ['wrangler', 'dev', '--port', String(port), '--ip', '127.0.0.1', '--inspector-port', String(inspector), '--var', 'DEV_BOTS:1', '--log-level', 'warn'];
-  console.log(`smoke: starting wrangler dev on :${port}`);
-  wrangler = spawn('npx', args, {
-    cwd: ROOT,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1', NO_COLOR: '1' },
-  });
-  const keep = (d: Buffer) => {
-    wranglerLog.push(d.toString());
-    if (wranglerLog.length > 200) wranglerLog.shift();
-  };
-  wrangler.stdout?.on('data', keep);
-  wrangler.stderr?.on('data', keep);
-  const base = `http://127.0.0.1:${port}`;
-  const deadline = Date.now() + READY_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    if (!wrangler || wrangler.exitCode !== null) break;
-    try {
-      const res = await fetch(`${base}/api/rooms/ABCD`);
-      if (res.status === 404 || res.ok) return base;
-    } catch {
-      // not up yet
-    }
-    await sleep(500);
-  }
-  throw new Error(`wrangler dev did not become ready:\n${wranglerLog.join('').slice(-3000)}`);
-}
 
 // ---------- WebSocket client ----------
 
 class Client {
   view: unknown = null;
+  viewGameId: string | null = null;
   viewChangedAt = Date.now();
   lobby: Lobby | null = null;
   you: Viewer | null = null;
@@ -130,6 +36,7 @@ class Client {
       const msg = JSON.parse(String(data)) as ServerMsg;
       if (msg.type === 'view') {
         this.view = msg.gameView;
+        this.viewGameId = msg.gameId;
         this.viewChangedAt = Date.now();
         this.views.push(msg.gameView);
       } else if (msg.type === 'room') this.lobby = msg.lobby;
@@ -154,6 +61,10 @@ class Client {
 
   send(msg: ClientMsgInput): void {
     this.ws.send(JSON.stringify(msg));
+  }
+
+  sendRaw(text: string): void {
+    this.ws.send(text);
   }
 
   waitFor(pred: (m: ServerMsg) => boolean, timeoutMs = 10_000): Promise<ServerMsg> {
@@ -213,6 +124,10 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
   const pong = screen.waitFor((m) => m.type === 'pong');
   screen.send({ type: 'ping', c: 1 });
   await pong;
+  // Heartbeat: answered at the edge by the Durable Object's auto-response, byte for byte.
+  const hbAck = players[0].waitFor((m) => m.type === 'hbAck', 5_000);
+  players[0].sendRaw(HB_REQUEST);
+  await hbAck;
 
   screen.send({ type: 'host', cmd: { type: 'selectGame', gameId } });
   screen.send({ type: 'host', cmd: { type: 'start' } });
@@ -260,6 +175,9 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
       assetNote = `assets ok (${new Set(assetIds).size} ids)`;
     }
 
+    const wrongGame = players.filter((p) => started.lobby.inGame.includes(p.id) && p.viewGameId !== gameId);
+    if (wrongGame.length) throw new Error(`${wrongGame.length} seated player(s) hold a view for ${wrongGame[0].viewGameId}, not ${gameId}`);
+
     const watchers = rest();
     const lateViews = watchers.filter((p) => p.view !== null);
     if (lateViews.length) throw new Error(`${lateViews.length} spectator(s) were sent a game view`);
@@ -271,7 +189,7 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
     const names = new Map(lobby.players.map((p) => [p.id, p.name]));
     const scores = lobby.lastResult.ranking.map((id) => `${names.get(id) ?? id}=${lobby.lastResult!.scores[id]}`).join(', ');
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    return `PASS ${gameId} room ${code} in ${secs}s, ${lobby.inGame.length} seated + ${watchers.length} watching, ${skips} skips, ${assetNote}; scores: ${scores}`;
+    return `PASS ${gameId} room ${code} in ${secs}s, ${lobby.inGame.length} seated + ${watchers.length} watching, ${skips} skips, hb ok, ${assetNote}; scores: ${scores}`;
   } finally {
     clearInterval(tick);
     for (const c of all) c.close();
@@ -281,7 +199,7 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
 // ---------- main ----------
 
 async function main(): Promise<number> {
-  const base = await startWrangler();
+  const base = await startWrangler({ tag: 'smoke' });
   const only = process.env.SMOKE_GAMES?.split(',').filter(Boolean);
   const ids = Object.keys(serverGames).filter((id) => !only || only.includes(id));
   if (!ids.length) throw new Error(`SMOKE_GAMES matched no game (have: ${Object.keys(serverGames).join(', ')})`);
@@ -296,7 +214,7 @@ async function main(): Promise<number> {
       console.log(`FAIL ${id}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
-  if (failures) console.log(`--- wrangler log tail ---\n${wranglerLog.join('').slice(-3000)}`);
+  if (failures) console.log(`--- wrangler log tail ---\n${wranglerLogTail()}`);
   console.log(failures ? `smoke: ${failures} game(s) FAILED` : `smoke: all ${ids.length} game(s) passed`);
   return failures ? 1 : 0;
 }

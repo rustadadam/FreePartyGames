@@ -33,6 +33,8 @@ export const HostCmdSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start') }).strict(),
   z.object({ type: z.literal('skip') }).strict(),
   z.object({ type: z.literal('kick'), playerId: Id }).strict(),
+  /** Screen mode: hand the phone remote (host controls beside the TV) to another human player. */
+  z.object({ type: z.literal('setRemote'), playerId: Id }).strict(),
   z.object({ type: z.literal('returnToLobby') }).strict(),
   z.object({ type: z.literal('addBots'), count: z.number().int().min(1).max(MAX_BOTS_PER_REQUEST) }).strict(),
 ]);
@@ -50,9 +52,18 @@ export const ClientMsgSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('action'), payload: z.unknown(), id: z.string().uuid().optional() }).strict(),
   z.object({ type: z.literal('host'), cmd: HostCmdSchema }).strict(),
   z.object({ type: z.literal('ping'), c: z.number().finite() }).strict(),
+  z.object({ type: z.literal('hb') }).strict(),
   z.object({ type: z.literal('assetReq'), ids: z.array(Id).max(MAX_ASSET_REQ) }).strict(),
   z.object({ type: z.literal('leave') }).strict(),
 ]);
+
+/**
+ * Heartbeat. The client sends exactly HB_REQUEST; the Durable Object answers HB_RESPONSE at the
+ * edge (setWebSocketAutoResponse) without waking, so the strings must stay byte-identical to
+ * JSON.stringify of the messages. The engine answers `hb` the same way for local dev and tests.
+ */
+export const HB_REQUEST = '{"type":"hb"}';
+export const HB_RESPONSE = '{"type":"hbAck"}';
 
 export type HostCmd = z.infer<typeof HostCmdSchema>;
 export type ClientMsg = z.infer<typeof ClientMsgSchema>;
@@ -78,10 +89,12 @@ export type ErrorCode =
 export type ServerMsg =
   | { type: 'welcome'; you: Viewer; token: string; serverNow: number }
   | { type: 'room'; lobby: Lobby }
-  | { type: 'view'; gameView: unknown }
+  /** `gameId` is the game this view belongs to (null between games), so a client never shows one game's view in another. */
+  | { type: 'view'; gameId: string | null; gameView: unknown }
   | { type: 'ephemeral'; payload: unknown }
   | { type: 'assets'; items: Record<string, unknown> }
   | { type: 'pong'; c: number; s: number }
+  | { type: 'hbAck' }
   | { type: 'actionAck'; id: string }
   | { type: 'error'; code: ErrorCode; message: string };
 

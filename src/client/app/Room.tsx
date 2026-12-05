@@ -32,10 +32,27 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
   useWakeLock(state.status !== 'ended');
   // One device per room plays music and sound effects: the TV, or the host's phone when no TV
   // is connected. Every other phone stays silent; the room's sound comes from the main screen.
+  // `isRoomHost`, not `isHost`: the phone remote holds host controls but is not the main device.
   const playsAudio =
     !state.ended &&
-    (state.you?.kind === 'screen' || (state.you?.kind === 'player' && client.isHost && !state.lobby?.screenConnected));
+    // A TV whose socket died goes quiet once it notices (12 s), before the server hands the
+    // sound to a phone (30 s grace), so two devices never play at once.
+    ((state.you?.kind === 'screen' && state.status !== 'reconnecting') ||
+      (state.you?.kind === 'player' && client.isRoomHost && !state.lobby?.screenConnected));
   useRoomAudio(state.lobby ?? null, playsAudio);
+  // Dev only (the browser party simulator): mirror this connection into window.__fpg.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    let detach: (() => void) | null = null;
+    let live = true;
+    void import('../dev/simHooks').then((m) => {
+      if (live) detach = m.attach(client);
+    });
+    return () => {
+      live = false;
+      detach?.();
+    };
+  }, [client]);
 
   if (state.ended) {
     const e = ENDED[state.ended];
@@ -58,21 +75,22 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
     );
   }
 
-  const reconnecting = state.status === 'reconnecting' && !!state.lobby;
+  const bannered = (state.status === 'reconnecting' || state.status === 'syncing') && !!state.lobby;
+  const sync = { viewGameId: state.viewGameId, syncing: state.status === 'syncing' };
   return (
     <RoomContext.Provider value={client}>
       <ReconnectBanner state={state} />
       <Toast state={state} />
-      <div class={reconnecting ? 'is-reconnecting' : undefined}>
+      <div class={bannered ? 'is-reconnecting' : undefined}>
         {!state.lobby || !state.you ? (
           <main class="arriving" aria-busy="true">
             <span class="ticket-mini">{client.code}</span>
             <p>{state.status === 'reconnecting' ? 'Trying to reach the room…' : 'Joining the room…'}</p>
           </main>
         ) : state.you.kind === 'screen' ? (
-          <ScreenView client={client} lobby={state.lobby} view={state.view} />
+          <ScreenView client={client} lobby={state.lobby} view={state.view} sync={sync} />
         ) : (
-          <PlayerView client={client} lobby={state.lobby} view={state.view} meId={state.you.id} />
+          <PlayerView client={client} lobby={state.lobby} view={state.view} sync={sync} meId={state.you.id} />
         )}
       </div>
     </RoomContext.Provider>
@@ -81,7 +99,15 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
 
 function ReconnectBanner({ state }: { state: RoomState }) {
   // Only after a first successful join: the "arriving" screen covers the first connect.
-  if (state.status !== 'reconnecting' || !state.lobby) return null;
+  if (!state.lobby) return null;
+  if (state.status === 'syncing')
+    return (
+      <div class="banner" role="status">
+        <span class="banner-dot" aria-hidden="true" />
+        <span>Catching up…</span>
+      </div>
+    );
+  if (state.status !== 'reconnecting') return null;
   return (
     <div class="banner" role="status">
       <span class="banner-dot" aria-hidden="true" />

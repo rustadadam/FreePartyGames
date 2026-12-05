@@ -336,6 +336,36 @@ button.host-option:active:not(:disabled) {
 .punch.is-me .punch-name {
   color: var(--highlight);
 }
+/* The phone remote: a controller glyph before the name (the avatar wears the host ring). */
+.remote-mark {
+  display: inline-block; /* base.css makes svg a block */
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.2em;
+  vertical-align: -0.2em;
+  color: var(--highlight);
+}
+.remote-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding: var(--s3);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  font-size: var(--t-s);
+}
+.remote-note .remote-mark {
+  width: 1.5em;
+  height: 1.5em;
+  margin: 0;
+}
+.btn-icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+}
 .wall-btn {
   margin: -4px; /* the padding and border must not make a kickable punch wider than a plain one */
   padding: 2px;
@@ -643,6 +673,28 @@ button.host-option:active:not(:disabled) {
   flex: 1;
   display: grid;
 }
+/* "How to play": one folded row; the game's Rules open inside the panel, in the game's palette. */
+.menu-row-icon,
+.menu-chevron {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+}
+.menu-row-icon {
+  color: var(--accent);
+}
+.menu-chevron {
+  color: var(--muted);
+  transition: transform var(--d-fast) var(--ease-out);
+}
+.menu-disclose[aria-expanded='true'] .menu-chevron {
+  transform: rotate(180deg);
+}
+.menu-rules-body {
+  padding: var(--s2) 0 var(--s3);
+  font-size: var(--t-s);
+}
+
 .switch-hint {
   color: var(--muted);
   font-size: var(--t-s);
@@ -723,20 +775,20 @@ button.host-option:active:not(:disabled) {
 /* TV, lobby: the gear sits top-right and the card drops down over the player wall. */
 .menu-tv-corner {
   position: absolute;
-  top: 4.5vh;
+  top: calc(4.5 * var(--u));
   right: 4.5vw;
   z-index: 5;
 }
 .menu-tv-corner .menu-panel,
 .menu-tv-rail .menu-panel {
   right: 0;
-  width: 56vh;
-  padding: 2.2vh;
-  border-radius: 1.6vh;
-  box-shadow: 0 3vh 6vh -1vh rgb(0 0 0 / 0.6);
+  width: calc(56 * var(--u));
+  padding: calc(2.2 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  box-shadow: 0 calc(3 * var(--u)) calc(6 * var(--u)) calc(-1 * var(--u)) rgb(0 0 0 / 0.6);
 }
 .menu-tv-corner .menu-panel {
-  top: calc(100% + 1.2vh);
+  top: calc(100% + 1.2 * var(--u));
   max-height: 80vh;
 }
 /* Phone: a header-sized gear. */
@@ -752,16 +804,16 @@ button.host-option:active:not(:disabled) {
   margin-left: 0;
 }
 .menu-tv-rail .menu-gear {
-  width: 6vh;
-  height: 6vh;
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
 }
 .menu-tv-rail .menu-panel {
-  bottom: calc(100% + 2vh);
+  bottom: calc(100% + 2 * var(--u));
   max-height: 80vh;
 }
 
 /* =========================================================
-   Screen frame (sizes in vh: readable at 3 m)
+   Screen frame (sizes in --u, the 16:9-safe vh: readable at 3 m; frame heights stay vh)
    ========================================================= */
 .view-screen {
   min-height: 100vh;
@@ -773,32 +825,35 @@ button.host-option:active:not(:disabled) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 5vw;
   height: 100vh;
-  padding: 6vh 4.5vw 5vh;
+  padding: calc(6 * var(--u)) 4.5vw calc(5 * var(--u));
   overflow: hidden;
 }
 .screen-lobby-ticket {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 5vh;
+  gap: calc(5 * var(--u));
 }
 .screen-lobby-ticket .ticket {
-  --notch: 2.6vh;
-  width: min(100%, 64vh);
+  --notch: calc(2.6 * var(--u));
+  width: min(100%, calc(64 * var(--u)));
+  /* The code is sized against the ticket, so it never spills off on a narrow frame. Safe here
+     because the TV ticket has an explicit width (containment zeroes the intrinsic one). */
+  container-type: inline-size;
 }
 .screen-lobby-ticket .ticket-main {
   justify-items: center;
-  padding: 4vh 3vh 3vh;
-  gap: 1vh;
+  padding: calc(4 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  gap: var(--u);
 }
 .screen-lobby-ticket .ticket-code {
-  font-size: 19vh;
+  font-size: min(calc(19 * var(--u)), 24cqi);
 }
 .screen-lobby-ticket .ticket-stub {
-  padding: 3.5vh 3vh 3vh;
+  padding: calc(3.5 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
 }
 .screen-lobby-ticket .ticket-stub .k-qr {
-  width: 30vh;
+  width: calc(30 * var(--u));
 }
 .screen-howto {
   max-width: 34ch;
@@ -812,26 +867,26 @@ button.host-option:active:not(:disabled) {
 .screen-lobby-side {
   display: flex;
   flex-direction: column;
-  gap: 3.5vh;
+  gap: calc(3.5 * var(--u));
   min-height: 0;
   overflow: auto;
 }
 .screen-h {
   display: flex;
   align-items: baseline;
-  gap: 1.5vh;
-  margin-bottom: 2vh;
+  gap: calc(1.5 * var(--u));
+  margin-bottom: calc(2 * var(--u));
   font-size: var(--t-l);
 }
 /* --punch (avatar size) is set inline by PlayerWall and shrinks as the room fills (wallSize). */
 .view-screen .punch {
-  width: calc(var(--punch) * 1.15 + 1vh);
+  width: calc(var(--punch) * 1.15 + var(--u));
 }
 .wall-dense .wall-grid {
   gap: var(--s2) 6px;
 }
 .view-screen .wall-dense .wall-grid {
-  gap: 1.2vh 0.5vw;
+  gap: calc(1.2 * var(--u)) 0.5vw;
 }
 /* 3 m floor: nothing on the screen view below --t-s. */
 .view-screen .eyebrow,
@@ -847,27 +902,27 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-s);
 }
 .view-screen .wall-grid {
-  gap: 2.4vh 1.2vw;
+  gap: calc(2.4 * var(--u)) 1.2vw;
 }
 .screen-host .picker {
-  grid-template-columns: repeat(auto-fill, minmax(40vh, 1fr));
-  gap: 1.6vh;
+  grid-template-columns: repeat(auto-fill, minmax(calc(40 * var(--u)), 1fr));
+  gap: calc(1.6 * var(--u));
 }
 .view-screen .picker-card {
-  padding: 1.8vh 2vh;
-  border-radius: 1.6vh;
+  padding: calc(1.8 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(1.6 * var(--u));
 }
 /* TV picker: title-only chips. The Next-up card carries the tagline, so seven games and a full
    wall of players fit one 1080p screen. */
 .screen-host .picker-compact {
-  grid-template-columns: repeat(auto-fill, minmax(26vh, 1fr));
-  gap: 1.2vh;
+  grid-template-columns: repeat(auto-fill, minmax(calc(26 * var(--u)), 1fr));
+  gap: calc(1.2 * var(--u));
 }
 .view-screen .picker-compact .picker-card {
-  padding: 1.3vh 2vh;
+  padding: calc(1.3 * var(--u)) calc(2 * var(--u));
 }
 .view-screen .picker-compact .picker-title {
-  font-size: 2.6vh;
+  font-size: calc(2.6 * var(--u));
 }
 .picker-compact .picker-tag,
 .picker-compact .picker-meta {
@@ -875,23 +930,33 @@ button.host-option:active:not(:disabled) {
 }
 /* Crowded room (see DENSE_WALL): the wall needs the height, so Next-up shrinks to one line. */
 .screen-lobby.is-crowded {
-  padding-top: 4vh;
-  padding-bottom: 3vh;
+  padding-top: calc(4 * var(--u));
+  padding-bottom: calc(3 * var(--u));
 }
 .is-crowded .screen-lobby-side {
-  gap: 2vh;
+  gap: calc(2 * var(--u));
 }
 .is-crowded .screen-h {
-  margin-bottom: 2.2vh; /* clears the gear in the top-right corner */
+  margin-bottom: calc(2.2 * var(--u)); /* clears the gear in the top-right corner */
 }
 .is-crowded .screen-host-row {
-  margin-top: 1.2vh;
+  margin-top: calc(1.2 * var(--u));
 }
+/* Title and players on one line, the tagline (the one-line summary) full width under them. */
 .is-crowded .selected {
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  column-gap: 2vh;
-  padding: 1.4vh 3vh;
+  column-gap: calc(2 * var(--u));
+  row-gap: calc(0.6 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(3 * var(--u));
+}
+.is-crowded .selected-meta {
+  grid-row: 1;
+  grid-column: 2;
+}
+.is-crowded .selected-tag,
+.is-crowded .selected-seating {
+  grid-column: 1 / -1;
 }
 .is-crowded .selected > .eyebrow,
 .is-crowded .selected-rules {
@@ -903,31 +968,41 @@ button.host-option:active:not(:disabled) {
 .screen-host-row {
   display: flex;
   align-items: center;
-  gap: 2vh;
-  margin-top: 2vh;
+  gap: calc(2 * var(--u));
+  margin-top: calc(2 * var(--u));
 }
 .screen-host-row .bots {
   margin: 0;
   flex: 1;
 }
 .screen-host-row .start {
-  min-width: 36vh;
+  min-width: calc(36 * var(--u));
   margin-left: auto;
 }
 .view-screen .btn {
-  border-radius: 1.6vh;
+  border-radius: calc(1.6 * var(--u));
 }
 .view-screen .btn-s {
-  min-height: 5vh;
+  min-height: calc(5 * var(--u));
   font-size: var(--t-s);
+}
+.screen-h-note {
+  margin-left: auto;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--t-s);
+  font-weight: 700;
+}
+.screen-h-note strong {
+  color: var(--text);
 }
 .screen-wait {
   color: var(--muted);
   font-size: var(--t-m);
 }
 .view-screen .selected {
-  padding: 2.4vh 3vh;
-  border-radius: 1.6vh;
+  padding: calc(2.4 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(1.6 * var(--u));
 }
 
 .screen-play {
@@ -943,34 +1018,34 @@ button.host-option:active:not(:disabled) {
   height: 100%;
   grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
-  padding: 5vh 5vw;
+  padding: calc(5 * var(--u)) 5vw;
 }
 .screen-results {
   height: 100%;
   overflow: auto;
   display: grid;
   align-content: safe center;
-  padding: 4vh 5vw;
+  padding: calc(4 * var(--u)) 5vw;
 }
 .rail {
   display: flex;
   align-items: center;
   gap: 2.5vw;
-  padding: 1.4vh 3vw;
+  padding: calc(1.4 * var(--u)) 3vw;
   border-top: 1px solid var(--line);
   background: color-mix(in srgb, var(--surface) 55%, var(--bg));
   color: var(--muted);
   font-size: var(--t-s);
 }
 .rail .ticket-mini {
-  font-size: 3.4vh;
+  font-size: calc(3.4 * var(--u));
 }
 .rail strong {
   color: var(--text);
 }
 .rail-host {
   display: flex;
-  gap: 1.2vh;
+  gap: calc(1.2 * var(--u));
   margin-left: auto;
 }
 
@@ -982,6 +1057,12 @@ button.host-option:active:not(:disabled) {
   display: grid;
   align-content: start;
   gap: var(--s4);
+}
+/* Reconnected, fresh view on its way: the held screen stays, dimmed and inert (GameStage).
+   The dim waits a beat so a quick catch-up never flickers; it lifts at once. */
+.stage-player.is-syncing {
+  opacity: 0.5;
+  transition: opacity var(--d-fast) 150ms;
 }
 .stage-msg {
   display: grid;
@@ -1187,7 +1268,7 @@ button.host-option:active:not(:disabled) {
 /* TV: heading left, podium right, the rest of the ranking underneath in columns. */
 .view-screen .results {
   --cols: 1;
-  gap: 3vh 4vw;
+  gap: calc(3 * var(--u)) 4vw;
 }
 .view-screen .results.has-podium {
   grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
@@ -1197,22 +1278,22 @@ button.host-option:active:not(:disabled) {
   grid-column: 1 / -1;
 }
 .view-screen .results-winner {
-  font-size: 9vh;
+  font-size: calc(9 * var(--u));
   line-height: 1.05;
 }
 .view-screen .results-summary {
   font-size: var(--t-m);
 }
 .view-screen .podium {
-  --h1: 19vh;
-  --h2: 14vh;
-  --h3: 10vh;
+  --h1: calc(19 * var(--u));
+  --h2: calc(14 * var(--u));
+  --h3: calc(10 * var(--u));
   gap: 1.4vw;
-  border-bottom-width: 0.6vh;
+  border-bottom-width: calc(0.6 * var(--u));
 }
 .view-screen .podium-step {
-  max-width: 22vh;
-  gap: 1vh;
+  max-width: calc(22 * var(--u));
+  gap: var(--u);
 }
 .view-screen .podium-name {
   font-size: var(--t-m);
@@ -1224,24 +1305,24 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-s);
 }
 .view-screen .podium-block {
-  border-radius: 1.6vh 1.6vh 0 0;
-  -webkit-mask-image: radial-gradient(circle at 50% 0, transparent 1.2vh, #000 calc(1.2vh + 1px));
-  mask-image: radial-gradient(circle at 50% 0, transparent 1.2vh, #000 calc(1.2vh + 1px));
+  border-radius: calc(1.6 * var(--u)) calc(1.6 * var(--u)) 0 0;
+  -webkit-mask-image: radial-gradient(circle at 50% 0, transparent calc(1.2 * var(--u)), #000 calc(1.2 * var(--u) + 1px));
+  mask-image: radial-gradient(circle at 50% 0, transparent calc(1.2 * var(--u)), #000 calc(1.2 * var(--u) + 1px));
 }
 .view-screen .results-list {
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: 0.8vh 2vw;
+  gap: calc(0.8 * var(--u)) 2vw;
 }
 .view-screen .results-row {
-  gap: 1.2vh;
-  padding: 0.5vh 1.4vh;
-  border-radius: 1.4vh;
+  gap: calc(1.2 * var(--u));
+  padding: calc(0.5 * var(--u)) calc(1.4 * var(--u));
+  border-radius: calc(1.4 * var(--u));
   font-size: var(--t-m);
 }
 .view-screen .results-pts {
   display: flex;
   align-items: baseline;
-  gap: 1vh;
+  gap: var(--u);
 }
 .view-screen .results-cols-4 .results-total {
   display: none;
