@@ -151,6 +151,9 @@ understood in one glance. Check each screen against these before shipping it.
     step: naming a drawing or a dish is a separate page after the work, never a field below it.
 12. **One meaning per control.** A control shows one thing. A brush size is a dot of that size,
     not a dot plus a word. If a control needs a label to be understood, rethink the control.
+13. **Symbols over words.** Tools, states and counts are shown as symbols: an undo arrow, a check
+    for done, a dot per prop left. Words are kept for the one instruction line, the primary
+    button and content the player wrote. Every icon-only control still carries an `aria-label`.
 
 ## Results: the podium
 
