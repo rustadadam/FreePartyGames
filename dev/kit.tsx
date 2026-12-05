@@ -9,6 +9,7 @@ import '../src/client/kit/kit.css';
 import '../src/client/styles/shell.css';
 import {
   Avatar,
+  DoneWall,
   DrawingCanvas,
   makeDrawing,
   PlayerChip,
@@ -17,6 +18,7 @@ import {
   QR,
   RevealStage,
   RoleCard,
+  RoundDots,
   StrokeView,
   Timer,
   useDraft,
@@ -69,6 +71,22 @@ function Preview() {
           ))}
         </div>
         <PlayerChip lobby={lobby} id="b" trailing={12} you />
+      </section>
+      <section class="g-stack">
+        <span class="eyebrow">DoneWall · RoundDots · disabled primary</span>
+        <DoneWall lobby={lobby} ids={players.map((p) => p.id)} done={['a', 'c']} />
+        <DoneWall lobby={lobby} ids={players.map((p) => p.id)} done={['b']} named size="44px" />
+        <div class="g-row">
+          <RoundDots round={1} rounds={5} />
+          <RoundDots round={3} rounds={5} />
+          <RoundDots round={5} rounds={5} />
+        </div>
+        <button type="button" class="btn btn-primary btn-block" disabled>
+          Needs 2 more players
+        </button>
+        <button type="button" class="btn btn-primary btn-block">
+          Start game
+        </button>
       </section>
       <section class="g-stack">
         <span class="eyebrow">Timer · PromptCard</span>

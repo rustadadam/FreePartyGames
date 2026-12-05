@@ -118,6 +118,16 @@ canvas {
   transform: translateY(3px);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, #000);
 }
+/* Not ready yet: a dashed outline in the accent over a faint tint, at full opacity, so it reads
+   as a real button waiting (a 45% fill turns the accent muddy on the dark ground). */
+.btn-primary:disabled {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 75%, transparent);
+  color: var(--accent);
+  box-shadow: none;
+}
 .btn-ghost {
   background: transparent;
   border-color: transparent;

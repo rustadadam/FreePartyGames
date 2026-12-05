@@ -2,10 +2,10 @@
 // (src/client/kit, documented in docs/DESIGN.md) and the g-* layout helpers.
 // Pattern to copy:
 //   - Player: one primary action, big and thumb-reachable; status from the view only.
-//   - Screen: the same state, couch-sized (the shell already sets vh-based type tokens).
+//   - Screen: the same state, couch-sized (the shell already sets --u-based type tokens; use u(n) for your own sizes).
 //   - Names and colors come from `lobby` via PlayerChip / playerOf; views carry ids.
 //   - Theming is automatic: the shell wraps you in data-game="<id>" (tokens.css).
-import { PlayerChip, RevealStage, Timer, playerOf } from '../../client/kit';
+import { PlayerChip, RevealStage, RoundDots, Timer, playerOf, u } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
@@ -22,9 +22,7 @@ function headline(view: TapView, lobby: Lobby): string {
 function RoundBar({ view }: { view: TapView }) {
   return (
     <div class="g-spread">
-      <span class="eyebrow">
-        Round {view.round} of {view.rounds}
-      </span>
+      <RoundDots round={view.round} rounds={view.rounds} />
       <Timer deadline={view.goDeadline} total={5000} urgentAt={2} />
     </div>
   );
@@ -86,7 +84,7 @@ function Screen({ view, lobby }: ScreenProps<TapView>) {
         </p>
         {view.phase === 'wait' && <p class="g-muted">Tap too early and you sit this round out.</p>}
       </div>
-      <Scoreboard view={view} lobby={lobby} size="5vh" />
+      <Scoreboard view={view} lobby={lobby} size={u(5)} />
     </section>
   );
 }

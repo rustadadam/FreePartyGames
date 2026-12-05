@@ -15,7 +15,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    - `view(state, viewer)` projects the state for one viewer (`{kind:'player', id}` or `{kind:'screen'}`). **Hide every secret here.** Keep views under 64 KB: reference drawings by asset id.
    - `result(state)` returns `null` until the game is over, then `{scores, summary?}`.
    - `bot.act(view, rng, me)` returns a legal action or `null`. Bots let one person test an 8-player game and let the contract test play your game.
-4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one.
+4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one.
 5. **Register it** with one line in each registry:
    ```ts
    // src/games/registry.server.ts
@@ -99,4 +99,5 @@ Don't weaken this test to get green. Fix the game.
 - Use `ctx.broadcastEphemeral` only for live, public, unstored traffic, such as in-progress stroke points. Spectators receive it too.
 - Validate any user-supplied keys (player ids, indices) against your own state.
 - Games are original: their own names, art, prompts and music.
-- Size TV (`Screen`) CSS in `calc(N * var(--u))`, the 16:9-safe unit, never `vh`, so it fits 4:3 and laptop windows too. Phone rules and full-frame heights (`100vh`) keep `vh`. See docs/DESIGN.md, Type.
+- Size TV (`Screen`) CSS in `calc(N * var(--u))`, the 16:9-safe unit, never `vh`, so it fits 4:3 and laptop windows too; from TSX use the kit's `u(N)` (`<Avatar size={u(8)} />`). Phone rules and full-frame heights (`100vh`) keep `vh`. See docs/DESIGN.md, Type.
+- Show "who has acted" with the kit's `DoneWall` and the round with `RoundDots`, never "2 of 4 done" or "Round 1 of 5" text (docs/DESIGN.md, principle 13).

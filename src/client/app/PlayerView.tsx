@@ -1,11 +1,12 @@
 // A phone in the room: portrait, one-handed. Header stub, content, docked action.
 import { useEffect } from 'preact/hooks';
+import { Tv } from 'lucide-preact';
 import type { Lobby } from '../../shared/types';
 import { Avatar } from '../kit/Avatar';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
-import { AddBots, GamePicker, hostName, PlayerWall, RemoteMark, SelectedGame, StartButton, wallSize } from './Lobby';
+import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
 import { ShareButton, Ticket, TicketStub } from './Ticket';
@@ -140,18 +141,12 @@ export function PlayerView({
 
       <main class="phone-body">
         {lobby.phase === 'lobby' && (
-          <>
+          <div class="phone-lobby">
+            {/* Who's here. In landscape this column sits left, beside the game list. */}
+            <div class="phone-lobby-side">
             <section class="phone-welcome">
               <span class="eyebrow">You're in</span>
               <h1 class="phone-hello">{me ? `Hi, ${me.name}` : 'Hi'}</h1>
-              {isRemote && (
-                <p class="remote-note">
-                  <RemoteMark />
-                  <span>
-                    <strong>You're the remote.</strong> Pick a game, and start when everyone's in.
-                  </span>
-                </p>
-              )}
             </section>
             {!lobby.screenConnected && (
               <section class="phone-share">
@@ -171,8 +166,9 @@ export function PlayerView({
                 onMakeRemote={tvRoom ? (id) => client.host({ type: 'setRemote', playerId: id }) : undefined}
                 size={wallSize(lobby.players.length, 'phone')}
               />
-              {isHost && <p class="hint">{tvRoom ? 'Tap a player to pass them the remote, or to remove them.' : 'Tap a player to remove them.'}</p>}
             </section>
+            </div>
+            <div class="phone-lobby-main">
             {isHost ? (
               <section aria-labelledby="phone-pick">
                 <h2 id="phone-pick" class="section-h">
@@ -182,11 +178,12 @@ export function PlayerView({
                 {lobby.dev && <AddBots client={client} />}
               </section>
             ) : lobby.selectedGameId ? (
-              <SelectedGame lobby={lobby} seating />
+              <SelectedGame lobby={lobby} seating rules />
             ) : (
               <p class="waiting">Waiting for {hostName(lobby)} to pick a game.</p>
             )}
-          </>
+            </div>
+          </div>
         )}
 
         {playing &&
@@ -194,9 +191,9 @@ export function PlayerView({
             <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="player" />
           ) : (
             <section class="phone-spectate">
-              <span class="eyebrow">Game in progress</span>
+              {lobby.screenConnected && <Tv class="spectate-tv" aria-hidden="true" strokeWidth={1.5} />}
               <h1 class="phone-hello">{game?.title ?? 'A game'} is on</h1>
-              <p>You're in for the next one. {lobby.screenConnected ? 'Watch the big screen.' : 'Hang tight.'}</p>
+              <p>You play next.</p>
             </section>
           ))}
 

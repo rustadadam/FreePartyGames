@@ -1,4 +1,4 @@
-// The shared TV / laptop display. Landscape, readable at 3 m (sizes in vh, see tokens.css).
+// The shared TV / laptop display. Landscape, readable at 3 m (sizes in --u, see tokens.css).
 import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';

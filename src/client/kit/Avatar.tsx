@@ -5,7 +5,7 @@ export interface AvatarProps {
   name: string;
   /** Seat color (#rrggbb), from lobby.players[].color. */
   color: string;
-  /** CSS length. Default 44px (phones); use vh on the screen view. */
+  /** CSS length. Default 44px (phones); use `u(n)` on the screen view. */
   size?: string;
   /** Show the name under the punch. */
   label?: boolean;

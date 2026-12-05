@@ -63,7 +63,8 @@ keeps its size relative to the TV, not to its pixel count. `--u` is `min(1vh, 0.
 `1vh` on a 16:9 (or wider) frame, and smaller on anything narrower (16:10, 4:3, a laptop with its
 browser bar), so a layout drawn for 1080p never comes out wider than its columns.
 
-**Unit convention.** TV sizes use `calc(N * var(--u))`, never `Nvh`. Phones keep `px` (and `vh`
+**Unit convention.** TV sizes use `calc(N * var(--u))`, never `Nvh`; from TSX (an avatar `size`, an
+inline style) write it with the kit helper `u(N)`, which returns that string. Phones keep `px` (and `vh`
 where they already use it). Full-frame heights (`height: 100vh`, `100dvh`, `min-height` of a
 whole frame, `max-height` that caps an overlay to the viewport) stay `vh`, since they are the frame,
 not something drawn in it.
@@ -100,6 +101,16 @@ affordances anywhere.
 two-fifths (code, QR stub, link) and the player wall fills the right. In a game, the game owns
 the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
 can still join.
+
+**Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
+one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
+steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened
+from the gear menu, and under the picker on the remote's phone). Phones that are not the remote
+still show the full rules under Next up, since they have nothing else to do while waiting.
+
+**Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
+tapping a punch (host only) opens its actions. The picked game is scrolled into view above the
+docked Start when it is picked, on this phone or on the TV, and when the phone turns.
 
 ```
 Lobby                                   In game
@@ -170,7 +181,14 @@ own. Both views show the same thing in the same order.
   podium has fewer steps; when nobody scored there is no podium, the headline says "Nobody scored"
   and the places show "-".
 - **Phone** (portrait): podium, then the whole ranking for every player (this game's points, room
-  total), your row highlighted with "(you)". Scrolls for 30 players.
+  total, on one line), your row highlighted with "(you)". Scrolls for 30 players, ending above the
+  dock. The header already names the game, so there is no "Game · final" eyebrow. On short phones
+  (720px tall or less) the podium is lower, the punches smaller, and the game's summary line is
+  dropped (the TV keeps it), so with a handful of players your own row is in view without scrolling.
+  In landscape the heading and a capped podium sit left and the ranking right.
+- **Timing.** 1st place lands about 3.6 s after results open (`START_MS`, `GAP_MS`, `LAST_BEAT_MS`
+  in `Results.tsx`, plus the 620 ms rise). The simulator waits for the page's animations to finish
+  before shooting, so a contact sheet never shows the podium mid-rise.
 - **TV** (landscape): the heading on the left, the podium on the right, and under them only the
   players who are not on the podium, in 1 to 4 columns so 30 players fit at 1080p without
   scrolling. The summary line stays under the headline.
@@ -212,7 +230,7 @@ second one.
 Everything below is exported from `src/client/kit/index.ts`:
 
 ```ts
-import { Timer, Vote, PromptCard, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, useAssets, useDraft } from '../../client/kit';
+import { Timer, Vote, PromptCard, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, u, useAssets, useDraft } from '../../client/kit';
 ```
 
 Kit styles load once with the shell; a game never imports kit CSS. Preview every component
@@ -230,7 +248,8 @@ sub-palette). `src/games/_template/ui.tsx` is the worked example.
 - **Theming is automatic.** The shell wraps `Player`, `Screen` and `Rules` in
   `data-game="<id>"`; use `var(--accent)`, `var(--accent-2)`, `var(--stage)`, never hex.
 - **Screen sizes.** Inside `Screen` the type tokens (`--t-*`, `--tap`, `--gutter`) are already
-  `--u`-based. For your own sizes on the screen use `calc(N * var(--u))`, not `vh`, and keep text
+  `--u`-based. For your own sizes on the screen use `calc(N * var(--u))` in CSS and `u(N)` in TSX
+  (`<Avatar size={u(8)} />`), not `vh`, and keep text
   at `--t-s` (2.2u) or larger. Only full-frame heights stay `vh`. Check 1366×657 and 1024×768 as
   well as 1080p.
 - **Game CSS** goes in a `ui.css` next to `ui.tsx` (imported from it); it ships in the game's
@@ -248,6 +267,30 @@ a seat color; `initialOf(name)`.
 
 **`<PlayerChip lobby id trailing? size? you? />`**: inline avatar + name for an id from a
 view. `trailing` renders right-aligned (a score). `playerOf(lobby, id)` returns the `LobbyPlayer`.
+
+**`<DoneWall lobby ids done size? named? />`**: who has acted (submitted, voted, tapped Done). One
+punch per id in `ids` (who should act, in your order; leave out players who left), wrapping for 3
+to 30. A punch whose id is in `done` is lit with a green check on its shoulder; the rest are dimmed.
+There is no count text: the wall is the count (principle 13), and screen readers get "3 of 5 done".
+`size` is the punch size (default `36px`; `u(n)` on the TV). `named` adds names under the punches,
+for small rooms or when the names matter. Use it for every "who's in" row and every "2 of 4 done"
+counter, on the phone (when no TV is connected) and on the TV:
+
+```tsx
+<DoneWall lobby={lobby} ids={view.players.filter((id) => !view.gone.includes(id))} done={view.voted} size={u(8)} />
+```
+
+**`<RoundDots round rounds size? noun? />`**: where we are in the game, as one dot per round: past
+rounds small and filled, the current one larger in the accent, rounds to come hollow. Replaces
+"Round 2 of 5" text in game headers; screen readers get "Round 2 of 5" (`noun` changes the word:
+`noun="Strip"`). Dots follow the surrounding font size (`0.7em`); `size` overrides it.
+
+```tsx
+<RoundDots round={view.round} rounds={view.rounds} />
+```
+
+**`u(n)`**: returns `calc(n * var(--u))`, the TV unit, for sizes set from TSX inside `Screen`
+(`size={u(8)}`).
 
 **`<Timer deadline total? size? urgentAt? onExpire? label? quiet? />`**: a countdown to a
 **server-time** deadline using the room's clock offset, so every device agrees. `total` (ms)
@@ -456,6 +499,6 @@ interface Drawing { v: 1; aspect: number /* w/h */; strokes: Stroke[] }
 | `g-list` | Unstyled list of surface rows |
 | `g-hit` | The giant full-width phone button (pressed state included) |
 | `eyebrow` | Mono uppercase label |
-| `btn`, `btn-primary`, `btn-ghost`, `btn-danger`, `btn-block`, `btn-s` | Buttons (56px tall; `btn-s` is 44px) |
+| `btn`, `btn-primary`, `btn-ghost`, `btn-danger`, `btn-block`, `btn-s` | Buttons (56px tall; `btn-s` is 44px). A disabled `btn-primary` is a dashed outline in the accent over a faint tint, at full opacity: clearly a button that isn't ready yet, never a muddy half-faded fill. Don't restyle it per game. |
 | `input`, `field` | Text inputs |
 

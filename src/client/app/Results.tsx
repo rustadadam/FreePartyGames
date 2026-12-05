@@ -9,6 +9,7 @@ import type { Lobby, LobbyPlayer } from '../../shared/types';
 import { sfx } from '../audio/sfx';
 import { Avatar } from '../kit/Avatar';
 import { playerOf } from '../kit/PlayerChip';
+import { u } from '../kit/units';
 
 type Kind = 'phone' | 'screen';
 
@@ -27,9 +28,10 @@ const LAST_BEAT_MS = 400;
 /** Avatars shown on one step before "+n". */
 const STEP_CAP = { phone: 4, screen: 6 };
 
+/** Phone sizes read CSS variables, so short and landscape phones can shrink them (shell.css). */
 const sizes = {
-  phone: { list: '40px', solo: '52px', tied: '34px' },
-  screen: { list: '3.8vh', solo: '11vh', tied: '7vh' },
+  phone: { list: 'var(--res-list, 40px)', solo: 'var(--res-solo, 52px)', tied: 'var(--res-tied, 34px)' },
+  screen: { list: u(3.8), solo: u(11), tied: u(7) },
 };
 
 function rise(count: number, i: number): number {
@@ -92,7 +94,8 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
   return (
     <section class={`results results-${kind}${steps.length ? ' has-podium' : ''}`} data-game={r.gameId} aria-labelledby="results-title">
       <header class="results-head">
-        <span class="eyebrow">{title} · final</span>
+        {/* The phone header already names the game. */}
+        {kind === 'screen' && <span class="eyebrow">{title} · final</span>}
         <h1 id="results-title" class="results-winner results-late" style={late}>
           {headline}
         </h1>

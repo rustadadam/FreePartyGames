@@ -298,14 +298,10 @@ button.host-option:active:not(:disabled) {
   text-transform: uppercase;
   color: var(--muted);
 }
-.hint,
 .waiting,
 .empty {
   color: var(--muted);
   font-size: var(--t-s);
-}
-.hint {
-  margin-top: var(--s2);
 }
 .waiting {
   font-size: var(--t-m);
@@ -320,10 +316,29 @@ button.host-option:active:not(:disabled) {
   list-style: none;
 }
 .punch {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: var(--s1);
   width: calc(var(--punch, 48px) + 22px);
+}
+/* The remote's controller badge, on the punch's top-right shoulder (clear of the bot tag). */
+.punch-remote {
+  position: absolute;
+  top: calc(var(--punch, 48px) * -0.1);
+  left: calc(50% + var(--punch, 48px) * 0.18);
+  display: grid;
+  place-items: center;
+  width: calc(var(--punch, 48px) * 0.46);
+  height: calc(var(--punch, 48px) * 0.46);
+  border-radius: 50%;
+  background: var(--highlight);
+  color: var(--night);
+  box-shadow: 0 0 0 max(2px, calc(var(--punch, 48px) * 0.05)) var(--bg);
+}
+.punch-remote svg {
+  width: 70%;
+  height: 70%;
 }
 .punch-name {
   max-width: 100%;
@@ -345,21 +360,6 @@ button.host-option:active:not(:disabled) {
   margin-right: 0.2em;
   vertical-align: -0.2em;
   color: var(--highlight);
-}
-.remote-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--s2);
-  margin-top: var(--s3);
-  padding: var(--s3);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  font-size: var(--t-s);
-}
-.remote-note .remote-mark {
-  width: 1.5em;
-  height: 1.5em;
-  margin: 0;
 }
 .btn-icon {
   flex: none;
@@ -408,6 +408,10 @@ button.host-option:active:not(:disabled) {
 .picker-card.is-on {
   border-color: var(--accent);
   box-shadow: inset 6px 0 0 var(--accent);
+}
+/* Clear the sticky header and the docked Start when the picked card is scrolled into view. */
+.view-phone .picker-card {
+  scroll-margin: calc(var(--safe-t) + 80px) 0 calc(var(--safe-b) + var(--tap) + 72px);
 }
 .picker-title {
   font-family: var(--font-display);
@@ -552,6 +556,35 @@ button.host-option:active:not(:disabled) {
   display: grid;
   gap: var(--s1);
 }
+/* Lobby: who's here, then the game list. Same rhythm as the phone body in portrait. */
+.phone-lobby,
+.phone-lobby-side,
+.phone-lobby-main {
+  display: grid;
+  align-content: start;
+  gap: var(--s5);
+  min-width: 0;
+}
+/* Landscape phone: players left (pinned under the header), the game list right, so the list
+   starts at the top of the screen instead of under the dock. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .phone-lobby {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+    column-gap: var(--s6);
+  }
+  .phone-lobby-side {
+    position: sticky;
+    top: calc(var(--safe-t) + 80px);
+    gap: var(--s3);
+  }
+  .phone-lobby .phone-welcome .eyebrow {
+    display: none;
+  }
+  .phone-lobby .phone-hello {
+    font-size: var(--t-l);
+  }
+}
 .phone-hello {
   font-size: var(--t-xl);
   overflow-wrap: anywhere;
@@ -572,8 +605,16 @@ button.host-option:active:not(:disabled) {
 }
 .phone-spectate {
   display: grid;
+  justify-items: center;
   gap: var(--s3);
   padding-top: var(--s6);
+  text-align: center;
+}
+/* Watching: one big TV glyph says "look up". */
+.spectate-tv {
+  width: min(40vw, 160px);
+  height: auto;
+  color: var(--muted);
 }
 .dock {
   position: sticky;
@@ -1004,6 +1045,21 @@ button.host-option:active:not(:disabled) {
   padding: calc(2.4 * var(--u)) calc(3 * var(--u));
   border-radius: calc(1.6 * var(--u));
 }
+/* TV Next-up: the name and the one-line tagline, couch-sized. The story lives in How to play. */
+.view-screen .selected-tagline .selected-title {
+  font-size: var(--t-xl);
+  line-height: 1.05;
+}
+.view-screen .selected-tagline .selected-tag {
+  font-size: var(--t-l);
+  line-height: 1.2;
+}
+.view-screen.is-crowded .selected-tagline .selected-title {
+  font-size: var(--t-l);
+}
+.view-screen.is-crowded .selected-tagline .selected-tag {
+  font-size: var(--t-m);
+}
 
 .screen-play {
   display: grid;
@@ -1263,6 +1319,62 @@ button.host-option:active:not(:disabled) {
 .results-total {
   font-size: calc(var(--t-s) * 0.8);
   color: var(--muted);
+}
+
+/* Phone: the points and the room total share one line, so a row stays one avatar tall. */
+.results-phone .results-pts {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+/* Short phones (360x640, 375x667, landscape): a lower podium and smaller punches, and the game's
+   summary line goes (the TV still shows it), so your own row is in view above the dock. */
+@media (max-height: 720px) {
+  .results-phone {
+    --res-list: 32px;
+    --res-solo: 44px;
+    --res-tied: 30px;
+    gap: var(--s3);
+  }
+  .results-phone .podium {
+    --h1: 72px;
+    --h2: 54px;
+    --h3: 40px;
+  }
+  /* The numeral sits low on a low step, clear of the notch punched in its top edge. */
+  .results-phone .podium-block {
+    align-items: end;
+    padding-bottom: var(--s1);
+    font-size: var(--t-l);
+    line-height: 1;
+  }
+  .results-phone .results-summary {
+    display: none;
+  }
+}
+/* Landscape phone: heading and podium on the left, the ranking beside them, the podium capped. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .results-phone.has-podium {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: var(--s5);
+  }
+  .results-phone.has-podium .results-head,
+  .results-phone.has-podium .podium {
+    grid-column: 1;
+  }
+  .results-phone.has-podium .results-list {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+  .results-phone .podium {
+    --h1: 56px;
+    --h2: 42px;
+    --h3: 32px;
+  }
+  .results-phone .podium-block {
+    font-size: var(--t-m);
+  }
 }
 
 /* TV: heading left, podium right, the rest of the ranking underneath in columns. */
