@@ -32,3 +32,23 @@ export const REVEAL_TAIL_MS = 4_000;
 export const PLATE_UNITS = 1000;
 /** A sticker at scale 1 is this percent of the plate width. */
 export const STICKER_BASE_PCT = 24;
+
+/**
+ * Where a selected prop's two controls sit, in percent of the (square) plate. The grip prefers the
+ * prop's lower-right corner and the remove button the opposite one. A corner outside the plate
+ * would be off-screen for a prop near an edge, so the grip flips to the other corner if it is
+ * outside, and the remove button takes whatever corner the grip left; a corner still outside is
+ * clamped onto the plate.
+ */
+export function controlSpots(st: { x: number; y: number; s: number; r: number }): { grip: { left: number; top: number }; remove: { left: number; top: number } } {
+  const h = (STICKER_BASE_PCT * st.s) / 2;
+  const a = (st.r * Math.PI) / 180;
+  const corner = (sign: 1 | -1) => ({
+    left: st.x / 10 + sign * h * (Math.cos(a) - Math.sin(a)),
+    top: st.y / 10 + sign * h * (Math.sin(a) + Math.cos(a)),
+  });
+  const inside = (c: { left: number; top: number }) => c.left >= 0 && c.left <= 100 && c.top >= 0 && c.top <= 100;
+  const clamp = (c: { left: number; top: number }) => ({ left: Math.min(100, Math.max(0, c.left)), top: Math.min(100, Math.max(0, c.top)) });
+  const gripSign = inside(corner(1)) || !inside(corner(-1)) ? 1 : -1;
+  return { grip: clamp(corner(gripSign)), remove: clamp(corner(gripSign === 1 ? -1 : 1)) };
+}

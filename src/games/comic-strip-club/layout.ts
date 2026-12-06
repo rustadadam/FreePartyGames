@@ -25,7 +25,8 @@ const MAX_LINES = 5;
  * premise and its longest word. It picks the layout with the biggest cards that still fits `height` and keeps
  * every word whole; premises wrap fully unless that cannot fit, and then they clamp to four, or three, lines.
  */
-export function fitWall(n: number, maxChars: number, height = 68, badged = false, maxWord = 10): WallFit {
+export function fitWall(count: number, maxChars: number, height = 68, badged = false, maxWord = 10): WallFit {
+  const n = Math.max(1, count);
   const capOf = (cw: number) => Math.min(4.2, Math.max(2.2, cw * 0.075));
   const badgeOf = (cw: number) => (badged ? Math.min(11, Math.max(4.5, cw * 0.15)) : 0);
   const textW = (cw: number) => cw - 1.6 - 2.2 - 0.7;

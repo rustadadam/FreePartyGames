@@ -234,6 +234,20 @@ function Calibrate({ onDone, onCancel }: { onDone(ms: number): void; onCancel():
 function SoundAndTiming({ offset, onCalibrate }: { offset: number | null; onCalibrate(): void }) {
   const [sound, setSound] = useState(audioState());
   const soundOn = sound === 'running';
+  // Any tap on the page (Ready included) may unlock the sound, so look again after one.
+  useEffect(() => {
+    if (soundOn) return;
+    let t: ReturnType<typeof setTimeout>;
+    const again = () => {
+      clearTimeout(t);
+      t = setTimeout(() => setSound(audioState()), 100);
+    };
+    document.addEventListener('pointerup', again, true);
+    return () => {
+      document.removeEventListener('pointerup', again, true);
+      clearTimeout(t);
+    };
+  }, [soundOn]);
   const tuned = offset !== null;
   return (
     <div class="cr-setup">

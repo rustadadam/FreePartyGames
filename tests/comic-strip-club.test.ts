@@ -294,6 +294,13 @@ describe('TV strip grid sizing', () => {
       prev = fit.cw;
     }
   });
+  it('treats an empty wall as one card, never a divide by zero', () => {
+    for (const n of [0, -1]) {
+      const fit = fitWall(n, 100);
+      expect(fit.cols).toBe(1);
+      expect(Number.isFinite(fit.cw)).toBe(true);
+    }
+  });
   it('lets premises wrap whole unless nothing else fits', () => {
     expect(fitWall(4, 60).clamp).toBeNull();
     expect(fitWall(8, 70).clamp).toBeNull();

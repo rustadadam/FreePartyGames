@@ -184,7 +184,7 @@ own. Both views show the same thing in the same order.
   total, on one line), your row highlighted with "(you)". Scrolls for 30 players, ending above the
   dock. The header already names the game, so there is no "Game · final" eyebrow. On short phones
   (720px tall or less) the podium is lower, the punches smaller, and the game's summary line is
-  dropped (the TV keeps it), so with a handful of players your own row is in view without scrolling.
+  dropped when a TV is connected (the TV keeps it; a phone-only room keeps it), so with a handful of players your own row is in view without scrolling.
   In landscape the heading and a capped podium sit left and the ranking right.
 - **Timing.** 1st place lands about 3.6 s after results open (`START_MS`, `GAP_MS`, `LAST_BEAT_MS`
   in `Results.tsx`, plus the 620 ms rise). The simulator waits for the page's animations to finish

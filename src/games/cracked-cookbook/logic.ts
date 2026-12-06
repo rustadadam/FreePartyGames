@@ -191,6 +191,8 @@ export interface CookView {
   /** `by` (the prop's artist) only from the reveal on: with it, the props on a dish (never the
    *  cook's own) would narrow down who cooked it. */
   pantry: { id: number; asset: string; name: string; by?: string }[];
+  /** Players still in the room and playing (leavers dropped), so "done" counts exclude them. */
+  active: string[];
   /** Players the phase is still waiting on. */
   waiting: string[];
   /** The meals on order (cook phase), sorted and never paired with a cook: each dish shows its
@@ -575,6 +577,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
       drawMs: s.drawMs,
       cookMs: s.cookMs,
       pantry: s.props.map((p, i) => ({ id: i, asset: p.asset, name: p.name, ...(revealed ? { by: p.by } : {}) })),
+      active: activeIds(s),
       waiting,
       orders: s.phase === 'cook' ? s.playerIds.map((id) => s.meals[id] ?? '').filter(Boolean).sort() : null,
       // Who cooked a dish stays hidden until the reveal.

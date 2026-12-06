@@ -203,7 +203,7 @@ function GuessStep({
             aria-label={`Your group's ${len}-letter word`}
             onInput={(e) => {
               const v = Array.from((e.target as HTMLInputElement).value)
-                .filter((c) => /\p{L}/u.test(c))
+                .filter((c) => /[a-z]/i.test(c))
                 .join("")
                 .slice(0, len);
               (e.target as HTMLInputElement).value = v;

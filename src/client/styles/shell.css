@@ -1348,7 +1348,7 @@ button.host-option:active:not(:disabled) {
     font-size: var(--t-l);
     line-height: 1;
   }
-  .results-phone .results-summary {
+  .results-phone.has-tv .results-summary {
     display: none;
   }
 }

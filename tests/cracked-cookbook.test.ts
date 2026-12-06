@@ -8,7 +8,7 @@ import { Rng } from '../src/core/rng';
 import { recordViews } from '../src/core/testkit';
 import game, { cleanRanking, tally, type CookState, type CookView, type Dish, type Prop } from '../src/games/cracked-cookbook/logic';
 import { MEAL_PROMPTS } from '../src/games/cracked-cookbook/content';
-import { HAND_SIZE, PROP_PTS, RANK_PTS, TITLE_MAX } from '../src/games/cracked-cookbook/rules';
+import { HAND_SIZE, PROP_PTS, RANK_PTS, TITLE_MAX, controlSpots } from '../src/games/cracked-cookbook/rules';
 
 const strokes = [{ c: '#1a1033', w: 14, p: [100, 100, 400, 400] }];
 
@@ -407,5 +407,38 @@ describe('cracked cookbook: late drafts', () => {
     expect(s.submitted).not.toContain('a');
     game.onAction(s, ctx, 'a', { type: 'prop', strokes, name: 'fresh', round: 2 });
     expect(s.props.map((p) => p.name)).toEqual(['fresh']);
+  });
+});
+
+describe('cracked cookbook: leavers', () => {
+  it('a player who left is not in the view’s active ids, nor counted as waiting', () => {
+    const { ctx } = fakeCtx();
+    const s = game.setup(ctx, players, game.defaultSettings);
+    game.onPlayerLeave!(s, ctx, 'b');
+    const v = game.view(s, { kind: 'screen' }) as CookView;
+    expect(v.active).toEqual(['a', 'c', 'd']);
+    expect(v.waiting).not.toContain('b');
+  });
+});
+
+describe('cracked cookbook: selected prop controls', () => {
+  it('keep both controls on the plate wherever the prop sits, however big or turned', () => {
+    const on = (c: { left: number; top: number }) => c.left >= 0 && c.left <= 100 && c.top >= 0 && c.top <= 100;
+    for (const x of [0, 300, 1000]) {
+      for (const y of [0, 500, 1000]) {
+        for (const s of [0.3, 1, 3]) {
+          for (const r of [-180, -135, -90, -45, 0, 45, 90, 135]) {
+            const spots = controlSpots({ x, y, s, r });
+            expect(on(spots.grip) && on(spots.remove)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+  it('flips the grip to the far corner when its default corner would leave the plate', () => {
+    // A prop dragged to the right edge: the lower-right corner would sit past the plate.
+    const spots = controlSpots({ x: 1000, y: 500, s: 1, r: 0 });
+    expect(spots.grip.left).toBeCloseTo(88);
+    expect(spots.remove.left).toBeCloseTo(100);
   });
 });

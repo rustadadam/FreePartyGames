@@ -141,10 +141,10 @@ function Done({ view, lobby, size }: { view: CscView; lobby: Lobby; size: string
 }
 
 /** The "look at the screen" page: one big TV glyph and a few words. */
-function LookUp({ words }: { words: string }) {
+function LookUp({ words, tv = true }: { words: string; tv?: boolean }) {
   return (
     <div class="cs-look">
-      <Tv class="cs-look-tv" aria-hidden="true" strokeWidth={1.5} />
+      {tv && <Tv class="cs-look-tv" aria-hidden="true" strokeWidth={1.5} />}
       <p class="cs-look-words">{words}</p>
     </div>
   );
@@ -167,7 +167,7 @@ function RevealPhone({ view, assets }: { view: CscView; assets: AssetMap }) {
   const r = view.reveal!;
   const { idx, start } = useStripClock(r.startAt, r.stripMs, strips.length);
   useSfxCue(idx, () => sfx.play('card'));
-  if (idx < 0) return <LookUp words="Strips start soon" />;
+  if (idx < 0) return <LookUp words="Strips start soon" tv={false} />;
   const strip = strips[idx];
   return (
     <section class="g-stack">
@@ -225,7 +225,7 @@ function RemixView({ view, assets, lobby, screen }: { view: CscView; assets: Ass
   const remix = view.remix ?? [];
   const { idx, start } = useStripClock(view.remixAt ?? 0, view.remixStripMs, remix.length || 1);
   if (!remix.length) return null;
-  if (idx < 0) return screen ? <div class="g-center"><p class="g-call cs-call">Bonus remix</p></div> : <LookUp words="Bonus remix" />;
+  if (idx < 0) return screen ? <div class="g-center"><p class="g-call cs-call">Bonus remix</p></div> : <LookUp words="Bonus remix" tv={false} />;
   const strip = remix[idx];
   const step = view.stepMs;
   return (

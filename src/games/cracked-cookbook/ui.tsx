@@ -30,7 +30,7 @@ import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../..
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { CookAction, CookView, DishResult, DishView, PointsLine, Sticker } from './logic';
-import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS } from './rules';
+import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS, controlSpots } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -100,7 +100,7 @@ function PantryWall({ pantry, assets, class: cls, fill }: { pantry: Pantry; asse
 
 /** Who has handed in their work: the players who are not in `view.waiting` light up with a check. */
 function DoneBy({ view, lobby, size, named }: { view: CookView; lobby: Lobby; size?: string; named?: boolean }) {
-  const ids = lobby.inGame;
+  const ids = view.active;
   return <DoneWall lobby={lobby} ids={ids} done={ids.filter((id) => !view.waiting.includes(id))} size={size} named={named} class="cc-done-wall" />;
 }
 
@@ -119,8 +119,8 @@ function phaseLabel(v: CookView): ComponentChildren {
 const isOpen = (v: CookView) => v.phase === 'draw' || v.phase === 'cook' || v.phase === 'vote';
 
 /** Sound (room audio device only): a tick per drawing and vote in; a service bell per dish in. */
-function useCookCues(view: CookView, lobby: Lobby) {
-  const done = isOpen(view) ? Math.max(0, lobby.inGame.length - view.waiting.length) : 0;
+function useCookCues(view: CookView) {
+  const done = isOpen(view) ? Math.max(0, view.active.length - view.waiting.length) : 0;
   useSfxCount(done, view.phase === 'cook' ? () => play('serve', { vol: 0.6 }) : 'lockIn');
 }
 
@@ -291,19 +291,27 @@ function DragSticker(props: {
     el.addEventListener('pointercancel', up);
   };
   return (
-    <span class={`cc-sticker is-live${selected ? ' is-selected' : ''}`} style={{ ...stickerStyle(st), zIndex: st.z }} onPointerDown={down}>
+    <span
+      class={`cc-sticker is-live${selected ? ' is-selected' : ''}`}
+      style={{ ...stickerStyle(st), zIndex: st.z }}
+      tabIndex={0}
+      role="button"
+      aria-pressed={selected}
+      aria-label={pantry[st.p]?.name ?? 'Prop'}
+      onPointerDown={down}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        props.onSelect();
+      }}
+    >
       <Art asset={pantry[st.p]?.asset} assets={assets} outline label={pantry[st.p]?.name ?? 'Prop'} />
     </span>
   );
 }
 
-/** The selected prop's two controls sit on its corners (drawings are square, so the corners are known). */
-function cornerAt(st: Sticker, sign: 1 | -1) {
-  const h = (STICKER_BASE_PCT * st.s) / 2;
-  const a = (st.r * Math.PI) / 180;
-  const dx = sign * h;
-  return { left: `${st.x / 10 + dx * Math.cos(a) - dx * Math.sin(a)}%`, top: `${st.y / 10 + dx * Math.sin(a) + dx * Math.cos(a)}%` };
-}
+/** A control's place on the plate, as CSS percentages. */
+const spot = (c: { left: number; top: number }) => ({ left: `${c.left}%`, top: `${c.top}%` });
 
 /**
  * The corner handle: drag it and the prop scales and turns around its centre together. How far the
@@ -342,7 +350,7 @@ function Grip({ st, plate, onChange }: { st: Placed; plate: { current: HTMLEleme
     onChange({ s: clamp(st.s * grow, 0.3, 3), r: wrapDeg(st.r + turn) });
   };
   return (
-    <button type="button" class="cc-grip" style={cornerAt(st, 1)} aria-label="Resize and turn" onPointerDown={down} onKeyDown={key}>
+    <button type="button" class="cc-grip" style={spot(controlSpots(st).grip)} aria-label="Resize and turn" onPointerDown={down} onKeyDown={key}>
       <MoveDiagonal2 aria-hidden="true" strokeWidth={3} />
     </button>
   );
@@ -428,7 +436,7 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
         </div>
         {picked && (
           <div class="cc-controls">
-            <button type="button" class="cc-x" style={cornerAt(picked, -1)} aria-label="Remove" onClick={remove}>
+            <button type="button" class="cc-x" style={spot(controlSpots(picked).remove)} aria-label={`Remove ${view.pantry[picked.p]?.name ?? 'prop'}`} onClick={remove}>
               <X aria-hidden="true" strokeWidth={3.5} />
             </button>
             <Grip key={picked.uid} st={picked} plate={plate} onChange={(c) => patch(picked.uid, c)} />
@@ -588,7 +596,7 @@ function RevealBoard({ view, assets, lobby, closer }: { view: CookView; assets: 
 // ------------------------------------------------------------------ top-level components
 
 function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, CookAction>) {
-  useCookCues(view, lobby);
+  useCookCues(view);
   const assets = useAssets(assetIds(view));
   const revealed = useRevealed(view);
   const you = view.you;
@@ -629,9 +637,9 @@ function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, Co
 }
 
 function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
-  useCookCues(view, lobby);
+  useCookCues(view);
   const assets = useAssets(assetIds(view));
-  const few = lobby.inGame.length <= 8;
+  const few = view.active.length <= 8;
 
   if (view.phase === 'draw') {
     const none = view.pantry.length === 0;

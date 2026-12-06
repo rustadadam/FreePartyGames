@@ -236,7 +236,7 @@ function RevealPanel({ view, lobby, me, big }: { view: V; lobby: Lobby; me?: str
     <div class="fg-rv" key="forger">
       <div class="fg-seal-wrap">
         <Avatar name={nameOf(lobby, r.forger)} color={colorOf(lobby, r.forger)} size={big ? u(20) : '84px'} />
-        <span class="fg-seal" aria-label="Forged">
+        <span class="fg-seal">
           FORGED
         </span>
       </div>

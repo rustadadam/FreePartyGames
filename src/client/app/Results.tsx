@@ -92,7 +92,7 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
           : `${winners.length}-way tie`;
 
   return (
-    <section class={`results results-${kind}${steps.length ? ' has-podium' : ''}`} data-game={r.gameId} aria-labelledby="results-title">
+    <section class={`results results-${kind}${steps.length ? ' has-podium' : ''}${lobby.screenConnected ? ' has-tv' : ''}`} data-game={r.gameId} aria-labelledby="results-title">
       <header class="results-head">
         {/* The phone header already names the game. */}
         {kind === 'screen' && <span class="eyebrow">{title} · final</span>}

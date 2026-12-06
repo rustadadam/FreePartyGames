@@ -3,7 +3,7 @@
 // author named and its victims shown as punches.
 import { useState } from 'preact/hooks';
 import { ArrowRight, Check, Library, Pencil, Trophy, Tv, UserX, Users, X } from 'lucide-preact';
-import { Avatar, DoneWall, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useSfxCount, useSfxCue } from '../../client/kit';
+import { Avatar, DoneWall, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
@@ -190,7 +190,10 @@ function MyResult({ view, lobby, me }: { view: WikiView; lobby: Lobby; me?: stri
   const pick = view.you?.pick ?? null;
   const mine = own !== null ? r.options[own] : null;
   const n = mine ? mine.pickers.length : 0;
-  if (!mine && pick === null) return <LookAtTv words="Look at the screen" />;
+  // Hold the verdict until the TV has reached the real answer, so the phone never spoils the reveal.
+  const now = useServerNow(250);
+  const tvAtTruth = now >= (view.deadline ?? 0) - REVEAL_MS + (r.options.length - 1) * STEP_MS;
+  if (!tvAtTruth || (!mine && pick === null)) return <LookAtTv words="Look at the screen" />;
   return (
     <div class="ww-mine">
       {mine && (
@@ -303,7 +306,7 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
           <WriteForm key={you.write.q} view={view} send={send} />
         ) : (
           <>
-            {room ? <LookAtTv words="Fakes are in" /> : <h2 class="g-title">Fakes are in</h2>}
+            {room ? <LookAtTv words={you ? 'Fakes are in' : undefined} /> : <h2 class="g-title">{you ? 'Fakes are in' : 'Writing fakes'}</h2>}
             {!room && <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size="36px" />}
           </>
         ))}
