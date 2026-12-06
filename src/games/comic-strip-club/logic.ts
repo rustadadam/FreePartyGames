@@ -278,7 +278,7 @@ function startTally(s: CscState, ctx: GameCtx): void {
   }
   const best = Math.max(...Object.values(s.counts));
   const top = s.chains.filter((c) => best > 0 && s.counts[c.author] === best);
-  s.summary = top.length ? `Favourite strip: "${top[0].prompt}"${top.length > 1 ? ` (and ${top.length - 1} more)` : ''}` : 'No votes were cast';
+  s.summary = !top.length ? 'No votes were cast' : top.length > 1 ? `${top.length} strips tied for favourite` : `Favourite: ${quote(top[0].prompt)}`;
   ctx.setTimer('tally', TALLY_MS);
 }
 

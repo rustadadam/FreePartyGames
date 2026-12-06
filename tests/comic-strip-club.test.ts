@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import game, { chainFor, rankStrips, type CscState, type CscView } from '../src/games/comic-strip-club/logic';
 import { PREMISES } from '../src/games/comic-strip-club/content';
+import { fitWall } from '../src/games/comic-strip-club/layout';
 import { contentId } from '../src/core/hash';
 import { Rng } from '../src/core/rng';
 import type { GameCtx } from '../src/core/game';
@@ -279,5 +280,22 @@ describe('rankStrips', () => {
     const ranked = rankStrips(strips, { a: 0, b: 2, c: 3, d: 2, e: 1 });
     expect(ranked.map((r) => [r.strip.id, r.place])).toEqual([['c', 1], ['b', 2], ['d', 2], ['e', 4], ['a', 5]]);
     expect(rankStrips(strips, null).every((r) => r.place === 1 && r.votes === 0)).toBe(true);
+  });
+});
+
+describe('TV strip grid sizing', () => {
+  it('always fits the screen width, and more strips never make bigger cards', () => {
+    let prev = Infinity;
+    for (let n = 1; n <= 30; n++) {
+      const fit = fitWall(n, 100);
+      expect(fit.cols).toBeGreaterThanOrEqual(1);
+      expect(fit.cols * fit.cw + (fit.cols - 1) * 1.6).toBeLessThanOrEqual(158.01);
+      expect(fit.cw).toBeLessThanOrEqual(prev + 0.01);
+      prev = fit.cw;
+    }
+  });
+  it('lets premises wrap whole unless nothing else fits', () => {
+    expect(fitWall(4, 60).clamp).toBeNull();
+    expect(fitWall(8, 70).clamp).toBeNull();
   });
 });

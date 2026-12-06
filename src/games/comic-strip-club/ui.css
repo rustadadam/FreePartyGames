@@ -1,11 +1,22 @@
 /* Comic Strip Club: halftone dots, ink gutters, white paper panels, speech-tail captions. */
 .cs-root {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  min-height: 100%;
+  grid-template-rows: 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
 }
-.cs-body {
-  padding-bottom: var(--s4);
+/* The game page fills the phone body, so a page can dock its button at the bottom and let its
+   main surface (the idea box) take the free height. */
+.phone-body:has(.cs-root) {
+  align-content: stretch;
+  grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  padding-block: var(--s3) var(--s4);
+}
+.stage-player:has(> .cs-root) {
+  align-content: stretch;
+  grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 .cs-call {
   text-align: center;
@@ -32,10 +43,6 @@
   display: grid;
   place-items: center;
   color: #6b6480;
-  font-family: var(--font-mono);
-  font-size: var(--t-s);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   background: radial-gradient(circle, rgb(20 16 31 / 0.14) 1.5px, transparent 2px) 0 0 / 10px 10px, #fffdf7;
 }
 /* Speech-tail caption */
@@ -64,19 +71,16 @@
   border-bottom: 4px solid #14101f;
   transform: skewX(30deg) rotate(45deg) scale(0.8);
 }
-.cs-auto {
-  font-family: var(--font-mono);
-  font-size: var(--t-s);
-  color: #6b6480;
-}
-.cs-credits {
-  margin: var(--s2) 0 0;
-  font-size: var(--t-s);
-  color: var(--muted);
+.cs-blank svg {
+  width: 34%;
+  height: auto;
+  max-height: 60%;
+  opacity: 0.7;
 }
 .cs-strip {
   margin: 0;
   display: grid;
+  align-content: start;
   gap: var(--s2);
   padding: var(--s3);
   border-radius: var(--r-m);
@@ -103,63 +107,302 @@
   padding: 3px;
   gap: 3px;
 }
-.cs-paper.is-sent {
-  opacity: 0.6;
+.cs-dots {
+  margin: 0;
+  color: var(--muted);
 }
-.cs-random {
-  justify-self: start;
+
+/* ---- phone pages: header row, the main surface, one docked thing ---- */
+.cs-page {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-height: 100%;
+}
+.cs-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.cs-head .eyebrow {
+  flex: 1;
+  min-width: 0;
+}
+.cs-head .k-timer {
+  width: 48px;
+  height: 48px;
+}
+.cs-head .k-timer-num {
+  font-size: 17px;
+}
+.cs-page > .cs-dock {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+  min-height: var(--tap);
+}
+.cs-page > .cs-dock .btn {
+  width: 100%;
+}
+.cs-sent {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--night);
+}
+.cs-sent svg {
+  width: 62%;
+  height: 62%;
+}
+/* Idea page: the box takes the free height; the dice sits inside it. */
+.cs-field {
+  position: relative;
+  flex: 1;
+  display: grid;
+  min-height: 120px;
 }
 .cs-text {
-  min-height: 120px;
-  padding: var(--s3) var(--s4);
+  height: 100%;
+  min-height: 0;
+  padding: var(--s3) var(--s4) 60px;
   resize: none;
   font-size: var(--t-m);
 }
-.cs-dock {
+.cs-dice {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--accent);
+  touch-action: manipulation;
+}
+.cs-dice svg {
+  width: 26px;
+  height: 26px;
+}
+/* Draw page: the premise is one line (tap for all of it); the previous panel is a thumbnail. */
+.cs-brief {
+  display: block;
+  width: 100%;
+  padding: 6px 14px;
+  border: 3px solid #14101f;
+  border-radius: var(--r-m);
+  background: #fffdf7;
+  color: #14101f;
+  font-family: var(--font-display);
+  font-size: var(--t-m);
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-brief.is-open {
+  white-space: normal;
+}
+.cs-brief-panel {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: auto;
+  align-self: flex-start;
+  padding: 3px 10px 3px 3px;
+  border-color: var(--line);
+  background: var(--stage);
+  color: var(--accent);
+}
+.cs-brief-panel .cs-panel {
+  width: 72px;
+  flex: none;
+}
+.cs-brief-panel.is-open {
+  align-self: stretch;
+  justify-content: center;
+}
+.cs-brief-panel.is-open .cs-panel {
+  width: min(70vw, 260px);
+}
+.cs-brief-panel > svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+/* Phone, short and wide: the canvas gets the full height on the left, the tools and button on the right. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .phone-body:has(.cs-draw, .cs-prompt) {
+    padding-block: 8px;
+  }
+  .cs-draw {
+    --ph: calc(100dvh - 82px);
+    display: grid;
+    grid-template-columns: calc(var(--ph) * 4 / 3) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--s4);
+    row-gap: 6px;
+    height: var(--ph);
+    min-height: 0;
+  }
+  .cs-draw .cs-paper,
+  .cs-draw .k-draw {
+    display: contents;
+  }
+  .cs-draw .k-draw-paper {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: calc(var(--ph) * 4 / 3);
+    height: var(--ph);
+  }
+  .cs-draw .cs-head {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .cs-draw .cs-brief {
+    grid-column: 2;
+    grid-row: 2;
+    min-height: 40px;
+  }
+  .cs-draw .cs-head .k-timer {
+    width: 40px;
+    height: 40px;
+  }
+  .cs-draw .cs-head .k-timer-num {
+    font-size: 15px;
+  }
+  .cs-draw .btn {
+    min-height: 48px;
+  }
+  .cs-draw .k-draw-tools {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: start;
+  }
+  .cs-draw > .cs-dock {
+    grid-column: 2;
+    grid-row: 4;
+    align-self: end;
+  }
+  .cs-draw.is-sent > .cs-dock {
+    grid-row: 3 / 5;
+    align-self: center;
+  }
+  .cs-prompt {
+    min-height: calc(100dvh - 82px);
+  }
+  .cs-vote .k-vote {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- phone vote: compact tiles; the TV shows the strips, so no TV means thumbnails ---- */
+.cs-vote .k-vote {
+  gap: var(--s2);
+}
+.cs-vote .k-vote-opt {
+  min-height: 48px;
+  padding: 8px 12px;
+  gap: var(--s2);
+}
+.cs-vote .k-vote-label {
+  font-size: 16px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+.cs-vote .k-vote-check {
+  display: none;
+}
+.cs-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.cs-opt-text {
+  flex: 1;
+  min-width: 0;
+}
+.cs-opt-icon,
+.cs-opt-check {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+.cs-opt-icon {
+  color: var(--muted);
+}
+.cs-opt-check {
+  color: var(--accent);
+}
+.cs-vote:not(.is-tv) .k-vote-opt {
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+}
+.cs-vote:not(.is-tv) .k-vote-media {
+  border-radius: 4px;
+}
+
+/* ---- look at the screen: one big TV glyph and a few words ---- */
+.cs-body:has(> .cs-look) {
+  display: grid;
+  align-items: center;
+}
+.cs-look {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+  text-align: center;
+}
+.cs-look-tv {
+  width: min(40vw, 160px);
+  height: auto;
+  color: var(--accent);
+}
+.cs-look-words {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+}
+
+/* Points footer (tally page only) */
+.cs-root > .cs-dock {
   position: sticky;
   bottom: 0;
   z-index: 8;
-  display: grid;
-  gap: var(--s3);
-  padding: var(--s5) var(--gutter) calc(env(safe-area-inset-bottom, 0px) + var(--s3));
+  padding: var(--s3) var(--gutter) calc(env(safe-area-inset-bottom, 0px) + var(--s2));
   background: linear-gradient(to bottom, transparent, var(--bg) 35%);
 }
-.cs-wait {
-  margin: 0;
-  min-height: var(--tap);
-  display: grid;
-  place-items: center;
-  text-align: center;
-  border: 2px dashed var(--line);
-  border-radius: var(--r-m);
-  color: var(--muted);
-}
-.cs-progress {
-  display: grid;
-  gap: var(--s2);
-}
-.cs-waiting {
-  gap: var(--s2);
-}
-.cs-votes,
-.cs-place {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2.2em;
-  padding: 0 var(--s2);
-  border-radius: 999px;
-  font-family: var(--font-display);
-  font-size: var(--t-l);
-  line-height: 1.5;
-}
+
+/* ---- votes (TV grid cards, phone list rows) ---- */
 .cs-votes {
-  background: var(--accent-2);
-  color: #14101f;
-}
-.cs-place {
+  display: grid;
+  place-items: center;
+  width: var(--badge, 44px);
+  height: var(--badge, 44px);
+  border-radius: 50%;
   background: #14101f;
   color: #fffdf7;
-  border: 3px solid #fffdf7;
+  border: max(3px, calc(var(--badge, 44px) * 0.07)) solid #fffdf7;
+  font-family: var(--font-display);
+  font-size: calc(var(--badge, 44px) * 0.55);
+  line-height: 1;
+}
+.cs-rank.is-top .cs-votes {
+  background: var(--accent-2);
+  color: #14101f;
+  border-color: #14101f;
 }
 .cs-tally {
   list-style: none;
@@ -173,29 +416,23 @@
   display: grid;
   min-width: 0;
 }
-.cs-rank > .cs-place,
 .cs-rank > .cs-votes {
   position: absolute;
   top: 0;
+  right: var(--s2);
   z-index: 2;
   transform: translateY(-40%);
-}
-.cs-rank > .cs-place {
-  left: var(--s2);
-}
-.cs-rank > .cs-votes {
-  right: var(--s2);
 }
 .cs-rank.is-top .cs-strip {
   box-shadow: 0 0 0 4px var(--accent-2);
 }
 .cs-tally.is-phone {
   gap: var(--s6);
+  grid-template-columns: minmax(0, 1fr);
 }
 .cs-tally.is-phone .cs-rank {
   padding-top: var(--s3);
 }
-/* The phone list is long (every strip): captions one step smaller than a lone strip's. */
 .cs-tally.is-phone .cs-caption {
   font-size: var(--t-m);
   margin-bottom: var(--s3);
@@ -209,10 +446,27 @@
   height: 100%;
   padding: calc(2 * var(--u)) 0;
 }
+/* Wall and tally: the title on top, the grid centred in all the room that is left. */
+.cs-stage.is-fill {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(1.4 * var(--u));
+}
 .cs-center {
   align-content: center;
   justify-items: center;
   text-align: center;
+  gap: calc(3 * var(--u));
+}
+.cs-center .k-done-grid {
+  justify-content: center;
+}
+/* The countdown is the page's other big thing: well over the 9u default. */
+.cs-stage.cs-center .k-timer {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+.cs-stage.cs-center .k-timer-num {
+  font-size: calc(7 * var(--u));
 }
 .cs-stage .cs-caption {
   font-size: calc(5 * var(--u));
@@ -247,7 +501,7 @@
 }
 .cs-pane {
   display: grid;
-  gap: 0.6vh; /* also used by the phone remix, so it stays vh; the TV overrides it below */
+  gap: 4px;
 }
 .cs-overlay .cs-pane {
   gap: calc(0.6 * var(--u));
@@ -262,8 +516,8 @@
   color: #fffdf7;
   text-align: center;
 }
-/* Compact strips (TV vote wall and tally): every size in --u, no tails, short captions. The wall
-   and tally pick --cols from the strip count (ui.tsx), so 20 strips fit one 16:9 screen. */
+/* Compact strips (TV vote wall and tally): sizes in --u, no tails. The grid's card width (--cw), premise
+   size (--cap) and column count come from fitWall (ui.tsx), so the cards fill the screen and premises wrap whole. */
 .cs-strip.is-compact {
   gap: calc(0.6 * var(--u));
   padding: calc(0.8 * var(--u));
@@ -282,109 +536,53 @@
   border-radius: calc(1.2 * var(--u));
   font-size: var(--cap, var(--t-s));
   line-height: 1.15;
+  overflow-wrap: break-word;
 }
-/* Clamp the text itself, not the padded box: overflow on the box would show a sliver of line 3. */
+/* Only when even the smallest cards cannot hold the premises whole: clamp the text, not the padded box. */
 .cs-strip.is-compact .cs-cap-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--lines, 2);
+  -webkit-line-clamp: var(--lines, none);
   overflow: hidden;
 }
 .cs-strip.is-compact .cs-caption::after {
   display: none;
 }
-.cs-strip.is-compact .cs-credits {
-  margin: 0;
-  font-size: var(--t-s);
-}
-.cs-strip.is-compact .cs-blank {
-  font-size: calc(1.2 * var(--u));
-  letter-spacing: 0;
+.cs-vote-head .g-title {
+  flex: none;
+  white-space: nowrap;
 }
 .cs-vote-meta {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: calc(2 * var(--u));
 }
-.cs-voted {
-  margin: 0;
-  font-size: var(--t-m);
-}
-/* Many strips: a smaller title and tighter gaps, so 20 strips and the header fit a 16:9 screen. */
-.cs-stage.is-dense {
-  gap: calc(1.4 * var(--u));
-}
-.cs-stage.is-dense .g-title {
-  font-size: var(--t-l);
-}
-.cs-stage.is-dense .k-timer {
-  width: calc(6.5 * var(--u));
-  height: calc(6.5 * var(--u));
-}
-.cs-stage.is-dense .k-timer-num {
-  font-size: calc(2.4 * var(--u));
-}
-/* Never wider than a 16:9 screen's content box: a wide window must not grow the panels, and so the height. */
 .cs-wall,
 .cs-tally:not(.is-phone) {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), calc(var(--cw, 40) * var(--u)));
+  justify-content: center;
+  align-content: center;
+  align-items: start;
+  gap: calc(1.6 * var(--u));
   width: 100%;
-  max-width: calc(160 * var(--u));
   margin-inline: auto;
 }
-.cs-wall {
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  gap: calc(1.6 * var(--u));
-  align-content: start;
-  --cap: calc(2.2 * var(--u));
+.cs-tally:not(.is-phone) .cs-rank {
+  padding-top: calc(var(--badge) / 2);
 }
-/* Few strips: roomy, bigger captions. Many: the 3 m floor (--t-s) and two lines. */
-.cs-wall:is([data-cols='2'], [data-cols='3']),
-.cs-tally:is([data-cols='2'], [data-cols='3']):not(.is-phone) {
-  --cap: calc(3.4 * var(--u));
-  --lines: 3;
-}
-.cs-wall[data-cols='4'],
-.cs-tally[data-cols='4'] {
-  --cap: calc(2.8 * var(--u));
-}
-.cs-tally:not(.is-phone) {
-  margin-top: calc(0.8 * var(--u));
-}
-.cs-tally:not(.is-phone) .cs-strip {
-  padding-top: calc(1.5 * var(--u));
-}
-.cs-tally:not(.is-phone) .cs-rank > .cs-place,
 .cs-tally:not(.is-phone) .cs-rank > .cs-votes {
-  transform: translateY(-50%);
-  line-height: 1.3;
+  right: calc(var(--cap) * 0.6);
+  transform: translateY(0);
 }
-.cs-tally {
-  gap: calc(2 * var(--u)) calc(1.6 * var(--u));
-  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
-  align-content: start;
-  --cap: calc(2.2 * var(--u));
-}
-.cs-tally:not(.is-phone) .cs-rank > .cs-place,
-.cs-tally:not(.is-phone) .cs-rank > .cs-votes {
-  font-size: calc(2.4 * var(--u));
-  border-width: calc(0.3 * var(--u));
-}
-.cs-tally[data-cols='1'] {
-  --cap: calc(3.4 * var(--u));
-}
-.cs-tally[data-cols='1']:not(.is-phone) {
-  /* A lone strip: keep it a sensible width instead of stretching across the TV. */
-  width: min(100%, calc(95 * var(--u)));
-  justify-self: center;
-}
-.cs-tally.is-phone {
-  grid-template-columns: minmax(0, 1fr);
+.cs-tally:not(.is-phone) .cs-rank.is-top .cs-strip {
+  box-shadow: 0 0 0 calc(0.5 * var(--u)) var(--accent-2);
 }
 @media (prefers-reduced-motion: reduce) {
   .cs-panel {
     box-shadow: none;
   }
 }
-
-/* Kit PointsNote: keep three-digit points (+100) from shrinking into the words. */
