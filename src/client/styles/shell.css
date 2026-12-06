@@ -529,6 +529,7 @@ button.host-option:active:not(:disabled) {
   display: flex;
   align-items: center;
   gap: var(--s3);
+  height: calc(var(--safe-t) + var(--phone-head-h));
   padding: calc(var(--safe-t) + var(--s2)) calc(var(--gutter) + var(--safe-r)) var(--s2) calc(var(--gutter) + var(--safe-l));
   background: color-mix(in srgb, var(--bg) 94%, transparent);
   border-bottom: 1px solid var(--line);
@@ -545,12 +546,49 @@ button.host-option:active:not(:disabled) {
   text-transform: uppercase;
   color: var(--muted);
 }
+/* ---- Phone frame sizes, shared with games (docs/ADDING_A_GAME.md, Filling the phone) ----
+   --phone-head-h  the header bar under the top safe area (48px gear + 2 x 8px + 1px rule)
+   --phone-top     everything above the body: safe area (or the reconnect banner) + header
+   --fill-h        the height left for a game page: the viewport less the header and the body's
+                   own padding. A page that fills it never scrolls the page. */
+.view-phone {
+  --phone-head-h: 65px;
+  --phone-top: calc(var(--safe-t) + var(--phone-head-h));
+}
 .phone-body {
+  --phone-pad-t: var(--s4);
+  --phone-pad-b: var(--s5);
+  --fill-h: calc(100dvh - var(--phone-top) - var(--phone-pad-t) - var(--phone-pad-b));
   flex: 1;
   display: grid;
   align-content: start;
   gap: var(--s5);
-  padding: var(--s4) calc(var(--gutter) + var(--safe-r)) var(--s5) calc(var(--gutter) + var(--safe-l));
+  padding: var(--phone-pad-t) calc(var(--gutter) + var(--safe-r)) var(--phone-pad-b) calc(var(--gutter) + var(--safe-l));
+}
+/* Fill mode: a game page whose root has .g-fill takes the whole body. The body and the stage
+   become flex columns the root grows into, and the body's padding tightens (and makes room for
+   the bottom safe area, since the page now reaches the bottom edge). */
+.phone-body:has(> .stage-player > .g-fill) {
+  --phone-pad-t: var(--s3);
+  --phone-pad-b: calc(var(--s3) + var(--safe-b));
+  display: flex;
+  flex-direction: column;
+}
+.stage-player:has(> .g-fill) {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.stage-player > .g-fill {
+  flex: 1 0 auto;
+  min-width: 0;
+  min-height: var(--fill-h);
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .phone-body:has(> .stage-player > .g-fill) {
+    --phone-pad-t: var(--s2);
+    --phone-pad-b: calc(var(--s2) + var(--safe-b));
+  }
 }
 .phone-welcome {
   display: grid;
@@ -602,19 +640,6 @@ button.host-option:active:not(:disabled) {
 }
 .phone-ticket .ticket-stub {
   width: 132px;
-}
-.phone-spectate {
-  display: grid;
-  justify-items: center;
-  gap: var(--s3);
-  padding-top: var(--s6);
-  text-align: center;
-}
-/* Watching: one big TV glyph says "look up". */
-.spectate-tv {
-  width: min(40vw, 160px);
-  height: auto;
-  color: var(--muted);
 }
 .dock {
   position: sticky;
@@ -1457,8 +1482,12 @@ button.host-option:active:not(:disabled) {
 .is-reconnecting > .view-phone {
   padding-top: 38px;
 }
+.is-reconnecting > .view-phone {
+  --phone-top: calc(38px + var(--phone-head-h));
+}
 .is-reconnecting > .view-phone .phone-head {
   top: var(--banner-h);
+  height: var(--phone-head-h);
   padding-top: var(--s2);
 }
 .banner {

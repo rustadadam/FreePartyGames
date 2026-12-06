@@ -5,19 +5,8 @@
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
-/* The game page fills the phone body, so a page can dock its button at the bottom and let its
-   main surface (the idea box) take the free height. */
-.phone-body:has(.cs-root) {
-  align-content: stretch;
-  grid-template-rows: 1fr;
-  grid-template-columns: minmax(0, 1fr);
-  padding-block: var(--s3) var(--s4);
-}
-.stage-player:has(> .cs-root) {
-  align-content: stretch;
-  grid-template-rows: 1fr;
-  grid-template-columns: minmax(0, 1fr);
-}
+/* The root is .g-fill (the shell's fill mode), so a page can dock its button at the bottom and
+   let its main surface (the idea box) take the free height. */
 .cs-call {
   text-align: center;
   padding: var(--s6) 0;
@@ -243,11 +232,8 @@
 }
 /* Phone, short and wide: the canvas gets the full height on the left, the tools and button on the right. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .phone-body:has(.cs-draw, .cs-prompt) {
-    padding-block: 8px;
-  }
   .cs-draw {
-    --ph: calc(100dvh - 82px);
+    --ph: var(--fill-h);
     display: grid;
     grid-template-columns: calc(var(--ph) * 4 / 3) minmax(0, 1fr);
     grid-template-rows: auto auto auto 1fr;
@@ -300,7 +286,7 @@
     align-self: center;
   }
   .cs-prompt {
-    min-height: calc(100dvh - 82px);
+    min-height: var(--fill-h);
   }
   .cs-vote .k-vote {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -354,26 +340,10 @@
   border-radius: 4px;
 }
 
-/* ---- look at the screen: one big TV glyph and a few words ---- */
-.cs-body:has(> .cs-look) {
+/* ---- look at the screen (kit LookUp), centred in the page ---- */
+.cs-body:has(> .k-lookup) {
   display: grid;
   align-items: center;
-}
-.cs-look {
-  display: grid;
-  justify-items: center;
-  gap: var(--s3);
-  text-align: center;
-}
-.cs-look-tv {
-  width: min(40vw, 160px);
-  height: auto;
-  color: var(--accent);
-}
-.cs-look-words {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--t-l);
 }
 
 /* Points footer (tally page only) */

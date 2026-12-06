@@ -4,9 +4,10 @@
 // The phone is deliberately plain: page one is your letters and one Guess button; the guess box is
 // its own step (like cracked-cookbook's NameStep), so the letters never share a page with the keyboard.
 import { useState } from "preact/hooks";
-import { ArrowLeft, Check, Clock, Flame, Snowflake, Tv } from "lucide-preact";
+import { ArrowLeft, Check, Clock, Flame, Snowflake } from "lucide-preact";
 import {
   Avatar,
+  LookUp,
   PointsNote,
   RevealStage,
   RoundDots,
@@ -342,10 +343,7 @@ function RevealPhone({
     return (
       <section class="as-phone">
         <Header view={view} />
-        <div class="as-lookup">
-          <Tv aria-hidden="true" />
-          <p class="g-call">Watch the screen</p>
-        </div>
+        <LookUp lobby={lobby} words="Watch the screen" />
       </section>
     );
   }

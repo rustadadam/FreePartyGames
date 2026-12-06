@@ -1,8 +1,8 @@
 // A phone in the room: portrait, one-handed. Header stub, content, docked action.
 import { useEffect } from 'preact/hooks';
-import { Tv } from 'lucide-preact';
 import type { Lobby } from '../../shared/types';
 import { Avatar } from '../kit/Avatar';
+import { LookUp } from '../kit/LookUp';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
@@ -190,11 +190,8 @@ export function PlayerView({
           (seated ? (
             <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="player" />
           ) : (
-            <section class="phone-spectate">
-              {lobby.screenConnected && <Tv class="spectate-tv" aria-hidden="true" strokeWidth={1.5} />}
-              <h1 class="phone-hello">{game?.title ?? 'A game'} is on</h1>
-              <p>You play next.</p>
-            </section>
+            // Watching this one (the header names the game): look up, you're in the next.
+            <LookUp lobby={lobby} words="You play next" />
           ))}
 
         {lobby.phase === 'results' && <Results lobby={lobby} meId={meId} kind="phone" />}

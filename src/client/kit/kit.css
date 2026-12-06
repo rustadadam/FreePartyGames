@@ -140,6 +140,41 @@
   box-shadow: none;
 }
 
+/* ---- LookUp: "look at the screen", one big TV and a few words ---- */
+.k-lookup {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  min-height: 50svh;
+  text-align: center;
+}
+.k-lookup-tv {
+  width: min(40vw, 160px);
+  height: auto;
+  color: var(--accent);
+}
+.k-lookup-words {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.05;
+}
+/* Landscape phone: glyph and words side by side, so the page needs no scroll. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .k-lookup {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--s5);
+    min-height: 0;
+    padding-block: var(--s5);
+  }
+  .k-lookup-tv {
+    width: 96px;
+  }
+}
+
 /* ---- QR ---- */
 .k-qr {
   border-radius: 6%;

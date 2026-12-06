@@ -125,7 +125,7 @@
    allows), a row of pictures, and the docked Serve button. Nothing sticky sits over the plate. */
 .cc-compose {
   gap: var(--s3);
-  --plate: min(100%, calc(100svh - 340px));
+  --plate: min(100%, calc(var(--fill-h) - 235px));
 }
 .cc-stagebox {
   position: relative;
@@ -258,7 +258,7 @@
   display: contents;
 }
 .cc-draw .k-draw-paper {
-  width: min(100%, max(200px, calc(100svh - 362px)));
+  width: min(100%, max(200px, calc(var(--fill-h) - 257px)));
   justify-self: center;
 }
 /* Solid and compact, so the canvas keeps the height. */
@@ -295,26 +295,6 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--t-l);
-  color: var(--accent);
-}
-.cc-tv {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--s4);
-  min-height: 50svh;
-  text-align: center;
-}
-.cc-tv-glyph {
-  width: min(40vw, 160px);
-  height: auto;
-  color: var(--muted);
-}
-.cc-tv-words {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--t-xl);
-  line-height: 1.05;
   color: var(--accent);
 }
 
@@ -442,7 +422,7 @@
 @media (orientation: landscape) and (max-height: 500px) {
   /* Plate on the left at full height; the order line, the tray and Serve on the right. */
   .cc-compose {
-    --plate: calc(100svh - 108px);
+    --plate: var(--fill-h);
     grid-template-columns: var(--plate) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
@@ -482,7 +462,7 @@
 
   /* Canvas on the left, as tall as the page allows; order line, tools and Done on the right. */
   .cc-draw {
-    grid-template-columns: min(calc(100svh - 108px), 52%) minmax(0, 1fr);
+    grid-template-columns: min(var(--fill-h), 52%) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
       'paper ask'
@@ -508,14 +488,6 @@
     margin: 0;
     padding: 0;
     background: none;
-  }
-  .cc-tv {
-    min-height: 0;
-    grid-auto-flow: column;
-    gap: var(--s5);
-  }
-  .cc-tv-glyph {
-    width: 90px;
   }
 }
 

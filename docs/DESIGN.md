@@ -97,6 +97,12 @@ affordances anywhere.
 +----------------------+
 ```
 
+**Fill mode.** A game page that needs the whole phone (a canvas, the lanes) puts `.g-fill` on its
+root; the shell then makes the body and stage flex columns the root grows into and tightens the
+padding. `--fill-h` is the free height on every phone page, for sizes computed from it. The shell
+owns these numbers (header `--phone-head-h`, 65px), so a game never subtracts the header itself.
+See **Filling the phone** in `docs/ADDING_A_GAME.md`.
+
 **Screen: "the marquee board".** Landscape, 16:9. In the lobby, the ticket takes the left
 two-fifths (code, QR stub, link) and the player wall fills the right. In a game, the game owns
 the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
@@ -230,7 +236,7 @@ second one.
 Everything below is exported from `src/client/kit/index.ts`:
 
 ```ts
-import { Timer, Vote, PromptCard, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, u, useAssets, useDraft } from '../../client/kit';
+import { Timer, Vote, PromptCard, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
 ```
 
 Kit styles load once with the shell; a game never imports kit CSS. Preview every component
@@ -288,6 +294,12 @@ rounds small and filled, the current one larger in the accent, rounds to come ho
 ```tsx
 <RoundDots round={view.round} rounds={view.rounds} />
 ```
+
+**`<LookUp lobby words? />`**: the phone page while the TV shows the thing (a reveal, a tally, a
+song, a game you sit out): one big TV glyph in the game accent and at most three words ("Watch the
+strips"). Without a TV (`lobby.screenConnected` false, or not a TV room) the glyph hides and only
+the words stay, so the same call works in both rooms. In landscape the glyph and words sit side by
+side. Never add a paragraph about the screen under it. The shell's spectator page uses it too.
 
 **`u(n)`**: returns `calc(n * var(--u))`, the TV unit, for sizes set from TSX inside `Screen`
 (`size={u(8)}`).
@@ -498,6 +510,7 @@ interface Drawing { v: 1; aspect: number /* w/h */; strokes: Stroke[] }
 | `g-panel` | Card on the game's `--stage` color |
 | `g-list` | Unstyled list of surface rows |
 | `g-hit` | The giant full-width phone button (pressed state included) |
+| `g-fill` | On a phone page's root: fill mode, the page takes the phone's whole free height (see **Fill mode**) |
 | `eyebrow` | Mono uppercase label |
 | `btn`, `btn-primary`, `btn-ghost`, `btn-danger`, `btn-block`, `btn-s` | Buttons (56px tall; `btn-s` is 44px). A disabled `btn-primary` is a dashed outline in the accent over a faint tint, at full opacity: clearly a button that isn't ready yet, never a muddy half-faded fill. Don't restyle it per game. |
 | `input`, `field` | Text inputs |

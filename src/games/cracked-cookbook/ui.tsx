@@ -3,12 +3,13 @@
 // (src/client/kit) and the sub-palette; names and colors come from `lobby`, views carry ids.
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
-import { MoveDiagonal2, Palette, Tv, X } from 'lucide-preact';
+import { MoveDiagonal2, Palette, X } from 'lucide-preact';
 import {
   Avatar,
   DEFAULT_COLORS,
   DoneWall,
   DrawingCanvas,
+  LookUp,
   PlayerChip,
   PointsNote,
   RevealStage,
@@ -571,15 +572,6 @@ function useRevealed(view: CookView): boolean {
   return !!r && now >= r.startAt + r.order.length * r.interval;
 }
 
-/** "Look at the screen": one big TV and at most three words. */
-function TvGlyph({ words, on }: { words: string; on?: boolean }) {
-  return (
-    <section class="cc-tv">
-      {on && <Tv class="cc-tv-glyph" aria-hidden="true" strokeWidth={1.5} />}
-      <p class="cc-tv-words">{words}</p>
-    </section>
-  );
-}
 
 function RevealBoard({ view, assets, lobby, closer }: { view: CookView; assets: AssetMap; lobby: Lobby; closer: ComponentChildren }) {
   const r = view.reveal!;
@@ -600,7 +592,7 @@ function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, Co
   const assets = useAssets(assetIds(view));
   const revealed = useRevealed(view);
   const you = view.you;
-  if (!you) return <TvGlyph words={lobby.screenConnected ? 'Watch the TV' : 'You play next'} on={lobby.screenConnected} />;
+  if (!you) return <LookUp lobby={lobby} words={lobby.screenConnected ? 'Watch the TV' : 'You play next'} />;
 
   if (view.phase === 'draw') {
     return you.submitted ? (
@@ -628,7 +620,7 @@ function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, Co
   return (
     <section class="cc-phone">
       {lobby.screenConnected ? (
-        revealed ? <MyPoints lines={you.points} /> : <TvGlyph words="Watch the TV" on />
+        revealed ? <MyPoints lines={you.points} /> : <LookUp lobby={lobby} words="Watch the TV" />
       ) : (
         <RevealBoard view={view} assets={assets} lobby={lobby} closer={<MyPoints lines={you.points} />} />
       )}

@@ -6,7 +6,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--s4);
-  min-height: calc(100dvh - 112px);
+  /* The phone page's free height (the shell's --fill-h), so the docked input sits at the bottom. */
+  min-height: var(--fill-h);
 }
 .as-head {
   align-items: center;
@@ -267,21 +268,6 @@
 }
 .as-status.is-solved {
   color: var(--grp);
-}
-.as-lookup {
-  flex: 1;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--s4);
-  color: var(--muted);
-}
-.as-lookup svg {
-  width: min(40vw, 160px);
-  height: auto;
-}
-.as-lookup .g-call {
-  margin: 0;
 }
 .as-mine {
   flex: 1;

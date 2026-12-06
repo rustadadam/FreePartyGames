@@ -1,9 +1,9 @@
 // Cave Rave UI. Phones run the song and judge locally (highway.tsx); the server only sees one
 // score per duel. The screen shows the bracket, a live score race and the sabotage feed.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Check, CloudFog, Crown, FlipHorizontal2, Gauge, Music, Tv, Vibrate, Volume2, VolumeX } from 'lucide-preact';
+import { Check, CloudFog, Crown, FlipHorizontal2, Gauge, Music, Vibrate, Volume2, VolumeX } from 'lucide-preact';
 import type { LucideIcon } from 'lucide-preact';
-import { Avatar, DoneWall, PlayerChip, PointsNote, RoundDots, RulesSheet, Timer, playerOf, u, useEphemeral, useServerNow, useSfxCount, useSfxCue, useSfxHold } from '../../client/kit';
+import { Avatar, DoneWall, LookUp, PlayerChip, PointsNote, RoundDots, RulesSheet, Timer, playerOf, u, useEphemeral, useServerNow, useSfxCount, useSfxCue, useSfxHold } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { PointsLine } from '../../client/kit/PointsNote';
 import type { Lobby } from '../../shared/types';
@@ -329,7 +329,7 @@ function PlayRun({ view, send, lobby, offset }: { view: CRView; send(a: CRAction
     if (view.chartOver && !you.submitted && !practice) submit();
   }, [view.chartOver, you.submitted]);
   return (
-    <section class="cr-play">
+    <section class="cr-play g-fill">
       <div class="cr-play-head">
         {practice ? (
           <span class="cr-opp" role="img" aria-label="Practice run. It doesn't count">
@@ -365,10 +365,7 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
   const you = view.you;
   if (!you)
     return (
-      <section class="phone-spectate">
-        {lobby.screenConnected && <Tv class="spectate-tv" aria-hidden="true" strokeWidth={1.5} />}
-        <h1 class="phone-hello">{lobby.screenConnected ? 'Watch the TV' : 'You play next'}</h1>
-      </section>
+      <LookUp lobby={lobby} words={lobby.screenConnected ? 'Watch the TV' : 'You play next'} />
     );
 
   if (calibrating && view.phase !== 'play')

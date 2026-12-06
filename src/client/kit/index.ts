@@ -14,6 +14,7 @@ export { RulesSheet, type RulesSheetProps } from './RulesSheet';
 export { PlayerChip, playerOf, type PlayerChipProps } from './PlayerChip';
 export { DoneWall, type DoneWallProps } from './DoneWall';
 export { RoundDots, type RoundDotsProps } from './RoundDots';
+export { LookUp, type LookUpProps } from './LookUp';
 export { u } from './units';
 export { useDraft, type UseDraftOptions } from './useDraft';
 export { useServerClock, useServerNow, useAssets, useAsset, useEphemeral } from './hooks';

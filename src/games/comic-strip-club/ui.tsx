@@ -1,10 +1,11 @@
 // Comic Strip Club UI. Phone: write a premise, draw a panel, watch, vote. Screen: big 3-up strips.
 // With no screen connected the phones play the reveal themselves (single panel at a time).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ArrowRight, Check, Dices, ImageOff, Pencil, Tv } from 'lucide-preact';
+import { ArrowRight, Check, Dices, ImageOff, Pencil } from 'lucide-preact';
 import {
   DoneWall,
   DrawingCanvas,
+  LookUp,
   PointsNote,
   RevealStage,
   RoundDots,
@@ -140,15 +141,6 @@ function Done({ view, lobby, size }: { view: CscView; lobby: Lobby; size: string
   return <DoneWall lobby={lobby} ids={ids} done={view.done} size={size} named={ids.length <= 8} />;
 }
 
-/** The "look at the screen" page: one big TV glyph and a few words. */
-function LookUp({ words, tv = true }: { words: string; tv?: boolean }) {
-  return (
-    <div class="cs-look">
-      {tv && <Tv class="cs-look-tv" aria-hidden="true" strokeWidth={1.5} />}
-      <p class="cs-look-words">{words}</p>
-    </div>
-  );
-}
 
 /** Sent: one big check, no words. */
 function DoneMark() {
@@ -162,12 +154,12 @@ function DoneMark() {
 // ---------- reveal ----------
 
 /** One strip being revealed: caption first, then a panel every stepMs. */
-function RevealPhone({ view, assets }: { view: CscView; assets: AssetMap }) {
+function RevealPhone({ view, assets, lobby }: { view: CscView; assets: AssetMap; lobby: Lobby }) {
   const strips = view.strips!;
   const r = view.reveal!;
   const { idx, start } = useStripClock(r.startAt, r.stripMs, strips.length);
   useSfxCue(idx, () => sfx.play('card'));
-  if (idx < 0) return <LookUp words="Strips start soon" tv={false} />;
+  if (idx < 0) return <LookUp lobby={lobby} words="Strips start soon" />;
   const strip = strips[idx];
   return (
     <section class="g-stack">
@@ -225,7 +217,7 @@ function RemixView({ view, assets, lobby, screen }: { view: CscView; assets: Ass
   const remix = view.remix ?? [];
   const { idx, start } = useStripClock(view.remixAt ?? 0, view.remixStripMs, remix.length || 1);
   if (!remix.length) return null;
-  if (idx < 0) return screen ? <div class="g-center"><p class="g-call cs-call">Bonus remix</p></div> : <LookUp words="Bonus remix" tv={false} />;
+  if (idx < 0) return screen ? <div class="g-center"><p class="g-call cs-call">Bonus remix</p></div> : <LookUp lobby={lobby} words="Bonus remix" />;
   const strip = remix[idx];
   const step = view.stepMs;
   return (
@@ -440,19 +432,19 @@ function Player({ view, send, me, assets: _a, lobby }: PlayerProps<CscView, CscA
       case 'draw':
         return <DrawStep key={view.round} view={view} send={send} assets={assets} lobby={lobby} />;
       case 'reveal':
-        return <section class="cs-body">{screenOn ? <LookUp words="Watch the strips" /> : <RevealPhone view={view} assets={assets} />}</section>;
+        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="Watch the strips" /> : <RevealPhone view={view} assets={assets} lobby={lobby} />}</section>;
       case 'vote':
         return <VoteStep view={view} send={send} assets={assets} me={me} lobby={lobby} />;
       case 'tally':
-        return <section class="cs-body">{screenOn ? <LookUp words="The votes are in" /> : <Tally view={view} assets={assets} screen={false} />}</section>;
+        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="The votes are in" /> : <Tally view={view} assets={assets} screen={false} />}</section>;
       default:
-        return <section class="cs-body">{screenOn ? <LookUp words="Bonus remix" /> : <RemixView view={view} assets={assets} lobby={lobby} screen={false} />}</section>;
+        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="Bonus remix" /> : <RemixView view={view} assets={assets} lobby={lobby} screen={false} />}</section>;
     }
   })();
   // Where this player's points came from: theirs only, on the tally page only.
   const earned = view.phase === 'tally' ? (view.you?.earned ?? []) : [];
   return (
-    <div class="cs-root">
+    <div class="cs-root g-fill">
       {body}
       {earned.length > 0 && (
         <div class="cs-dock cs-points">

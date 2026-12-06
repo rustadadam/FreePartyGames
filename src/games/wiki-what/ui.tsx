@@ -2,8 +2,8 @@
 // mono under a hairline, and at the reveal every fake gets a tilted "citation needed" stamp, with its
 // author named and its victims shown as punches.
 import { useState } from 'preact/hooks';
-import { ArrowRight, Check, Library, Pencil, Trophy, Tv, UserX, Users, X } from 'lucide-preact';
-import { Avatar, DoneWall, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
+import { ArrowRight, Check, Library, Pencil, Trophy, UserX, Users, X } from 'lucide-preact';
+import { Avatar, DoneWall, LookUp, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
@@ -66,15 +66,6 @@ function Choice({ i, text, state, onPick }: { i: number; text: string; state: 'o
   );
 }
 
-/** A big glyph with at most a few words: the "look at the screen" page. */
-function LookAtTv({ words }: { words?: string }) {
-  return (
-    <div class="ww-look">
-      <Tv class="ww-look-glyph" aria-hidden="true" />
-      {words && <p class="ww-look-words">{words}</p>}
-    </div>
-  );
-}
 
 // ---------- write ----------
 
@@ -193,7 +184,7 @@ function MyResult({ view, lobby, me }: { view: WikiView; lobby: Lobby; me?: stri
   // Hold the verdict until the TV has reached the real answer, so the phone never spoils the reveal.
   const now = useServerNow(250);
   const tvAtTruth = now >= (view.deadline ?? 0) - REVEAL_MS + (r.options.length - 1) * STEP_MS;
-  if (!tvAtTruth || (!mine && pick === null)) return <LookAtTv words="Look at the screen" />;
+  if (!tvAtTruth || (!mine && pick === null)) return <LookUp lobby={lobby} words="Look at the screen" />;
   return (
     <div class="ww-mine">
       {mine && (
@@ -274,7 +265,7 @@ function Bonus({ view, lobby, me, big, own }: { view: WikiView; lobby: Lobby; me
         <BonusLine r={mine} lobby={lobby} me={me} named={false} />
       </ol>
     ) : (
-      <LookAtTv words="Look at the screen" />
+      <LookUp lobby={lobby} words="Look at the screen" />
     );
   }
   return (
@@ -306,7 +297,7 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
           <WriteForm key={you.write.q} view={view} send={send} />
         ) : (
           <>
-            {room ? <LookAtTv words={you ? 'Fakes are in' : undefined} /> : <h2 class="g-title">{you ? 'Fakes are in' : 'Writing fakes'}</h2>}
+            {room ? <LookUp lobby={lobby} words={you ? 'Fakes are in' : undefined} /> : <h2 class="g-title">{you ? 'Fakes are in' : 'Writing fakes'}</h2>}
             {!room && <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size="36px" />}
           </>
         ))}

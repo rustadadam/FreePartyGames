@@ -72,24 +72,6 @@
 }
 
 /* ---- "look at the screen": one big glyph ---- */
-.ww-look {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: var(--s3);
-  min-height: 50vh;
-  text-align: center;
-}
-.ww-look-glyph {
-  width: 96px;
-  height: 96px;
-  color: var(--accent);
-}
-.ww-look-words {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--t-l);
-}
 
 /* ---- write: the input docked at the bottom, and the one bright thing on the page ---- */
 .ww-dock {
