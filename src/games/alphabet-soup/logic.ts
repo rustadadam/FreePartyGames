@@ -321,8 +321,8 @@ export default defineGame<ASState, ASAction, ASSettings>({
     if (s.phase !== 'done') return null;
     const b = s.best;
     const summary = b
-      ? `Fastest bowl: ${GROUP_COLORS[b.color].name} unscrambled "${b.word}" in ${Math.max(1, Math.round(b.ms / 1000))}s`
-      : 'Nobody unscrambled a word in time';
+      ? `Fastest: ${GROUP_COLORS[b.color].name} solved ${b.word.toUpperCase()} in ${Math.max(1, Math.round(b.ms / 1000))}s`
+      : 'No word was solved';
     return { scores: { ...s.scores }, summary };
   },
 
