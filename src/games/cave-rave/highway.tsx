@@ -1,6 +1,7 @@
 // The 3-lane highway: plays the song against the server clock, judges taps locally, draws on
 // a canvas. The whole thing is the tap surface: each third of the width is one lane.
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { VolumeX } from 'lucide-preact';
 import { useServerClock } from '../../client/kit';
 import { audioState, playSong, unlockAudio } from './audio';
 import { LANES, MISS_MS, judge, pointsFor, type Chart, type Judgement } from './chart';
@@ -251,11 +252,15 @@ export function Highway({ chart, run, startAt, offsetMs, effects, onFinish, onLi
       for (let l = 0; l < LANES; l++) {
         const x = vx(l);
         const since = perf - run.laneFlash[l];
-        g.globalAlpha = since < 120 ? 0.55 : 0.18;
+        // Bright at rest so a pad reads as a button; brighter still on a tap.
+        g.globalAlpha = since < 120 ? 1 : 0.8;
         g.fillStyle = laneColor[l];
         roundRect(g, x + 8 * dpr, hitY + 10 * dpr, lw - 16 * dpr, H - hitY - 18 * dpr, 16 * dpr);
         g.fill();
         g.globalAlpha = 1;
+        g.strokeStyle = laneColor[l];
+        g.lineWidth = 3 * dpr;
+        g.stroke();
       }
 
       // Notes.
@@ -341,7 +346,11 @@ export function Highway({ chart, run, startAt, offsetMs, effects, onFinish, onLi
         </span>
         <span class="cr-combo" ref={comboEl} />
       </div>
-      {sound !== 'running' && <span class="cr-mute">Sound off: tap a lane to turn it on</span>}
+      {sound !== 'running' && (
+        <span class="cr-mute" role="img" aria-label="Sound off. Tap a lane to turn it on">
+          <VolumeX aria-hidden="true" strokeWidth={2.5} />
+        </span>
+      )}
       <EffectTags effects={effects} />
     </div>
   );

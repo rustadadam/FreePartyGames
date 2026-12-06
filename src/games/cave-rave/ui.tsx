@@ -1,7 +1,9 @@
 // Cave Rave UI. Phones run the song and judge locally (highway.tsx); the server only sees one
 // score per duel. The screen shows the bracket, a live score race and the sabotage feed.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { Avatar, PlayerChip, PointsNote, RulesSheet, Timer, playerOf, useEphemeral, useServerNow, useSfxCount, useSfxCue, useSfxHold } from '../../client/kit';
+import { Check, CloudFog, Crown, FlipHorizontal2, Gauge, Music, Tv, Vibrate, Volume2, VolumeX } from 'lucide-preact';
+import type { LucideIcon } from 'lucide-preact';
+import { Avatar, DoneWall, PlayerChip, PointsNote, RoundDots, RulesSheet, Timer, playerOf, u, useEphemeral, useServerNow, useSfxCount, useSfxCue, useSfxHold } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { PointsLine } from '../../client/kit/PointsNote';
 import type { Lobby } from '../../shared/types';
@@ -17,10 +19,10 @@ import './ui.css';
 const fmt = (n: number) => n.toLocaleString('en-US');
 const nameOf = (lobby: Lobby, id: string | null | undefined) => playerOf(lobby, id)?.name ?? 'Someone';
 
-const EFFECT_INFO: Record<Effect, { name: string; hint: string; verb: string }> = {
-  fog: { name: 'Fog', hint: `Hides the notes for ${EFFECT_MS.fog / 1000} s`, verb: 'fogged' },
-  mirror: { name: 'Mirror', hint: `Flips left and right for ${EFFECT_MS.mirror / 1000} s`, verb: 'mirrored' },
-  wobble: { name: 'Wobble', hint: `Shakes their screen for ${EFFECT_MS.wobble / 1000} s`, verb: 'wobbled' },
+const EFFECT_INFO: Record<Effect, { name: string; hint: string; verb: string; Icon: LucideIcon }> = {
+  fog: { name: 'Fog', hint: `Hides the notes for ${EFFECT_MS.fog / 1000} s`, verb: 'fogged', Icon: CloudFog },
+  mirror: { name: 'Mirror', hint: `Flips left and right for ${EFFECT_MS.mirror / 1000} s`, verb: 'mirrored', Icon: FlipHorizontal2 },
+  wobble: { name: 'Wobble', hint: `Shakes their screen for ${EFFECT_MS.wobble / 1000} s`, verb: 'wobbled', Icon: Vibrate },
 };
 
 function useChart(view: CRView) {
@@ -65,15 +67,6 @@ function Stalactites() {
   );
 }
 
-function RoundLabel({ view }: { view: CRView }) {
-  const final = view.round === view.rounds;
-  return (
-    <span class="eyebrow">
-      {final ? 'Final' : `Round ${view.round} of ${view.rounds}`} · {view.chart.notes} notes
-    </span>
-  );
-}
-
 /** My own point sources so far, from the public bracket history: one line per round cleared, plus the crown. */
 function myPoints(view: CRView, lobby: Lobby, me: string): PointsLine[] {
   const lines: PointsLine[] = [];
@@ -89,8 +82,7 @@ function myPoints(view: CRView, lobby: Lobby, me: string): PointsLine[] {
   return lines;
 }
 
-function DuelCard({ duel, lobby, me, live, view, big }: { duel: DuelView; lobby: Lobby; me?: string; live?: Record<string, number>; view: CRView; big?: boolean }) {
-  const size = big ? '5vh' : '32px';
+function DuelCard({ duel, lobby, me, live, view, size }: { duel: DuelView; lobby: Lobby; me?: string; live?: Record<string, number>; view: CRView; size: string }) {
   const side = (id: string) => {
     const done = duel.done.includes(id);
     const sc = duel.scores?.[id]?.score ?? live?.[id];
@@ -99,20 +91,21 @@ function DuelCard({ duel, lobby, me, live, view, big }: { duel: DuelView; lobby:
     const pct = view.chart.max ? Math.min(100, ((sc ?? 0) / view.chart.max) * 100) : 0;
     return (
       <div class={`cr-side${won ? ' is-won' : ''}${lost ? ' is-lost' : ''}`}>
-        <PlayerChip lobby={lobby} id={id} you={id === me} size={size} trailing={sc != null ? fmt(sc) : done ? 'in' : view.phase === 'ready' && view.ready.includes(id) ? 'ready' : null} />
+        {won && <Crown class="cr-crown" aria-label="Winner" strokeWidth={2.5} />}
+        <PlayerChip lobby={lobby} id={id} you={id === me} size={size} trailing={sc != null ? fmt(sc) : done ? <Check class="cr-in" aria-label="Score in" strokeWidth={3.5} /> : null} />
         {view.phase === 'play' && <span class="cr-bar" style={{ width: `${pct}%` }} />}
       </div>
     );
   };
   if (!duel.b)
     return (
-      <div class="cr-duel is-bye">
+      <div class={`cr-duel is-bye${duel.winner ? ' is-decided' : ''}`}>
         {side(duel.a)}
-        <span class="cr-bye">bye: moves on</span>
+        <Check class="cr-bye" aria-label="Bye: moves on" strokeWidth={3.5} />
       </div>
     );
   return (
-    <div class="cr-duel">
+    <div class={`cr-duel${duel.winner ? ' is-decided' : ''}`}>
       {side(duel.a)}
       <span class="cr-vs" aria-hidden="true">
         vs
@@ -122,28 +115,46 @@ function DuelCard({ duel, lobby, me, live, view, big }: { duel: DuelView; lobby:
   );
 }
 
+/** Avatar size per duel row on the TV: fewer duels, bigger rows. */
+function rowSize(n: number): { size: string; cols: number } {
+  if (n <= 2) return { size: u(11), cols: 1 };
+  if (n <= 4) return { size: u(8.5), cols: 1 };
+  if (n <= 6) return { size: u(7), cols: 1 };
+  if (n <= 10) return { size: u(5.5), cols: 2 };
+  return { size: u(4.5), cols: 3 };
+}
+
 function Duels({ view, lobby, me, live, big }: { view: CRView; lobby: Lobby; me?: string; live?: Record<string, number>; big?: boolean }) {
+  const { size, cols } = big ? rowSize(view.duels.length) : { size: '32px', cols: 1 };
   return (
-    <div class="cr-duels">
+    <div class="cr-duels" style={big ? { '--cr-cols': cols } : undefined}>
       {view.duels.map((d) => (
-        <DuelCard key={d.id} duel={d} lobby={lobby} me={me} live={live} view={view} big={big} />
+        <DuelCard key={d.id} duel={d} lobby={lobby} me={me} live={live} view={view} size={size} />
       ))}
     </div>
   );
 }
 
-function Feed({ feed, lobby, now }: { feed: SabEvent[]; lobby: Lobby; now: number }) {
+/** Who sabotaged whom, as symbols: saboteur, the trick, the target. */
+function SabFeed({ feed, lobby, now, size }: { feed: SabEvent[]; lobby: Lobby; now: number; size: string }) {
   if (!feed.length) return null;
   return (
     <ul class="g-list cr-feed" aria-label="Sabotage">
       {feed
         .slice()
         .reverse()
-        .map((e) => (
-          <li key={`${e.by}${e.at}`} class={now < e.until ? 'is-on' : ''}>
-            <strong>{nameOf(lobby, e.by)}</strong> {EFFECT_INFO[e.effect].verb} <strong>{nameOf(lobby, e.target)}</strong>
-          </li>
-        ))}
+        .map((e) => {
+          const { Icon, verb } = EFFECT_INFO[e.effect];
+          const who = playerOf(lobby, e.by);
+          const to = playerOf(lobby, e.target);
+          return (
+            <li key={`${e.by}${e.at}`} class={now < e.until ? 'is-on' : ''} aria-label={`${nameOf(lobby, e.by)} ${verb} ${nameOf(lobby, e.target)}`}>
+              <Avatar name={who?.name ?? '?'} color={who?.color ?? '#9aa5b1'} size={size} />
+              <Icon class="cr-fx-icon" aria-hidden="true" strokeWidth={2.5} />
+              <Avatar name={to?.name ?? '?'} color={to?.color ?? '#9aa5b1'} size={size} />
+            </li>
+          );
+        })}
     </ul>
   );
 }
@@ -219,31 +230,34 @@ function Calibrate({ onDone, onCancel }: { onDone(ms: number): void; onCancel():
   );
 }
 
+/** Setup is two icon buttons: sound and timing. A check on each once it is done. */
 function SoundAndTiming({ offset, onCalibrate }: { offset: number | null; onCalibrate(): void }) {
   const [sound, setSound] = useState(audioState());
+  const soundOn = sound === 'running';
+  const tuned = offset !== null;
   return (
-    <div class="g-panel cr-setup">
-      <div class="g-spread">
-        <span>{sound === 'running' ? 'Sound is on' : 'Sound is off'}</span>
-        {sound !== 'running' && (
-          <button
-            type="button"
-            class="btn btn-s"
-            onClick={() => {
-              unlockAudio();
-              setTimeout(() => setSound(audioState()), 100);
-            }}
-          >
-            Turn on sound
-          </button>
-        )}
-      </div>
-      <div class="g-spread">
-        <span>{offset === null ? 'Timing not tuned yet' : `Timing tuned: ${offset >= 0 ? '+' : ''}${Math.round(offset)} ms`}</span>
-        <button type="button" class={`btn btn-s${offset === null ? ' btn-primary' : ' btn-ghost'}`} onClick={onCalibrate}>
-          {offset === null ? 'Tune (10 s)' : 'Retune'}
-        </button>
-      </div>
+    <div class="cr-setup">
+      <button
+        type="button"
+        class={`cr-setup-btn${soundOn ? ' is-done' : ''}`}
+        aria-label={soundOn ? 'Sound is on' : 'Sound is off. Turn on sound'}
+        onClick={() => {
+          unlockAudio();
+          setTimeout(() => setSound(audioState()), 100);
+        }}
+      >
+        {soundOn ? <Volume2 aria-hidden="true" strokeWidth={2.2} /> : <VolumeX aria-hidden="true" strokeWidth={2.2} />}
+        {soundOn && <Check class="cr-setup-check" aria-hidden="true" strokeWidth={4} />}
+      </button>
+      <button
+        type="button"
+        class={`cr-setup-btn${tuned ? ' is-done' : ''}`}
+        aria-label={tuned ? `Timing tuned: ${offset >= 0 ? '+' : ''}${Math.round(offset)} ms. Retune` : 'Timing not tuned yet. Tune (10 s)'}
+        onClick={onCalibrate}
+      >
+        <Gauge aria-hidden="true" strokeWidth={2.2} />
+        {tuned && <Check class="cr-setup-check" aria-hidden="true" strokeWidth={4} />}
+      </button>
     </div>
   );
 }
@@ -255,25 +269,22 @@ function Meddle({ view, send, lobby }: { view: CRView; send(a: CRAction): void; 
   const running = view.startAt !== null && view.endAt !== null && now >= view.startAt && now < view.endAt;
   const wait = Math.max(0, you.sabReadyAt - now);
   const ready = running && wait === 0;
+  const charge = running ? 100 - (wait / SAB_COOLDOWN_MS) * 100 : 0;
   return (
     <section class="g-stack cr-meddle">
-      <div>
-        <span class="eyebrow">You're out. Sabotage the players still in.</span>
-        <p class="cr-meddle-state" role="status">
-          {!running ? (view.startAt && now < view.startAt ? 'The song starts soon.' : 'Song over. Wait for the next round.') : wait > 0 ? `Next sabotage in ${Math.ceil(wait / 1000)} s` : 'Pick a trick, then tap a player.'}
-        </p>
-        <span class="cr-charge" style={{ width: `${running ? 100 - (wait / SAB_COOLDOWN_MS) * 100 : 0}%` }} />
-      </div>
+      <p class="g-title cr-meddle-line">{running ? 'Pick a trick, then tap a player' : 'Sabotage starts with the song'}</p>
       <div class="cr-tricks" role="radiogroup" aria-label="Trick">
-        {EFFECTS.map((e) => (
-          <button key={e} type="button" role="radio" aria-checked={effect === e} class={`cr-trick${effect === e ? ' is-on' : ''}`} onClick={() => setEffect(e)}>
-            <strong>{EFFECT_INFO[e].name}</strong>
-            <small>{EFFECT_INFO[e].hint}</small>
-          </button>
-        ))}
+        {EFFECTS.map((e) => {
+          const { Icon, name, hint } = EFFECT_INFO[e];
+          return (
+            <button key={e} type="button" role="radio" aria-checked={effect === e} aria-label={`${name}: ${hint}`} class={`cr-trick${effect === e ? ' is-on' : ''}${ready ? ' is-ready' : ''}`} onClick={() => setEffect(e)}>
+              <span class="cr-trick-fill" style={{ height: `${charge}%` }} aria-hidden="true" />
+              <Icon aria-hidden="true" strokeWidth={2} />
+            </button>
+          );
+        })}
       </div>
       <div class="cr-targets">
-        {you.targets.length === 0 && <p class="g-muted">No players left to sabotage this round.</p>}
         {you.targets.map((id) => {
           const p = playerOf(lobby, id);
           return (
@@ -284,7 +295,7 @@ function Meddle({ view, send, lobby }: { view: CRView; send(a: CRAction): void; 
           );
         })}
       </div>
-      <Feed feed={view.feed} lobby={lobby} now={now} />
+      {!lobby.screenConnected && <SabFeed feed={view.feed} lobby={lobby} now={now} size="28px" />}
     </section>
   );
 }
@@ -307,14 +318,14 @@ function PlayRun({ view, send, lobby, offset }: { view: CRView; send(a: CRAction
     <section class="cr-play">
       <div class="cr-play-head">
         {practice ? (
-          <span class="eyebrow">Bye round: practice only. This run doesn't count.</span>
+          <span class="cr-opp" role="img" aria-label="Practice run. It doesn't count">
+            <Music size={28} aria-hidden="true" />
+          </span>
         ) : (
-          <span class="cr-opp">
-            <span class="eyebrow">vs</span>
-            <PlayerChip lobby={lobby} id={you.opponent} />
+          <span class="cr-opp" role="img" aria-label={`Against ${nameOf(lobby, you.opponent)}`}>
+            <Avatar name={nameOf(lobby, you.opponent)} color={playerOf(lobby, you.opponent)?.color ?? '#9aa5b1'} size="36px" />
           </span>
         )}
-        <RoundLabel view={view} />
       </div>
       <Highway
         chart={chart}
@@ -338,7 +349,13 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
     if (view.phase === 'play') setCalibrating(false);
   }, [view.phase]);
   const you = view.you;
-  if (!you) return <p class="g-muted">You joined after this game started. Watch the screen.</p>;
+  if (!you)
+    return (
+      <section class="phone-spectate">
+        {lobby.screenConnected && <Tv class="spectate-tv" aria-hidden="true" strokeWidth={1.5} />}
+        <h1 class="phone-hello">{lobby.screenConnected ? 'Watch the TV' : 'You play next'}</h1>
+      </section>
+    );
 
   if (calibrating && view.phase !== 'play')
     return (
@@ -359,7 +376,6 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
     if (you.role === 'out') return <Meddle view={view} send={send} lobby={lobby} />;
     return (
       <section class="g-stack">
-        <RoundLabel view={view} />
         <p class="g-title">Score sent. Waiting for the other players.</p>
         <Timer deadline={view.deadline} />
         {!lobby.screenConnected && <Duels view={view} lobby={lobby} me={me} />}
@@ -372,7 +388,7 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
     return (
       <section class="g-stack cr-ready">
         <div class="g-spread">
-          <RoundLabel view={view} />
+          <RoundDots round={view.round} rounds={view.rounds} />
           <Timer deadline={view.deadline} total={view.round === 1 ? READY_FIRST_MS : READY_MS} />
         </div>
         {isDuel ? (
@@ -412,7 +428,6 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
     const points = myPoints(view, lobby, me);
     return (
       <section class="g-stack cr-reveal">
-        <RoundLabel view={view} />
         {myDuel?.b ? (
           <>
             <p class={`g-call cr-call ${won ? 'is-won' : 'is-lost'}`}>{won ? (final ? "You're the champion!" : 'You win!') : "You're out"}</p>
@@ -421,12 +436,11 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
                 {fmt(mine[me]?.score ?? 0)} <span class="g-muted">vs</span> {fmt(mine[you.opponent ?? '']?.score ?? 0)}
               </p>
             )}
-            {!won && <p class="g-muted">From now on, you can sabotage the other players.</p>}
           </>
         ) : myDuel ? (
           <p class="g-title">Bye. You're through.</p>
         ) : (
-          <p class="g-title">Round {view.round} results</p>
+          <p class="g-title">Results</p>
         )}
         <Timer deadline={view.deadline} quiet />
         {!lobby.screenConnected && <Duels view={view} lobby={lobby} me={me} />}
@@ -440,28 +454,6 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
 }
 
 // ---------- screen ----------
-
-function History({ view, lobby, me, big }: { view: CRView; lobby: Lobby; me?: string; big?: boolean }) {
-  return (
-    <div class="cr-history">
-      {view.history.map((r) => (
-        <div key={r.round} class="cr-col">
-          <span class="eyebrow">Round {r.round}</span>
-          {r.duels.map((d, i) => (
-            <div key={i} class="cr-past">
-              <PlayerChip lobby={lobby} id={d.winner} you={d.winner === me} size={big ? '3.6vh' : '24px'} trailing={d.b ? fmt(d.winner === d.a ? d.sa : d.sb) : 'bye'} />
-              {d.b && (
-                <span class="cr-past-loser">
-                  beat {nameOf(lobby, d.winner === d.a ? d.b : d.a)} ({fmt(d.winner === d.a ? d.sb : d.sa)})
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
 
 function SongProgress({ view, now }: { view: CRView; now: number }) {
   if (view.phase !== 'play' || view.startAt === null || view.endAt === null) return <div class="cr-progress is-idle" aria-hidden="true" />;
@@ -479,45 +471,41 @@ function Screen({ view, lobby }: ScreenProps<CRView>) {
   useSfxCue(last ? `${last.by}${last.at}` : null, () => play('sabotage', { through: true }));
   const now = useServerNow(100);
   const live = useLiveScores(view.round);
-  const chart = useChart(view);
+  const counting = view.phase === 'play' && view.startAt !== null && now < view.startAt;
   let call: string;
   if (view.phase === 'ready') call = view.round === view.rounds ? 'The final' : 'Get ready';
-  else if (view.phase === 'play') call = view.startAt && now < view.startAt ? String(Math.ceil((view.startAt - now) / 1000)) : view.chartOver ? 'Scores coming in' : 'Go!';
+  else if (view.phase === 'play') call = counting ? '' : view.chartOver ? 'Scores coming in' : 'Go!';
   else if (view.round === view.rounds) call = `${nameOf(lobby, view.duels[0]?.winner)} rules the cave`;
   else call = 'Results';
+  const duelists = view.duels.flatMap((d) => (d.b ? [d.a, d.b] : [d.a]));
 
   return (
     <section class={`cr-screen phase-${view.phase}`}>
       <Stalactites />
       <header class="cr-screen-head">
-        <div class="g-stack cr-screen-title">
-          <RoundLabel view={view} />
-          <span class="eyebrow">{chart.bpm} BPM</span>
-        </div>
+        <RoundDots round={view.round} rounds={view.rounds} size={u(2.4)} />
         <p key={call} class="g-call cr-screen-call">
           {call}
         </p>
         <Timer deadline={view.deadline} size="l" quiet={view.phase !== 'ready'} />
       </header>
       <SongProgress view={view} now={now} />
-      <div class="cr-screen-body">
+      <div class={`cr-screen-body${view.feed.length ? ' has-feed' : ''}`}>
         <div class="cr-screen-main">
-          <Duels view={view} lobby={lobby} live={live} big />
-          <History view={view} lobby={lobby} big />
-        </div>
-        <aside class="cr-meddlers">
-          <span class="eyebrow">Saboteurs</span>
-          {view.out.length === 0 ? (
-            <p class="g-muted">Knocked-out players can sabotage the duels from their phones.</p>
+          {counting ? (
+            <p key={Math.ceil((view.startAt! - now) / 1000)} class="g-call cr-count" role="timer" aria-live="off">
+              {Math.max(1, Math.ceil((view.startAt! - now) / 1000))}
+            </p>
           ) : (
-            <div class="cr-out">
-              {view.out.map((id) => (
-                <Avatar key={id} name={nameOf(lobby, id)} color={playerOf(lobby, id)?.color ?? '#9aa5b1'} size="5vh" />
-              ))}
-            </div>
+            <Duels view={view} lobby={lobby} live={live} big />
           )}
-          <Feed feed={view.feed} lobby={lobby} now={now} />
-        </aside>
+          {view.phase === 'ready' && <DoneWall lobby={lobby} ids={duelists} done={view.ready} size={u(7)} />}
+        </div>
+        {view.feed.length > 0 && (
+          <aside class="cr-meddlers">
+            <SabFeed feed={view.feed} lobby={lobby} now={now} size={u(6)} />
+          </aside>
+        )}
       </div>
     </section>
   );
