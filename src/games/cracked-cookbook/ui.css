@@ -93,17 +93,6 @@
   background: #fff;
   border-radius: 2px;
 }
-.cc-card-name {
-  font-weight: 700;
-  font-size: var(--t-s);
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.cc-card-by {
-  font-family: var(--font-mono);
-  font-size: calc(var(--t-s) * 0.8);
-  color: color-mix(in srgb, var(--cc-ink) 65%, transparent);
-}
 .cc-wall {
   display: grid;
   gap: var(--s4);
@@ -114,13 +103,6 @@
 .cc-wall-phone {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s3);
-}
-
-.cc-waiting {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s4);
 }
 
 /* ---- phone ---- */
@@ -138,46 +120,23 @@
   padding: var(--s5) var(--gutter) calc(var(--safe-b) + var(--s3));
   background: linear-gradient(to bottom, transparent, var(--bg) 35%);
 }
-/* Cook, portrait: one grid for the whole page, so the plate sits beside the Size and Turn
-   controls and the tray and dock sit under them. Everything fits a 360x640 phone with the
-   tray and the sliders in view and no sticky plate to cover them. */
+/* Cook, portrait: four things in one column: the order line, the plate (as big as the page
+   allows), a row of pictures, and the docked Serve button. Nothing sticky sits over the plate. */
 .cc-compose {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  grid-template-areas:
-    'ask ask'
-    'hint hint'
-    'plate panel'
-    'tray tray'
-    'dock dock';
-  column-gap: var(--s3);
-  row-gap: var(--s2);
-  align-items: start;
+  gap: var(--s3);
+  --plate: min(100%, calc(100svh - 340px));
 }
-.cc-pin,
-.cc-side {
-  display: contents;
-}
-.cc-compose .cc-ask {
-  grid-area: ask;
+.cc-stagebox {
+  position: relative;
+  width: var(--plate);
+  justify-self: center;
 }
 .cc-compose .cc-plate {
-  grid-area: plate;
-  width: 100%;
-  margin-top: var(--s1);
+  isolation: isolate;
   touch-action: none;
 }
-.cc-compose .cc-hint {
-  grid-area: hint;
-}
-.cc-compose .cc-adjust {
-  grid-area: panel;
-}
-.cc-compose .cc-tray,
-.cc-compose .cc-empty-hand {
-  grid-area: tray;
-}
-.cc-compose .cc-dock {
-  grid-area: dock;
+.cc-sticker.is-live {
+  min-width: 0;
 }
 .cc-order-line {
   display: flex;
@@ -193,30 +152,67 @@
 .cc-order-text b {
   font-family: var(--font-display);
   font-weight: 400;
-  font-size: var(--t-m);
-  line-height: 1.1;
+  font-size: var(--t-l);
+  line-height: 1.05;
   color: var(--accent);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
-.cc-hint {
-  margin: 0;
-  font-size: var(--t-s);
-  color: var(--muted);
+.cc-order-text .eyebrow {
+  display: flex;
+  align-items: center;
+  min-height: 1.2em;
+  font-size: 12px;
+}
+/* The selected prop's two controls, on its corners: X removes, the grip sizes and turns. */
+.cc-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.cc-x,
+.cc-grip {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+.cc-x::after,
+.cc-grip::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.cc-x {
+  background: var(--danger);
+  color: #2a0d05;
+}
+.cc-grip {
+  background: var(--accent);
+  color: var(--accent-ink);
+  cursor: nwse-resize;
+}
+.cc-x svg,
+.cc-grip svg {
+  width: 15px;
+  height: 15px;
 }
 .cc-compose,
 .cc-draw {
   gap: var(--s3);
 }
-/* Solid, so the tray scrolls cleanly under it and the caption never sits on a card. */
+/* Solid, so the tray scrolls cleanly under it. */
 .cc-dock.cc-dock-cook {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  padding-top: var(--s3);
+  padding-top: var(--s2);
   background: var(--bg);
-}
-.cc-dock-cook .btn {
-  flex: 1;
 }
 .cc-name-step {
   display: grid;
@@ -231,44 +227,7 @@
   display: grid;
   gap: var(--s2);
 }
-/* The Size and Turn panel, beside the plate. Always there and disabled until a prop is picked,
-   so the layout does not jump. Stacked: two sliders, then the two buttons side by side. */
-.cc-adjust {
-  display: grid;
-  gap: var(--s2);
-  align-content: start;
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-m);
-  background: var(--surface);
-}
-.cc-adjust label {
-  display: grid;
-  gap: 0;
-  min-width: 0;
-}
-.cc-adjust input[type='range'] {
-  width: 100%;
-  min-height: 40px;
-  accent-color: var(--accent);
-  touch-action: pan-y;
-}
-.cc-adjust input[type='range']:disabled {
-  opacity: 0.35;
-}
-.cc-adjust-btns {
-  display: grid;
-  gap: var(--s2);
-}
-.cc-adjust-btns .btn {
-  width: 100%;
-  padding-inline: var(--s1);
-  font-size: var(--t-s);
-  line-height: 1.1;
-}
-.cc-adjust-btns .btn:disabled {
-  opacity: 0.4;
-}
-/* Prop cards in the tray: the drawing on a paper tile, the name wrapping to two lines. */
+/* The tray: pictures only, big enough to know the drawing. */
 .cc-tray {
   display: flex;
   align-items: flex-start;
@@ -280,48 +239,15 @@
 }
 .cc-tray-item {
   flex: none;
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 4px;
-  width: 104px;
+  width: 84px;
   padding: 6px;
   border-radius: var(--r-s);
   background: var(--cc-paper);
-  color: var(--cc-ink);
-  font-size: var(--t-s);
-  font-weight: 700;
-  line-height: 1.15;
-  text-align: center;
   scroll-snap-align: start;
   touch-action: manipulation;
 }
-.cc-tray-item .cc-art {
-  width: 64px;
-}
 .cc-tray-item:disabled {
   opacity: 0.45;
-}
-.cc-tray-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  min-height: 2.3em;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.cc-side {
-  display: contents;
-}
-/* The dock: the prop count beside the Serve button (the count is a caption, not the button). */
-.cc-count {
-  flex: none;
-  width: 6.5em;
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--t-s);
-  line-height: 1.2;
-  color: var(--muted);
 }
 
 /* ---- draw (phone): the canvas is the main thing, so it takes every pixel the order line, the
@@ -331,7 +257,7 @@
   display: contents;
 }
 .cc-draw .k-draw-paper {
-  width: min(100%, max(200px, calc(100svh - 330px)));
+  width: min(100%, max(200px, calc(100svh - 362px)));
   justify-self: center;
 }
 /* Solid and compact, so the canvas keeps the height. */
@@ -350,15 +276,10 @@
   color: var(--cc-ink);
 }
 .cc-draw .k-swatch {
-  width: 30px;
-  height: 30px;
   border-color: var(--cc-paper);
 }
-.cc-draw .k-swatch.is-on {
-  box-shadow: 0 0 0 3px var(--cc-ink);
-}
-.cc-draw .k-draw-actions {
-  gap: var(--s2);
+.cc-draw .cc-order-text b {
+  font-size: 28px;
 }
 .cc-draw .k-width {
   border-color: color-mix(in srgb, var(--cc-ink) 30%, transparent);
@@ -368,28 +289,32 @@
   border-color: var(--cc-ink);
   background: color-mix(in srgb, var(--cc-ink) 10%, transparent);
 }
-/* Undo sits on the cream tray: dark ink label, ink outline. Disabled is dimmer but still legible. */
-.cc-draw .k-draw-undo,
-.cc-draw .k-draw-undo:disabled {
-  margin-left: auto;
-  min-height: 44px;
-  padding-inline: var(--s3);
-  background: #fff;
-  color: var(--cc-ink);
-  border: 2px solid var(--cc-ink);
-  font-weight: 700;
-  opacity: 1;
-}
-.cc-draw .k-draw-undo:disabled {
-  border-color: color-mix(in srgb, var(--cc-ink) 45%, transparent);
-  color: color-mix(in srgb, var(--cc-ink) 60%, #fff);
-}
-
-/* ---- reveal (phone) ---- */
-.cc-reveal-note {
+/* ---- waiting and "look at the TV" (phone) ---- */
+.cc-wait-title {
   margin: 0;
-  font-size: var(--t-m);
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  color: var(--accent);
+}
+.cc-tv {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--s4);
+  min-height: 50svh;
+  text-align: center;
+}
+.cc-tv-glyph {
+  width: min(40vw, 160px);
+  height: auto;
   color: var(--muted);
+}
+.cc-tv-words {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.05;
+  color: var(--accent);
 }
 
 /* ---- ranking: dishes in a grid, tap in order, the badge is the place ---- */
@@ -467,17 +392,14 @@
 }
 .cc-reveal {
   display: grid;
-  gap: var(--s4);
+  justify-items: center;
+  gap: var(--s3);
   width: 100%;
+  text-align: center;
 }
 .cc-reveal .cc-plate {
   transform: rotate(-1.5deg);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-}
-.cc-reveal-info {
-  display: grid;
-  gap: var(--s2);
-  align-content: start;
 }
 .cc-reveal-name {
   margin: 0;
@@ -486,7 +408,14 @@
   font-weight: 400;
   line-height: 1.05;
   color: var(--accent);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.cc-reveal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2) var(--s4);
 }
 .cc-votes {
   margin: 0;
@@ -498,89 +427,68 @@
   color: var(--highlight);
   font-size: 1.4em;
 }
-.cc-by {
-  display: flex;
+.cc-credit {
+  display: inline-flex;
   align-items: center;
-  gap: var(--s2);
-  margin: 0;
+  gap: var(--s1);
   color: var(--muted);
 }
-.cc-credit {
-  display: grid;
-  gap: var(--s2);
+.cc-credit svg {
+  width: 1.2em;
+  height: 1.2em;
 }
-/* ---- landscape phones (844x390 and the like): two columns, nothing scrolls under the plate ---- */
+/* ---- landscape phones (844x390 and the like): the main surface is the left column ---- */
 @media (orientation: landscape) and (max-height: 500px) {
-  /* Two columns: the order line and plate on the left; the hint, the Size and Turn panel, the tray
-     and the dock on the right. The right column scrolls with the page (a few lines at most), and
-     its dock is one row, the count beside the Serve button. */
+  /* Plate on the left at full height; the order line, the tray and Serve on the right. */
   .cc-compose {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: none;
+    --plate: calc(100svh - 108px);
+    grid-template-columns: var(--plate) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'plate ask'
+      'plate tray'
+      'plate dock';
     align-items: start;
-    gap: var(--s4);
+    gap: var(--s3) var(--s4);
   }
-  .cc-compose .cc-ask,
-  .cc-compose .cc-plate,
-  .cc-compose .cc-hint,
-  .cc-compose .cc-adjust,
+  .cc-compose .cc-ask {
+    grid-area: ask;
+  }
+  .cc-compose .cc-stagebox {
+    grid-area: plate;
+    width: 100%;
+    justify-self: start;
+  }
   .cc-compose .cc-tray,
-  .cc-compose .cc-empty-hand,
-  .cc-compose .cc-dock {
-    grid-area: auto;
-  }
-  .cc-pin,
-  .cc-side {
-    display: grid;
-    gap: var(--s3);
-    align-content: start;
-  }
-  .cc-pin .cc-plate {
-    width: min(100%, calc(100svh - 170px));
-    margin-top: 0;
-  }
-  .cc-adjust {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 104px;
-    align-items: center;
-    gap: 0 var(--s3);
-  }
-  .cc-adjust-btns {
-    gap: var(--s1);
-  }
-  /* Serve stays docked at the bottom of the right column, so it is always in view. */
-  .cc-compose .cc-dock.cc-dock-cook {
-    margin: 0;
-    padding: var(--s2) 0 calc(var(--safe-b) + var(--s1));
-    background: var(--bg);
-  }
-  /* Short cards for a short screen: the drawing beside its name. */
-  .cc-compose .cc-tray {
-    padding: var(--s1) 2px;
+  .cc-compose .cc-empty-hand {
+    grid-area: tray;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    max-height: 100%;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
   .cc-compose .cc-tray-item {
-    display: flex;
-    align-items: center;
-    gap: var(--s2);
-    width: 168px;
-    padding: 4px 8px 4px 4px;
-    text-align: left;
+    width: 72px;
   }
-  .cc-compose .cc-tray-item .cc-art {
-    width: 52px;
-    flex: none;
-  }
-  .cc-compose .cc-tray-name {
-    min-height: 0;
+  .cc-compose .cc-dock.cc-dock-cook {
+    grid-area: dock;
+    position: static;
+    margin: 0;
+    padding: 0 0 var(--s1);
   }
 
-  /* Canvas on the left, as tall as the page allows; the tools and Done drawing on the right. */
+  /* Canvas on the left, as tall as the page allows; order line, tools and Done on the right. */
   .cc-draw {
-    grid-template-columns: min(calc(100svh - 180px), 55%) minmax(0, 1fr);
+    grid-template-columns: min(calc(100svh - 108px), 52%) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      'ask ask'
+      'paper ask'
       'paper tools'
       'paper dock';
     align-items: start;
+    gap: var(--s3) var(--s4);
   }
   .cc-draw .cc-ask {
     grid-area: ask;
@@ -600,6 +508,14 @@
     padding: 0;
     background: none;
   }
+  .cc-tv {
+    min-height: 0;
+    grid-auto-flow: column;
+    gap: var(--s5);
+  }
+  .cc-tv-glyph {
+    width: 90px;
+  }
 }
 
 /* ---- screen (--u units: readable from the couch) ---- */
@@ -611,10 +527,7 @@
   min-height: 0;
 }
 .cc-screen-reveal {
-  grid-template-rows: auto minmax(0, 1fr);
-}
-.cc-screen-cook {
-  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-rows: minmax(0, 1fr);
 }
 .cc-head {
   display: flex;
@@ -626,107 +539,51 @@
   margin: calc(0.4 * var(--u)) 0 0;
 }
 .cc-screen .cc-tape {
-  font-size: var(--t-s);
-}
-.cc-wall-screen,
-.cc-wall-strip {
-  grid-template-columns: repeat(auto-fill, minmax(calc(20 * var(--u)), 1fr));
-  gap: calc(2.6 * var(--u));
-  align-content: start;
-  overflow: hidden;
-  padding: calc(1.4 * var(--u));
-}
-.cc-wall-strip {
-  grid-template-columns: repeat(auto-fill, minmax(calc(15 * var(--u)), 1fr));
-  gap: calc(1.6 * var(--u));
-  max-height: calc(27 * var(--u));
-}
-/* The strip is a row of small cards: names one size down, so no name breaks mid-word. */
-.cc-wall-strip .cc-card-name {
-  font-size: var(--t-s);
-}
-.cc-screen .cc-card {
-  padding: calc(1.1 * var(--u)) calc(1.1 * var(--u)) calc(0.9 * var(--u));
-}
-.cc-screen .cc-card-name {
-  font-size: var(--t-m);
-}
-.cc-screen .cc-card-by {
-  font-size: var(--t-s);
-}
-/* "Waiting for": the names read from the couch. */
-.cc-screen .cc-waiting {
-  gap: calc(1.6 * var(--u)) calc(3 * var(--u));
-}
-.cc-screen .cc-waiting .k-chip-name {
-  font-size: calc(3.4 * var(--u));
-}
-.cc-wall-strip .cc-card-by {
-  display: none;
-}
-.cc-orders-block {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: calc(1.2 * var(--u));
-  min-height: 0;
-}
-.cc-orders-label {
-  margin: 0;
-  font-size: var(--t-s);
-}
-.cc-orders {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(calc(42 * var(--u)), 1fr));
-  gap: calc(1.6 * var(--u)) calc(2 * var(--u));
-  align-content: start;
-  overflow: hidden;
-}
-.cc-order {
-  display: grid;
-  gap: calc(0.6 * var(--u));
-  padding: calc(1.4 * var(--u)) calc(2 * var(--u));
-  border-radius: var(--r-m);
-  background: var(--stage);
-  box-shadow: inset 0 0 0 2px var(--line);
-}
-.cc-cooks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(1.2 * var(--u)) calc(2 * var(--u));
-}
-.cc-cook {
   display: inline-flex;
   align-items: center;
-  gap: calc(1.4 * var(--u));
-  padding: calc(0.6 * var(--u)) calc(1.6 * var(--u));
-  border-radius: 999px;
-  background: var(--stage);
-  box-shadow: inset 0 0 0 2px var(--line);
+  font-size: var(--t-s);
 }
-.cc-cook.is-done {
-  box-shadow: inset 0 0 0 3px var(--accent-2);
+/* Pictures only, as big as the wall allows: a few drawings are big, many are small. */
+.cc-wall-screen {
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: calc(2.6 * var(--u));
+  min-height: 0;
+  padding: calc(1.4 * var(--u));
+  overflow: hidden;
 }
-.cc-done {
-  padding: calc(0.4 * var(--u)) calc(1.2 * var(--u));
-  border-radius: 999px;
-  background: var(--accent-2);
-  color: var(--accent-ink);
-  font-family: var(--font-mono);
-  font-size: calc(2.4 * var(--u));
-  font-weight: 700;
-  line-height: 1.1;
+.cc-wall-screen .cc-cell {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
 }
-.cc-order-meal {
-  font-family: var(--font-display);
+.cc-wall-screen .cc-card {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  padding: calc(1.1 * var(--u));
+  box-sizing: border-box;
+}
+.cc-wall-screen .cc-card .cc-art {
+  width: 100%;
+  height: 100%;
+}
+.cc-done-stage {
+  display: grid;
+  place-items: center;
+}
+.cc-done-wall .k-done-grid {
+  justify-content: center;
+}
+.cc-done-wall .k-avatar-name,
+.cc-done-wall .av-name {
   font-size: var(--t-m);
-  color: var(--accent);
-  line-height: 1.1;
 }
 .cc-vgrid {
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   grid-auto-rows: minmax(0, 1fr);
-  gap: calc(2 * var(--u)) calc(2 * var(--u));
+  gap: calc(2 * var(--u));
   min-height: 0;
 }
 .cc-dish {
@@ -749,37 +606,48 @@
   text-align: center;
   line-height: 1.15;
 }
-.cc-num {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.6em;
-  height: 1.6em;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: var(--font-display);
-  font-weight: 400;
-}
+/* The reveal: the plate is the whole stage, the dish name big under it. */
 .cc-screen .cc-stage {
   height: 100%;
-  place-items: center;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.cc-screen .cc-stage .k-reveal-item {
+  height: 100%;
+  width: 100%;
 }
 .cc-screen .cc-reveal {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: calc(6 * var(--u));
-  max-height: 100%;
+  --cc-chip: calc(5 * var(--u));
+  --cc-chip-s: calc(4.4 * var(--u));
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  align-content: stretch;
+  height: 100%;
+  gap: calc(1.6 * var(--u));
 }
 .cc-screen .cc-reveal .cc-plate {
-  width: calc(66 * var(--u));
-  max-width: 48vw;
+  height: 100%;
+  width: auto;
+  max-width: 100%;
 }
 .cc-screen .cc-reveal-name {
-  font-size: calc(10 * var(--u));
+  font-size: calc(9 * var(--u));
 }
-.cc-screen .cc-by {
-  font-size: var(--t-m);
+.cc-screen .cc-reveal-meta {
+  gap: calc(1 * var(--u)) calc(4 * var(--u));
+  font-size: var(--t-l);
 }
 .cc-screen .cc-votes {
-  font-size: calc(5 * var(--u));
+  font-size: calc(4.6 * var(--u));
+}
+.cc-screen .cc-closer {
+  min-height: 0;
+  height: 100%;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+}
+.cc-screen .cc-closer-text {
+  max-width: 20ch;
+  font-size: calc(9 * var(--u));
 }
