@@ -437,7 +437,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
     if (s.phase !== 'done') return null;
     const best = Math.max(0, ...Object.values(s.scores));
     const top = s.playerIds.filter((id) => s.scores[id] === best && best > 0).map((id) => s.names[id]);
-    return { scores: { ...s.scores }, summary: top.length ? `Sharpest: ${top.join(', ')} with ${best}` : 'Nobody scored' };
+    return { scores: { ...s.scores }, summary: top.length === 1 ? `${top[0]} wins with ${best}` : top.length > 1 ? `${top.length} players tied on ${best}` : 'Nobody scored' };
   },
 
   bot: {
