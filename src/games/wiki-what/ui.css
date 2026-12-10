@@ -498,3 +498,8 @@
 .ww-bonus.is-l .ww-rank-pts {
   font-size: calc(7 * var(--u));
 }
+@media (max-aspect-ratio: 6/5) {
+  .ww-reveal.is-l .ww-card-who {
+    max-width: calc(30 * var(--u));
+  }
+}

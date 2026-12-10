@@ -25,7 +25,7 @@ const MAX_LINES = 5;
  * premise and its longest word. It picks the layout with the biggest cards that still fits `height` and keeps
  * every word whole; premises wrap fully unless that cannot fit, and then they clamp to four, or three, lines.
  */
-export function fitWall(count: number, maxChars: number, height = 68, badged = false, maxWord = 10): WallFit {
+export function fitWall(count: number, maxChars: number, height = 68, badged = false, maxWord = 10, wallW = WALL_W): WallFit {
   const n = Math.max(1, count);
   const capOf = (cw: number) => Math.min(4.2, Math.max(2.2, cw * 0.075));
   const badgeOf = (cw: number) => (badged ? Math.min(11, Math.max(4.5, cw * 0.15)) : 0);
@@ -39,7 +39,7 @@ export function fitWall(count: number, maxChars: number, height = 68, badged = f
     let found: WallFit | null = null;
     for (let cols = 1; cols <= Math.min(n, 10); cols++) {
       const rows = Math.ceil(n / cols);
-      for (let cw = (WALL_W - (cols - 1) * GAP) / cols; cw >= 14; cw -= 0.5) {
+      for (let cw = (wallW - (cols - 1) * GAP) / cols; cw >= 14; cw -= 0.5) {
         if (textW(cw) < (maxWord + 1) * CHAR_EM * capOf(cw)) continue; // a word would break
         const lines = limit ? Math.min(limit, linesAt(cw)) : linesAt(cw);
         if (!limit && lines > MAX_LINES && capOf(cw) < 3) continue; // small cards: too much text
@@ -52,6 +52,6 @@ export function fitWall(count: number, maxChars: number, height = 68, badged = f
     return found;
   };
   const cols = Math.min(n, 8);
-  const cw = (WALL_W - (cols - 1) * GAP) / cols;
+  const cw = (wallW - (cols - 1) * GAP) / cols;
   return best(null) ?? best(4) ?? best(3) ?? { cols, cw, cap: 2.2, clamp: 3, badge: badgeOf(cw) };
 }

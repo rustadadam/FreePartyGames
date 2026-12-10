@@ -95,20 +95,25 @@ function Strip({ strip, assets, compact }: { strip: StripView | Remix; assets: A
 
 // ---------- TV grid sizing (the maths is in layout.ts) ----------
 
-/** How much taller than 16:9 the screen is, in --u (a 4:3 TV has room to spare below the grid). */
-function useExtraRoom(): number {
+/** Available TV wall width and extra vertical room beyond 16:9, both in --u. */
+function useWallBox(): { w: number; extra: number } {
   const measure = () => {
-    if (typeof window === 'undefined') return 0;
-    const { innerWidth: w, innerHeight: h } = window;
-    return Math.min(40, Math.max(0, h / Math.min(h / 100, w * 0.005625) - 100));
+    if (typeof window === 'undefined') return { w: 158, extra: 0 };
+    const { innerWidth: vw, innerHeight: vh } = window;
+    const uPx = vw / vh <= 1.2 ? Math.min(vh / 100, vw * 0.0085) : Math.min(vh / 100, vw * 0.0075);
+    if (uPx <= 0) return { w: 158, extra: 0 };
+    return {
+      w: Math.min(158, Math.max(60, Math.floor((vw * 0.9) / uPx))),
+      extra: Math.min(60, Math.max(0, Math.floor(vh / uPx - 100))),
+    };
   };
-  const [extra, setExtra] = useState(measure);
+  const [box, setBox] = useState(measure);
   useEffect(() => {
-    const on = () => setExtra(measure());
+    const on = () => setBox(measure());
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
-  return extra;
+  return box;
 }
 
 const longest = (strips: readonly StripView[]) => strips.reduce((m, s) => Math.max(m, s.prompt.length), 20);
@@ -253,8 +258,8 @@ function RemixView({ view, assets, lobby, screen }: { view: CscView; assets: Ass
 /** Every strip with its votes. The TV shows a grid that fills the screen; a phone with no TV scrolls the list. */
 function Tally({ view, assets, screen }: { view: CscView; assets: AssetMap; screen: boolean }) {
   const ranked = rankStrips(view.strips ?? [], view.counts);
-  const extra = useExtraRoom();
-  const fit = screen ? fitWall(ranked.length, longest(view.strips ?? []), 72 + extra, true, longestWord(view.strips ?? [])) : null;
+  const box = useWallBox();
+  const fit = screen ? fitWall(ranked.length, longest(view.strips ?? []), 72 + box.extra, true, longestWord(view.strips ?? []), box.w) : null;
   const list = (
     <ol class={screen ? 'cs-tally' : 'cs-tally is-phone'} style={fit ? (wallVars(fit) as Record<string, string>) : undefined}>
       {ranked.map(({ strip, votes, place }) => (
@@ -459,7 +464,7 @@ function Player({ view, send, me, assets: _a, lobby }: PlayerProps<CscView, CscA
 
 function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
   useComicCues(view);
-  const extra = useExtraRoom();
+  const box = useWallBox();
   const assets = useAssets(assetIds(view));
   switch (view.phase) {
     case 'prompt':
@@ -478,7 +483,7 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
       return <RevealScreen view={view} assets={assets} lobby={lobby} />;
     case 'vote': {
       const strips = view.strips ?? [];
-      const fit = fitWall(strips.length, longest(strips), 68 + extra, false, longestWord(strips));
+      const fit = fitWall(strips.length, longest(strips), 68 + box.extra, false, longestWord(strips), box.w);
       const ids = view.players.filter((p) => !view.gone.includes(p));
       return (
         <section class="cs-stage is-fill">

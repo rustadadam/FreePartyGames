@@ -416,11 +416,21 @@
   font-size: calc(4.4 * var(--u));
 }
 .fg-reveal.is-tv .fg-word {
-  font-size: calc(18 * var(--u));
+  font-size: min(calc(18 * var(--u)), 11vw);
   text-wrap: balance;
 }
 .fg-reveal.is-tv .fg-verdict-line {
   font-size: calc(4 * var(--u));
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .fg-screen {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .fg-screen .fg-frame {
+    max-width: min(100%, calc(56 * var(--u) * 4 / 3));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

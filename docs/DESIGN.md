@@ -59,9 +59,10 @@ Contrast: chalk on night 16:1, haze on night 7.6:1, night on raffle 6.3:1, night
 All three are self-hosted from `@fontsource/*` (latin subset only, imported in `src/client/fonts.ts`), about 60 KB woff2 in total.
 
 Scale (phone / screen). Inside `.view-screen` the same tokens switch to `--u` values, so text
-keeps its size relative to the TV, not to its pixel count. `--u` is `min(1vh, 0.5625vw)`: exactly
-`1vh` on a 16:9 (or wider) frame, and smaller on anything narrower (16:10, 4:3, a laptop with its
-browser bar), so a layout drawn for 1080p never comes out wider than its columns.
+keeps its size relative to the TV, not to its pixel count. `--u` is `min(1vh, 0.75vw)` (`1vh`
+from 4:3 through 16:9+ landscape, so a 4:3 iPad mirroring to a TV fills the whole frame instead
+of letterboxing), and switches to `min(1vh, 0.85vw)` on portrait or near-square frames (`max-aspect-ratio: 6/5`)
+where stacked layouts take over.
 
 **Unit convention.** TV sizes use `calc(N * var(--u))`, never `Nvh`; from TSX (an avatar `size`, an
 inline style) write it with the kit helper `u(N)`, which returns that string. Phones keep `px` (and `vh`
@@ -103,9 +104,11 @@ padding. `--fill-h` is the free height on every phone page, for sizes computed f
 owns these numbers (header `--phone-head-h`, 65px), so a game never subtracts the header itself.
 See **Filling the phone** in `docs/ADDING_A_GAME.md`.
 
-**Screen: "the marquee board".** Landscape, 16:9. In the lobby, the ticket takes the left
-two-fifths (code, QR stub, link) and the player wall fills the right. In a game, the game owns
-the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
+**Screen: "the marquee board".** Landscape (4:3 through 16:9+), or stacked vertically on portrait
+and square frames (`max-aspect-ratio: 6/5`). In the landscape lobby, the ticket takes the left
+two-fifths (code, QR stub, link) and the player wall fills the right; on portrait/square frames,
+a horizontal ticket sits across the top above the full-width wall and picker. In a game, the game
+owns the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
 can still join.
 
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its

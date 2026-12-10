@@ -569,3 +569,13 @@
   border-radius: calc(1.2 * var(--u));
   font-size: calc(4 * var(--u));
 }
+@media (max-aspect-ratio: 6/5) {
+  .cr-screen-body.has-feed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .cr-meddlers {
+    border-left: 0;
+    border-top: 2px solid color-mix(in srgb, var(--accent-2) 40%, var(--line));
+  }
+}

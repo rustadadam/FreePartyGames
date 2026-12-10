@@ -53,8 +53,8 @@
   --r-l: 24px;
   --tap: 56px;
   --gutter: 16px;
-  /* TV unit (16:9-safe): see .view-screen below. On :root so portals and overlays share it. */
-  --u: min(1vh, 0.5625vw);
+  /* TV unit (4:3 to 16:9+ safe): see .view-screen below. On :root so portals and overlays share it. */
+  --u: min(1vh, 0.75vw);
 
   /* safe areas */
   --safe-t: env(safe-area-inset-top, 0px);
@@ -69,10 +69,15 @@
   --d-pop: 420ms;
 }
 
-/* The screen view scales with the TV, not with pixels. --u is 1vh on a 16:9 (or wider) frame and
-   shrinks with the width on anything narrower (16:10, 4:3, a laptop with its browser bar), so a
-   layout drawn for 1080p never comes out wider than its columns. TV sizes use --u, never vh;
-   phones keep px/vh; full-frame heights (100vh) stay vh. */
+/* The screen view scales with the TV, not with pixels. --u is 1vh from 4:3 up to 16:9+
+   landscape, and switches to 0.85vw on portrait/square frames where stacked layouts take over,
+   so elements stay as large as possible while fitting. TV sizes use --u, never vh; phones keep
+   px/vh; full-frame heights (100vh) stay vh. */
+@media (max-aspect-ratio: 6/5) {
+  :root {
+    --u: min(1vh, 0.85vw);
+  }
+}
 .view-screen {
   --t-mega: calc(16 * var(--u));
   --t-xl: calc(7 * var(--u));
