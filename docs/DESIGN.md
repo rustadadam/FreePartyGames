@@ -6,7 +6,7 @@ handful of phones held in one hand. The single job of every screen is to get peo
 
 This file is the token plan. Build from it; don't invent new colors or faces inside a game.
 The tokens live in `src/client/styles/tokens.css`; the shared components are in `src/client/kit/`
-(see **Kit** below). Screenshots of the shell are in `docs/screenshots/`.
+(see **Kit** below), and styling pitfalls to avoid are recorded in `docs/LESSONS.md`. Screenshots of the shell are in `docs/screenshots/`.
 
 ## Subject and signature
 

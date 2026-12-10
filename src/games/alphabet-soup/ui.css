@@ -208,7 +208,7 @@
   padding: var(--s6) var(--s4);
   border-radius: var(--r-l) var(--r-l) 50% 50% / var(--r-l) var(--r-l) 34% 34%;
   background: var(--grp);
-  color: #1b1410;
+  color: var(--night);
   text-align: center;
   animation: as-fill var(--d-pop) var(--ease-pop);
 }
@@ -217,9 +217,9 @@
   opacity: 0.8;
 }
 .as-solved .as-noodle {
-  background: #fff8ec;
-  border-color: #1b1410;
-  color: #1b1410;
+  background: var(--chalk);
+  border-color: var(--night);
+  color: var(--night);
 }
 .as-solved-pts {
   margin: 0;
@@ -344,7 +344,7 @@
 }
 .as-tvbowl.is-solved {
   background: var(--grp);
-  color: #1b1410;
+  color: var(--night);
   animation: as-fill var(--d-pop) var(--ease-pop);
 }
 .as-tvbowl-name {

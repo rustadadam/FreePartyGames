@@ -605,7 +605,7 @@ button.host-option:active:not(:disabled) {
 }
 /* Landscape phone: players left (pinned under the header), the game list right, so the list
    starts at the top of the screen instead of under the dock. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 520px) {
   .phone-lobby {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     align-items: start;
@@ -1378,7 +1378,7 @@ button.host-option:active:not(:disabled) {
   }
 }
 /* Landscape phone: heading and podium on the left, the ranking beside them, the podium capped. */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 520px) {
   .results-phone.has-podium {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: start;
@@ -1481,8 +1481,6 @@ button.host-option:active:not(:disabled) {
 }
 .is-reconnecting > .view-phone {
   padding-top: 38px;
-}
-.is-reconnecting > .view-phone {
   --phone-top: calc(38px + var(--phone-head-h));
 }
 .is-reconnecting > .view-phone .phone-head {

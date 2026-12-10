@@ -2,11 +2,12 @@
    Tokens only for the shell palette; the card paper and cloth are this game's own props. */
 [data-game='cracked-cookbook'] {
   --cc-paper: #fff8e6;
+  --cc-white: #fffdf7;
   --cc-ink: #2a1a2e;
   --cc-tape: rgba(236, 214, 160, 0.88);
   /* A gingham cloth with a white plate on it. */
   --cc-plate:
-    radial-gradient(circle, #fffdf7 0 52%, #d9cfb8 52.6% 55.5%, transparent 56%),
+    radial-gradient(circle, var(--cc-white) 0 52%, #d9cfb8 52.6% 55.5%, transparent 56%),
     repeating-conic-gradient(#f0b655 0 25%, #f8d28d 0 50%) 0 0 / 12.5% 12.5%;
 }
 
@@ -91,7 +92,7 @@
   clip-path: polygon(0 0, 100% 0, 97% 50%, 100% 100%, 0 100%, 3% 50%);
 }
 .cc-card .cc-art {
-  background: #fff;
+  background: var(--cc-white);
   border-radius: 2px;
 }
 .cc-wall {
@@ -180,7 +181,7 @@
   height: 30px;
   padding: 0;
   border-radius: 50%;
-  border: 3px solid #fff;
+  border: 3px solid var(--cc-white);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
   transform: translate(-50%, -50%);
   pointer-events: auto;
@@ -194,7 +195,7 @@
 }
 .cc-x {
   background: var(--danger);
-  color: #2a0d05;
+  color: var(--cc-ink);
 }
 .cc-grip {
   background: var(--accent);
@@ -419,7 +420,7 @@
   height: 1.2em;
 }
 /* ---- landscape phones (844x390 and the like): the main surface is the left column ---- */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 520px) {
   /* Plate on the left at full height; the order line, the tray and Serve on the right. */
   .cc-compose {
     --plate: var(--fill-h);

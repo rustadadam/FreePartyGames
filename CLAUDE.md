@@ -17,5 +17,5 @@ Free Party Games is a free Jackbox-style party platform. A host opens a room, an
 - **Adding a game.** A game plugs in only through the `GameDefinition` contract and the two registries. Never special-case a game inside core.
 - **The contract test is load-bearing.** `tests/contract.test.ts` holds that contract. Never weaken or skip it to get green.
 - **Tests stay lean.** Test invariants that must not change, and tests that speed up development. Add no alerting.
-- **Design.** Load `.claude/skills/frontend-design/SKILL.md` before building or reshaping UI. Design for phones first, and make screen views readable from a couch.
+- **Design.** Load `.claude/skills/frontend-design/SKILL.md` and read [docs/DESIGN.md](docs/DESIGN.md) and [docs/LESSONS.md](docs/LESSONS.md) before building or reshaping UI. Design for phones first, and make screen views readable from a couch.
 - **Original content.** Games are original in name, art, prompts and music. Don't recreate an existing commercial game's name, art or text.

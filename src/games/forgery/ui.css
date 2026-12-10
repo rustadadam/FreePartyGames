@@ -243,12 +243,12 @@
   height: var(--seal);
   margin-left: calc(var(--seal) * -0.18);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent-2) 70%, #fff), var(--accent-2) 55%, color-mix(in srgb, var(--accent-2) 60%, #000));
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent-2) 70%, white), var(--accent-2) 55%, color-mix(in srgb, var(--accent-2) 60%, black));
   box-shadow:
-    inset 0 0 0 calc(var(--seal) * 0.05) color-mix(in srgb, var(--accent-2) 60%, #000),
-    inset 0 0 0 calc(var(--seal) * 0.09) color-mix(in srgb, var(--accent-2) 80%, #fff),
+    inset 0 0 0 calc(var(--seal) * 0.05) color-mix(in srgb, var(--accent-2) 60%, black),
+    inset 0 0 0 calc(var(--seal) * 0.09) color-mix(in srgb, var(--accent-2) 80%, white),
     0 3px 8px rgb(0 0 0 / 0.5);
-  color: #fff;
+  color: var(--chalk);
   font-family: var(--font-display);
   font-size: calc(var(--seal) * 0.2);
   letter-spacing: 0.04em;
@@ -348,8 +348,8 @@
   align-self: start;
   padding: calc(1.2 * var(--u));
   border-width: calc(0.6 * var(--u));
-  /* the canvas is 4:3: as wide as the stage height allows */
-  max-width: calc((100vh - 36 * var(--u)) * 4 / 3);
+  /* the canvas is 4:3: as wide as the stage height allows (100u frame minus 36u chrome) */
+  max-width: calc(64 * var(--u) * 4 / 3);
   justify-self: center;
   width: 100%;
 }
