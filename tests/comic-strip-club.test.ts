@@ -127,11 +127,16 @@ describe('comic-strip-club voting and scoring', () => {
     expect(s.votes).toEqual({ p0: 'p1' });
   });
 
-  it('with 4 players you can vote for a strip you only drew on', () => {
+  it('with 4 players you can vote for a strip you only drew on, and tally ends the game without remixes', () => {
     const { s, f } = playToVote(4);
     // p0 drew a panel on every chain, yet has 3 legal options
     game.onAction(s, f.ctx, 'p0', { type: 'vote', strip: 'p3' });
     expect(s.votes.p0).toBe('p3');
+    f.fire('vote');
+    expect(s.phase).toBe('tally');
+    f.fire('tally');
+    expect(s.phase).toBe('done');
+    expect(game.result(s)).not.toBeNull();
   });
 
   it('pays every contributor of a strip per vote, and not blank panels', () => {

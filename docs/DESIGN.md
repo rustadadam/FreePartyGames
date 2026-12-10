@@ -239,7 +239,7 @@ second one.
 Everything below is exported from `src/client/kit/index.ts`:
 
 ```ts
-import { Timer, Vote, PromptCard, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
+import { Timer, Vote, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
 ```
 
 Kit styles load once with the shell; a game never imports kit CSS. Preview every component
@@ -319,6 +319,12 @@ a prompt, category or word sits on (display face, punched corner). `secret` adds
 toggle against shoulder-surfing (`hidden` starts it hidden). `tone="accent"` fills it with the
 game accent. `size="l"` for screen prompts. `footer` is a mono footnote line (citations). It flicks
 (`card`) when it appears, unless `quiet`.
+
+**`<ExpandableText text defaultOpen? lines? class? label? />`**: a text box that starts expanded
+by default (`defaultOpen = true` across all games) and only shows a bottom `ChevronUp` / `ChevronDown`
+button (from `lucide-preact`) when the text overflows `lines` (default 1). Use `lucide-preact` for
+all UI icons across every game (e.g. `ChevronUp` / `ChevronDown` for vertical text collapse/expand,
+`Maximize2` / `X` for media preview expand/close).
 
 **`<RoleCard eyebrow? role detail? deadline? total? />`**: the full-page private card that opens a
 round of a hidden-role game (principle 8). `role` is the big call ("You are the Forger"), `eyebrow`

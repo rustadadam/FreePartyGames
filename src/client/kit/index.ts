@@ -6,6 +6,7 @@ export { StrokeView, type StrokeViewProps } from './StrokeView';
 export { Timer, type TimerProps } from './Timer';
 export { Vote, type VoteOption, type VoteProps } from './Vote';
 export { PromptCard, type PromptCardProps } from './PromptCard';
+export { ExpandableText, type ExpandableTextProps } from './ExpandableText';
 export { RevealStage, type RevealStageProps } from './RevealStage';
 export { QR, type QRProps } from './QR';
 export { RoleCard, type RoleCardProps } from './RoleCard';

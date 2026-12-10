@@ -11,6 +11,7 @@ import {
   Avatar,
   DoneWall,
   DrawingCanvas,
+  ExpandableText,
   makeDrawing,
   PlayerChip,
   PointsNote,
@@ -101,6 +102,10 @@ function Preview() {
         <PromptCard eyebrow="Question" footer="Source: Great Molasses Flood">
           How fast did the wave travel?
         </PromptCard>
+        <ExpandableText
+          text="A snail opens a delivery company and promises same-week shipping across the entire garden."
+          label="comic idea"
+        />
       </section>
       <section class="g-stack">
         <span class="eyebrow">RoleCard (5 s, same layout for every role)</span>

@@ -1,10 +1,11 @@
 // Comic Strip Club UI. Phone: write a premise, draw a panel, watch, vote. Screen: big 3-up strips.
 // With no screen connected the phones play the reveal themselves (single panel at a time).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { ArrowRight, Check, Dices, ImageOff, Pencil } from 'lucide-preact';
+import { Check, Dices, ImageOff, Maximize2, Pencil, X } from 'lucide-preact';
 import {
   DoneWall,
   DrawingCanvas,
+  ExpandableText,
   LookUp,
   PointsNote,
   RevealStage,
@@ -26,7 +27,7 @@ import {
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps, AssetMap } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
-import { rankStrips, type CscAction, type CscView, type Panel, type Remix, type Source, type StripView } from './logic';
+import { rankStrips, type CscAction, type CscView, type Panel, type Source, type StripView } from './logic';
 import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS } from './constants';
 import { PREMISES } from './content';
 import { fitWall, type WallFit } from './layout';
@@ -50,7 +51,6 @@ function assetIds(view: CscView): string[] {
   const ids: string[] = [];
   const add = (p: Panel) => p.asset && ids.push(p.asset);
   view.strips?.forEach((s) => s.panels.forEach(add));
-  view.remix?.forEach((r) => r.panels.forEach(add));
   if (view.you?.source?.kind === 'panel' && view.you.source.asset) ids.push(view.you.source.asset);
   return ids;
 }
@@ -79,11 +79,10 @@ function Caption({ children }: { children: string }) {
 }
 
 /** A finished strip, all panels shown (phone vote options, tally). `compact` is the thumbnail used on the TV grids. */
-function Strip({ strip, assets, compact }: { strip: StripView | Remix; assets: AssetMap; compact?: boolean }) {
-  const caption = 'prompt' in strip ? strip.prompt : strip.title;
+function Strip({ strip, assets, compact }: { strip: StripView; assets: AssetMap; compact?: boolean }) {
   return (
     <figure class={`cs-strip${compact ? ' is-compact' : ''}`}>
-      <Caption>{caption}</Caption>
+      <Caption>{strip.prompt}</Caption>
       <div class="cs-row">
         {strip.panels.map((p, i) => (
           <PanelBox key={i} asset={p.asset} assets={assets} />
@@ -143,7 +142,7 @@ function useStripClock(startAt: number, stripMs: number, count: number) {
 /** Who still has to act: one punch each, lit with a check once done. */
 function Done({ view, lobby, size }: { view: CscView; lobby: Lobby; size: string }) {
   const ids = view.players.filter((p) => !view.gone.includes(p));
-  return <DoneWall lobby={lobby} ids={ids} done={view.done} size={size} named={ids.length <= 8} />;
+  return <DoneWall lobby={lobby} ids={ids} done={view.phase === 'vote' ? view.voted : view.done} size={size} named={ids.length <= 8} />;
 }
 
 
@@ -205,43 +204,6 @@ function RevealScreen({ view, assets, lobby }: { view: CscView; assets: AssetMap
           layout="row"
           startAt={start + r.stepMs}
           interval={r.stepMs}
-          sound={flip}
-          items={strip.panels.map((p, i) => (
-            <div key={i} class="cs-pane">
-              <PanelBox asset={p.asset} assets={assets} animate />
-              <span class="cs-by">{playerOf(lobby, p.by)?.name}</span>
-            </div>
-          ))}
-        />
-      </div>
-    </section>
-  );
-}
-
-function RemixView({ view, assets, lobby, screen }: { view: CscView; assets: AssetMap; lobby: Lobby; screen: boolean }) {
-  const remix = view.remix ?? [];
-  const { idx, start } = useStripClock(view.remixAt ?? 0, view.remixStripMs, remix.length || 1);
-  if (!remix.length) return null;
-  if (idx < 0) return screen ? <div class="g-center"><p class="g-call cs-call">Bonus remix</p></div> : <LookUp lobby={lobby} words="Bonus remix" />;
-  const strip = remix[idx];
-  const step = view.stepMs;
-  return (
-    <section class={screen ? 'cs-stage' : 'g-stack'}>
-      <p class="cs-dots">
-        <RoundDots round={idx + 1} rounds={remix.length} noun="Remix" size={screen ? u(2.2) : undefined} />
-      </p>
-      <Caption>{strip.title}</Caption>
-      <div class={screen ? 'cs-board' : ''} key={idx}>
-        {screen && (
-          <div class="cs-ghosts" aria-hidden="true">
-            <span /> <span /> <span />
-          </div>
-        )}
-        <RevealStage
-          class={screen ? 'cs-overlay' : undefined}
-          layout={screen ? 'row' : 'single'}
-          startAt={start}
-          interval={step}
           sound={flip}
           items={strip.panels.map((p, i) => (
             <div key={i} class="cs-pane">
@@ -327,21 +289,23 @@ function PromptStep({ view, send, lobby }: { view: CscView; send(a: CscAction): 
   );
 }
 
-/** What to draw from: the premise as one line, or the previous panel as a thumbnail. Tap to open it. */
+/** What to draw from: the premise (expanded by default, collapsible if long) or a thumbnail of the previous panel. */
 function Brief({ src, assets }: { src: Source | null; assets: AssetMap }) {
   const [open, setOpen] = useState(false);
   if (!src) return null;
-  const toggle = () => setOpen(!open);
-  if (src.kind === 'prompt')
-    return (
-      <button type="button" class={`cs-brief${open ? ' is-open' : ''}`} aria-expanded={open} onClick={toggle}>
-        {src.text}
-      </button>
-    );
+  if (src.kind === 'prompt') return <ExpandableText key={src.text} text={src.text} class="cs-brief" label="comic idea" />;
   return (
-    <button type="button" class={`cs-brief cs-brief-panel${open ? ' is-open' : ''}`} aria-expanded={open} aria-label="Previous panel" onClick={toggle}>
+    <button
+      type="button"
+      class={`cs-brief cs-brief-panel${open ? ' is-open' : ''}`}
+      aria-expanded={open}
+      aria-label={open ? 'Close previous panel' : 'Expand previous panel'}
+      onClick={() => setOpen((o) => !o)}
+    >
       <PanelBox asset={src.asset} assets={assets} />
-      <ArrowRight aria-hidden="true" />
+      <span class="cs-brief-icon" aria-hidden="true">
+        {open ? <X strokeWidth={2.5} /> : <Maximize2 strokeWidth={2.5} />}
+      </span>
     </button>
   );
 }
@@ -387,8 +351,7 @@ function DrawStep({ view, send, assets, lobby }: { view: CscView; send(a: CscAct
   );
 }
 
-function VoteStep({ view, send, assets, me, lobby }: { view: CscView; send(a: CscAction): void; assets: AssetMap; me: string; lobby: Lobby }) {
-  const tv = lobby.screenConnected;
+function VoteStep({ view, send, assets, me }: { view: CscView; send(a: CscAction): void; assets: AssetMap; me: string }) {
   const options = (view.strips ?? []).map((s) => {
     const own = s.id === me;
     return {
@@ -401,8 +364,7 @@ function VoteStep({ view, send, assets, me, lobby }: { view: CscView; send(a: Cs
         </span>
       ),
       disabled: own,
-      // No TV: the phone has to show the strips. With one, the TV does.
-      media: tv ? undefined : (
+      media: (
         <div class="cs-mini">
           {s.panels.map((p, i) => (
             <PanelBox key={i} asset={p.asset} assets={assets} />
@@ -417,7 +379,7 @@ function VoteStep({ view, send, assets, me, lobby }: { view: CscView; send(a: Cs
         <span class="eyebrow">Pick your favourite strip</span>
         <Timer deadline={view.deadline} total={40_000} />
       </div>
-      <div class={`cs-vote${tv ? ' is-tv' : ''}`}>
+      <div class="cs-vote">
         <Vote options={options} value={view.you?.vote} onVote={(id) => send({ type: 'vote', strip: id })} label="Favourite strip" />
       </div>
     </section>
@@ -439,11 +401,10 @@ function Player({ view, send, me, assets: _a, lobby }: PlayerProps<CscView, CscA
       case 'reveal':
         return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="Watch the strips" /> : <RevealPhone view={view} assets={assets} lobby={lobby} />}</section>;
       case 'vote':
-        return <VoteStep view={view} send={send} assets={assets} me={me} lobby={lobby} />;
+        return <VoteStep view={view} send={send} assets={assets} me={me} />;
       case 'tally':
-        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="The votes are in" /> : <Tally view={view} assets={assets} screen={false} />}</section>;
       default:
-        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="Bonus remix" /> : <RemixView view={view} assets={assets} lobby={lobby} screen={false} />}</section>;
+        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="The votes are in" /> : <Tally view={view} assets={assets} screen={false} />}</section>;
     }
   })();
   // Where this player's points came from: theirs only, on the tally page only.
@@ -464,48 +425,33 @@ function Player({ view, send, me, assets: _a, lobby }: PlayerProps<CscView, CscA
 
 function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
   useComicCues(view);
-  const box = useWallBox();
   const assets = useAssets(assetIds(view));
   switch (view.phase) {
     case 'prompt':
-    case 'draw': {
+    case 'draw':
+    case 'vote': {
       const active = view.players.length - view.gone.length;
+      const total = view.phase === 'prompt' ? view.promptMs : view.phase === 'draw' ? view.drawMs : 40_000;
+      const title =
+        view.phase === 'prompt'
+          ? 'Write a comic idea on your phone'
+          : view.phase === 'draw'
+            ? 'Draw your panel on your phone'
+            : 'Vote on your phone';
       return (
         <section class="cs-stage cs-center">
           {view.phase === 'draw' && <RoundDots round={view.round} rounds={PANELS} noun="Panel" size={u(2.4)} />}
-          <p class="g-title">{view.phase === 'prompt' ? 'Write a comic idea on your phone' : 'Draw your panel on your phone'}</p>
-          <Timer deadline={view.deadline} total={view.phase === 'prompt' ? view.promptMs : view.drawMs} size="m" />
+          <p class="g-title">{title}</p>
+          <Timer deadline={view.deadline} total={total} size="m" />
           <Done view={view} lobby={lobby} size={u(active > 12 ? 5.5 : 8)} />
         </section>
       );
     }
     case 'reveal':
       return <RevealScreen view={view} assets={assets} lobby={lobby} />;
-    case 'vote': {
-      const strips = view.strips ?? [];
-      const fit = fitWall(strips.length, longest(strips), 68 + box.extra, false, longestWord(strips), box.w);
-      const ids = view.players.filter((p) => !view.gone.includes(p));
-      return (
-        <section class="cs-stage is-fill">
-          <div class="g-spread cs-vote-head">
-            <p class="g-title">Vote for your favourite strip</p>
-            <div class="cs-vote-meta">
-              <DoneWall lobby={lobby} ids={ids} done={view.voted} size={u(ids.length > 20 ? 2.8 : ids.length > 12 ? 3.6 : 5)} />
-              <Timer deadline={view.deadline} total={40_000} size="m" />
-            </div>
-          </div>
-          <div class="cs-wall" style={wallVars(fit) as Record<string, string>}>
-            {strips.map((s) => (
-              <Strip key={s.id} strip={s} assets={assets} compact />
-            ))}
-          </div>
-        </section>
-      );
-    }
     case 'tally':
-      return <Tally view={view} assets={assets} screen />;
     default:
-      return <RemixView view={view} assets={assets} lobby={lobby} screen />;
+      return <Tally view={view} assets={assets} screen />;
   }
 }
 
@@ -517,7 +463,6 @@ function Rules() {
         'Everyone writes the idea for a comic. This is the premise.',
         `You get someone else's premise and draw the first panel. After that you only see the panel before yours, and draw the next one. Every strip has ${PANELS} panels.`,
         'Watch every strip play out, then vote for your favourite. You cannot vote for your own premise.',
-        'After the votes, the club shuffles panels from different strips into remixed strips, just for fun.',
       ]}
       scoring={['Everyone who worked on a strip scores for each vote it gets']}
     />

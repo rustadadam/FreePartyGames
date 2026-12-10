@@ -1,7 +1,7 @@
 // Comic Strip Club. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 //
 // Flow: prompt round -> 3 drawing rounds (panel 1, 2, 3) -> reveal (strip by strip, server
-// clock driven) -> vote -> tally -> remix (bonus reveal, no vote) -> done.
+// clock driven) -> vote -> tally -> done.
 //
 // Chains. Player i (seat order) starts chain i by writing its prompt. In round r (0 = prompt,
 // 1..3 = panel r) player p works on chain (p - r) mod n. Each round is a shift of one seat, so:
@@ -18,7 +18,6 @@ import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
 import { makeDrawing, type Stroke } from '../../shared/strokes';
 import { StrokesSchema } from '../../shared/strokeSchema';
-import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
 import { PREMISES } from './content';
 
@@ -34,7 +33,6 @@ const LEAD_MS = 2_500;
 /** Reveal: the prompt shows first, then a panel every STEP_MS, then a short hold. */
 export const STEP_MS = 2_400;
 export const STRIP_MS = 12_000;
-export const REMIX_STRIP_MS = 11_200;
 const VOTE_MS = 40_000;
 const TALLY_MS = 8_000;
 const POINTS_PER_VOTE = 100;
@@ -54,7 +52,7 @@ export const actionSchema = z.discriminatedUnion('type', [
 ]);
 export type CscAction = z.infer<typeof actionSchema>;
 
-export type Phase = 'prompt' | 'draw' | 'reveal' | 'vote' | 'tally' | 'remix' | 'done';
+export type Phase = 'prompt' | 'draw' | 'reveal' | 'vote' | 'tally' | 'done';
 
 export interface Panel {
   /** Player who drew it. */
@@ -69,11 +67,6 @@ export interface Chain {
   prompt: string;
   /** The prompt was auto-filled from the content pack (author sent nothing). */
   auto: boolean;
-  panels: Panel[];
-}
-
-export interface Remix {
-  title: string;
   panels: Panel[];
 }
 
@@ -114,8 +107,6 @@ export interface CscState {
   revealAt: number | null;
   votes: Record<string, string>;
   counts: Record<string, number>;
-  remix: Remix[];
-  remixAt: number | null;
   scores: Record<string, number>;
   summary: string;
 }
@@ -170,10 +161,6 @@ export interface CscView {
   /** Who has voted (never for whom, until the tally). */
   voted: string[];
   counts: Record<string, number> | null;
-  remix: Remix[] | null;
-  remixAt: number | null;
-  remixStripMs: number;
-  stepMs: number;
   scores: Record<string, number> | null;
 }
 
@@ -282,37 +269,6 @@ function startTally(s: CscState, ctx: GameCtx): void {
   ctx.setTimer('tally', TALLY_MS);
 }
 
-/** Bonus strips: each slot's panel comes from a different chain where possible. Blank panels are never used. */
-export function buildRemixes(chains: readonly Chain[], rng: Rng, count: number): Remix[] {
-  const out: Remix[] = [];
-  for (let k = 0; k < count; k++) {
-    const used = new Set<number>();
-    const panels: Panel[] = [];
-    for (let slot = 0; slot < PANELS; slot++) {
-      const cands = chains.map((_, c) => c).filter((c) => chains[c].panels[slot]?.asset);
-      if (!cands.length) return out;
-      const fresh = cands.filter((c) => !used.has(c));
-      const pick = rng.pick(fresh.length ? fresh : cands);
-      used.add(pick);
-      panels.push(chains[pick].panels[slot]);
-    }
-    out.push({ title: `Remix ${k + 1}`, panels });
-  }
-  return out;
-}
-
-function startRemix(s: CscState, ctx: GameCtx): void {
-  const count = Math.min(4, Math.max(2, Math.ceil(s.playerIds.length / 3)));
-  s.remix = buildRemixes(s.chains, ctx.rng, count);
-  if (!s.remix.length) {
-    s.phase = 'done';
-    return;
-  }
-  s.phase = 'remix';
-  s.remixAt = ctx.now() + LEAD_MS;
-  ctx.setTimer('remix', LEAD_MS + s.remix.length * REMIX_STRIP_MS);
-}
-
 function sourceFor(s: CscState, player: string): Source | null {
   if (s.phase !== 'draw') return null;
   const n = s.playerIds.length;
@@ -355,8 +311,6 @@ export default defineGame<CscState, CscAction, CscSettings>({
       revealAt: null,
       votes: {},
       counts: {},
-      remix: [],
-      remixAt: null,
       scores: Object.fromEntries(players.map((p) => [p.id, 0])),
       summary: '',
     };
@@ -392,8 +346,7 @@ export default defineGame<CscState, CscAction, CscSettings>({
     if (key === 'round' && (s.phase === 'prompt' || s.phase === 'draw')) endRound(s, ctx);
     else if (key === 'reveal' && s.phase === 'reveal') startVote(s, ctx);
     else if (key === 'vote' && s.phase === 'vote') startTally(s, ctx);
-    else if (key === 'tally' && s.phase === 'tally') startRemix(s, ctx);
-    else if (key === 'remix' && s.phase === 'remix') s.phase = 'done';
+    else if (key === 'tally' && s.phase === 'tally') s.phase = 'done';
   },
 
   onPlayerLeave(s, ctx, playerId) {
@@ -416,7 +369,7 @@ export default defineGame<CscState, CscAction, CscSettings>({
           return { id, prompt: c.prompt, auto: c.auto, panels: c.panels };
         })
       : null;
-    const showTally = s.phase === 'tally' || s.phase === 'remix' || s.phase === 'done';
+    const showTally = s.phase === 'tally' || s.phase === 'done';
     const me = viewer.kind === 'player' ? viewer.id : null;
     return {
       phase: s.phase,
@@ -441,10 +394,6 @@ export default defineGame<CscState, CscAction, CscSettings>({
       reveal: s.phase === 'reveal' && s.revealAt !== null ? { startAt: s.revealAt, stepMs: STEP_MS, stripMs: STRIP_MS } : null,
       voted: s.phase === 'vote' ? Object.keys(s.votes) : [],
       counts: showTally ? s.counts : null,
-      remix: s.phase === 'remix' || s.phase === 'done' ? s.remix : null,
-      remixAt: s.remixAt,
-      remixStripMs: REMIX_STRIP_MS,
-      stepMs: STEP_MS,
       scores: showTally ? s.scores : null,
     };
   },

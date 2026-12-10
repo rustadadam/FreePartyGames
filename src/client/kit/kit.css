@@ -294,6 +294,52 @@
   opacity: 0.8;
 }
 
+/* ---- ExpandableText: starts expanded; shows a bottom chevron button only when long ---- */
+.k-expand {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.k-expand.is-long {
+  touch-action: manipulation;
+}
+.k-expand-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.k-expand-text.is-single {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-expand-text.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--k-expand-lines, 1);
+  overflow: hidden;
+}
+.k-expand-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-top: 2px;
+  opacity: 0.72;
+}
+.k-expand-bar svg {
+  width: 20px;
+  height: 20px;
+}
+
 /* ---- Vote ---- */
 .k-vote {
   display: grid;
