@@ -21,8 +21,8 @@ import { StrokesSchema } from '../../shared/strokeSchema';
 import type { SettingField } from '../../shared/types';
 import { PREMISES } from './content';
 
-import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS } from './constants';
-export { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS };
+import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS, TALLY_HOLD_MS, rankStrips, tallyDelays } from './constants';
+export { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS, rankStrips, tallyDelays };
 
 /** Default lengths of the premise and panel rounds (the host can change them). */
 export const PROMPT_MS = 60_000;
@@ -77,17 +77,23 @@ export interface CscSettings {
   promptSeconds: number;
   /** Seconds to draw a panel. */
   drawSeconds: number;
+  /** Seconds to show each strip during the presentation. */
+  stripSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
   { key: 'promptSeconds', label: 'Premise time', hint: 'To write the comic idea', min: 20, max: 120, step: 10, unit: 's' },
   { key: 'drawSeconds', label: 'Drawing time', hint: 'Per panel', min: 30, max: 150, step: 15, unit: 's' },
+  { key: 'stripSeconds', label: 'Presentation time', hint: 'Per strip during the reveal', min: 6, max: 30, step: 2, unit: 's' },
 ];
 
 export interface CscState {
   /** Length of the premise round and of each panel round, in ms. */
   promptMs: number;
   drawMs: number;
+  /** Length of each strip's reveal presentation, and time between its steps, in ms. */
+  stripMs: number;
+  stepMs: number;
   playerIds: string[];
   names: Record<string, string>;
   gone: string[];
@@ -107,6 +113,7 @@ export interface CscState {
   revealAt: number | null;
   votes: Record<string, string>;
   counts: Record<string, number>;
+  tallyAt: number | null;
   scores: Record<string, number>;
   summary: string;
 }
@@ -161,6 +168,9 @@ export interface CscView {
   /** Who has voted (never for whom, until the tally). */
   voted: string[];
   counts: Record<string, number> | null;
+  /** Who voted for each strip (strip id -> voter player ids), revealed only from the tally on. */
+  voters: Record<string, string[]> | null;
+  tallyAt: number | null;
   scores: Record<string, number> | null;
 }
 
@@ -217,7 +227,7 @@ function startReveal(s: CscState, ctx: GameCtx): void {
   s.deadline = null;
   s.order = ctx.rng.shuffle(s.playerIds);
   s.revealAt = ctx.now() + LEAD_MS;
-  ctx.setTimer('reveal', LEAD_MS + s.order.length * STRIP_MS);
+  ctx.setTimer('reveal', LEAD_MS + s.order.length * s.stripMs);
 }
 
 function startVote(s: CscState, ctx: GameCtx): void {
@@ -257,6 +267,7 @@ export function earnedLines(s: Pick<CscState, 'chains' | 'counts'>, me: string):
 function startTally(s: CscState, ctx: GameCtx): void {
   s.phase = 'tally';
   s.deadline = null;
+  s.tallyAt = ctx.now();
   s.counts = Object.fromEntries(s.playerIds.map((id) => [id, 0]));
   for (const strip of Object.values(s.votes)) s.counts[strip]++;
   for (const chain of s.chains) {
@@ -266,7 +277,9 @@ function startTally(s: CscState, ctx: GameCtx): void {
   const best = Math.max(...Object.values(s.counts));
   const top = s.chains.filter((c) => best > 0 && s.counts[c.author] === best);
   s.summary = !top.length ? 'No votes were cast' : top.length > 1 ? `${top.length} strips tied for favourite` : `Favourite: ${quote(top[0].prompt)}`;
-  ctx.setTimer('tally', TALLY_MS);
+  const delays = tallyDelays(s.chains.length);
+  const revealSpan = delays.length ? delays[0] : 0;
+  ctx.setTimer('tally', Math.max(TALLY_MS, revealSpan + TALLY_HOLD_MS));
 }
 
 function sourceFor(s: CscState, player: string): Source | null {
@@ -283,21 +296,24 @@ function sourceFor(s: CscState, player: string): Source | null {
 export default defineGame<CscState, CscAction, CscSettings>({
   manifest: {
     id: 'comic-strip-club',
-    title: 'Comic Strip Club',
+    title: 'Comic Chaos',
     tagline: 'Write an idea, draw a panel, pass it on, and see what the strip becomes.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',
     estMinutes: 15,
   },
-  defaultSettings: { promptSeconds: PROMPT_MS / 1000, drawSeconds: DRAW_MS / 1000 },
+  defaultSettings: { promptSeconds: PROMPT_MS / 1000, drawSeconds: DRAW_MS / 1000, stripSeconds: STRIP_MS / 1000 },
   settingsFields,
   actionSchema,
 
   setup(ctx, players, settings) {
+    const stripMs = settings.stripSeconds * 1000;
     const s: CscState = {
       promptMs: settings.promptSeconds * 1000,
       drawMs: settings.drawSeconds * 1000,
+      stripMs,
+      stepMs: Math.round(stripMs / (PANELS + 2)),
       playerIds: players.map((p) => p.id),
       names: Object.fromEntries(players.map((p) => [p.id, p.name])),
       gone: [],
@@ -311,6 +327,7 @@ export default defineGame<CscState, CscAction, CscSettings>({
       revealAt: null,
       votes: {},
       counts: {},
+      tallyAt: null,
       scores: Object.fromEntries(players.map((p) => [p.id, 0])),
       summary: '',
     };
@@ -371,6 +388,14 @@ export default defineGame<CscState, CscAction, CscSettings>({
       : null;
     const showTally = s.phase === 'tally' || s.phase === 'done';
     const me = viewer.kind === 'player' ? viewer.id : null;
+    let voters: Record<string, string[]> | null = null;
+    if (showTally) {
+      voters = Object.fromEntries(s.playerIds.map((id) => [id, [] as string[]]));
+      for (const pid of s.playerIds) {
+        const pick = s.votes[pid];
+        if (pick && pick in voters) voters[pick].push(pid);
+      }
+    }
     return {
       phase: s.phase,
       round: s.round,
@@ -391,9 +416,11 @@ export default defineGame<CscState, CscAction, CscSettings>({
             }
           : null,
       strips,
-      reveal: s.phase === 'reveal' && s.revealAt !== null ? { startAt: s.revealAt, stepMs: STEP_MS, stripMs: STRIP_MS } : null,
+      reveal: s.phase === 'reveal' && s.revealAt !== null ? { startAt: s.revealAt, stepMs: s.stepMs, stripMs: s.stripMs } : null,
       voted: s.phase === 'vote' ? Object.keys(s.votes) : [],
       counts: showTally ? s.counts : null,
+      voters,
+      tallyAt: showTally ? s.tallyAt : null,
       scores: showTally ? s.scores : null,
     };
   },
@@ -432,15 +459,3 @@ export default defineGame<CscState, CscAction, CscSettings>({
     },
   },
 });
-
-/** Strips ranked by votes; ties share a place (1, 2, 2, 4). Stable, so equal votes keep their order. */
-export function rankStrips<T extends { id: string }>(strips: T[], counts: Record<string, number> | null | undefined): { strip: T; votes: number; place: number }[] {
-  const votes = (s: T) => counts?.[s.id] ?? 0;
-  const sorted = [...strips].sort((a, b) => votes(b) - votes(a));
-  return sorted.map((strip, i) => {
-    const v = votes(strip);
-    let first = i;
-    while (first > 0 && votes(sorted[first - 1]) === v) first--;
-    return { strip, votes: v, place: first + 1 };
-  });
-}

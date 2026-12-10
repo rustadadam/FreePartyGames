@@ -417,6 +417,9 @@
   display: grid;
   min-width: 0;
 }
+.cs-rank.is-shown {
+  animation: k-pop var(--d-pop) var(--ease-pop) both;
+}
 .cs-rank > .cs-votes {
   position: absolute;
   top: 0;
@@ -433,10 +436,107 @@
 }
 .cs-tally.is-phone .cs-rank {
   padding-top: var(--s3);
+  gap: var(--s2);
 }
 .cs-tally.is-phone .cs-caption {
   font-size: var(--t-m);
   margin-bottom: var(--s3);
+}
+
+/* Voter display: compact avatar row on TV cards, named chips on phone */
+.cs-voter-row {
+  position: absolute;
+  right: calc(1.6 * var(--u));
+  bottom: calc(-1.4 * var(--u));
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+}
+.cs-voter-row .k-avatar + .k-avatar {
+  margin-left: calc(-0.8 * var(--u));
+}
+.cs-voter-row .k-avatar-dot {
+  box-shadow: 0 0 0 max(2px, calc(0.3 * var(--u))) var(--cs-ink);
+}
+.cs-voter-more {
+  display: grid;
+  place-items: center;
+  min-width: calc(4.2 * var(--u));
+  height: calc(4.2 * var(--u));
+  padding: 0 calc(0.8 * var(--u));
+  margin-left: calc(-0.6 * var(--u));
+  border-radius: 999px;
+  background: var(--cs-ink);
+  color: var(--cs-paper);
+  font-family: var(--font-mono);
+  font-size: calc(2 * var(--u));
+  font-weight: 500;
+}
+.cs-voters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.cs-voters-none {
+  margin: 0;
+  font-size: var(--t-s);
+}
+.cs-voter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-voter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px 10px 2px 3px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--t-s);
+  font-weight: 700;
+}
+.cs-yours-wait {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s3);
+}
+.cs-no-votes {
+  margin: 0;
+  text-align: center;
+}
+.cs-your-list {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cs-your-card {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  border: 2px solid var(--line);
+  background: var(--stage);
+}
+.cs-your-prompt {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-m);
+  line-height: 1.2;
+}
+.cs-your-role {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  color: var(--accent);
 }
 
 /* ---- screen ---- */
@@ -517,53 +617,49 @@
   color: var(--cs-paper);
   text-align: center;
 }
-/* Compact strips (TV tally): sizes in --u, no tails. The grid's card width (--cw), premise
-   size (--cap) and column count come from fitWall (ui.tsx), so the cards fill the screen and premises wrap whole. */
+/* Compact strips (TV tally): one full-width column, sizes in --u, no tails; scrolls cleanly if taller than the frame. */
 .cs-strip.is-compact {
-  gap: calc(0.6 * var(--u));
-  padding: calc(0.8 * var(--u));
-  border-radius: calc(1 * var(--u));
-  background-size: calc(1.1 * var(--u)) calc(1.1 * var(--u));
+  gap: calc(1 * var(--u));
+  padding: calc(1.4 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  background-size: calc(1.2 * var(--u)) calc(1.2 * var(--u));
 }
 .cs-strip.is-compact .cs-row {
-  gap: calc(0.5 * var(--u));
-  padding: calc(0.5 * var(--u));
-  border-radius: calc(0.6 * var(--u));
+  gap: calc(0.7 * var(--u));
+  padding: calc(0.7 * var(--u));
+  border-radius: calc(0.8 * var(--u));
 }
 .cs-strip.is-compact .cs-caption {
   margin: 0;
-  padding: calc(0.5 * var(--u)) calc(1.1 * var(--u));
-  border-width: calc(0.35 * var(--u));
-  border-radius: calc(1.2 * var(--u));
-  font-size: var(--cap, var(--t-s));
+  padding: calc(0.8 * var(--u)) calc(1.6 * var(--u));
+  border-width: calc(0.4 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  font-size: var(--t-l);
   line-height: 1.15;
   overflow-wrap: break-word;
-}
-/* Only when even the smallest cards cannot hold the premises whole: clamp the text, not the padded box. */
-.cs-strip.is-compact .cs-cap-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--lines, none);
-  overflow: hidden;
 }
 .cs-strip.is-compact .cs-caption::after {
   display: none;
 }
 .cs-tally:not(.is-phone) {
+  --badge: calc(6.4 * var(--u));
   display: grid;
-  grid-template-columns: repeat(var(--cols, 1), calc(var(--cw, 40) * var(--u)));
-  justify-content: center;
-  align-content: center;
-  align-items: start;
-  gap: calc(1.6 * var(--u));
-  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: calc(2.4 * var(--u));
+  width: min(100%, calc(120 * var(--u)));
+  min-height: 0;
+  max-height: 100%;
   margin-inline: auto;
+  padding: calc(0.6 * var(--u)) calc(1 * var(--u)) calc(2.4 * var(--u));
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 .cs-tally:not(.is-phone) .cs-rank {
   padding-top: calc(var(--badge) / 2);
 }
 .cs-tally:not(.is-phone) .cs-rank > .cs-votes {
-  right: calc(var(--cap) * 0.6);
+  right: calc(2.4 * var(--u));
   transform: translateY(0);
 }
 .cs-tally:not(.is-phone) .cs-rank.is-top .cs-strip {
@@ -572,5 +668,8 @@
 @media (prefers-reduced-motion: reduce) {
   .cs-panel {
     box-shadow: none;
+  }
+  .cs-rank.is-shown {
+    animation: none;
   }
 }

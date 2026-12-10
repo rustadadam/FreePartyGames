@@ -223,7 +223,7 @@ says which game this is. Draw it with CSS or SVG in the game's folder; keep it t
 | Game (id) | `--accent` | `--accent-2` | `--stage` | Motif |
 |---|---|---|---|---|
 | Forgery (`forgery`) | Gilt `#E9B949` | Seal red `#E5484D` | `#221A33` | The gallery frame: the shared canvas sits in a double gilt frame with a brass name plate. The reveal stamps a red wax seal reading FORGED on the forger's punch. |
-| Comic Strip Club (`comic-strip-club`) | Process cyan `#36C5F4` | Process yellow `#FFE14D` | `#1C1A3A` | Halftone dots and thick ink gutters: panels are white paper (`#FFFDF7`) in 3-up strips with 6px ink (`#14101F`) gutters; prompts sit in speech-tail captions. |
+| Comic Chaos (`comic-strip-club`) | Process cyan `#36C5F4` | Process yellow `#FFE14D` | `#1C1A3A` | Halftone dots and thick ink gutters: panels are white paper (`#FFFDF7`) in 3-up strips with 6px ink (`#14101F`) gutters; prompts sit in speech-tail captions. |
 | Cracked Cookbook (`cracked-cookbook`) | Yolk `#FFB020` | Basil `#6CCB5F` | `#2A1A2E` | The recipe card and tape: drawings sit on index cards with a torn masking-tape corner; props become die-cut stickers (white 4px outline, soft drop shadow) on a gingham plate; the cook only places stickers and names the dish. |
 | Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "citation needed" rubber stamp, tilted 8° in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
 | Cave Rave (`cave-rave`) | Ultraviolet `#B76CFF` | Glowstick `#3DFFB5` | `#0B0716` | Three glowing lanes under a stalactite zigzag edge. The only game allowed glow (`box-shadow` blooms) and a near-black stage. Sabotage effects (fog, mirror, wobble) are full-lane overlays in `--accent-2`. |
@@ -480,7 +480,7 @@ sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 | Game | Signature cues |
 |---|---|
 | Forgery | `busted` (gallery alarm when the vote lands), `stamp` (the FORGED seal), `caught` / `escaped` (last reveal step) |
-| Comic Strip Club | `flip` (each panel in the reveal), `rimshot` (the tally) |
+| Comic Chaos | `flip` (each panel in the reveal), `rimshot` (the tally), `award` (2nd/3rd place), `winner` (1st place) |
 | Cracked Cookbook | `serve` (service bell: a dish submitted, each dish revealed), `sticker` (a prop placed) |
 | Wiki-what | `fooled` (a fake that fooled someone is unmasked), `right` (the real answer is shown) |
 | Second Witness | `witness` (a chime when you tap a word as matched) |

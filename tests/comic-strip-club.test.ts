@@ -1,6 +1,6 @@
 // Comic Strip Club invariants: chain rotation, what each panel's view may show, vote rules, scoring.
 import { describe, expect, it } from 'vitest';
-import game, { chainFor, rankStrips, type CscState, type CscView } from '../src/games/comic-strip-club/logic';
+import game, { chainFor, rankStrips, tallyDelays, type CscState, type CscView } from '../src/games/comic-strip-club/logic';
 import { PREMISES } from '../src/games/comic-strip-club/content';
 import { fitWall } from '../src/games/comic-strip-club/layout';
 import { contentId } from '../src/core/hash';
@@ -137,6 +137,21 @@ describe('comic-strip-club voting and scoring', () => {
     f.fire('tally');
     expect(s.phase).toBe('done');
     expect(game.result(s)).not.toBeNull();
+  });
+
+  it('uses the stripSeconds setting for presentation timing and step pacing', () => {
+    const f = fakeCtx();
+    const s = game.setup(f.ctx, roster(3), { ...game.defaultSettings, stripSeconds: 20 });
+    f.setState(s);
+    ids(3).forEach((p, i) => game.onAction(s, f.ctx, p, { type: 'prompt', text: `premise ${i}` }));
+    for (let panel = 1; panel <= 3; panel++) {
+      ids(3).forEach((p) => game.onAction(s, f.ctx, p, { type: 'panel', panel, strokes: scribble }));
+    }
+    expect(s.phase).toBe('reveal');
+    const view = game.view(s, { kind: 'screen' }) as CscView;
+    expect(view.reveal?.stripMs).toBe(20_000);
+    expect(view.reveal?.stepMs).toBe(4_000);
+    expect(f.timers.get('reveal')).toBe(1000 + 2_500 + 3 * 20_000);
   });
 
   it('pays every contributor of a strip per vote, and not blank panels', () => {
@@ -285,6 +300,34 @@ describe('rankStrips', () => {
     const ranked = rankStrips(strips, { a: 0, b: 2, c: 3, d: 2, e: 1 });
     expect(ranked.map((r) => [r.strip.id, r.place])).toEqual([['c', 1], ['b', 2], ['d', 2], ['e', 4], ['a', 5]]);
     expect(rankStrips(strips, null).every((r) => r.place === 1 && r.votes === 0)).toBe(true);
+  });
+});
+
+describe('tallyDelays and voters', () => {
+  it('reveals last place first at 750ms, podium (top 3) at 1000ms, and 1st place after 1500ms', () => {
+    // 6 strips: idx 5 (400), idx 4 (+750=1150), idx 3 (+750=1900), idx 2 (+1000=2900), idx 1 (+1000=3900), idx 0 (+1500=5400)
+    expect(tallyDelays(6)).toEqual([5400, 3900, 2900, 1900, 1150, 400]);
+    expect(tallyDelays(3)).toEqual([2900, 1400, 400]);
+  });
+
+  it('keeps voters hidden during vote and exposes who voted for each strip in tally', () => {
+    const { s, f } = playToVote(4);
+    game.onAction(s, f.ctx, 'p0', { type: 'vote', strip: 'p1' });
+    const midVote = game.view(s, { kind: 'player', id: 'p1' } as never) as CscView;
+    expect(midVote.voters).toBeNull();
+    expect(midVote.tallyAt).toBeNull();
+
+    for (const p of ['p2', 'p3']) game.onAction(s, f.ctx, p, { type: 'vote', strip: 'p1' });
+    game.onAction(s, f.ctx, 'p1', { type: 'vote', strip: 'p0' });
+    expect(s.phase).toBe('tally');
+    const inTally = game.view(s, { kind: 'player', id: 'p1' } as never) as CscView;
+    expect(inTally.tallyAt).toBeTypeOf('number');
+    expect(inTally.voters).toEqual({
+      p0: ['p1'],
+      p1: ['p0', 'p2', 'p3'],
+      p2: [],
+      p3: [],
+    });
   });
 });
 
