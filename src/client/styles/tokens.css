@@ -1,17 +1,17 @@
 /* Design tokens. Source of truth: docs/DESIGN.md. Components use the semantic
    aliases (--bg, --accent, ...), never the raw palette names. */
 :root {
-  /* palette — Royal Ballroom */
+  /* palette — Royal Crimson Cloth & Gilded Gold */
   --night: #1a1033;
-  --velvet: #2b1c52;
-  --seam: #49377a;
+  --velvet: #35163e;
+  --seam: #63305e;
   --chalk: #fdf8ee;
-  --haze: #beb2de;
-  --crown: #f2c14e;
-  --wax: #c4274a;
-  --ruby: #b82246;
-  --parchment: #f4e5c0;
-  --parchment-2: #e4cfa0;
+  --haze: #d1bddb;
+  --crown: #ffd23f;
+  --wax: #d62849;
+  --ruby: #b81d3c;
+  --parchment: #f6e8c4;
+  --parchment-2: #e7d2a1;
   --ink: #22143a;
   --marquee: #ffd447;
 
@@ -23,7 +23,7 @@
   /* semantic */
   --bg: var(--night);
   --surface: var(--velvet);
-  --surface-2: #362466;
+  --surface-2: #461e52;
   --line: var(--seam);
   --text: var(--chalk);
   --muted: var(--haze);
@@ -83,6 +83,7 @@
     --u: min(1vh, 0.85vw);
   }
 }
+
 .view-screen {
   --t-mega: calc(16 * var(--u));
   --t-xl: calc(7 * var(--u));
@@ -100,36 +101,42 @@
   --accent-2: #e5484d;
   --stage: #221a33;
 }
+
 [data-game='comic-strip-club'] {
   --accent: #36c5f4;
   --accent-ink: #0b1a24;
   --accent-2: #ffe14d;
   --stage: #1c1a3a;
 }
+
 [data-game='cracked-cookbook'] {
-  --accent: #ffb020;
-  --accent-ink: #2a1600;
+  --accent: #c28458;
+  --accent-ink: #1e0f07;
   --accent-2: #6ccb5f;
   --stage: #2a1a2e;
 }
+
 [data-game='wiki-what'] {
   --accent: #7aa2ff;
   --accent-ink: #0b1433;
   --accent-2: #c58b5a;
   --stage: #17183a;
 }
+
 [data-game='second-witness'] {
   --accent: #d8a647;
   --accent-ink: #2b1b05;
   --accent-2: #63d2bd;
   --stage: #261820;
 }
+
 [data-game='alphabet-soup'] {
-  --accent: #f2913d;
-  --accent-ink: #2a1405;
+  --accent: #4cd468;
+  --accent-ink: #07220e;
   --accent-2: #d9475b;
   --stage: #2a1a1f;
 }
+
 [data-game='cave-rave'] {
   --accent: #b76cff;
   --accent-ink: #12051f;

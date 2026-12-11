@@ -4,38 +4,48 @@
 *::after {
   box-sizing: border-box;
 }
+
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   color-scheme: dark;
 }
+
 html,
 body {
   margin: 0;
   min-height: 100%;
   background-color: var(--bg);
 }
+
 body {
   color: var(--text);
   font-family: var(--font-body);
   font-size: var(--t-m);
   line-height: 1.4;
-  background-image: radial-gradient(ellipse 80% 50% at 50% 0%, rgb(72 44 132 / 0.42), transparent 70%);
+  background-image:
+    radial-gradient(ellipse 88% 52% at 50% -8%, rgb(176 24 62 / 0.18), transparent 85%),
+    radial-gradient(circle at 12% 38%, rgb(120 18 52 / 0.14), transparent 82%),
+    radial-gradient(circle at 88% 78%, rgb(255 210 63 / 0.05), transparent 70%);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   /* Decorations (the tilted royal letter's corners) may poke past the gutter; never let the page pan sideways. */
   overflow-x: clip;
   overscroll-behavior-y: none;
 }
+
 #app {
   min-height: 100dvh;
 }
+
 h1,
 h2,
 h3,
 p {
   margin: 0;
 }
+
 h1,
 h2 {
   font-family: var(--font-display);
@@ -43,15 +53,18 @@ h2 {
   line-height: 1.02;
   letter-spacing: 0.005em;
 }
+
 button,
 input {
   font: inherit;
   color: inherit;
 }
+
 button {
   cursor: pointer;
   touch-action: manipulation;
 }
+
 img,
 svg,
 canvas {
@@ -104,25 +117,30 @@ canvas {
     background var(--d-fast);
   user-select: none;
 }
+
 .btn:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 1px 0 rgb(10 5 24 / 0.65);
 }
+
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
   box-shadow: none;
 }
+
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
   box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000);
 }
+
 .btn-primary:active:not(:disabled) {
   transform: translateY(3px);
   box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, #000);
 }
+
 /* Not ready yet: a dashed outline in the accent over a faint tint, at full opacity, so it reads
    as a real button waiting (a 45% fill turns the accent muddy on the dark ground). */
 .btn-primary:disabled {
@@ -133,23 +151,28 @@ canvas {
   color: var(--accent);
   box-shadow: none;
 }
+
 .btn-ghost {
   background: transparent;
   border-color: transparent;
   color: var(--muted);
   box-shadow: none;
 }
+
 .btn-ghost:active:not(:disabled) {
   box-shadow: none;
 }
+
 .btn-danger {
   border-color: var(--danger);
   color: var(--danger);
   background: transparent;
 }
+
 .btn-block {
   width: 100%;
 }
+
 .btn-s {
   min-height: 44px;
   padding: 0 var(--s4);
@@ -161,6 +184,7 @@ canvas {
   display: grid;
   gap: var(--s2);
 }
+
 .input {
   width: 100%;
   min-height: var(--tap);
@@ -170,15 +194,18 @@ canvas {
   background: var(--bg);
   font-size: var(--t-m);
 }
+
 .input:focus-visible {
   border-color: var(--highlight);
   outline: none;
 }
+
 .input::placeholder {
   color: color-mix(in srgb, var(--muted) 70%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {

@@ -10,22 +10,24 @@ The tokens live in `src/client/styles/tokens.css`; the shared components are in 
 
 ## Subject and signature
 
-**Subject.** The royal ball invitation: warm cream parchment, gilded stationery borders,
-crimson wax seals, and velvet evening tables. Joining a room is "opening your invitation".
+**Subject.** Royal crimson cloth and gilded gold: rich burgundy-crimson velvet drapery,
+gilded gold highlights, aged parchment invitations, and crimson wax seals. Joining a room
+is "opening your invitation".
 
 **Signature: the written royal letter.** The room code is set large in the display face on an
-aged parchment letter (`--parchment`) with subtle brown edge shading and tea-stain mottling, an
-antique inner hairline border, faint ruled stationery lines, an opened envelope V-flap topped by
-a centered crimson wax stamp (`src/client/assets/royal-stamp.png`), a red rubber-ink royal seal
-(`src/client/assets/royal-seal.png`) stamped in the bottom-left corner, and a crisp fold crease
-above the QR or RSVP half. It is tilted slightly, like an invitation laid on the table. The same
-letter is the hero on the home page (the code input *is* the letter), the centrepiece of the
-screen lobby, and shrinks to a small wax-dot parchment tag in the phone header. Players are
-round "punches": a filled circle in their seat color with their initial.
+aged parchment letter (`--parchment`) framed in gilded gold (`--crown`) and crimson (`--wax`),
+with brown edge shading and tea-stain mottling, an antique inner gold-and-red hairline border,
+faint ruled stationery lines, an opened envelope V-flap topped by a centered crimson wax stamp
+(`src/client/assets/royal-stamp.png`), a large red-ink royal seal (`src/client/assets/royal-seal.png`)
+watermarked across the bottom-left background at roughly half the letter's width, and a crisp fold
+crease above the QR or RSVP half. It is tilted slightly, like an invitation laid on velvet cloth.
+The same letter is the hero on the home page (the code input *is* the letter), the centrepiece
+of the screen lobby, and shrinks to a small gold-and-crimson sealed parchment tag in the phone
+header. Players are round "punches": a filled circle in their seat color with their initial.
 
-Everything else stays quiet—unselected game cards and host options share the calm velvet surface
-with tactile button depth, lighting up only when chosen—so the letter and primary actions carry
-the emphasis.
+Everything else stays quiet—unselected game cards and host options share the calm crimson-velvet
+cloth surface with tactile button depth, lighting up in gilded gold only when chosen—while major
+display titles carry gold-and-crimson royal accents.
 
 ## Palette
 
@@ -36,15 +38,15 @@ neutral black, so the neon-on-black look stays free for Cave Rave.
 
 | Token | Hex | Name | Use |
 |---|---|---|---|
-| `--night` | `#1A1033` | Midnight plum | Page background (soft plum chandelier glow) |
-| `--velvet` | `#2B1C52` | Royal velvet | Cards, sheets, inputs |
-| `--seam` | `#49377A` | Gilded seam | Borders, dividers (derived) |
+| `--night` | `#1A1033` | Midnight plum | Page background (layered with crimson velvet & gilded chandelier glows) |
+| `--velvet` | `#35163E` | Crimson velvet | Cards, sheets, inputs (rich royal cloth) |
+| `--seam` | `#63305E` | Gilded seam | Borders, dividers (derived) |
 | `--chalk` | `#FDF8EE` | Candlelight ivory | Body text, icons |
-| `--haze` | `#BEB2DE` | Lavender mist | Secondary text, captions |
-| `--crown` | `#F2C14E` | Imperial gold | Brand: primary buttons |
-| `--wax` | `#C4274A` | Royal crimson | Wax stamp seal, header badge dot |
-| `--ruby` | `#B82246` | Deep ruby | Letter Join button fill (`>= 5.1:1` with ivory) |
-| `--parchment` | `#F4E5C0` | Aged parchment | The written invitation letter & mini tag |
+| `--haze` | `#D1BDDB` | Soft lavender | Secondary text, captions |
+| `--crown` | `#FFD23F` | Gilded gold | Brand: primary buttons, letter trim, royal titles |
+| `--wax` | `#D62849` | Royal crimson | Wax stamp seal, letter outer ring, title drop shadow |
+| `--ruby` | `#B81D3C` | Deep crimson cloth | Letter Join button fill (`>= 5.1:1` with ivory) |
+| `--parchment` | `#F6E8C4` | Aged parchment | The written invitation letter & mini tag |
 | `--ink` | `#22143A` | Royal ink | Text on parchment |
 | `--marquee` | `#FFD447` | Marquee gold | Highlights: picked game, host crown, winner, focus ring, "your turn" |
 
@@ -233,11 +235,11 @@ says which game this is. Draw it with CSS or SVG in the game's folder; keep it t
 |---|---|---|---|---|
 | Forgery (`forgery`) | Gilt `#E9B949` | Seal red `#E5484D` | `#221A33` | The gallery frame: the shared canvas sits in a double gilt frame with a brass name plate. The reveal stamps a red wax seal reading FORGED on the forger's punch. |
 | Comic Chaos (`comic-strip-club`) | Process cyan `#36C5F4` | Process yellow `#FFE14D` | `#1C1A3A` | Halftone dots and thick ink gutters: panels are white paper (`#FFFDF7`) in 3-up strips with 6px ink (`#14101F`) gutters; prompts sit in speech-tail captions. |
-| Cracked Cookbook (`cracked-cookbook`) | Yolk `#FFB020` | Basil `#6CCB5F` | `#2A1A2E` | The recipe card and tape: drawings sit on index cards with a torn masking-tape corner; props become die-cut stickers (white 4px outline, soft drop shadow) on a gingham plate; the cook only places stickers and names the dish. |
+| Cracked Cookbook (`cracked-cookbook`) | Chestnut `#C28458` | Basil `#6CCB5F` | `#2A1A2E` | The recipe card and tape: drawings sit on index cards with a torn masking-tape corner; props become die-cut stickers (white 4px outline, soft drop shadow) on a gingham plate; the cook only places stickers and names the dish. |
 | Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "citation needed" rubber stamp, tilted 8° in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
 | Cave Rave (`cave-rave`) | Ultraviolet `#B76CFF` | Glowstick `#3DFFB5` | `#0B0716` | Three glowing lanes under a stalactite zigzag edge. The only game allowed glow (`box-shadow` blooms) and a near-black stage. Sabotage effects (fog, mirror, wobble) are full-lane overlays in `--accent-2`. |
 | Second Witness (`second-witness`) | Plate gold `#D8A647` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
-| Alphabet Soup (`alphabet-soup`) | Squash `#F2913D` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
+| Alphabet Soup (`alphabet-soup`) | Herb `#4CD468` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
 | Tap Duel (`tap-duel`, dev template) | Raffle (default) | Marquee (default) | Velvet | None: it is the plain reference. |
 
 If a game's final id differs from the table, rename the selector in `tokens.css`; don't add a
