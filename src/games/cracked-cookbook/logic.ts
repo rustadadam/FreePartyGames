@@ -22,11 +22,10 @@ import {
   PROP_PTS,
   RANK_PTS,
   RANK_SLOTS,
-  REVEAL_LEAD_MS,
-  REVEAL_STEP_MS,
   REVEAL_TAIL_MS,
   TITLE_MAX,
   VOTE_MS,
+  ceremonyDelays,
 } from './rules';
 
 // ---------------------------------------------------------------- actions
@@ -102,6 +101,8 @@ export interface DishResult {
   pts: number;
   /** Distinct prop artists (not the creator) who earn PROP_PTS per placement. */
   artists: string[];
+  /** Who ranked this dish in their top three, sorted best placement first. */
+  voters: { by: string; place: number }[];
 }
 export interface PointsLine {
   pts: number;
@@ -128,17 +129,21 @@ export interface CookSettings {
   drawSeconds: number;
   /** Seconds to build the dish. */
   cookSeconds: number;
+  /** Seconds to show each dish during the reveal. */
+  revealSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
   { key: 'drawSeconds', label: 'Drawing time', hint: 'Per prop', min: 30, max: 150, step: 15, unit: 's' },
   { key: 'cookSeconds', label: 'Cooking time', hint: 'To build the dish', min: 60, max: 300, step: 30, unit: 's' },
+  { key: 'revealSeconds', label: 'Results hold', hint: 'After all dishes reveal', min: 2, max: 10, step: 1, unit: 's' },
 ];
 
 export interface CookState {
-  /** Length of a drawing round and of the cooking round, in ms. */
+  /** Length of a drawing round, cooking round and reveal step, in ms. */
   drawMs: number;
   cookMs: number;
+  revealMs: number;
   playerIds: string[];
   names: Record<string, string>;
   phase: CookPhase;
@@ -166,7 +171,7 @@ export interface CookState {
   /** Where each player's points came from. Only the player's own lines reach a view. */
   lines: Record<string, PointsLine[]>;
   revealAt: number;
-  /** Dish indexes in reveal order (fewest points first, so the winner comes last). */
+  /** Dish indexes in ceremony ranking order (highest points first). */
   order: number[];
 }
 
@@ -261,13 +266,15 @@ export function tally(
   ranks: Record<string, number[]>,
   names: Record<string, string> = {},
 ): { scores: Record<string, number>; detail: DishResult[]; lines: Record<string, PointsLine[]> } {
-  const detail: DishResult[] = dishes.map((d) => ({ places: Array(RANK_SLOTS).fill(0), pts: 0, artists: propArtists(d, props) }));
+  const detail: DishResult[] = dishes.map((d) => ({ places: Array(RANK_SLOTS).fill(0), pts: 0, artists: propArtists(d, props), voters: [] }));
   for (const [voter, list] of Object.entries(ranks)) {
     cleanRanking(list, dishes, voter).forEach((idx, place) => {
       detail[idx].places[place]++;
       detail[idx].pts += RANK_PTS[place];
+      detail[idx].voters.push({ by: voter, place: place + 1 });
     });
   }
+  for (const r of detail) r.voters.sort((a, b) => a.place - b.place);
   const scores: Record<string, number> = {};
   const lines: Record<string, PointsLine[]> = {};
   const add = (id: string, pts: number, why: string) => {
@@ -355,11 +362,12 @@ function endVote(s: CookState, ctx: GameCtx): void {
   for (const [id, n] of Object.entries(scores)) s.scores[id] = (s.scores[id] ?? 0) + n;
   s.detail = detail;
   s.lines = lines;
-  s.order = s.dishes.map((_, i) => i).sort((a, b) => detail[a].pts - detail[b].pts || a - b);
-  // One step per dish, one closing step, then a short rest before the shell's podium.
-  const total = REVEAL_LEAD_MS + (s.order.length + 1) * REVEAL_STEP_MS + REVEAL_TAIL_MS;
-  s.revealAt = ctx.now() + REVEAL_LEAD_MS;
-  enter(s, ctx, 'reveal', total);
+  s.order = s.dishes.map((_, i) => i).sort((a, b) => detail[b].pts - detail[a].pts || a - b);
+  // Comic-style stacked reveal: last place up to 1st, then hold before the shell's podium.
+  const delays = ceremonyDelays(s.order.length);
+  const lastAt = delays[0] ?? 0;
+  s.revealAt = ctx.now();
+  enter(s, ctx, 'reveal', lastAt + s.revealMs);
 }
 
 /** Moves on early once everyone still present has submitted. */
@@ -478,7 +486,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
     screen: 'optional',
     estMinutes: 10,
   },
-  defaultSettings: { drawSeconds: DRAW_MS / 1000, cookSeconds: COOK_MS / 1000 },
+  defaultSettings: { drawSeconds: DRAW_MS / 1000, cookSeconds: COOK_MS / 1000, revealSeconds: REVEAL_TAIL_MS / 1000 },
   settingsFields,
   actionSchema,
 
@@ -486,6 +494,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
     const s: CookState = {
       drawMs: settings.drawSeconds * 1000,
       cookMs: settings.cookSeconds * 1000,
+      revealMs: Math.round(settings.revealSeconds * 1000),
       playerIds: players.map((p) => p.id),
       names: Object.fromEntries(players.map((p) => [p.id, p.name])),
       phase: 'draw',
@@ -590,7 +599,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
             ...(revealed ? { by: d.by } : {}),
           }))
         : [],
-      reveal: revealed ? { startAt: s.revealAt, interval: REVEAL_STEP_MS, order: s.order, detail: s.detail } : null,
+      reveal: revealed ? { startAt: s.revealAt, interval: s.revealMs, order: s.order, detail: s.detail } : null,
       scores: revealed ? s.scores : null,
       // The hand, prompts, ranking and points are the player's own business: the screen and others never get them.
       you: me

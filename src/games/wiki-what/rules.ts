@@ -18,6 +18,20 @@ export const REVEAL_MS = 12_000;
 /** The best guessers' bonus, before the shell's podium. */
 export const BONUS_MS = 8_000;
 
+/**
+ * Delays (ms from bonus start) for revealing bonus rows last-to-first:
+ * 1000ms podium cadence with a 1500ms anticipation beat before 1st place.
+ */
+export function bonusDelays(count: number): number[] {
+  if (count <= 0) return [];
+  const stepMs = count <= 5 ? 1000 : Math.max(500, Math.floor(5500 / count));
+  const out = [0];
+  for (let i = 1; i < count; i++) {
+    out.push(out[i - 1] + stepMs + (i === count - 1 ? 500 : 0));
+  }
+  return out;
+}
+
 /** Bonus for the 1st, 2nd and 3rd most right guesses (ties share a place). */
 export const BONUS_PTS = [5, 3, 1] as const;
 

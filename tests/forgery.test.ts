@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { createHarness, findLeaks, recordViews, type RoomHarness, type TestClient } from '../src/core/testkit';
 import forgery, { type ForgeryState, type ForgeryView } from '../src/games/forgery/logic';
 import { CATEGORIES } from '../src/games/forgery/content';
-import { POINTS, ROLE_MS } from '../src/games/forgery/rules';
+import { POINTS, QUEUE_CAP, ROLE_MS, turnQueue } from '../src/games/forgery/rules';
 import { GUESS_WORDS, normalizeGuess, suggestWords } from '../src/games/forgery/words';
 
 // ---------- content ----------
@@ -387,5 +387,31 @@ describe('forgery secret leaks', () => {
     // the drawer does not get their own echo
     const drawerClient = r.clients.find((c) => c.id === forger)!;
     expect(drawerClient.all('ephemeral').every((m) => (m.payload as { by: string }).by !== forger)).toBe(true);
+  });
+});
+
+describe('forgery turn queue', () => {
+  it('shows the whole lap when every player fits, and a centered rotating window when there are too many', () => {
+    const small = ['a', 'b', 'c', 'd'];
+    const smallTurns = [...small, ...small];
+    expect(turnQueue(smallTurns, 2, [{ id: '1' }, { id: '2' }])).toEqual([
+      { id: 'a', turnAt: 0, state: 'done', skipped: false },
+      { id: 'b', turnAt: 1, state: 'done', skipped: false },
+      { id: 'c', turnAt: 2, state: 'now', skipped: false },
+      { id: 'd', turnAt: 3, state: 'next', skipped: false },
+    ]);
+
+    const big = Array.from({ length: 12 }, (_, i) => `p${i}`);
+    const bigTurns = [...big, ...big];
+    const atStart = turnQueue(bigTurns, 0, []);
+    expect(atStart).toHaveLength(QUEUE_CAP);
+    expect(atStart.map((s) => s.id)).toEqual(['p9', 'p10', 'p11', 'p0', 'p1', 'p2', 'p3']);
+    expect(atStart.map((s) => s.state)).toEqual(['next', 'next', 'next', 'now', 'next', 'next', 'next']);
+
+    const mid = Math.floor(QUEUE_CAP / 2);
+    const lap2 = turnQueue(bigTurns, 12, Array.from({ length: 12 }, () => ({ id: 'x' })));
+    expect(lap2[mid]).toEqual({ id: 'p0', turnAt: 12, state: 'now', skipped: false });
+    expect(lap2.slice(0, mid).map((s) => `${s.id}:${s.state}`)).toEqual(['p9:done', 'p10:done', 'p11:done']);
+    expect(lap2.slice(mid + 1).map((s) => `${s.id}:${s.state}`)).toEqual(['p1:next', 'p2:next', 'p3:next']);
   });
 });

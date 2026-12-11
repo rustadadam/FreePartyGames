@@ -41,12 +41,15 @@ export interface WikiSettings {
   writeSeconds: number;
   /** Seconds to guess each question. */
   guessSeconds: number;
+  /** Seconds to reveal each question's answers. */
+  revealSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
   { key: 'questions', label: 'Questions', hint: 'About this many: it adjusts so everyone writes the same number of fakes', min: 3, max: 12, step: 1 },
   { key: 'writeSeconds', label: 'Write time', hint: 'Per fake', min: 15, max: 60, step: 5, unit: 's' },
   { key: 'guessSeconds', label: 'Guess time', hint: 'Per question', min: 10, max: 45, step: 5, unit: 's' },
+  { key: 'revealSeconds', label: 'Reveal time', hint: 'Per question', min: 6, max: 24, step: 2, unit: 's' },
 ];
 
 export type Phase = 'write' | 'guess' | 'reveal' | 'bonus' | 'done';
@@ -67,6 +70,7 @@ export interface WikiState {
   each: number;
   writeMs: number;
   guessMs: number;
+  revealMs: number;
   /** Questions in play order. */
   qids: string[];
   /** writers[q]: the players writing a fake for question q (2 or 3; a missing one is a house fake). */
@@ -112,6 +116,7 @@ export interface WikiView {
   /** Length of the whole write phase and of one guess, for the timer rings. */
   writeTotal: number;
   guessMs: number;
+  revealMs: number;
   deadline: number | null;
   players: string[];
   gone: string[];
@@ -226,7 +231,7 @@ function resolveQuestion(s: WikiState, ctx: GameCtx): void {
     else if (o.by && o.by !== p) add(s.points, o.by, 1);
   }
   s.phase = 'reveal';
-  arm(s, ctx, REVEAL_MS);
+  arm(s, ctx, s.revealMs);
 }
 
 /** Dense places on right guesses: equal counts share a place, the next count is the next place. */
@@ -284,7 +289,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
     screen: 'optional',
     estMinutes: 12,
   },
-  defaultSettings: { questions: 6, writeSeconds: WRITE_MS / 1000, guessSeconds: GUESS_MS / 1000 },
+  defaultSettings: { questions: 6, writeSeconds: WRITE_MS / 1000, guessSeconds: GUESS_MS / 1000, revealSeconds: REVEAL_MS / 1000 },
   settingsFields,
   actionSchema,
 
@@ -299,6 +304,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
       each: plan.each,
       writeMs,
       guessMs: Math.round(settings.guessSeconds * 1000),
+      revealMs: Math.round(settings.revealSeconds * 1000),
       qids: ctx.rng.shuffle(QUESTIONS.map((q) => q.id)).slice(0, plan.questions),
       writers,
       fakes: writers.map((w) => w.map(() => null)),
@@ -401,6 +407,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
       each: s.each,
       writeTotal: s.writeMs * s.each,
       guessMs: s.guessMs,
+      revealMs: s.revealMs,
       deadline: s.deadline || null,
       players: s.playerIds,
       gone: s.gone,

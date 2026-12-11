@@ -195,7 +195,7 @@ own. Both views show the same thing in the same order.
   (720px tall or less) the podium is lower, the punches smaller, and the game's summary line is
   dropped when a TV is connected (the TV keeps it; a phone-only room keeps it), so with a handful of players your own row is in view without scrolling.
   In landscape the heading and a capped podium sit left and the ranking right.
-- **Timing.** 1st place lands about 3.6 s after results open (`START_MS`, `GAP_MS`, `LAST_BEAT_MS`
+- **Timing.** 1st place lands about 4.1 s after results open (`START_MS`, `GAP_MS`, `LAST_BEAT_MS`
   in `Results.tsx`, plus the 620 ms rise). The simulator waits for the page's animations to finish
   before shooting, so a contact sheet never shows the podium mid-rise.
 - **TV** (landscape): the heading on the left, the podium on the right, and under them only the
@@ -444,6 +444,8 @@ sting, then brings it back over half a second.
 | `card` | *auto*: a `PromptCard` appears | Papery flick |
 | `lockIn` | `useSfxCount(n)` | Soft glassy tick: someone answered, voted, locked in |
 | `score` | points land | Three quick rising dings |
+| `award` | podium 3rd / 2nd | Rising award flourish (pitched up for 2nd) |
+| `winner` | podium 1st | Full fanfare with shimmer (ducks) |
 
 **API** (all from the kit):
 

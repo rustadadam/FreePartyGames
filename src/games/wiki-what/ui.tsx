@@ -1,34 +1,32 @@
 // Wiki-what UI. Motif: the footnote. Answers carry superscript markers, the real answer is cited in
 // mono under a hairline, and at the reveal every fake gets a tilted "citation needed" stamp, with its
 // author named and its victims shown as punches.
-import { useState } from 'preact/hooks';
-import { ArrowRight, Check, Library, Pencil, Trophy, UserX, Users, X } from 'lucide-preact';
-import { Avatar, DoneWall, LookUp, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { ArrowRight, Check, Clock, Library, Pencil, Trophy, UserX, Users, X } from 'lucide-preact';
+import { Avatar, DoneWall, LookUp, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useServerNow, useSfxCount } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { RevealOpt, WikiAction, WikiView } from './logic';
-import { BONUS_MS, BONUS_PTS, MAX_FAKE_LEN, REVEAL_MS } from './rules';
+import { BONUS_MS, BONUS_PTS, MAX_FAKE_LEN, bonusDelays } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
 const MARKS = ['[1]', '[2]', '[3]', '[4]'];
-/** The reveal steps through the four answers in the first part of REVEAL_MS, leaving time to read. */
-const STEP_MS = 1_800;
+const revealStepMs = (revealMs: number, count: number) => Math.max(400, Math.round((revealMs * 0.6) / Math.max(1, count)));
 
 const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someone';
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
 const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.includes(id));
 
-/** Sound (room audio device only): a tick per fake finished or pick made; points at the bonus. */
+/** Sound (room audio device only): a tick per fake finished or pick made. */
 function useWikiCues(view: WikiView) {
   useSfxCount(view.voted.length);
-  useSfxCue(view.phase, (p) => p === 'bonus' && view.bonus?.length && sfx.play('score', { delay: 400 }));
 }
 
 /** Where we are, as symbols: a dot per fake while writing, a dot per question after, a trophy at the end. */
 function Header({ view, big }: { view: WikiView; big?: boolean }) {
-  const total = view.phase === 'write' ? view.writeTotal : view.phase === 'guess' ? view.guessMs : view.phase === 'reveal' ? REVEAL_MS : BONUS_MS;
+  const total = view.phase === 'write' ? view.writeTotal : view.phase === 'guess' ? view.guessMs : view.phase === 'reveal' ? view.revealMs : BONUS_MS;
   const dots = big ? u(1.8) : undefined;
   let lead = null;
   if (view.phase === 'write') {
@@ -138,7 +136,7 @@ function CardLead({ o, lobby, big }: { o: RevealOpt; lobby: Lobby; big?: boolean
     );
   return (
     <span class="ww-lead" role="img" aria-label={`${nameOf(lobby, o.by)}'s fake`}>
-      <Avatar name={nameOf(lobby, o.by)} color={colorOf(lobby, o.by)} size={big ? u(8) : '36px'} />
+      <Avatar name={nameOf(lobby, o.by)} color={colorOf(lobby, o.by)} size={big ? u(5.2) : '36px'} />
     </span>
   );
 }
@@ -157,7 +155,7 @@ function RevealCard({ o, i, lobby, me, big }: { o: RevealOpt; i: number; lobby: 
         // The TV: the players who fell for it, as punches. Nothing when nobody did.
         <div class="ww-card-who" aria-label={who.length ? fooled : o.truth ? 'Nobody found it' : 'Fooled nobody'}>
           {o.pickers.map((id) => (
-            <Avatar key={id} name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(5)} />
+            <Avatar key={id} name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(4)} />
           ))}
         </div>
       ) : (
@@ -174,25 +172,56 @@ function RevealCard({ o, i, lobby, me, big }: { o: RevealOpt; i: number; lobby: 
   );
 }
 
-/** With a TV, a phone shows only this player's own result: their fake and what it earned, and whether their pick was right. */
+/** With a TV, a phone always shows X/Checkmark above your selected answer, plus your fake below if you wrote one. */
 function MyResult({ view, lobby, me }: { view: WikiView; lobby: Lobby; me?: string }) {
   const r = view.reveal!;
   const own = view.you?.own ?? null;
   const pick = view.you?.pick ?? null;
+  const picked = pick !== null ? (r.options[pick] ?? null) : null;
   const mine = own !== null ? r.options[own] : null;
   const n = mine ? mine.pickers.length : 0;
   // Hold the verdict until the TV has reached the real answer, so the phone never spoils the reveal.
   const now = useServerNow(250);
-  const tvAtTruth = now >= (view.deadline ?? 0) - REVEAL_MS + (r.options.length - 1) * STEP_MS;
-  if (!tvAtTruth || (!mine && pick === null)) return <LookUp lobby={lobby} words="Look at the screen" />;
+  const stepMs = revealStepMs(view.revealMs, r.options.length);
+  const tvAtTruth = now >= (view.deadline ?? 0) - view.revealMs + (r.options.length - 1) * stepMs;
+  if (!tvAtTruth) return <LookUp lobby={lobby} words="Look at the screen" />;
+  const pickMeta = picked
+    ? picked.truth
+      ? 'Real answer'
+      : picked.by
+        ? `${nameOf(lobby, picked.by)}’s fake`
+        : 'House fake'
+    : 'No answer picked';
   return (
     <div class="ww-mine">
+      <div class="ww-pick-verdict">
+        {picked ? (
+          <div class={`ww-verdict ${picked.truth ? 'is-right' : 'is-wrong'}`} role="img" aria-label={picked.truth ? 'You found the real answer' : 'You missed the real answer'}>
+            {picked.truth ? <Check strokeWidth={3.5} /> : <X strokeWidth={3.5} />}
+          </div>
+        ) : (
+          <div class="ww-verdict is-missed" role="img" aria-label="No answer picked">
+            <Clock strokeWidth={2.5} />
+          </div>
+        )}
+        <div class={`ww-picked-card${picked?.truth ? ' is-truth' : ''}`}>
+          <span class="eyebrow">Your answer · {pickMeta}</span>
+          {picked ? (
+            <p class="ww-picked-text">
+              <sup class="ww-mark">{MARKS[pick!]}</sup> {picked.text}
+            </p>
+          ) : (
+            <p class="g-muted ww-picked-text">Time ran out before you picked.</p>
+          )}
+        </div>
+      </div>
       {mine && (
         <div class="ww-card is-fake is-mine ww-card-mine">
           <span class="ww-lead" role="img" aria-label="Your fake">
             <Avatar name={nameOf(lobby, me ?? '')} color={colorOf(lobby, me ?? '')} size="44px" />
           </span>
           <p class="ww-card-text">
+            <span class="eyebrow ww-mine-tag">Your fake · </span>
             <sup class="ww-mark">{MARKS[own!]}</sup> {mine.text}
           </p>
           {n > 0 ? (
@@ -202,11 +231,16 @@ function MyResult({ view, lobby, me }: { view: WikiView; lobby: Lobby; me?: stri
           ) : (
             <UserX class="ww-nobody" aria-label="Fooled nobody" />
           )}
-        </div>
-      )}
-      {pick !== null && (
-        <div class={`ww-verdict ${r.options[pick].truth ? 'is-right' : 'is-wrong'}`} role="img" aria-label={r.options[pick].truth ? 'You found the real answer' : 'You missed the real answer'}>
-          {r.options[pick].truth ? <Check strokeWidth={3.5} /> : <X strokeWidth={3.5} />}
+          {n > 0 && (
+            <ul class="ww-mine-pickers" aria-label="Players fooled">
+              {mine.pickers.map((id) => (
+                <li key={id} class="ww-picker-chip">
+                  <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size="24px" />
+                  <span>{nameOf(lobby, id)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>
@@ -222,8 +256,8 @@ function Reveal({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: s
       <RevealStage
         key={view.qi}
         items={items}
-        startAt={(view.deadline ?? 0) - REVEAL_MS}
-        interval={STEP_MS}
+        startAt={(view.deadline ?? 0) - view.revealMs}
+        interval={revealStepMs(view.revealMs, r.options.length)}
         sound={(step) => {
           const o = r.options[order[step]];
           if (o.truth) play('right');
@@ -255,12 +289,41 @@ function BonusLine({ r, lobby, me, big, named = true }: { r: BonusRow; lobby: Lo
   );
 }
 
-/** The TV, or a phone with no TV, shows the whole list; a phone with a TV shows only its own line. */
+/** The TV, or a phone with no TV, shows a top-anchored last-to-first stack; a phone with a TV shows its own line once revealed. */
 function Bonus({ view, lobby, me, big, own }: { view: WikiView; lobby: Lobby; me?: string; big?: boolean; own?: boolean }) {
   const top = (view.bonus ?? []).filter((r) => r.pts > 0);
+  // Reveal order: lowest bonus scorer first, winner last.
+  const order = [...top].reverse();
+  const delays = bonusDelays(order.length);
+  const now = useServerNow(100);
+  let step = -1;
+  if (order.length) {
+    if (view.phase === 'done' || !view.deadline) {
+      step = order.length - 1;
+    } else {
+      const elapsed = now - (view.deadline - BONUS_MS);
+      step = 0;
+      for (let i = 1; i < delays.length; i++) {
+        if (elapsed >= delays[i]) step = i;
+      }
+    }
+  }
+  const prev = useRef(-1);
+  useEffect(() => {
+    if (step <= prev.current || step < 0 || !order.length) return;
+    const isFresh = view.phase === 'bonus' && view.deadline && now - (view.deadline - BONUS_MS) < (delays[step] ?? 0) + 1200;
+    if (isFresh && step < order.length) {
+      const row = order[step];
+      if (step === order.length - 1) sfx.play('winner');
+      else sfx.play('award', { pitch: row.pts === BONUS_PTS[1] ? 2 : 0 });
+    }
+    prev.current = step;
+  }, [step]);
+
   const mine = top.find((r) => r.id === me);
+  const mineIdx = mine ? order.indexOf(mine) : -1;
   if (own) {
-    return mine ? (
+    return mine && step >= mineIdx ? (
       <ol class="ww-ranks ww-ranks-own">
         <BonusLine r={mine} lobby={lobby} me={me} named={false} />
       </ol>
@@ -268,11 +331,13 @@ function Bonus({ view, lobby, me, big, own }: { view: WikiView; lobby: Lobby; me
       <LookUp lobby={lobby} words="Look at the screen" />
     );
   }
+  // Top-anchored stack: each newly revealed row goes to the top, pushing earlier rows down.
+  const visible = step >= 0 ? order.slice(0, step + 1).reverse() : [];
   return (
     <div class={`g-stack ww-bonus${big ? ' is-l' : ''}`}>
       <h2 class="g-title">{top.length ? 'Best eyes for the truth' : 'Nobody found a real answer'}</h2>
       <ol class="ww-ranks">
-        {top.map((r) => (
+        {visible.map((r) => (
           <BonusLine key={r.id} r={r} lobby={lobby} me={me} big={big} />
         ))}
       </ol>

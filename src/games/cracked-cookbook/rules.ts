@@ -23,10 +23,25 @@ export const PROP_PTS = 100;
 export const DRAW_MS = 75_000;
 export const COOK_MS = 150_000;
 export const VOTE_MS = 75_000;
-export const REVEAL_LEAD_MS = 1_500;
-export const REVEAL_STEP_MS = 4_500;
-/** The reveal ends on a closing card (one more step) and then rests this long. */
+export const REVEAL_LEAD_MS = 400;
+export const REVEAL_FAST_MS = 750;
+export const REVEAL_PODIUM_MS = 1_000;
+export const REVEAL_FINAL_MS = 1_500;
+/** Default hold after the top dish lands before advancing to the shell podium. */
 export const REVEAL_TAIL_MS = 4_000;
+
+/** Reveal offsets (ms from revealAt) for `count` dishes ranked best-first (0 = 1st, count-1 = last). */
+export function ceremonyDelays(count: number): number[] {
+  const delays = new Array<number>(count).fill(0);
+  let t = REVEAL_LEAD_MS;
+  for (let i = count - 1; i >= 0; i--) {
+    if (i < count - 1) {
+      t += i === 0 ? REVEAL_FINAL_MS : i < 3 ? REVEAL_PODIUM_MS : REVEAL_FAST_MS;
+    }
+    delays[i] = t;
+  }
+  return delays;
+}
 
 /** Stickers are authored on a square plate in a 0..PLATE_UNITS box. */
 export const PLATE_UNITS = 1000;

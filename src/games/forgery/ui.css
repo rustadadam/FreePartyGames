@@ -207,14 +207,12 @@
   display: grid;
   gap: var(--s4);
 }
-/* The items start readable: they slide in, they never fade in. */
-.fg-reveal .k-reveal-item {
-  animation-name: fg-rise;
-  animation-duration: 260ms;
+.fg-rise {
+  animation: fg-rise 260ms var(--ease-out) both;
 }
 @keyframes fg-rise {
   from {
-    transform: translateY(16px) scale(0.96);
+    transform: translateY(14px) scale(0.96);
   }
   to {
     transform: none;
@@ -222,11 +220,34 @@
 }
 .fg-rv {
   display: grid;
-  gap: var(--s2);
-  justify-items: start;
+  gap: var(--s3);
+  justify-items: center;
+  text-align: center;
 }
 .fg-rv p {
   margin: 0;
+}
+.fg-verdict-who {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.05;
+}
+.fg-outcome-box,
+.fg-word-box {
+  display: grid;
+  gap: var(--s1);
+  justify-items: center;
+}
+.fg-reveal-votes {
+  width: 100%;
+}
+.fg-reveal-votes .fg-tally {
+  width: 100%;
+}
+.fg-tally.is-dense {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
 }
 .fg-seal-wrap {
   --seal: 104px;
@@ -278,6 +299,12 @@
   font-family: var(--font-display);
   font-size: var(--t-l);
   line-height: 1.1;
+}
+.fg-verdict.is-escaped {
+  color: var(--highlight);
+}
+.fg-verdict.is-caught {
+  color: var(--ok);
 }
 .fg-verdict-line {
   display: flex;
@@ -361,6 +388,83 @@
   overflow: hidden;
   text-align: center;
 }
+/* TV drawing queue: each slot shows the player's stroke color + name, with the active drawer centered/highlighted. */
+.fg-queue-wrap {
+  display: grid;
+  gap: calc(0.9 * var(--u));
+  width: 100%;
+  min-height: 0;
+  text-align: left;
+}
+.fg-queue-head {
+  margin: 0;
+  text-align: center;
+}
+.fg-queue {
+  display: grid;
+  gap: calc(0.6 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fg-q-item {
+  --pencil: calc(2.5 * var(--u));
+  display: grid;
+  grid-template-columns: calc(0.7 * var(--u)) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(1.1 * var(--u));
+  padding: calc(0.55 * var(--u)) calc(1.1 * var(--u));
+  border: 2px solid color-mix(in srgb, var(--seat) 35%, var(--line));
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--seat) 8%, var(--surface));
+}
+.fg-q-item.is-now {
+  padding: calc(0.8 * var(--u)) calc(1.2 * var(--u));
+  border-width: 3px;
+  border-color: var(--seat);
+  background: color-mix(in srgb, var(--seat) 22%, var(--surface-2));
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+.fg-q-item.is-done {
+  opacity: 0.72;
+}
+.fg-q-item.is-skipped {
+  opacity: 0.45;
+}
+.fg-q-swatch {
+  width: 100%;
+  height: calc(3.2 * var(--u));
+  border-radius: 999px;
+  background: var(--seat);
+}
+.fg-q-item.is-now .fg-q-swatch {
+  height: calc(4.4 * var(--u));
+}
+.fg-q-pencil {
+  right: calc(var(--pencil) * -0.25);
+  bottom: calc(var(--pencil) * -0.15);
+}
+.fg-q-name {
+  font-size: var(--t-m);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fg-q-item.is-now .fg-q-name {
+  font-family: var(--font-display);
+  font-size: calc(3 * var(--u));
+  font-weight: 400;
+}
+.fg-q-mark {
+  display: inline-grid;
+  place-items: center;
+  color: var(--ok);
+}
+.fg-q-mark svg {
+  width: calc(2.4 * var(--u));
+  height: calc(2.4 * var(--u));
+}
 .fg-rail p {
   margin: 0;
 }
@@ -403,24 +507,47 @@
   text-align: center;
 }
 .fg-reveal.is-tv {
+  width: 100%;
   justify-items: center;
-  gap: calc(2.5 * var(--u));
+  align-items: center;
+  gap: calc(3 * var(--u));
+}
+.fg-reveal.is-tv.has-votes.has-hero {
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: calc(4 * var(--u));
 }
 .fg-reveal.is-tv .fg-rv {
   justify-items: center;
 }
+.fg-reveal.is-tv .fg-verdict-who {
+  font-size: calc(5.2 * var(--u));
+}
 .fg-reveal.is-tv .fg-seal-wrap {
-  --seal: calc(22 * var(--u));
+  --seal: calc(19 * var(--u));
 }
 .fg-reveal.is-tv .fg-verdict {
-  font-size: calc(4.4 * var(--u));
+  font-size: calc(5 * var(--u));
 }
 .fg-reveal.is-tv .fg-word {
-  font-size: min(calc(18 * var(--u)), 11vw);
+  font-size: min(calc(8 * var(--u)), 8vw);
   text-wrap: balance;
 }
 .fg-reveal.is-tv .fg-verdict-line {
-  font-size: calc(4 * var(--u));
+  font-size: calc(3.2 * var(--u));
+}
+.fg-reveal.is-tv .fg-reveal-votes {
+  max-width: calc(48 * var(--u));
+  padding: calc(2 * var(--u));
+  border-radius: var(--r-l);
+  background: var(--surface);
+  border: 2px solid var(--line);
+}
+.fg-reveal.is-tv .fg-tally {
+  gap: calc(0.8 * var(--u));
+}
+.fg-reveal.is-tv .fg-tally .g-spread {
+  font-size: var(--t-m);
 }
 
 @media (max-aspect-ratio: 6/5) {
@@ -431,12 +558,23 @@
   .fg-screen .fg-frame {
     max-width: min(100%, calc(56 * var(--u) * 4 / 3));
   }
+  .fg-queue {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .fg-q-item {
+    flex: 0 1 auto;
+  }
+  .fg-reveal.is-tv.has-votes.has-hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .fg-seal,
   .fg-pip,
-  .fg-reveal .k-reveal-item {
+  .fg-rise {
     animation: none;
   }
 }

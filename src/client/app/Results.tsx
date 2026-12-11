@@ -23,8 +23,8 @@ interface Row {
 const ORDINAL = ['', '1st', '2nd', '3rd'];
 /** Podium start, gap between steps, and the extra beat before 1st (ms). Matches the CSS delays. */
 const START_MS = 1000;
-const GAP_MS = 800;
-const LAST_BEAT_MS = 400;
+const GAP_MS = 1000;
+const LAST_BEAT_MS = 500;
 /** Avatars shown on one step before "+n". */
 const STEP_CAP = { phone: 4, screen: 6 };
 
@@ -64,10 +64,10 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
   // Reduced motion skips the build-up (the fanfare on entering results still plays).
   useEffect(() => {
     if (!steps.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timers = steps.map((_, i) =>
+    const timers = steps.map((s, i) =>
       setTimeout(() => {
-        sfx.play('reveal', { pitch: i * 2 });
-        if (i === steps.length - 1) sfx.play('score', { delay: 180 });
+        if (s.place === 1) sfx.play('winner');
+        else sfx.play('award', { pitch: s.place === 2 ? 2 : 0 });
       }, rise(steps.length, i)),
     );
     return () => timers.forEach(clearTimeout);

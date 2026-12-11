@@ -42,13 +42,13 @@
   border: 2px solid var(--line);
 }
 .ww-q-l .ww-q-text {
-  font-size: calc(5.2 * var(--u));
+  font-size: calc(4.4 * var(--u));
 }
 .ww-q-l.ww-q-s {
-  padding: calc(1.6 * var(--u)) calc(3 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(2.4 * var(--u));
 }
 .ww-q-l.ww-q-s .ww-q-text {
-  font-size: calc(3.8 * var(--u));
+  font-size: calc(3.2 * var(--u));
 }
 /* Footnote: hairline, then the citation in mono. */
 .ww-cite {
@@ -192,7 +192,9 @@
   border-left: 6px solid var(--accent-2);
 }
 .ww-card.ww-card-mine {
-  grid-template-areas: 'lead text end';
+  grid-template-areas:
+    'lead text end'
+    'pickers pickers pickers';
 }
 .ww-card p {
   margin: 0;
@@ -274,41 +276,87 @@
   outline-offset: 2px;
 }
 
-/* A phone with a TV: only your own result. */
+/* A phone with a TV: X/Checkmark above your selected answer, plus your fake below if you wrote one. */
 .ww-mine {
   display: grid;
   align-content: center;
-  gap: var(--s5);
-  min-height: 50vh;
+  gap: var(--s4);
+  min-height: 45vh;
+}
+.ww-pick-verdict {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+}
+.ww-picked-card {
+  width: 100%;
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  text-align: center;
+}
+.ww-picked-card.is-truth {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+}
+.ww-picked-text {
+  margin: 0;
+  font-size: var(--t-l);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.ww-mine-tag {
+  font-weight: 500;
 }
 .ww-card-mine {
-  padding: var(--s4);
+  padding: var(--s3) var(--s4);
   border-left-width: 2px;
+}
+.ww-mine-pickers {
+  grid-area: pickers;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s2);
+  list-style: none;
+  margin: var(--s2) 0 0;
+  padding: 0;
+}
+.ww-picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 3px var(--s2);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: var(--t-s);
 }
 .ww-card-mine .ww-lead {
   width: 44px;
   height: 44px;
 }
 .ww-card-mine .ww-card-text {
-  font-size: var(--t-l);
+  font-size: var(--t-m);
 }
 .ww-plus {
   font-family: var(--font-mono);
-  font-size: 56px;
+  font-size: 44px;
   line-height: 1;
   color: var(--highlight);
 }
 .ww-nobody {
-  width: 48px;
-  height: 48px;
+  width: 40px;
+  height: 40px;
   color: var(--muted);
 }
 .ww-verdict {
   display: grid;
   place-items: center;
   justify-self: center;
-  width: 112px;
-  height: 112px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
 }
 .ww-verdict svg {
@@ -323,6 +371,11 @@
   background: color-mix(in srgb, var(--danger) 22%, var(--surface));
   color: var(--danger);
   border: 3px solid var(--danger);
+}
+.ww-verdict.is-missed {
+  background: var(--surface);
+  color: var(--muted);
+  border: 3px solid var(--line);
 }
 
 /* ---- bonus ---- */
@@ -341,6 +394,7 @@
   padding: var(--s2) var(--s3);
   border-radius: var(--r-m);
   background: var(--surface);
+  animation: k-pop var(--d-pop) var(--ease-pop) both;
 }
 .ww-ranks li.is-you {
   outline: 2px solid var(--accent);
@@ -392,66 +446,67 @@
 .ww-write-tv {
   gap: calc(4 * var(--u));
 }
-/* Reveal: cards stack downward from the question, so nothing jumps as they land. */
+/* Reveal: keep the question compact above, the answer stack in the middle, and the source pinned below. */
 .ww-stage-reveal {
-  align-content: start;
-}
-/* Guess: the question, then the answers filling the frame, then who has picked. */
-.ww-stage-guess {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   align-content: stretch;
+  gap: calc(1.6 * var(--u));
+}
+/* Guess: question, answers back to their comfortable couch size, and who has picked. */
+.ww-stage-guess {
+  align-content: center;
+  gap: calc(2.4 * var(--u));
 }
 .ww-stage-guess .k-done {
   justify-self: center;
 }
 .ww-choices-l {
   grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
   gap: calc(2 * var(--u));
-  min-height: 0;
 }
 .ww-screen .ww-choice {
-  gap: calc(2 * var(--u));
-  padding: calc(2 * var(--u)) calc(3 * var(--u));
+  gap: calc(1.6 * var(--u));
+  padding: calc(2 * var(--u)) calc(2.4 * var(--u));
   border-radius: var(--r-l);
-  font-size: calc(4.4 * var(--u));
-  line-height: 1.1;
+  font-size: calc(3.2 * var(--u));
+  line-height: 1.15;
 }
-.ww-screen .ww-choice .ww-mark {
-  align-self: center;
-  font-size: calc(9 * var(--u));
-  line-height: 1;
-}
-/* Reveal: every card the full width. */
+/* Reveal: full-width answer bars, compact enough so the Wikipedia source always stays visible below. */
 .ww-reveal.is-l {
-  gap: calc(1.4 * var(--u));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: calc(1.2 * var(--u));
+  min-height: 0;
 }
 .ww-reveal.is-l .k-reveal {
   grid-template-columns: minmax(0, 1fr);
-  gap: calc(1.2 * var(--u));
+  align-content: start;
+  gap: calc(1 * var(--u));
+  min-height: 0;
 }
 .ww-reveal.is-l .ww-card,
 .ww-reveal.is-l .ww-card.is-fake {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas: 'lead text end stamp';
-  column-gap: calc(2.4 * var(--u));
-  padding: calc(1.2 * var(--u)) calc(2.6 * var(--u));
+  column-gap: calc(1.8 * var(--u));
+  padding: calc(0.9 * var(--u)) calc(2 * var(--u));
   border-radius: var(--r-l);
 }
 .ww-reveal.is-l .ww-card-text {
-  font-size: calc(3.8 * var(--u));
-  line-height: 1.1;
+  font-size: calc(2.6 * var(--u));
+  line-height: 1.15;
 }
 .ww-reveal.is-l .ww-lead {
-  width: calc(8 * var(--u));
-  height: calc(8 * var(--u));
+  width: calc(5.2 * var(--u));
+  height: calc(5.2 * var(--u));
 }
 .ww-reveal.is-l .ww-card-who {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: calc(0.6 * var(--u));
-  max-width: calc(46 * var(--u));
+  gap: calc(0.5 * var(--u));
+  max-width: calc(36 * var(--u));
 }
 .ww-reveal.is-l .ww-stamp {
   margin: 0;
@@ -459,26 +514,29 @@
   padding: 0.15em 0.6em;
   background: var(--accent-2);
   color: var(--night);
-  font-size: calc(2.6 * var(--u));
+  font-size: calc(1.9 * var(--u));
   transform: rotate(-4deg);
 }
-/* The real answer is the point of the page: huge. */
+/* The real answer stands out bigger than the fakes without crowding the source off the bottom. */
 .ww-reveal.is-l .ww-card.is-truth {
-  padding: calc(2 * var(--u)) calc(2.6 * var(--u));
-  border-width: calc(0.5 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(2.2 * var(--u));
+  border-width: calc(0.4 * var(--u));
 }
 .ww-reveal.is-l .ww-card.is-truth .ww-card-text {
-  font-size: calc(6.4 * var(--u));
+  font-size: calc(3.8 * var(--u));
 }
 .ww-reveal.is-l .ww-card.is-truth .ww-lead {
-  width: calc(10 * var(--u));
-  height: calc(10 * var(--u));
+  width: calc(6.8 * var(--u));
+  height: calc(6.8 * var(--u));
 }
 .ww-screen .ww-cite {
-  font-size: var(--t-s);
+  font-size: calc(2 * var(--u));
+  line-height: 1.25;
 }
 .ww-bonus.is-l {
   width: 100%;
+  align-self: start;
+  padding-top: calc(3 * var(--u));
   gap: calc(2.4 * var(--u));
 }
 .ww-bonus.is-l .ww-ranks {

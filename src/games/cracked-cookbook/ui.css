@@ -291,6 +291,14 @@
   border-color: var(--cc-ink);
   background: color-mix(in srgb, var(--cc-ink) 10%, transparent);
 }
+.cc-draw .k-draw-undo {
+  border-color: color-mix(in srgb, var(--cc-ink) 30%, transparent);
+  background: var(--cc-paper);
+  color: var(--cc-ink);
+}
+.cc-draw .k-draw-undo:active:not(:disabled) {
+  background: color-mix(in srgb, var(--cc-ink) 10%, var(--cc-paper));
+}
 /* ---- waiting and "look at the TV" (phone) ---- */
 .cc-wait-title {
   margin: 0;
@@ -305,7 +313,7 @@
 }
 .cc-rank-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s3);
 }
 .cc-rank-tile {
@@ -355,12 +363,7 @@
   animation: k-pop var(--d-pop) var(--ease-pop) both;
 }
 
-/* ---- reveal (phone sized by default) ---- */
-.cc-closer {
-  display: grid;
-  align-content: center;
-  min-height: 8em;
-}
+/* ---- reveal / ceremony (Comic Chaos style stacked plates) ---- */
 .cc-closer-text {
   margin: 0;
   max-width: 24ch;
@@ -369,55 +372,168 @@
   line-height: 1.1;
   color: var(--accent);
 }
-.cc-stage {
-  min-height: 0;
-}
-.cc-reveal {
+.cc-ceremony {
   display: grid;
-  justify-items: center;
+  gap: var(--s4);
+}
+.cc-tally {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s4);
+}
+.cc-tally.is-phone {
+  gap: var(--s5);
+  grid-template-columns: minmax(0, 1fr);
+}
+.cc-rank {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+.cc-rank.is-shown {
+  animation: k-pop var(--d-pop) var(--ease-pop) both;
+}
+.cc-pts-badge {
+  position: absolute;
+  top: 0;
+  right: var(--s2);
+  z-index: 2;
+  transform: translateY(-40%);
+  display: grid;
+  place-items: center;
+  min-width: var(--badge, 52px);
+  height: var(--badge, 40px);
+  padding: 0 0.55em;
+  border-radius: 999px;
+  background: var(--cc-ink);
+  color: var(--cc-paper);
+  border: max(3px, calc(var(--badge, 40px) * 0.07)) solid var(--cc-paper);
+  font-family: var(--font-display);
+  font-size: calc(var(--badge, 40px) * 0.52);
+  line-height: 1;
+}
+.cc-rank.is-top .cc-pts-badge {
+  background: var(--accent-2);
+  color: var(--cc-ink);
+  border-color: var(--cc-ink);
+}
+.cc-dish-card {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  grid-template-areas:
+    'plate info'
+    'bonus bonus';
+  align-items: center;
   gap: var(--s3);
-  width: 100%;
-  text-align: center;
+  padding: var(--s3);
+  border-radius: var(--r-l);
+  background: var(--surface);
+  border: 2px solid var(--line);
 }
-.cc-reveal .cc-plate {
-  transform: rotate(-1.5deg);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+.cc-rank.is-top .cc-dish-card {
+  box-shadow: 0 0 0 3px var(--accent-2);
 }
-.cc-reveal-name {
+.cc-dish-card .cc-plate {
+  grid-area: plate;
+  width: 80px;
+  height: 80px;
+}
+.cc-dish-info {
+  grid-area: info;
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  justify-items: start;
+}
+.cc-dish-title {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--t-xl);
+  font-size: var(--t-l);
   font-weight: 400;
-  line-height: 1.05;
+  line-height: 1.1;
   color: var(--accent);
   overflow-wrap: break-word;
 }
-.cc-reveal-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2) var(--s4);
-}
-.cc-votes {
+.cc-no-votes {
   margin: 0;
-  font-size: var(--t-l);
+  font-size: var(--t-s);
 }
-.cc-votes b {
-  font-family: var(--font-display);
-  font-weight: 400;
-  color: var(--highlight);
-  font-size: 1.4em;
+/* Overlaid citation-style stamp to the side of the dish for prop artists' side-dish bonus. */
+.cc-side-bonus {
+  grid-area: bonus;
+  display: inline-grid;
+  justify-items: end;
+  gap: var(--s1);
+  justify-self: end;
 }
-.cc-credit {
+.cc-side-stamp {
+  display: inline-block;
+  padding: 0.2em 0.65em;
+  border-radius: var(--r-s);
+  background: var(--accent-2);
+  color: var(--night);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+  box-shadow: 0 3px 10px rgb(0 0 0 / 0.35);
+}
+.cc-side-artists {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
   color: var(--muted);
 }
-.cc-credit svg {
-  width: 1.2em;
-  height: 1.2em;
+.cc-side-artists svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.cc-tally.is-phone .cc-rank {
+  padding-top: var(--s3);
+  gap: var(--s2);
+}
+.cc-tally.is-phone .cc-voters {
+  justify-content: flex-start;
+}
+.cc-closer-inline {
+  padding-top: var(--s2);
+}
+.cc-voters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s1) var(--s2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cc-voter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 4px var(--s2);
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: var(--t-s);
+}
+.cc-phone-reveal {
+  display: grid;
+  gap: var(--s4);
+}
+.cc-my-voters {
+  display: grid;
+  gap: var(--s2);
+  justify-items: center;
+  padding: var(--s3);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: center;
 }
 /* ---- landscape phones (844x390 and the like): the main surface is the left column ---- */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -490,6 +606,9 @@
     padding: 0;
     background: none;
   }
+  .cc-rank-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* ---- screen (--u units: readable from the couch) ---- */
@@ -553,75 +672,99 @@
 .cc-done-wall .av-name {
   font-size: var(--t-m);
 }
-.cc-vgrid {
+.cc-vote-stage {
   display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: calc(2 * var(--u));
+  place-items: center;
   min-height: 0;
+  text-align: center;
 }
-.cc-dish {
+.cc-screen .cc-voters {
+  gap: calc(1 * var(--u)) calc(1.4 * var(--u));
+}
+.cc-screen .cc-voter-chip {
+  padding: calc(0.4 * var(--u)) calc(1.2 * var(--u));
+  font-size: var(--t-m);
+}
+/* Reward ceremony on TV: Comic Chaos style single-column stacked plates pushing down. */
+.cc-ceremony.is-fill {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  justify-items: center;
-  gap: calc(0.8 * var(--u));
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: calc(1.4 * var(--u));
+  height: 100%;
   min-height: 0;
+  align-content: start;
+}
+.cc-ceremony.is-fill .g-title {
   margin: 0;
-  animation: k-pop var(--d-pop) var(--ease-pop) both;
-}
-.cc-dish .cc-plate {
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-}
-.cc-dish figcaption {
-  max-width: 100%;
-  font-size: var(--t-s);
   text-align: center;
-  line-height: 1.15;
 }
-/* The reveal: the plate is the whole stage, the dish name big under it. */
-.cc-screen .cc-stage {
-  height: 100%;
-  width: 100%;
+.cc-tally:not(.is-phone) {
+  --badge: calc(6 * var(--u));
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-}
-.cc-screen .cc-stage .k-reveal-item {
-  height: 100%;
-  width: 100%;
-}
-.cc-screen .cc-reveal {
-  --cc-chip: calc(5 * var(--u));
-  --cc-chip-s: calc(4.4 * var(--u));
-  grid-template-rows: minmax(0, 1fr) auto auto;
-  align-content: stretch;
-  height: 100%;
-  gap: calc(1.6 * var(--u));
-}
-.cc-screen .cc-reveal .cc-plate {
-  height: 100%;
-  width: auto;
-  max-width: 100%;
-}
-.cc-screen .cc-reveal-name {
-  font-size: calc(9 * var(--u));
-}
-.cc-screen .cc-reveal-meta {
-  gap: calc(1 * var(--u)) calc(4 * var(--u));
-  font-size: var(--t-l);
-}
-.cc-screen .cc-votes {
-  font-size: calc(4.6 * var(--u));
-}
-.cc-screen .cc-closer {
+  align-content: start;
+  gap: calc(2.2 * var(--u));
+  width: min(100%, calc(120 * var(--u)));
   min-height: 0;
-  height: 100%;
-  align-content: center;
-  justify-items: center;
-  text-align: center;
+  max-height: 100%;
+  margin-inline: auto;
+  padding: calc(0.8 * var(--u)) calc(1.2 * var(--u)) calc(2.6 * var(--u));
+  overflow-y: auto;
+  overflow-x: hidden;
 }
-.cc-screen .cc-closer-text {
-  max-width: 20ch;
-  font-size: calc(9 * var(--u));
+.cc-tally:not(.is-phone) .cc-rank {
+  padding-top: calc(var(--badge) / 2);
+}
+.cc-tally:not(.is-phone) .cc-pts-badge {
+  right: calc(2.2 * var(--u));
+  transform: translateY(0);
+}
+.cc-tally:not(.is-phone) .cc-dish-card {
+  grid-template-columns: calc(15 * var(--u)) minmax(0, 1fr) auto;
+  grid-template-areas: 'plate info bonus';
+  gap: calc(2.6 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(3.2 * var(--u)) calc(1.6 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(1.8 * var(--u));
+}
+.cc-tally:not(.is-phone) .cc-dish-card .cc-plate {
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+}
+.cc-tally:not(.is-phone) .cc-dish-title {
+  font-size: calc(4.4 * var(--u));
+}
+.cc-tally:not(.is-phone) .cc-side-stamp {
+  font-size: calc(2.2 * var(--u));
+  padding: 0.2em 0.7em;
+}
+.cc-tally:not(.is-phone) .cc-rank.is-top .cc-dish-card {
+  box-shadow: 0 0 0 calc(0.5 * var(--u)) var(--accent-2);
+}
+.cc-voter-row {
+  position: absolute;
+  right: calc(1.8 * var(--u));
+  bottom: calc(-1.4 * var(--u));
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+}
+.cc-voter-row .k-avatar + .k-avatar {
+  margin-left: calc(-0.8 * var(--u));
+}
+.cc-voter-row .k-avatar-dot {
+  box-shadow: 0 0 0 max(2px, calc(0.3 * var(--u))) var(--bg);
+}
+.cc-voter-more {
+  display: grid;
+  place-items: center;
+  min-width: calc(4.2 * var(--u));
+  height: calc(4.2 * var(--u));
+  padding: 0 calc(0.8 * var(--u));
+  margin-left: calc(-0.6 * var(--u));
+  border-radius: 999px;
+  background: var(--cc-ink);
+  color: var(--cc-paper);
+  font-family: var(--font-mono);
+  font-size: calc(2 * var(--u));
+  font-weight: 500;
 }
