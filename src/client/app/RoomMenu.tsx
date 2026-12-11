@@ -79,10 +79,10 @@ export function RoomMenu({
           {fx.device && (
             <div class="menu-section">
               <h2 class="eyebrow">Sound</h2>
-              <Switch label="Music" hint="A song for the lobby and each game" on={m.enabled} onChange={(on) => music.setEnabled(on)} />
+              <Switch label="Music" hint="Ballroom tunes for the lobby and each game" on={m.enabled} onChange={(on) => music.setEnabled(on)} />
               <Switch
                 label="Sound effects"
-                hint="Joins, timers, reveals and winners"
+                hint="Cheerful chimes for joins, timers, and winners"
                 on={fx.enabled}
                 onChange={(on) => {
                   sfx.setEnabled(on);

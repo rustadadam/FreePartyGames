@@ -22,7 +22,7 @@ const nameOf = (lobby: Lobby, id: string | null | undefined) => playerOf(lobby, 
 const EFFECT_INFO: Record<Effect, { name: string; hint: string; verb: string; Icon: LucideIcon }> = {
   fog: { name: 'Fog', hint: `Hides the notes for ${EFFECT_MS.fog / 1000} s`, verb: 'fogged', Icon: CloudFog },
   mirror: { name: 'Mirror', hint: `Flips left and right for ${EFFECT_MS.mirror / 1000} s`, verb: 'mirrored', Icon: FlipHorizontal2 },
-  wobble: { name: 'Wobble', hint: `Shakes their screen for ${EFFECT_MS.wobble / 1000} s`, verb: 'wobbled', Icon: Vibrate },
+  wobble: { name: 'Wobble', hint: `Gives their floor a wobble for ${EFFECT_MS.wobble / 1000} s`, verb: 'wobbled', Icon: Vibrate },
 };
 
 function useChart(view: CRView) {
@@ -194,9 +194,9 @@ function Calibrate({ onDone, onCancel }: { onDone(ms: number): void; onCancel():
 
   return (
     <section class="g-stack cr-cal">
-      <span class="eyebrow">Tune your timing</span>
-      <h2 class="g-title">Tap along to {CLICKS} clicks</h2>
-      <p class="g-muted">Turn your volume up. Tap the pad each time you hear a click. This measures your phone's sound delay, so your taps count at the right time.</p>
+      <span class="eyebrow">Tune your rhythm</span>
+      <h2 class="g-title">Tap along to {CLICKS} beats</h2>
+      <p class="g-muted">Turn your volume up and tap the pad on each click. This measures your phone’s audio delay so every note counts right on the beat.</p>
       {stage === 'run' ? (
         <button
           type="button"
@@ -217,7 +217,7 @@ function Calibrate({ onDone, onCancel }: { onDone(ms: number): void; onCancel():
         </button>
       ) : (
         <>
-          {stage === 'fail' && <p class="cr-warn">Not enough taps. Turn the sound on and try again.</p>}
+          {stage === 'fail' && <p class="cr-warn">Missed a few beats there—turn up your sound and give it another try!</p>}
           <button type="button" class="btn btn-primary btn-block" onClick={start}>
             {stage === 'fail' ? 'Try again' : 'Start'}
           </button>
@@ -286,7 +286,7 @@ function Meddle({ view, send, lobby }: { view: CRView; send(a: CRAction): void; 
   const charge = running ? 100 - (wait / SAB_COOLDOWN_MS) * 100 : 0;
   return (
     <section class="g-stack cr-meddle">
-      <p class="g-title cr-meddle-line">{running ? 'Pick a trick, then tap a player' : 'Sabotage starts with the song'}</p>
+      <p class="g-title cr-meddle-line">{running ? 'Pick a trick, then tap a dancer' : 'Tricks unlock once the music starts'}</p>
       <div class="cr-tricks" role="radiogroup" aria-label="Trick">
         {EFFECTS.map((e) => {
           const { Icon, name, hint } = EFFECT_INFO[e];
@@ -365,7 +365,7 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
   const you = view.you;
   if (!you)
     return (
-      <LookUp lobby={lobby} words={lobby.screenConnected ? 'Watch the TV' : 'You play next'} />
+      <LookUp lobby={lobby} words={lobby.screenConnected ? 'Watch the screen' : 'You play next'} />
     );
 
   if (calibrating && view.phase !== 'play')
@@ -387,7 +387,7 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
     if (you.role === 'out') return <Meddle view={view} send={send} lobby={lobby} />;
     return (
       <section class="g-stack">
-        <p class="g-title">Score sent. Waiting for the other players.</p>
+        <p class="g-title">Score tucked in! Waiting for the other dancers.</p>
         <Timer deadline={view.deadline} />
         {!lobby.screenConnected && <Duels view={view} lobby={lobby} me={me} />}
       </section>
@@ -409,7 +409,7 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
             <PlayerChip lobby={lobby} id={you.opponent} size="44px" />
           </div>
         ) : (
-          <p class="g-title">{you.role === 'bye' ? "Bye round. You move on. Play along for practice." : "You're out. When the song starts, sabotage the players still in."}</p>
+          <p class="g-title">{you.role === 'bye' ? 'A lucky bye! You advance—warm up with a practice dance.' : 'You’re in the royal box! Once the music starts, send playful tricks to the dancers.'}</p>
         )}
         <SoundAndTiming offset={offset} onCalibrate={() => setCalibrating(true)} />
         {!lobby.screenConnected && <Duels view={view} lobby={lobby} me={me} />}
@@ -424,7 +424,7 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
                 send({ type: 'ready' });
               }}
             >
-              {you.ready ? 'Ready. Waiting for the other players.' : "I'm ready"}
+              {you.ready ? 'Ready! Waiting for the dance floor' : "I'm ready"}
             </button>
           </div>
         )}
@@ -441,7 +441,7 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
       <section class="g-stack cr-reveal">
         {myDuel?.b ? (
           <>
-            <p class={`g-call cr-call ${won ? 'is-won' : 'is-lost'}`}>{won ? (final ? "You're the champion!" : 'You win!') : "You're out"}</p>
+            <p class={`g-call cr-call ${won ? 'is-won' : 'is-lost'}`}>{won ? (final ? "You're the champion!" : 'Onward you dance!') : 'Off the floor—time for tricks!'}</p>
             {mine && (
               <p class="cr-versus">
                 {fmt(mine[me]?.score ?? 0)} <span class="g-muted">vs</span> {fmt(mine[you.opponent ?? '']?.score ?? 0)}
@@ -449,9 +449,9 @@ function Player({ view, send, lobby, me }: PlayerProps<CRView, CRAction>) {
             )}
           </>
         ) : myDuel ? (
-          <p class="g-title">Bye. You're through.</p>
+          <p class="g-title">A graceful bye—you move on!</p>
         ) : (
-          <p class="g-title">Results</p>
+          <p class="g-title">Round results</p>
         )}
         <Timer deadline={view.deadline} quiet />
         {!lobby.screenConnected && <Duels view={view} lobby={lobby} me={me} />}
@@ -484,10 +484,10 @@ function Screen({ view, lobby }: ScreenProps<CRView>) {
   const live = useLiveScores(view.round);
   const counting = view.phase === 'play' && view.startAt !== null && now < view.startAt;
   let call: string;
-  if (view.phase === 'ready') call = view.round === view.rounds ? 'The final' : 'Get ready';
-  else if (view.phase === 'play') call = counting ? '' : view.chartOver ? 'Scores coming in' : 'Go!';
-  else if (view.round === view.rounds) call = `${nameOf(lobby, view.duels[0]?.winner)} rules the cave`;
-  else call = 'Results';
+  if (view.phase === 'ready') call = view.round === view.rounds ? 'The grand finale!' : 'Places, everyone';
+  else if (view.phase === 'play') call = counting ? '' : view.chartOver ? 'Tallying the steps…' : 'Dance!';
+  else if (view.round === view.rounds) call = `${nameOf(lobby, view.duels[0]?.winner)} rules the dance floor!`;
+  else call = 'Round results';
   const duelists = view.duels.flatMap((d) => (d.b ? [d.a, d.b] : [d.a]));
 
   return (
@@ -525,15 +525,15 @@ function Screen({ view, lobby }: ScreenProps<CRView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Deep under the hills, the cave is shaking with music, and only one dancer gets to leave as its champion. Duels are won note by note. Anyone who gets knocked out stays behind to make life hard for the dancers still standing."
+      story="Tucked beneath the palace hills is a glowing crystal cave, and tonight the Prince moved the dance floor underground. Face off in friendly rhythm duels, note by note—and if you get knocked out, head up to the balcony and send harmless tricks to keep the dancers on their toes!"
       how={[
-        "Before your first duel, tune your timing. Tap along to 8 clicks, so your phone's sound delay doesn't cost you points.",
-        "Each round is a set of duels. Every duel plays the same song at the same time, on everyone's phone.",
-        'Notes fall down three lanes. Tap the left, middle or right of your screen as each note reaches the line. Perfect is 100 points. Good is 50.',
-        'The higher score wins the duel. On a tie, the better accuracy wins. If the numbers are odd, one player gets a bye and goes straight through.',
-        <>Knocked out? You are not done. Once every {SAB_COOLDOWN_MS / 1000} seconds, hit someone still dancing with fog, mirror or wobble.</>,
+        "Before your first duel, tune your timing by tapping along to 8 clicks so your phone's sound matches your taps.",
+        'Each round pairs guests in head-to-head rhythm duels, all dancing to the exact same song at the exact same moment.',
+        'Notes fall down three lanes. Tap left, middle, or right as each note reaches the line. Perfect scores 100; Good scores 50.',
+        'Higher score takes the duel (better accuracy breaks ties). With an odd number of guests, one lucky dancer gets a bye straight through.',
+        <>Moved to the balcony? The party isn’t over! Every {SAB_COOLDOWN_MS / 1000} seconds, send a playful fog, mirror, or wobble trick to a dancer still on the floor.</>,
       ]}
-      scoring={['Every round you get through (a win or a bye): +2', 'The champion: +3 more']}
+      scoring={['Every round you clear (by duel or bye): +2', 'Last dancer standing: +3 champion bonus']}
     />
   );
 }

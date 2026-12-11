@@ -52,8 +52,8 @@ export interface ForgerySettings {
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'rounds', label: 'Rounds', hint: 'One forger per round, at most one per player', min: 1, max: 6, step: 1 },
-  { key: 'turnSeconds', label: 'Drawing turn', hint: 'Time for each line', min: 10, max: 60, step: 5, unit: 's' },
+  { key: 'rounds', label: 'Rounds', hint: 'One sneaky Forger per round', min: 1, max: 6, step: 1 },
+  { key: 'turnSeconds', label: 'Drawing turn', hint: 'For each brushstroke', min: 10, max: 60, step: 5, unit: 's' },
 ];
 
 export type Phase = 'role' | 'draw' | 'vote' | 'guess' | 'reveal' | 'done';
@@ -278,7 +278,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
   manifest: {
     id: 'forgery',
     title: 'Forgery',
-    tagline: 'A social deception game, with art.',
+    tagline: 'Paint a masterpiece together—and spot the charming impostor in the room.',
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
@@ -437,7 +437,15 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
     if (s.phase !== 'done') return null;
     const best = Math.max(0, ...Object.values(s.scores));
     const top = s.playerIds.filter((id) => s.scores[id] === best && best > 0).map((id) => s.names[id]);
-    return { scores: { ...s.scores }, summary: top.length === 1 ? `${top[0]} wins with ${best}` : top.length > 1 ? `${top.length} players tied on ${best}` : 'Nobody scored' };
+    return {
+      scores: { ...s.scores },
+      summary:
+        top.length === 1
+          ? `${top[0]} takes the gallery crown with ${best}!`
+          : top.length > 1
+            ? `${top.length} guests tied at ${best} points!`
+            : 'No points scored—we’ll call it avant-garde!',
+    };
   },
 
   bot: {

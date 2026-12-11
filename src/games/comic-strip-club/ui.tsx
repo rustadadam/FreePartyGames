@@ -125,7 +125,7 @@ function RevealPhone({ view, assets, lobby }: { view: CscView; assets: AssetMap;
   const r = view.reveal!;
   const { idx, start } = useStripClock(r.startAt, r.stripMs, strips.length);
   useSfxCue(idx, () => sfx.play('card'));
-  if (idx < 0) return <LookUp lobby={lobby} words="Strips start soon" />;
+  if (idx < 0) return <LookUp lobby={lobby} words="Curtains up soon" />;
   const strip = strips[idx];
   return (
     <section class="g-stack">
@@ -149,7 +149,7 @@ function RevealScreen({ view, assets, lobby }: { view: CscView; assets: AssetMap
   const r = view.reveal!;
   const { idx, start } = useStripClock(r.startAt, r.stripMs, strips.length);
   useSfxCue(idx, () => sfx.play('card'));
-  if (idx < 0) return <div class="g-center"><p class="g-call cs-call">Strips start soon…</p></div>;
+  if (idx < 0) return <div class="g-center"><p class="g-call cs-call">The show begins in a moment…</p></div>;
   const strip = strips[idx];
   return (
     <section class="cs-stage">
@@ -246,15 +246,15 @@ function YourVotes({ view, lobby, me }: { view: CscView; lobby: Lobby; me: strin
   if (!mine.length) {
     return (
       <section class="cs-body cs-yours-wait">
-        <LookUp lobby={lobby} words="The votes are in" />
-        {allShown && <p class="g-muted cs-no-votes">No votes for your strips</p>}
+        <LookUp lobby={lobby} words="Votes are in" />
+        {allShown && <p class="g-muted cs-no-votes">No votes on your strips this time—still fine work!</p>}
       </section>
     );
   }
 
   return (
     <section class="cs-body g-stack cs-yours">
-      <span class="eyebrow">Who voted for you</span>
+      <span class="eyebrow">Who applauded your strips</span>
       <ul class="cs-your-list">
         {mine.map(({ strip }) => {
           const did: string[] = [];
@@ -309,7 +309,7 @@ function Tally({ view, assets, lobby, screen }: { view: CscView; assets: AssetMa
   );
   return screen ? (
     <section class="cs-stage is-fill">
-      <p class="g-title">The votes are in</p>
+      <p class="g-title">And the votes are in!</p>
       {list}
     </section>
   ) : (
@@ -334,7 +334,7 @@ function PromptStep({ view, send, lobby }: { view: CscView; send(a: CscAction): 
         <textarea
           class="input cs-text"
           maxLength={MAX_PROMPT_CHARS}
-          placeholder="A snail opens a delivery company…"
+          placeholder="A snail opens a royal delivery service…"
           aria-label="Comic idea"
           value={text}
           disabled={sent}
@@ -400,7 +400,7 @@ function DrawStep({ view, send, assets, lobby }: { view: CscView; send(a: CscAct
   return (
     <section class={`cs-page cs-draw${sent ? ' is-sent' : ''}`}>
       <div class="cs-head">
-        <span class="eyebrow">{src?.kind === 'prompt' ? 'Draw the idea' : 'What happens next?'}</span>
+        <span class="eyebrow">{src?.kind === 'prompt' ? 'Illustrate this idea' : 'What happens next?'}</span>
         <RoundDots round={view.round} rounds={PANELS} noun="Panel" />
         <Timer deadline={view.deadline} total={view.drawMs} onExpire={submit} />
       </div>
@@ -473,7 +473,7 @@ function Player({ view, send, me, assets: _a, lobby }: PlayerProps<CscView, CscA
       case 'draw':
         return <DrawStep key={view.round} view={view} send={send} assets={assets} lobby={lobby} />;
       case 'reveal':
-        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="Watch the strips" /> : <RevealPhone view={view} assets={assets} lobby={lobby} />}</section>;
+        return <section class="cs-body">{screenOn ? <LookUp lobby={lobby} words="Watch the show" /> : <RevealPhone view={view} assets={assets} lobby={lobby} />}</section>;
       case 'vote':
         return <VoteStep view={view} send={send} assets={assets} me={me} />;
       case 'tally':
@@ -508,10 +508,10 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
       const total = view.phase === 'prompt' ? view.promptMs : view.phase === 'draw' ? view.drawMs : 40_000;
       const title =
         view.phase === 'prompt'
-          ? 'Write a comic idea on your phone'
+          ? 'Dream up a comic idea on your phone'
           : view.phase === 'draw'
             ? 'Draw your panel on your phone'
-            : 'Vote on your phone';
+            : 'Cast your vote on your phone';
       return (
         <section class="cs-stage cs-center">
           {view.phase === 'draw' && <RoundDots round={view.round} rounds={PANELS} noun="Panel" size={u(2.4)} />}
@@ -532,13 +532,13 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Welcome to Comic Chaos: every strip on tonight's bill starts with one idea from one of you. Nobody gets to finish their own. Pass it on, and see what it turns into."
+      story="Welcome to the royal drawing room, friends. Tonight, every comic strip starts with one idea from one of you—and nobody gets to finish their own. Pass it down the table, and let's see what kind of trouble it turns into."
       how={[
-        'Everyone writes the idea for a comic. This is the premise.',
-        `You get someone else's premise and draw the first panel. After that you only see the panel before yours, and draw the next one. Every strip has ${PANELS} panels.`,
-        'Watch every strip play out, then vote for your favourite. You cannot vote for your own premise.',
+        'First, everyone dreams up the opening idea for a comic—your premise.',
+        `Next, you receive a fellow guest's premise and draw the first panel. From there, you only see the panel just before yours and draw what happens next. Every strip runs ${PANELS} panels long.`,
+        'When the ink dries, we enjoy every strip together, then vote for our favourite. Naturally, you may not vote for your own premise.',
       ]}
-      scoring={['Everyone who worked on a strip scores for each vote it gets']}
+      scoring={['Everyone who lent a hand—or a pencil—to a strip scores for each vote it wins.']}
     />
   );
 }

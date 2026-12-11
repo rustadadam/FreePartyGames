@@ -223,16 +223,16 @@ function VoteTally({ view, lobby, size = '28px', dense }: { view: V; lobby: Lobb
 function forgerHeading(view: V, lobby: Lobby, me?: string): string {
   const r = view.reveal;
   if (!r) return '';
-  return r.forger === me ? 'You were the forger' : `${nameOf(lobby, r.forger)} was the forger`;
+  return r.forger === me ? 'You were our sneaky Forger!' : `${nameOf(lobby, r.forger)} was the Forger!`;
 }
 
 /** Plain status line underneath the forger's circle: whether they got away or not. */
 function outcomeStatus(view: V): { text: string; tone: 'escaped' | 'caught' | 'void' } {
   const r = view.reveal!;
-  if (r.outcome === 'void') return { text: 'Left the game', tone: 'void' };
-  if (r.outcome === 'escaped') return { text: 'Got away!', tone: 'escaped' };
-  if (r.outcome === 'stolen') return { text: 'Caught, but stole the win!', tone: 'escaped' };
-  return { text: 'Caught!', tone: 'caught' };
+  if (r.outcome === 'void') return { text: 'Stepped away mid-round', tone: 'void' };
+  if (r.outcome === 'escaped') return { text: 'Slipped right past us!', tone: 'escaped' };
+  if (r.outcome === 'stolen') return { text: 'Caught—and still stole the show!', tone: 'escaped' };
+  return { text: 'Caught red-handed!', tone: 'caught' };
 }
 
 /** The second line of the reveal: a symbol and a few words. TV and phone share it, so they always agree. */
@@ -240,25 +240,25 @@ function Verdict({ view, lobby, me }: { view: V; lobby: Lobby; me?: string }) {
   const r = view.reveal;
   if (!r) return null;
   let icon = <Ban />;
-  let text = 'Round skipped';
+  let text = 'Round gracefully skipped';
   if (r.outcome === 'stolen') {
     icon = <Trophy />;
-    text = 'Guessed the word and stole the win';
+    text = 'Guessed the secret word and stole the win!';
   } else if (r.outcome === 'caught') {
     icon = r.guess ? <X /> : <Clock />;
-    text = r.guess ? `Guessed “${r.guess}”, wrong` : 'Ran out of time to guess';
+    text = r.guess ? `Guessed “${r.guess}”—not quite!` : 'Ran out of time before guessing';
   } else if (r.outcome === 'escaped') {
     const accused = view.result?.accused;
     const how = voteCase(view);
     if (how === 'none') {
       icon = <Ban />;
-      text = 'Nobody voted';
+      text = 'Nobody cast a vote';
     } else if (how === 'tie') {
       icon = <Equal />;
-      text = 'The vote tied';
+      text = 'A dead tie—nobody was accused';
     } else {
       icon = <Gavel />;
-      text = accused === me ? 'You took the blame' : `${nameOf(lobby, accused)} took the blame`;
+      text = accused === me ? 'You took the blame—how noble!' : `${nameOf(lobby, accused)} took the blame!`;
     }
   }
   return (
@@ -328,7 +328,7 @@ function RevealPanel({ view, lobby, me, big }: { view: V; lobby: Lobby; me?: str
           )}
           {showWord && (
             <div class="fg-word-box fg-rise">
-              <p class="eyebrow">The word was</p>
+              <p class="eyebrow">The secret word was</p>
               <p class="fg-word">{r.word}</p>
             </div>
           )}
@@ -341,7 +341,7 @@ function RevealPanel({ view, lobby, me, big }: { view: V; lobby: Lobby; me?: str
       )}
       {hasVotes && (
         <div class="fg-rv fg-reveal-votes fg-rise">
-          <p class="eyebrow">Who got votes</p>
+          <p class="eyebrow">Who drew suspicion</p>
           <VoteTally view={view} lobby={lobby} size={big ? u(4) : '28px'} dense={big} />
         </div>
       )}
@@ -358,7 +358,7 @@ function RevealPanel({ view, lobby, me, big }: { view: V; lobby: Lobby; me?: str
  */
 function RolePage({ view }: { view: V }) {
   const you = view.you;
-  if (!you) return <p class="fg-status">The round is about to start.</p>;
+  if (!you) return <p class="fg-status">Take a breath—the round is about to begin.</p>;
   return (
     <RoleCard
       key={view.round}
@@ -490,7 +490,7 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
     const next = view.turns[view.turn + 1];
     body = mine ? (
       <>
-        <p class="fg-status is-me">Draw one line</p>
+        <p class="fg-status is-me">Your turn—draw one line</p>
         <SecretCard view={view} />
         <MyStroke view={view} lobby={lobby} me={me} send={send} />
       </>
@@ -498,7 +498,7 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
       <>
         <div class="fg-watch">
           <Drawer view={view} lobby={lobby} size="56px" />
-          {next === me && <p class="fg-status is-me">You are up next</p>}
+          {next === me && <p class="fg-status is-me">Brush ready—you’re up next!</p>}
         </div>
         <SecretCard view={view} />
         {shared && <Gallery view={view} lobby={lobby} plate />}
@@ -508,7 +508,7 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
     barExtra = <PeekEye view={view} />;
     body = (
       <>
-        <p class="fg-status">Who is the forger?</p>
+        <p class="fg-status">Who is our Forger?</p>
         {shared && <Gallery view={view} lobby={lobby} plate />}
         {seated ? (
           <div class="fg-vote">
@@ -527,13 +527,13 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
   } else if (view.phase === 'guess') {
     body = isForger ? (
       <>
-        <p class="fg-status is-me">They found you. Type the word to steal the win.</p>
+        <p class="fg-status is-me">Aha, they spotted you! Name the word to steal the win.</p>
         <GuessBox view={view} onGuess={(word) => send({ type: 'guess', word })} onDraft={(word) => send({ type: 'draft', word })} />
         {shared && <Gallery view={view} lobby={lobby} plate />}
       </>
     ) : (
       <>
-        <p class="fg-status">{nameOf(lobby, view.result?.accused)} is the forger. If they guess the word, they steal the win.</p>
+        <p class="fg-status">We caught {nameOf(lobby, view.result?.accused)}! If they guess the secret word, they steal the win.</p>
         {shared && <VoteTally view={view} lobby={lobby} />}
         {shared && <Gallery view={view} lobby={lobby} plate />}
       </>
@@ -560,7 +560,7 @@ function Screen({ view, lobby }: ScreenProps<V>) {
         <Bar view={view} tv />
         <div class="fg-hush-main">
           <Smartphone class="fg-hush-glyph" aria-hidden="true" strokeWidth={1.5} />
-          <p class="fg-call">Check your phone</p>
+          <p class="fg-call">Peek at your phone!</p>
         </div>
       </section>
     );
@@ -583,7 +583,7 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   } else if (view.phase === 'vote') {
     rail = (
       <>
-        <p class="fg-call">Who is the forger?</p>
+        <p class="fg-call">Who is the Forger?</p>
         <DoneWall class="g-center" lobby={lobby} ids={ids} done={view.voted} size={wall} named={ids.length <= 12} />
       </>
     );
@@ -595,7 +595,7 @@ function Screen({ view, lobby }: ScreenProps<V>) {
           <Avatar name={nameOf(lobby, view.result?.accused)} color={colorOf(lobby, view.result?.accused ?? '')} size={u(10)} />
           <span class="fg-caught-name">{nameOf(lobby, view.result?.accused)}</span>
         </div>
-        <p class="g-muted">gets one guess at the word</p>
+        <p class="g-muted">gets one royal guess at the word</p>
         <VoteTally view={view} lobby={lobby} size={u(4)} />
       </>
     );
@@ -614,20 +614,20 @@ function Screen({ view, lobby }: ScreenProps<V>) {
 function Rules() {
   return (
     <RulesSheet
-      story="You and a few distinguished guests have been invited to the world's greatest art challenge. Together, you will paint the next masterpiece, one that will stun the world and make every one of you rich. But one artist was never invited. They slipped in to take your fortune. Find them, or lose it all."
+      story="My honoured guests, welcome to the palace gallery! You've all been invited to paint a grand royal portrait together. Only one tiny catch: a sneaky Forger slipped past the guards, and they don't know the secret word. Keep an eye out—and try not to look too guilty yourself."
       how={[
-        'Each round opens with a role card on your phone for five seconds. Everyone gets a category, like Kitchen tools. Everyone except the forger also gets a secret word from that category. The forger sees only the category.',
-        'Take turns drawing one line on the shared canvas, to show you know the word. Go around the table twice.',
-        'Vote on who you think the forger is. The player with the most votes is accused. If votes are tied, nobody is.',
-        'If the forger is accused, they get one last chance: type the word. A right guess steals the win.',
+        'Each round opens with a five-second secret card on your phone. Everyone gets the category—say, Kitchen tools—and every true artist gets the secret word. The Forger sees only the category.',
+        'Take turns adding one continuous brushstroke to the shared canvas, going around the table twice so everyone can show they know the word.',
+        'Time to point a polite finger! Vote for who you suspect is the Forger. The guest with the most votes is accused; on a tie, nobody is.',
+        'If the Forger is caught, they get one last chance: guess the secret word correctly to steal the round.',
       ]}
       scoring={[
-        <>The forger gets away (or the vote is tied): forger +{POINTS.escaped}</>,
-        <>The forger is caught but guesses the word: forger +{POINTS.stolen}</>,
-        <>The forger is caught and guesses wrong: every artist +{POINTS.caught}</>,
-        <>Each artist who voted for the forger: +{POINTS.sharpEye}</>,
+        <>The Forger slips away (or the vote ties): Forger +{POINTS.escaped}</>,
+        <>The Forger is caught, yet guesses the word: Forger +{POINTS.stolen}</>,
+        <>The Forger is caught and misses the word: every artist +{POINTS.caught}</>,
+        <>Every artist who voted for the true Forger: +{POINTS.sharpEye}</>,
       ]}
-      note="Every round has a new forger. If the forger leaves, the round is skipped. If a drawer leaves, their turn is skipped."
+      note="Each round picks a new Forger. If the Forger steps out, we skip straight ahead; if an artist steps out, we gently skip their turn."
     />
   );
 }

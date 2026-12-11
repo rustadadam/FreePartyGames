@@ -77,7 +77,7 @@ export default defineGame<TapState, TapAction, TapSettings>({
   manifest: {
     id: 'tap-duel',
     title: 'Tap Duel',
-    tagline: 'Wait for it... tap first.',
+    tagline: 'Steady now… tap first when the signal sounds!',
     minPlayers: 2,
     maxPlayers: 20,
     screen: 'optional',
@@ -154,7 +154,7 @@ export default defineGame<TapState, TapAction, TapSettings>({
     if (s.phase !== 'done') return null;
     const best = Math.max(...Object.values(s.scores));
     const champs = s.playerIds.filter((id) => s.scores[id] === best && best > 0).map((id) => s.names[id]);
-    return { scores: { ...s.scores }, summary: champs.length ? `Fastest: ${champs.join(', ')}` : 'Nobody tapped in time' };
+    return { scores: { ...s.scores }, summary: champs.length ? `Quickest hands: ${champs.join(', ')}` : 'Everyone was too polite to tap!' };
   },
 
   bot: {

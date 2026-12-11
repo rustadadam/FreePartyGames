@@ -134,9 +134,9 @@ export interface CookSettings {
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'drawSeconds', label: 'Drawing time', hint: 'Per prop', min: 30, max: 150, step: 15, unit: 's' },
-  { key: 'cookSeconds', label: 'Cooking time', hint: 'To build the dish', min: 60, max: 300, step: 30, unit: 's' },
-  { key: 'revealSeconds', label: 'Results hold', hint: 'After all dishes reveal', min: 2, max: 10, step: 1, unit: 's' },
+  { key: 'drawSeconds', label: 'Drawing time', hint: 'Per drawing', min: 30, max: 150, step: 15, unit: 's' },
+  { key: 'cookSeconds', label: 'Cooking time', hint: 'To plate your dish', min: 60, max: 300, step: 30, unit: 's' },
+  { key: 'revealSeconds', label: 'Results hold', hint: 'After the grand menu reveal', min: 2, max: 10, step: 1, unit: 's' },
 ];
 
 export interface CookState {
@@ -480,7 +480,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
   manifest: {
     id: 'cracked-cookbook',
     title: 'Cracked Cookbook',
-    tagline: 'Draw the ingredients, then cook with everyone else’s drawings.',
+    tagline: 'Sketch the pantry, plate a surprise meal, and win over the royal table.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',
@@ -626,7 +626,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
     const top = best >= 0 ? s.dishes[best] : null;
     return {
       scores: { ...s.scores },
-      summary: top ? `Best dish: ${s.names[top.by] ?? 'Someone'}’s ${top.title}` : 'The kitchen stayed quiet',
+      summary: top ? `Chef’s crown: ${s.names[top.by] ?? 'A guest'}’s “${top.title}”` : 'The royal kitchen stayed sparkling clean!',
     };
   },
 

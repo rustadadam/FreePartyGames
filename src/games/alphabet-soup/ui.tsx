@@ -227,8 +227,8 @@ function Solved({
   const waiting = view.groups.filter((x) => !x.solved);
   const by =
     you.solvedBy === me
-      ? "You typed it."
-      : `${playerOf(lobby, you.solvedBy)?.name ?? "A teammate"} typed it.`;
+      ? "You cracked it!"
+      : `${playerOf(lobby, you.solvedBy)?.name ?? "A teammate"} cracked it!`;
   return (
     <>
       <div class="as-solved" style={grp(g.color)}>
@@ -239,7 +239,7 @@ function Solved({
       </div>
       {waiting.length > 0 && (
         <div class="as-waiting">
-          <p class="g-muted">Still stirring:</p>
+          <p class="g-muted">Still simmering:</p>
           <div class="as-dots">
             {waiting.map((x) => (
               <span key={x.color} class="as-dot" style={grp(x.color)}>
@@ -260,7 +260,7 @@ function PlayPhone({ view, send, lobby, me }: PlayerProps<ASView, ASAction>) {
     return (
       <section class="as-phone">
         <Header view={view} />
-        <p class="g-call as-sitout">You'll be dealt in next round.</p>
+        <p class="g-call as-sitout">Take a breather—you’re dealt in next round!</p>
       </section>
     );
   }
@@ -282,7 +282,7 @@ function PlayPhone({ view, send, lobby, me }: PlayerProps<ASView, ASAction>) {
         {you.letters.length ? (
           <Noodles letters={you.letters} />
         ) : (
-          <p class="as-handed">Your letters went to a teammate.</p>
+          <p class="as-handed">Your letters hopped over to a teammate.</p>
         )}
       </div>
       <GuessBox key={`${view.round}-${view.wordLen}`} view={view} send={send} />
@@ -447,19 +447,19 @@ function Screen({ view, lobby }: ScreenProps<ASView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Someone knocked the soup pot over, and the noodle letters landed on everyone's phones. Each color is one word that got spilled, and the people who share your color hold the rest of yours. Find them before the soup gets cold."
+      story="Oh dear—someone knocked over the royal soup pot, and the noodle letters spilled onto everyone's phones! Each colour is one word, and the guests wearing your colour hold the rest of your letters. Find each other before the soup gets cold!"
       how={[
-        `Your phone shows your color and one or two letters. Without saying your color, try to find the other people who share your color to form your group. Groups have 3 to 6 people, and the groups change every round.`,
-        `Together your letters spell one word of up to ${MAX_WORD} letters. Every group's word has the same length this round.`,
-        `Anyone in the group can type the word right on their phone. You can guess as often as you like. If a guess is wrong, a flame means it used your group's letters, and a snowflake means it didn't.`,
-        `The round ends when every group has its word, or when time runs out (${ROUND_MS / 1000} seconds, unless the host changed it). Then all the words are shown, and new colors and letters are dealt.`,
+        `Your phone shows your colour and one or two letters. Without saying your colour out loud, mingle through the room to find the guests who share it—teams of 3 to 6 form fresh each round.`,
+        `Put your letters together to spell one word of up to ${MAX_WORD} letters. Every team’s word is the same length this round.`,
+        `Anyone on the team can type the word on their phone, with as many tries as you need. A flame means your guess used your team’s letters; a snowflake means a letter didn’t belong.`,
+        `The round wraps up when every team solves its word, or when the ${ROUND_MS / 1000}-second timer runs out (unless the host changed it). Then every word is shown, and fresh soup is served!`,
       ]}
       scoring={[
-        "Everyone in a group that solves its word gets 1 point for each second left on the clock.",
-        `The first group to solve also gets ${FIRST_BONUS} bonus points each.`,
-        "A group that runs out of time gets 0 points.",
+        "Everyone on a solving team earns 1 point for each second left on the clock.",
+        `The fastest team to solve also wins a ${FIRST_BONUS}-point royal bonus each!`,
+        "Run out of time? Zero points, warm smiles, and a fresh bowl next round.",
       ]}
-      note="If someone leaves, their letters go to a teammate so the group can still finish. Someone who comes back mid-round is dealt in next round."
+      note="If a guest steps out mid-round, their letters politely pass to a teammate so your team is never stuck. Anyone returning mid-round joins right back in next deal."
     />
   );
 }

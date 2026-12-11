@@ -82,9 +82,9 @@ export interface CscSettings {
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'promptSeconds', label: 'Premise time', hint: 'To write the comic idea', min: 20, max: 120, step: 10, unit: 's' },
+  { key: 'promptSeconds', label: 'Premise time', hint: 'To dream up a comic idea', min: 20, max: 120, step: 10, unit: 's' },
   { key: 'drawSeconds', label: 'Drawing time', hint: 'Per panel', min: 30, max: 150, step: 15, unit: 's' },
-  { key: 'stripSeconds', label: 'Presentation time', hint: 'Per strip during the reveal', min: 6, max: 30, step: 2, unit: 's' },
+  { key: 'stripSeconds', label: 'Presentation time', hint: 'Per strip in the grand reveal', min: 6, max: 30, step: 2, unit: 's' },
 ];
 
 export interface CscState {
@@ -276,7 +276,11 @@ function startTally(s: CscState, ctx: GameCtx): void {
   }
   const best = Math.max(...Object.values(s.counts));
   const top = s.chains.filter((c) => best > 0 && s.counts[c.author] === best);
-  s.summary = !top.length ? 'No votes were cast' : top.length > 1 ? `${top.length} strips tied for favourite` : `Favourite: ${quote(top[0].prompt)}`;
+  s.summary = !top.length
+    ? 'Not a single vote—everyone was too polite to choose!'
+    : top.length > 1
+      ? `${top.length} strips tied for crowd favourite!`
+      : `Crowd favourite: ${quote(top[0].prompt)}`;
   const delays = tallyDelays(s.chains.length);
   const revealSpan = delays.length ? delays[0] : 0;
   ctx.setTimer('tally', Math.max(TALLY_MS, revealSpan + TALLY_HOLD_MS));
@@ -297,7 +301,7 @@ export default defineGame<CscState, CscAction, CscSettings>({
   manifest: {
     id: 'comic-strip-club',
     title: 'Comic Chaos',
-    tagline: 'Write an idea, draw a panel, pass it on, and see what the strip becomes.',
+    tagline: 'Start a silly story, draw one panel, and pass it down the table.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',

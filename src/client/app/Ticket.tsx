@@ -33,7 +33,7 @@ export function Ticket({ code, layout = 'vertical', noQr, maxPlayers = 30, class
       {!noQr && (
         <div class="ticket-stub">
           <QR value={roomUrl(code)} label={`QR code: join room ${code}`} />
-          <span class="ticket-fine">Scan to join · admits {maxPlayers}</span>
+          <span class="ticket-fine">Scan to join · seats {maxPlayers}</span>
         </div>
       )}
     </div>
@@ -57,7 +57,7 @@ export function ShareButton({ code, class: cls }: { code: string; class?: string
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     if (nav.share) {
       try {
-        await nav.share({ title: 'Join my party game', text: `Room ${code}`, url });
+        await nav.share({ title: 'You’re invited to Free Party Games', text: `Join room ${code}`, url });
         return;
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') return;
@@ -68,7 +68,7 @@ export function ShareButton({ code, class: cls }: { code: string; class?: string
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      prompt('Copy this link', url);
+      prompt('Copy this invitation link', url);
     }
   };
   return (

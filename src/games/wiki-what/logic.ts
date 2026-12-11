@@ -46,8 +46,8 @@ export interface WikiSettings {
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'questions', label: 'Questions', hint: 'About this many: it adjusts so everyone writes the same number of fakes', min: 3, max: 12, step: 1 },
-  { key: 'writeSeconds', label: 'Write time', hint: 'Per fake', min: 15, max: 60, step: 5, unit: 's' },
+  { key: 'questions', label: 'Questions', hint: 'Balanced so every guest writes the same number of fibs', min: 3, max: 12, step: 1 },
+  { key: 'writeSeconds', label: 'Write time', hint: 'Per fib', min: 15, max: 60, step: 5, unit: 's' },
   { key: 'guessSeconds', label: 'Guess time', hint: 'Per question', min: 10, max: 45, step: 5, unit: 's' },
   { key: 'revealSeconds', label: 'Reveal time', hint: 'Per question', min: 6, max: 24, step: 2, unit: 's' },
 ];
@@ -283,7 +283,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
   manifest: {
     id: 'wiki-what',
     title: 'Wiki-what',
-    tagline: 'Write fake answers to strange-but-true questions, then pick the real one.',
+    tagline: 'Invent believable fibs for bizarre true trivia, then spot the real answer.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',
@@ -424,7 +424,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
     const fooled = s.playerIds.reduce((n, p) => n + (s.points[p] ?? 0) - (s.bonus[p] ?? 0), 0);
     return {
       scores: Object.fromEntries(s.playerIds.map((p) => [p, s.points[p] ?? 0])),
-      summary: fooled ? `Fakes fooled players ${fooled} ${fooled === 1 ? 'time' : 'times'}` : 'No fake fooled anyone',
+      summary: fooled ? `Tall tales fooled guests ${fooled} ${fooled === 1 ? 'time' : 'times'}!` : 'Too sharp! Not a single fib fooled anyone.',
     };
   },
 

@@ -80,22 +80,22 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
   const podiumIds = new Set(steps.flatMap((s) => s.members.map((m) => m.id)));
   // The TV shows the podium, then only the players who are not on it (the phones list everyone).
   const list = kind === 'screen' ? rows.filter((x) => !podiumIds.has(x.id)) : rows;
-  const nameOf = (x: Row) => x.p?.name ?? 'Left the room';
+  const nameOf = (x: Row) => x.p?.name ?? 'Stepped out';
 
   const headline =
     winners.length === 0
-      ? 'Nobody scored'
+      ? 'No points—all grace!'
       : winners.length === 1
-        ? `${nameOf(winners[0])} wins`
+        ? `${nameOf(winners[0])} takes the crown!`
         : winners.length === 2
-          ? `${nameOf(winners[0])} and ${nameOf(winners[1])} tie`
-          : `${winners.length}-way tie`;
+          ? `${nameOf(winners[0])} & ${nameOf(winners[1])} share the crown!`
+          : `A ${winners.length}-way royal tie!`;
 
   return (
     <section class={`results results-${kind}${steps.length ? ' has-podium' : ''}${lobby.screenConnected ? ' has-tv' : ''}`} data-game={r.gameId} aria-labelledby="results-title">
       <header class="results-head">
         {/* The phone header already names the game. */}
-        {kind === 'screen' && <span class="eyebrow">{title} · final</span>}
+        {kind === 'screen' && <span class="eyebrow">{title} · final applause</span>}
         <h1 id="results-title" class="results-winner results-late" style={late}>
           {headline}
         </h1>

@@ -56,9 +56,9 @@ export interface SWSettings {
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'rounds', label: 'Rounds', hint: 'A new category each round', min: 1, max: MAX_ROUNDS, step: 1 },
-  { key: 'writeSeconds', label: 'Writing time', hint: 'To write your words', min: 10, max: 90, step: 5, unit: 's' },
-  { key: 'matchSeconds', label: 'Matching time', hint: 'At most, if someone forgets to tap Done', min: 30, max: 300, step: 15, unit: 's' },
+  { key: 'rounds', label: 'Rounds', hint: 'A fresh prompt each round', min: 1, max: MAX_ROUNDS, step: 1 },
+  { key: 'writeSeconds', label: 'Writing time', hint: 'To jot your answers', min: 10, max: 90, step: 5, unit: 's' },
+  { key: 'matchSeconds', label: 'Matching time', hint: 'Safety limit if someone forgets Done', min: 30, max: 300, step: 15, unit: 's' },
 ];
 
 export type Phase = 'write' | 'match' | 'done';
@@ -188,7 +188,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
   manifest: {
     id: 'second-witness',
     title: 'Second Witness',
-    tagline: 'A matching game: write what the others will write.',
+    tagline: 'Think alike with the room—your answer only scores if a guest wrote it too.',
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',

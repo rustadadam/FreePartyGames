@@ -98,7 +98,7 @@ function WriteForm({ view, send }: { view: SWView; send(a: SWAction): void }) {
   };
   return (
     <>
-      <p class="sw-lede">Write what they'll write</p>
+      <p class="sw-lede">Write what the room will write</p>
       <form id="sw-form" class="sw-form" onSubmit={lock}>
         {[
           [a, setA],
@@ -128,7 +128,7 @@ function WriteForm({ view, send }: { view: SWView; send(a: SWAction): void }) {
           </label>
         ))}
       </form>
-      {same && <p class="sw-hint is-warn">Same twice counts once.</p>}
+      {same && <p class="sw-hint is-warn">Matching yourself twice only counts once, clever as that is!</p>}
       <div class="sw-dock">
         <button type="submit" form="sw-form" class="btn btn-primary btn-block" disabled={!list.length}>
           {n === 2 ? 'Submit both answers' : 'Submit answer'}
@@ -165,7 +165,7 @@ function MatchPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
     <section class="sw-phone">
       <Header view={view} />
       <Strip view={view} />
-      <p class="sw-lede">{mine.length ? (you.done ? '' : 'Tap what matched') : 'You wrote nothing this round'}</p>
+      <p class="sw-lede">{mine.length ? (you.done ? '' : 'Tap any answer a friend matched') : 'You sat out the writing this round'}</p>
       {mine.length > 0 && (
         <div class="sw-words" role="group" aria-label="Your words">
           {mine.map((text, i) => {
@@ -224,11 +224,11 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
       <div class="sw-stage">
         <Chapter view={view} size="l" />
         {writing ? (
-          <p class="sw-stage-hint">Write what they'll write</p>
+          <p class="sw-stage-hint">Write what the room will write</p>
         ) : (
           <div class="sw-aloud">
             <MessagesSquare size={u(14)} strokeWidth={1.6} aria-hidden="true" />
-            <p class="sw-stage-hint">Read your answers aloud</p>
+            <p class="sw-stage-hint">Share your answers aloud!</p>
           </div>
         )}
         <DoneWall lobby={lobby} ids={here(view)} done={writing ? view.locked : view.done} size={u(10)} />
@@ -240,21 +240,21 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="It is an old rule that a matter is settled by the mouth of two witnesses. Here, an answer only counts if someone else wrote it too. You all get the same category, and each of you secretly writes what you think the others will write. Then you talk it over, and find out who stood with whom."
+      story="There's an old royal rule that a story is proven by two witnesses. Here, an answer only scores if someone else at the ball wrote the same thing! You'll all get the same prompt, jot your answers in secret, and then read them aloud to see who thought alike."
       how={[
-        `The game plays ${ROUNDS} rounds (the host can change this), each with a new category. Your points add up over the rounds.`,
-        `A category appears and a timer starts (${WRITE_MS / 1000} seconds, unless the host changed it). Write one or two answers on your phone, up to ${MAX_ANSWER_LEN} characters each. One answer is the safe play. Two answers (the dice line) is the gamble.`,
-        'Now go around the room. Everyone says out loud what they wrote, and who else wrote the same. Your phone shows only your own words.',
-        'Tap each of your words that someone else matched. You decide what counts as a match, so be fair. The points you have earned show at the bottom as you tap.',
-        'When you are finished, tap Done. You can undo it until everyone else is done too. Once everyone is done, the next round starts.',
+        `We play ${ROUNDS} rounds (unless the host changes it), with points carrying across the whole evening.`,
+        `A prompt arrives and a ${WRITE_MS / 1000}-second clock starts. Type one or two answers on your phone (up to ${MAX_ANSWER_LEN} characters each). One answer is the steady step; two (the dice row) is a bold gamble.`,
+        'Now go around the room and read your answers aloud! Your phone keeps only your own words on screen.',
+        'Tap each word that someone else matched—the table agrees together on what counts, so be generous and fair. Your points add up at the bottom as you tap.',
+        'Tap Done when you’re set (you can undo it until everyone else is done too). Once the room checks in, on to the next chapter!',
       ]}
       scoring={[
-        `One answer that someone else also wrote: ${POINTS.single} points`,
+        `One answer matched by another guest: ${POINTS.single} points`,
         `Two answers, both matched: ${POINTS.second} points`,
         `Two answers, only one matched: ${POINTS.half} point`,
-        'Nothing matched, or no answer: 0 points',
+        'No match (or no answer): 0 points—better luck next waltz!',
       ]}
-      note={`Nobody's words are shown on the TV or on anyone else's phone. If a player leaves, the game does not wait for them. If someone forgets to tap Done, matching ends on its own after a couple of minutes.`}
+      note={`Your words stay private on your phone—never on the big screen. If a guest steps out, the ball keeps rolling without waiting, and matching moves on on its own after a couple of minutes.`}
     />
   );
 }

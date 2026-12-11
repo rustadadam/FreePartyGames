@@ -111,9 +111,9 @@ function phaseTotal(view: CookView): number {
 
 function phaseLabel(v: CookView): ComponentChildren {
   if (v.phase === 'draw') return <RoundDots round={v.round} rounds={v.rounds} noun="Drawing" />;
-  if (v.phase === 'cook') return 'Cook your dish';
-  if (v.phase === 'vote') return 'Rank the dishes';
-  return 'Results';
+  if (v.phase === 'cook') return 'Plate your dish';
+  if (v.phase === 'vote') return 'Taste test';
+  return 'The menu!';
 }
 
 /** The phases players act in (they have a clock). The reveal and the end run on the TV's clock. */
@@ -221,7 +221,7 @@ function DrawProp({ view, send }: { view: CookView; send(a: CookAction): void })
     return (
       <NameStep
         ask={ask}
-        heading="Name your drawing"
+        heading="Give your drawing a name"
         value={name}
         placeholder={prompt}
         max={NAME_MAX}
@@ -402,7 +402,7 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
   if (naming) {
     return (
       <NameStep
-        ask={<Ask eyebrow="Your order" text={meal} deadline={view.deadline} total={view.cookMs} />}
+        ask={<Ask eyebrow="Your royal order" text={meal} deadline={view.deadline} total={view.cookMs} />}
         heading="Name your dish"
         value={title}
         placeholder={meal}
@@ -420,7 +420,7 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
   // selected prop carries its own two controls: a corner grip (size and turn) and an X (remove).
   return (
     <section class="cc-phone cc-compose">
-      <Ask class="cc-ask" eyebrow="Your order" text={meal} deadline={view.deadline} total={view.cookMs} />
+      <Ask class="cc-ask" eyebrow="Your royal order" text={meal} deadline={view.deadline} total={view.cookMs} />
       <div class="cc-stagebox">
         <div ref={plate} class="cc-plate cc-canvas" role="group" aria-label={`Plate for ${meal}`} onPointerDown={() => setSel(null)}>
           {placed.map((st) => (
@@ -457,7 +457,7 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
           })}
         </div>
       ) : (
-        <p class="g-muted cc-empty-hand">The pantry is empty, so there is nothing to cook with.</p>
+        <p class="g-muted cc-empty-hand">The pantry is bare today—nothing to plate just yet.</p>
       )}
 
       <div class="cc-dock cc-dock-cook">
@@ -495,8 +495,8 @@ function PhoneRank({ view, send, assets }: { view: CookView; send(a: CookAction)
   return (
     <section class="cc-phone cc-rank">
       <Ask
-        eyebrow="Rank the dishes"
-        text={`Tap your top ${need === 1 ? 'dish' : need}, best first`}
+        eyebrow="Taste test"
+        text={`Tap your top ${need === 1 ? 'dish' : need}, favourite first`}
         deadline={view.deadline}
         total={VOTE_MS}
       />
@@ -631,7 +631,7 @@ function DishCeremonyCard({
 
 /** The player's own points, with where each came from. */
 function MyPoints({ lines, size }: { lines: PointsLine[]; size?: 'm' | 'l' }) {
-  if (!lines.length) return <p class="g-muted">No points from the dishes this time.</p>;
+  if (!lines.length) return <p class="g-muted">No points on the menu this round—still looked delicious!</p>;
   return <PointsNote lines={lines} total={lines.length > 1 ? lines.reduce((a, l) => a + l.pts, 0) : undefined} size={size} />;
 }
 
@@ -648,14 +648,14 @@ function YourDishVotes({ view, lobby }: { view: CookView; lobby: Lobby }) {
 
   return (
     <div class="cc-phone-reveal">
-      {allShown ? <MyPoints lines={you.points} /> : <LookUp lobby={lobby} words="Watch the TV" />}
+      {allShown ? <MyPoints lines={you.points} /> : <LookUp lobby={lobby} words="Eyes up front" />}
       {ownDish && ownRes && ownRevealed && (
         <div class="cc-my-voters">
           <p class="eyebrow">Votes for “{ownDish.title}” · +{ownRes.pts}</p>
           {ownRes.voters.length ? (
             <VoterPunches ids={ownRes.voters.map((v) => v.by)} lobby={lobby} screen={false} />
           ) : (
-            <p class="g-muted">No votes on your dish.</p>
+            <p class="g-muted">No votes on your dish this time—a hidden gem!</p>
           )}
         </div>
       )}
@@ -700,7 +700,7 @@ function RevealBoard({ view, assets, lobby, screen, closer }: { view: CookView; 
 
   return screen ? (
     <section class="cc-ceremony is-fill">
-      <p class="g-title">The votes are in</p>
+      <p class="g-title">And the royal tasting is in!</p>
       {list}
     </section>
   ) : (
@@ -717,25 +717,25 @@ function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, Co
   useCookCues(view);
   const assets = useAssets(assetIds(view));
   const you = view.you;
-  if (!you) return <LookUp lobby={lobby} words={lobby.screenConnected ? 'Watch the TV' : 'You play next'} />;
+  if (!you) return <LookUp lobby={lobby} words={lobby.screenConnected ? 'Watch the screen' : 'You play next'} />;
 
   if (view.phase === 'draw') {
     return you.submitted ? (
-      <PhoneWait view={view} lobby={lobby} assets={assets} title="Drawing handed in" />
+      <PhoneWait view={view} lobby={lobby} assets={assets} title="Tucked safely into the pantry!" />
     ) : (
       <DrawProp key={view.round} view={view} send={send} />
     );
   }
   if (view.phase === 'cook') {
     return you.submitted ? (
-      <PhoneWait view={view} lobby={lobby} assets={assets} title="Dish served" />
+      <PhoneWait view={view} lobby={lobby} assets={assets} title="Compliments to the chef—dish served!" />
     ) : (
       <Compose view={view} send={send} assets={assets} />
     );
   }
   if (view.phase === 'vote') {
     return you.submitted ? (
-      <PhoneWait view={view} lobby={lobby} assets={assets} title="Ranking sent" />
+      <PhoneWait view={view} lobby={lobby} assets={assets} title="Your rankings are in!" />
     ) : (
       <PhoneRank view={view} send={send} assets={assets} />
     );
@@ -765,7 +765,7 @@ function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
         <header class="cc-head">
           <div>
             <p class="cc-tape eyebrow">{phaseLabel(view)}</p>
-            <h1 class="g-title">{view.round === 1 ? 'Draw your ingredient' : 'Draw a scene prop'}</h1>
+            <h1 class="g-title">{view.round === 1 ? 'Sketch your ingredient' : 'Sketch a scene prop'}</h1>
           </div>
           <Timer deadline={view.deadline} total={view.drawMs} size="l" />
         </header>
@@ -787,7 +787,7 @@ function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
     return (
       <section class="cc-screen">
         <header class="cc-head">
-          <h1 class="g-title">Plate your dish</h1>
+          <h1 class="g-title">Plate your masterpiece</h1>
           <Timer deadline={view.deadline} total={view.cookMs} size="l" />
         </header>
         <PantryWall pantry={view.pantry} assets={assets} class="cc-wall-screen" fill />
@@ -801,7 +801,7 @@ function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
     return (
       <section class="cc-screen">
         <header class="cc-head">
-          <h1 class="g-title">Vote on your phone</h1>
+          <h1 class="g-title">Taste test on your phone!</h1>
           <Timer deadline={view.deadline} total={VOTE_MS} size="l" />
         </header>
         <div class="cc-vote-stage">
@@ -822,25 +822,24 @@ function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="The kitchen is empty, and the guests are already seated. So everyone stocks the pantry with their own drawings, then cooks dinner from whatever the others left behind. Put it on a plate, give it a name worth ordering, and let the table decide."
+      story="The banquet hall is packed with hungry royals, and wouldn't you know it—the kitchen pantry is completely empty. First, everyone stocks the shelves with their own drawings. Then you'll plate a mystery dish using whatever strange odds and ends your friends left behind!"
       how={[
-        'Two pantry rounds. First you get an ingredient, then a scene element. Draw it, tap Done drawing, then name it. Every drawing goes into the shared pantry.',
+        'Two quick pantry rounds: first draw an ingredient, then a scene prop. Tap Done drawing, give it a name, and into the pantry it goes.',
         <>
-          Then you cook. You get a meal order (Breakfast, Lunch or Dessert, with a twist) that is yours alone, and a hand of props that other
-          players drew. You do not draw now. Tap a prop to put it on your plate. Drag it to move it, drag its corner to resize and turn it, and tap the ✕ to remove it (up to{' '}
+          Dinner service! You get a secret meal order and a handful of props drawn by other guests. Tap props to place them on your plate, drag to arrange, pull the corner handle to resize or turn, and tap ✕ to remove (up to{' '}
           {MAX_STICKERS} props). Then tap Serve it up and name your dish.
         </>,
         <>
-          Everyone ranks their top {RANK_SLOTS} dishes: tap them best first. You cannot rank your own. With fewer dishes to choose from, you rank fewer.
+          Everyone ranks their top {RANK_SLOTS} dishes, favourite first (naturally, you can't vote for your own). With fewer dishes on the table, you rank fewer.
         </>,
       ]}
       scoring={[
         <>
-          The cook earns {RANK_PTS[0]} points for each 1st place, {RANK_PTS[1]} for each 2nd and {RANK_PTS[2]} for each 3rd.
+          The chef earns {RANK_PTS[0]} points for each 1st place, {RANK_PTS[1]} for each 2nd, and {RANK_PTS[2]} for each 3rd.
         </>,
-        <>Every artist whose prop is on a dish earns {PROP_PTS} points each time that dish is ranked in someone’s top {RANK_SLOTS}. This counts once per dish, and never on your own.</>,
+        <>Every artist whose prop is on a ranked dish earns {PROP_PTS} points each time that dish lands in someone’s top {RANK_SLOTS} (once per dish, never your own).</>,
       ]}
-      note="Anything half-finished when time runs out is handed in as it is."
+      note="Anything still on your board when the kitchen bell rings is served as-is—never a wasted dish!"
     />
   );
 }

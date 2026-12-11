@@ -13,10 +13,10 @@ import type { TapAction, TapView } from './logic';
 import './ui.css';
 
 function headline(view: TapView, lobby: Lobby): string {
-  if (view.phase === 'wait') return 'Wait for it…';
+  if (view.phase === 'wait') return 'Hold steady…';
   if (view.phase === 'go') return 'TAP!';
-  if (view.phase === 'reveal') return view.winner ? `${playerOf(lobby, view.winner)?.name ?? 'Someone'} got it` : 'Too slow, everyone';
-  return 'Game over';
+  if (view.phase === 'reveal') return view.winner ? `${playerOf(lobby, view.winner)?.name ?? 'Someone'} took the point!` : 'Too slow, my friends!';
+  return 'All finished!';
 }
 
 function RoundBar({ view }: { view: TapView }) {
@@ -44,11 +44,11 @@ function Player({ view, send, lobby, me }: PlayerProps<TapView, TapAction>) {
   const locked = !!view.you?.lockedOut;
   const live = view.phase === 'wait' || view.phase === 'go';
   const label = locked
-    ? 'Too early!'
+    ? 'Too eager!'
     : view.phase === 'go'
       ? 'TAP!'
       : view.phase === 'wait'
-        ? 'Wait…'
+        ? 'Hold steady…'
         : view.winner === me
           ? 'You got it!'
           : headline(view, lobby);
@@ -68,7 +68,7 @@ function Player({ view, send, lobby, me }: PlayerProps<TapView, TapAction>) {
       >
         {label}
       </button>
-      {view.phase === 'wait' && !locked && <p class="g-muted">Tap when it turns pink. Not before.</p>}
+      {view.phase === 'wait' && !locked && <p class="g-muted">Tap the moment it turns pink—not a beat sooner.</p>}
       {view.phase === 'done' && <Scoreboard view={view} lobby={lobby} me={me} />}
     </section>
   );
@@ -82,7 +82,7 @@ function Screen({ view, lobby }: ScreenProps<TapView>) {
         <p key={view.phase} class={`g-call tap-call-${view.phase}`}>
           {headline(view, lobby)}
         </p>
-        {view.phase === 'wait' && <p class="g-muted">Tap too early and you sit this round out.</p>}
+        {view.phase === 'wait' && <p class="g-muted">Jump the gun and you kindly sit this round out.</p>}
       </div>
       <Scoreboard view={view} lobby={lobby} size={u(5)} />
     </section>
@@ -90,7 +90,7 @@ function Screen({ view, lobby }: ScreenProps<TapView>) {
 }
 
 function Rules() {
-  return <p>When the screen says TAP, tap first to win the round. Tap too early and you sit the round out.</p>;
+  return <p>When the screen calls TAP, be the first to tap! Jump the gun and you kindly sit the round out.</p>;
 }
 
 export default { Player, Screen, Rules } satisfies ClientGameModule;

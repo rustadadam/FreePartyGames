@@ -45,7 +45,7 @@ export function PlayerWall({
   const [picked, setPicked] = useState<string | null>(null);
   const pickedPlayer = lobby.players.find((p) => p.id === picked);
   const remotable = !!onMakeRemote && !!pickedPlayer && canBeRemote(lobby, pickedPlayer);
-  if (!lobby.players.length) return <p class="empty">Nobody yet. Scan the code or open the link to join.</p>;
+  if (!lobby.players.length) return <p class="empty">No guests yet! Scan the code or open the link to take your seat.</p>;
   return (
     <div class={`wall${lobby.players.length > DENSE_WALL ? ' wall-dense' : ''}`} style={{ '--punch': size } as JSX.CSSProperties}>
       <ul class="wall-grid" aria-label="Players">
@@ -134,7 +134,7 @@ export function startBlocker(lobby: Lobby): string | null {
   if (!g) return 'Pick a game';
   // Only players here right now count: one whose phone dropped (inside the grace) can't make a game startable.
   const n = readyCount(lobby.players);
-  if (n < g.minPlayers) return `Needs ${g.minPlayers - n} more player${g.minPlayers - n === 1 ? '' : 's'}`;
+  if (n < g.minPlayers) return `Need ${g.minPlayers - n} more ${g.minPlayers - n === 1 ? 'guest' : 'guests'}`;
   if (g.screen === 'required' && !lobby.screenConnected) return 'This game needs the TV screen';
   return null;
 }

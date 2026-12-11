@@ -7,14 +7,34 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/ws/*"]
+    "run_worker_first": [
+      "/api/*",
+      "/ws/*"
+    ]
   },
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "RoomDO" }]
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "RoomDO"
+      }
+    ]
   },
   "analytics_engine_datasets": [
-    { "binding": "USAGE", "dataset": "free_party_games_usage" }
+    {
+      "binding": "USAGE",
+      "dataset": "free_party_games_usage"
+    }
   ],
-  "vars": { "DEV_BOTS": "1" },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDO"] }]
+  "vars": {
+    "DEV_BOTS": "0"
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "RoomDO"
+      ]
+    }
+  ]
 }

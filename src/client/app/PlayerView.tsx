@@ -99,7 +99,7 @@ export function PlayerView({
 
   return (
     <div class={`view-phone phase-${lobby.phase}${portraitGame ? ' is-portrait-game' : ''}`}>
-      {portraitGame && <div class="portrait-overlay" role="status">Rotate your phone upright to play {game?.title ?? 'this game'}.</div>}
+      {portraitGame && <div class="portrait-overlay" role="status">Turn your phone upright to play {game?.title ?? 'this game'}.</div>}
       <header class="phone-head">
         <TicketStub code={lobby.code} />
         <span class="phone-head-title">{playing || lobby.phase === 'results' ? (game?.title ?? '') : 'Lobby'}</span>
@@ -145,8 +145,8 @@ export function PlayerView({
             {/* Who's here. In landscape this column sits left, beside the game list. */}
             <div class="phone-lobby-side">
             <section class="phone-welcome">
-              <span class="eyebrow">You're in</span>
-              <h1 class="phone-hello">{me ? `Hi, ${me.name}` : 'Hi'}</h1>
+              <span class="eyebrow">You’re on the list</span>
+              <h1 class="phone-hello">{me ? `Welcome, ${me.name}!` : 'Welcome!'}</h1>
             </section>
             {!lobby.screenConnected && (
               <section class="phone-share">
@@ -156,7 +156,7 @@ export function PlayerView({
             )}
             <section aria-labelledby="phone-who">
               <h2 id="phone-who" class="section-h">
-                Players <span class="count">{lobby.players.length}</span>
+                Guests <span class="count">{lobby.players.length}</span>
               </h2>
               <PlayerWall
                 lobby={lobby}
@@ -172,7 +172,7 @@ export function PlayerView({
             {isHost ? (
               <section aria-labelledby="phone-pick">
                 <h2 id="phone-pick" class="section-h">
-                  Pick a game
+                  Choose a game
                 </h2>
                 <GamePicker lobby={lobby} client={client} showRules />
                 {lobby.dev && <AddBots client={client} />}
@@ -180,7 +180,7 @@ export function PlayerView({
             ) : lobby.selectedGameId ? (
               <SelectedGame lobby={lobby} seating rules />
             ) : (
-              <p class="waiting">Waiting for {hostName(lobby)} to pick a game.</p>
+              <p class="waiting">Waiting for {hostName(lobby)} to choose our next game.</p>
             )}
             </div>
           </div>
@@ -191,7 +191,7 @@ export function PlayerView({
             <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="player" />
           ) : (
             // Watching this one (the header names the game): look up, you're in the next.
-            <LookUp lobby={lobby} words="You play next" />
+            <LookUp lobby={lobby} words="You're up next" />
           ))}
 
         {lobby.phase === 'results' && <Results lobby={lobby} meId={meId} kind="phone" />}
@@ -214,7 +214,7 @@ export function PlayerView({
             )
           ) : (
             <p class="dock-wait">
-              {lobby.phase === 'lobby' ? `Waiting for ${hostName(lobby)} to start` : `Waiting for ${hostName(lobby)} to pick what's next`}
+              {lobby.phase === 'lobby' ? `Waiting for ${hostName(lobby)} to begin` : `Waiting for ${hostName(lobby)} to pick what's next`}
             </p>
           )}
         </div>

@@ -80,7 +80,7 @@ function WriteForm({ view, send }: { view: WikiView; send(a: WikiAction): void }
   };
   return (
     <>
-      <p class="ww-instruct">Write a fake answer that sounds real.</p>
+      <p class="ww-instruct">Write a fake answer that sounds true.</p>
       <Question text={w.text} />
       <form class="ww-dock" onSubmit={submit}>
         <input
@@ -88,7 +88,7 @@ function WriteForm({ view, send }: { view: WikiView; send(a: WikiAction): void }
           type="text"
           value={text}
           maxLength={MAX_FAKE_LEN}
-          placeholder="Your fake answer"
+          placeholder="Your convincing fib"
           autocomplete="off"
           autocapitalize="sentences"
           enterkeyhint={last ? 'done' : 'next'}
@@ -184,14 +184,14 @@ function MyResult({ view, lobby, me }: { view: WikiView; lobby: Lobby; me?: stri
   const now = useServerNow(250);
   const stepMs = revealStepMs(view.revealMs, r.options.length);
   const tvAtTruth = now >= (view.deadline ?? 0) - view.revealMs + (r.options.length - 1) * stepMs;
-  if (!tvAtTruth) return <LookUp lobby={lobby} words="Look at the screen" />;
+  if (!tvAtTruth) return <LookUp lobby={lobby} words="Watch the screen" />;
   const pickMeta = picked
     ? picked.truth
-      ? 'Real answer'
+      ? 'The truth!'
       : picked.by
-        ? `${nameOf(lobby, picked.by)}’s fake`
-        : 'House fake'
-    : 'No answer picked';
+        ? `${nameOf(lobby, picked.by)}’s fib`
+        : 'A palace fib'
+    : 'No pick this round';
   return (
     <div class="ww-mine">
       <div class="ww-pick-verdict">
@@ -211,7 +211,7 @@ function MyResult({ view, lobby, me }: { view: WikiView; lobby: Lobby; me?: stri
               <sup class="ww-mark">{MARKS[pick!]}</sup> {picked.text}
             </p>
           ) : (
-            <p class="g-muted ww-picked-text">Time ran out before you picked.</p>
+            <p class="g-muted ww-picked-text">The clock slipped past before you picked.</p>
           )}
         </div>
       </div>
@@ -328,14 +328,14 @@ function Bonus({ view, lobby, me, big, own }: { view: WikiView; lobby: Lobby; me
         <BonusLine r={mine} lobby={lobby} me={me} named={false} />
       </ol>
     ) : (
-      <LookUp lobby={lobby} words="Look at the screen" />
+      <LookUp lobby={lobby} words="Watch the screen" />
     );
   }
   // Top-anchored stack: each newly revealed row goes to the top, pushing earlier rows down.
   const visible = step >= 0 ? order.slice(0, step + 1).reverse() : [];
   return (
     <div class={`g-stack ww-bonus${big ? ' is-l' : ''}`}>
-      <h2 class="g-title">{top.length ? 'Best eyes for the truth' : 'Nobody found a real answer'}</h2>
+      <h2 class="g-title">{top.length ? 'Sharpest eyes at the ball' : 'Not a single real answer spotted—what convincing fibbers!'}</h2>
       <ol class="ww-ranks">
         {visible.map((r) => (
           <BonusLine key={r.id} r={r} lobby={lobby} me={me} big={big} />
@@ -362,14 +362,14 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
           <WriteForm key={you.write.q} view={view} send={send} />
         ) : (
           <>
-            {room ? <LookUp lobby={lobby} words={you ? 'Fakes are in' : undefined} /> : <h2 class="g-title">{you ? 'Fakes are in' : 'Writing fakes'}</h2>}
+            {room ? <LookUp lobby={lobby} words={you ? 'Fibs are in' : undefined} /> : <h2 class="g-title">{you ? 'Fibs are in!' : 'Spinning tall tales'}</h2>}
             {!room && <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size="36px" />}
           </>
         ))}
 
       {view.phase === 'guess' && q && (
         <>
-          <p class="ww-instruct">Pick the real answer.</p>
+          <p class="ww-instruct">Pick the true answer.</p>
           <Question text={q.text} />
           <div class="ww-choices">
             {q.options.map((c, i) => (
@@ -413,7 +413,7 @@ function Screen({ view, lobby }: ScreenProps<WikiView>) {
       <Header view={view} big />
       {view.phase === 'write' && (
         <div class="g-center ww-write-tv">
-          <h2 class="g-call">Write your fakes</h2>
+          <h2 class="g-call">Spin your tall tales</h2>
           <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size={u(10)} />
         </div>
       )}
@@ -446,19 +446,19 @@ function Screen({ view, lobby }: ScreenProps<WikiView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Somewhere in Wikipedia, every one of these questions has a real, strange answer. Your job is to bury it. Make up answers convincing enough that your friends pick yours instead, and keep your own eyes open for the truth."
+      story="Every royal ball needs a few tall tales. Each of these questions comes straight from a real, weird corner of Wikipedia—your job is to bury the true answer under a pile of convincing fibs, then try to spot the real one yourself."
       how={[
-        'Write: your phone shows you a few questions, one at a time. Write a fake answer for each that sounds like it could be true. You never see the real answer. Every player writes the same number of fakes, and each question gets fakes from three players.',
-        'Guess: the questions come back one at a time with four answers: the real one and three fakes. Pick the one you think is real. Your own fake is marked and you cannot pick it. You can change your pick until time runs out.',
-        'Reveal: each fake is shown with who wrote it and who fell for it, then the real answer and where it comes from.',
-        'If a fake is missing, a ready-made one from the game takes its place.',
+        'Write: your phone gives you a few questions one by one. Make up a fake answer that sounds true—you won’t see the real one. Everyone writes the same number of fibs.',
+        'Guess: each question returns with four choices—one truth and three guest fibs. Pick the one you trust! Your own fib is marked so you won’t pick it by mistake, and you can change your pick until time runs out.',
+        'Reveal: we unmask each fib, celebrate who fell for it, and show the true answer and its source.',
+        'If anyone runs short on time, a house fib steps in smoothly so the show goes on.',
       ]}
       scoring={[
-        'Every player who picks your fake: +1 for you',
-        'Picking the real answer scores nothing by itself, but it counts toward the bonus',
-        `At the end, most right picks: +${BONUS_PTS[0]}, second most: +${BONUS_PTS[1]}, third most: +${BONUS_PTS[2]} (ties share a place)`,
+        'Every guest who picks your fib: +1 point for you',
+        'Spotting the truth counts toward the end-of-game honour roll',
+        `Final bonus for most truths spotted: +${BONUS_PTS[0]} for 1st, +${BONUS_PTS[1]} for 2nd, +${BONUS_PTS[2]} for 3rd (ties share the honours)`,
       ]}
-      note="A fake that happens to match the real answer stays in as its own option, so two answers can read the same. Only one of them is real."
+      note="If a guest's fib happens to match the real answer word for word, both stay in—only one counts as the official truth!"
     />
   );
 }

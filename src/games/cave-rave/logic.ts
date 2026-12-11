@@ -248,7 +248,7 @@ export default defineGame<CRState, CRAction, Record<string, never>>({
   manifest: {
     id: 'cave-rave',
     title: 'Cave Rave',
-    tagline: 'A rhythm tournament where the losers get to sabotage.',
+    tagline: 'A royal rhythm tournament where eliminated guests get to play harmless tricks.',
     minPlayers: 2,
     maxPlayers: 20,
     screen: 'optional',
@@ -392,7 +392,7 @@ export default defineGame<CRState, CRAction, Record<string, never>>({
     if (s.phase !== 'done') return null;
     const scores: Record<string, number> = {};
     for (const id of s.playerIds) scores[id] = (s.cleared[id] ?? 0) * POINTS_PER_ROUND + (id === s.champion ? CHAMPION_BONUS : 0);
-    return { scores, summary: s.champion ? 'Last one dancing takes the cave.' : 'The cave fell silent.' };
+    return { scores, summary: s.champion ? 'Last dancer standing takes the royal crown!' : 'The crystal cavern fell hush—no champion this dance.' };
   },
 
   bot: {
