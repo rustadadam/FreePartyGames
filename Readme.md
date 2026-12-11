@@ -14,7 +14,7 @@ This repo has all of the public source code for you to build your own games to p
 
 1. Open the site on a laptop or TV and tap **Use this screen as the TV**, or tap **Host from my phone** if there's no shared screen.
 2. Friends scan the QR code, tap the texted link, or type the 4-letter room code on the home page.
-3. The host picks a game and starts it. Everyone plays on their phones. A room holds up to 30 players. Each game seats its own maximum (20 for every game today); anyone over it watches that game and plays the next one. Cave Rave needs 2 players, the others 3.
+3. The host picks a game and starts it. Everyone plays on their phones. A room holds up to 30 players. Each game seats its own maximum; anyone over it watches that game and plays the next one.
 
 Phones keep their seat if they lock or drop off: reopen the link and you're back in the same seat with the same score.
 
@@ -24,7 +24,6 @@ Phones keep their seat if they lock or drop off: reopen the link and you're back
 - **Comic Strip Club**: write a premise, then pass the strip along as everyone draws one panel, seeing only the panel before. Then read the strips and vote for a favorite.
 - **Cracked Cookbook**: draw ingredients, then cook up a dish for a strange guest out of everyone's drawings.
 - **Wiki-what**: team trivia about strange real Wikipedia topics, with a secret Mole steering you wrong.
-- **Cave Rave**: three-lane rhythm duels in a knockout bracket. Knocked-out players get to sabotage the survivors.
 - **Second Witness**: everyone answers a category with one or two answers, hoping someone else wrote the same thing. Play it safe with one, or gamble on two.
 
 ## Run it yourself

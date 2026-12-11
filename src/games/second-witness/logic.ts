@@ -17,7 +17,7 @@
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
 import type { SettingField } from '../../shared/types';
-import { GENERIC_ANSWERS, PROMPTS, PROMPT_BY_ID } from './content';
+import { GENERIC_ANSWERS, PROMPT_BY_ID, PROMPT_SETS, PROMPT_SET_BY_ID, PROMPT_SET_BY_PROMPT_ID, type PromptSetId } from './content';
 import { basePoints, cleanAnswers, pointsWhy, type PointsWhy } from './match';
 import { MATCH_MS, MAX_ANSWER_LEN, MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, ROUNDS, WRITE_MS } from './rules';
 
@@ -47,6 +47,8 @@ export type SWAction = z.infer<typeof actionSchema>;
 
 /** Set by the host in the lobby. */
 export interface SWSettings {
+  /** Prompt pack index into PROMPT_SETS (0 = General). */
+  set: number;
   /** How many prompts the game plays. */
   rounds: number;
   /** How long everyone has to write their words. */
@@ -56,6 +58,15 @@ export interface SWSettings {
 }
 
 const settingsFields: SettingField[] = [
+  {
+    key: 'set',
+    label: 'Game set',
+    hint: 'Theme of prompts for the room',
+    min: 0,
+    max: PROMPT_SETS.length - 1,
+    step: 1,
+    options: PROMPT_SETS.map((s) => s.label),
+  },
   { key: 'rounds', label: 'Rounds', hint: 'A fresh prompt each round', min: 1, max: MAX_ROUNDS, step: 1 },
   { key: 'writeSeconds', label: 'Writing time', hint: 'To jot your answers', min: 10, max: 90, step: 5, unit: 's' },
   { key: 'matchSeconds', label: 'Matching time', hint: 'Safety limit if someone forgets Done', min: 30, max: 300, step: 15, unit: 's' },
@@ -66,6 +77,8 @@ export type Phase = 'write' | 'match' | 'done';
 export interface SWState {
   playerIds: string[];
   gone: string[];
+  /** Which prompt set is playing. */
+  setId: PromptSetId;
   /** Phase lengths chosen by the host, in ms. */
   writeMs: number;
   matchMs: number;
@@ -94,6 +107,8 @@ export interface SWView {
   phase: Phase;
   round: number;
   rounds: number;
+  /** Active prompt set name (e.g. "General"). */
+  set: string;
   /** The prompt's place in the pack, shown as the "chapter" on the plate. */
   chapter: number;
   deadline: number | null;
@@ -194,18 +209,21 @@ export default defineGame<SWState, SWAction, SWSettings>({
     screen: 'optional',
     estMinutes: 10,
   },
-  defaultSettings: { rounds: ROUNDS, writeSeconds: WRITE_MS / 1000, matchSeconds: MATCH_MS / 1000 },
+  defaultSettings: { set: 0, rounds: ROUNDS, writeSeconds: WRITE_MS / 1000, matchSeconds: MATCH_MS / 1000 },
   settingsFields,
   actionSchema,
 
   setup(ctx, players, settings) {
+    const setIdx = Math.max(0, Math.min(PROMPT_SETS.length - 1, Math.round(settings.set ?? 0)));
+    const promptSet = PROMPT_SETS[setIdx] ?? PROMPT_SETS[0];
     const s: SWState = {
       playerIds: players.map((p) => p.id),
       gone: [],
+      setId: promptSet.id,
       writeMs: settings.writeSeconds * 1000,
       matchMs: settings.matchSeconds * 1000,
       promptIds: ctx.rng
-        .shuffle(PROMPTS)
+        .shuffle(promptSet.prompts)
         .slice(0, Math.max(1, Math.min(MAX_ROUNDS, Math.round(settings.rounds) || ROUNDS)))
         .map((p) => p.id),
       round: 1,
@@ -273,6 +291,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
     const me = viewer.kind === 'player' && s.playerIds.includes(viewer.id) ? viewer.id : null;
     const promptId = s.promptIds[s.round - 1] ?? '';
     const pr = PROMPT_BY_ID.get(promptId);
+    const promptSet = PROMPT_SET_BY_ID.get(s.setId) ?? PROMPT_SET_BY_PROMPT_ID.get(promptId) ?? PROMPT_SETS[0];
     let you: SWView['you'] = null;
     if (me) {
       const answers = s.answers[me] ?? null;
@@ -291,7 +310,8 @@ export default defineGame<SWState, SWAction, SWSettings>({
       phase: s.phase,
       round: s.round,
       rounds: s.promptIds.length,
-      chapter: Math.max(0, PROMPTS.findIndex((p) => p.id === promptId)) + 1,
+      set: promptSet.label,
+      chapter: Math.max(0, promptSet.prompts.findIndex((p) => p.id === promptId)) + 1,
       deadline: s.deadline || null,
       writeMs: s.writeMs,
       matchMs: s.matchMs,
@@ -318,7 +338,8 @@ export default defineGame<SWState, SWAction, SWSettings>({
       if (v.phase === 'write') {
         if (v.you.answers || !rng.chance(0.6)) return null;
         const prompt = PROMPT_BY_ID.get(v.prompt.id);
-        const pool = prompt && prompt.samples.length >= 2 ? prompt.samples : GENERIC_ANSWERS;
+        const fallback = PROMPT_SET_BY_PROMPT_ID.get(v.prompt.id)?.genericAnswers ?? GENERIC_ANSWERS;
+        const pool = prompt && prompt.samples.length >= 2 ? prompt.samples : fallback;
         const picks = rng.shuffle(pool).slice(0, rng.chance(0.5) ? 1 : 2);
         return { type: 'submit', answers: picks.map((t) => t.slice(0, MAX_ANSWER_LEN)) };
       }

@@ -1,5 +1,5 @@
 // Wiki-what UI. Motif: the footnote. Answers carry superscript markers, the real answer is cited in
-// mono under a hairline, and at the reveal every fake gets a tilted "citation needed" stamp, with its
+// mono under a hairline, and at the reveal every fake gets a tilted "HEARSAY" stamp, with its
 // author named and its victims shown as punches.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ArrowRight, Check, Clock, Library, Pencil, Trophy, UserX, Users, X } from 'lucide-preact';
@@ -165,7 +165,7 @@ function RevealCard({ o, i, lobby, me, big }: { o: RevealOpt; i: number; lobby: 
       )}
       {!o.truth && (
         <span class="ww-stamp" aria-hidden="true">
-          citation needed
+          hearsay
         </span>
       )}
     </div>

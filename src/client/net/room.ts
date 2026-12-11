@@ -6,7 +6,7 @@ import type { Lobby, Role, Viewer } from '../../shared/types';
 import { ActionOutbox } from './actionOutbox';
 import { assetCache } from './assets';
 import { ServerClock, localNow } from './clock';
-import { clearSession, saveSession } from './session';
+import { clearSession, loadSession, saveSession } from './session';
 import { telemetry } from './telemetry';
 
 /**
@@ -174,6 +174,29 @@ export class RoomClient {
     const h = lobby?.host;
     if (!h || !you) return false;
     return h.kind === 'screen' ? you.kind === 'screen' : you.kind === 'player' && h.id === you.id;
+  }
+
+  /** True when a full page reload can rejoin this device's saved seat from storage. */
+  canReload(): boolean {
+    if (this.disposed || this.state.ended || typeof location === 'undefined') return false;
+    if (this.token) saveSession(this.code, { token: this.token, name: this.name, role: this.role });
+    return !!loadSession(this.code)?.token;
+  }
+
+  /**
+   * Reloads the browser page so the document, lazy game chunks, UI state, and socket all start
+   * fresh while rejoining the saved seat; falls back to a socket resync if storage is unavailable.
+   */
+  reload(countManual = true): void {
+    if (this.disposed || this.state.ended) return;
+    if (!this.canReload()) {
+      this.resync('manual');
+      return;
+    }
+    if (countManual) telemetry.resync('manual', Date.now() - this.lastHeard);
+    const target = `/${this.code}`;
+    if (location.pathname !== target) location.assign(`${target}${location.search}`);
+    else location.reload();
   }
 
   /**
@@ -404,6 +427,13 @@ export class RoomClient {
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.heartbeat();
       this.armSilence();
+      return;
+    }
+    // Socket already closing/closed before onclose fired: reconnect without waiting for SILENT_MS.
+    if (this.ws && this.ws.readyState !== WebSocket.CONNECTING) {
+      if (this.welcomed || this.token) return this.autoResync('resume');
+      this.abandonSocket();
+      this.connect();
       return;
     }
     if (this.state.status !== 'reconnecting' || this.ws) return;

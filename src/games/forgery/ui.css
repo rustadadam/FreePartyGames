@@ -206,6 +206,8 @@
 .fg-reveal {
   display: grid;
   gap: var(--s4);
+  /* Clip the FORGED seal's scale-in animation cleanly at the viewport edges. */
+  overflow-x: clip;
 }
 .fg-rise {
   animation: fg-rise 260ms var(--ease-out) both;
@@ -269,7 +271,7 @@
     inset 0 0 0 calc(var(--seal) * 0.05) color-mix(in srgb, var(--accent-2) 60%, black),
     inset 0 0 0 calc(var(--seal) * 0.09) color-mix(in srgb, var(--accent-2) 80%, white),
     0 3px 8px rgb(0 0 0 / 0.5);
-  color: var(--chalk);
+  color: var(--accent-ink);
   font-family: var(--font-display);
   font-size: calc(var(--seal) * 0.2);
   letter-spacing: 0.04em;

@@ -1,4 +1,4 @@
-// The page's one AudioContext, shared by music, sound effects and any game synth (Cave Rave).
+// The page's one AudioContext, shared by music, sound effects and any game synth.
 //
 //   music decks -> musicBus --\
 //                              +-> destination

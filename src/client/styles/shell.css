@@ -1019,6 +1019,55 @@ button.host-option:active:not(:disabled) {
   font-weight: 400;
 }
 
+.menu-choice-field {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s2) 0;
+  font-size: var(--t-m);
+  font-weight: 700;
+}
+
+.setting-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.setting-option {
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border: 2px solid var(--line);
+  border-radius: var(--r-s);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--t-s);
+  font-weight: 700;
+  line-height: 1.2;
+  touch-action: manipulation;
+  transition: background var(--d-fast), border-color var(--d-fast), color var(--d-fast);
+}
+
+.setting-option[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.view-screen .menu-choice-field {
+  gap: calc(1 * var(--u));
+  padding: calc(0.8 * var(--u)) 0;
+}
+
+.view-screen .setting-options {
+  gap: calc(1 * var(--u));
+}
+
+.view-screen .setting-option {
+  min-height: calc(5 * var(--u));
+  padding: calc(0.9 * var(--u)) calc(1.6 * var(--u));
+  border-radius: calc(1 * var(--u));
+}
+
 .switch {
   flex: none;
   position: relative;

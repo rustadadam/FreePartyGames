@@ -233,12 +233,11 @@ says which game this is. Draw it with CSS or SVG in the game's folder; keep it t
 
 | Game (id) | `--accent` | `--accent-2` | `--stage` | Motif |
 |---|---|---|---|---|
-| Forgery (`forgery`) | Gilt `#E9B949` | Seal red `#E5484D` | `#221A33` | The gallery frame: the shared canvas sits in a double gilt frame with a brass name plate. The reveal stamps a red wax seal reading FORGED on the forger's punch. |
+| Forgery (`forgery`) | Gallery red `#FF4F4F` | Gilt `#E9B949` | `#221A33` | The gallery frame: the shared canvas sits in a double frame with a brass name plate. The reveal stamps a gilt wax seal reading FORGED on the forger's punch. |
 | Comic Chaos (`comic-strip-club`) | Process cyan `#36C5F4` | Process yellow `#FFE14D` | `#1C1A3A` | Halftone dots and thick ink gutters: panels are white paper (`#FFFDF7`) in 3-up strips with 6px ink (`#14101F`) gutters; prompts sit in speech-tail captions. |
 | Cracked Cookbook (`cracked-cookbook`) | Chestnut `#C28458` | Basil `#6CCB5F` | `#2A1A2E` | The recipe card and tape: drawings sit on index cards with a torn masking-tape corner; props become die-cut stickers (white 4px outline, soft drop shadow) on a gingham plate; the cook only places stickers and names the dish. |
-| Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "citation needed" rubber stamp, tilted 8° in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
-| Cave Rave (`cave-rave`) | Ultraviolet `#B76CFF` | Glowstick `#3DFFB5` | `#0B0716` | Three glowing lanes under a stalactite zigzag edge. The only game allowed glow (`box-shadow` blooms) and a near-black stage. Sabotage effects (fog, mirror, wobble) are full-lane overlays in `--accent-2`. |
-| Second Witness (`second-witness`) | Plate gold `#D8A647` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
+| Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "HEARSAY" rubber stamp, tilted in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
+| Second Witness (`second-witness`) | Royal gold `#FFD447` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
 | Alphabet Soup (`alphabet-soup`) | Herb `#4CD468` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
 | Tap Duel (`tap-duel`, dev template) | Raffle (default) | Marquee (default) | Velvet | None: it is the plain reference. |
 
@@ -406,7 +405,7 @@ Exports `DEFAULT_COLORS` and `DEFAULT_WIDTHS`.
 
 | Hook | Returns |
 |---|---|
-| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. Cave Rave: schedule notes at `clock.toLocal(view.startAt)`. |
+| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. |
 | `useServerNow(everyMs = 250)` | Server ms, re-rendering on an interval (0 = no ticking). |
 | `useAssets(ids)` | The page-wide asset map. Missing ids are requested once (batched, shared across games and rooms, since ids are content hashes) and appear when they arrive. The `assets` prop that `Player` and `Screen` receive is the same map. |
 | `useAsset<T>(id)` | One asset, or `undefined` while loading. |
@@ -465,7 +464,7 @@ import { sfx, defineSfx, useSfxCount, useSfxCue, useSfxHold } from '../../client
 
 useSfxCount(view.voted.length);                     // lockIn tick, climbing, each time it goes up
 useSfxCue(view.phase, (p) => p === 'tally' && play('rimshot')); // on change, never on mount
-useSfxHold(view.phase === 'play');                  // silence effects while true (Cave Rave songs)
+useSfxHold(view.phase === 'play');                  // silence effects while true
 sfx.play('score', { delay: 1700 });                 // options: pitch (semitones), delay (ms), vol, n
 ```
 
@@ -498,10 +497,6 @@ sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 | Wiki-what | `fooled` (a fake that fooled someone is unmasked), `right` (the real answer is shown) |
 | Second Witness | `witness` (a chime when you tap a word as matched) |
 | Alphabet Soup | `solved` (a spoon on a bowl: your group got its word; on the TV, each group that solves), `miss` (a soft plop on a wrong guess) |
-| Cave Rave | `advance` (the bracket moves on), `sabotage` (TV only, during the song) |
-
-Cave Rave's phones make the music, so every effect is held during the song; only the TV's
-soft-attack `sabotage` cue plays through (`{ through: true }`), shaped so it never reads as a beat.
 
 ### Stroke format (`src/shared/strokes.ts`, `src/shared/strokeSchema.ts`)
 

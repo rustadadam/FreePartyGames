@@ -96,9 +96,9 @@
 
 /* Per-game sub-palettes (docs/DESIGN.md, Games). Ids are manifest ids. */
 [data-game='forgery'] {
-  --accent: #e9b949;
-  --accent-ink: #1d1406;
-  --accent-2: #e5484d;
+  --accent: #ff4f4f;
+  --accent-ink: #1c0404;
+  --accent-2: #e9b949;
   --stage: #221a33;
 }
 
@@ -124,8 +124,8 @@
 }
 
 [data-game='second-witness'] {
-  --accent: #d8a647;
-  --accent-ink: #2b1b05;
+  --accent: #ffd447;
+  --accent-ink: #241600;
   --accent-2: #63d2bd;
   --stage: #261820;
 }
@@ -135,13 +135,6 @@
   --accent-ink: #07220e;
   --accent-2: #d9475b;
   --stage: #2a1a1f;
-}
-
-[data-game='cave-rave'] {
-  --accent: #b76cff;
-  --accent-ink: #12051f;
-  --accent-2: #3dffb5;
-  --stage: #0b0716;
 }
 
 @media (prefers-reduced-motion: reduce) {

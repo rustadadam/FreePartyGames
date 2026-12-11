@@ -20,6 +20,9 @@ export const WRITE_MS = 30_000;
  */
 export const MATCH_MS = 120_000;
 
+/** Names of the themed prompt sets, in setting-index order (0 = default). */
+export const PROMPT_SET_LABELS = ['General', 'Utah', 'Fantasy', 'Brandon Sanderson', 'Christmas'] as const;
+
 /** Points. Shown in Rules, applied by match.ts. */
 export const POINTS = {
   /** One answer, and someone else wrote it too. */

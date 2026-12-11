@@ -3,7 +3,7 @@
 //
 // Songs are files in /songs named `<game id>.mp3`, or `lobby.mp3`, `lobby2.mp3`, ... for the lobby
 // (one is picked at random each time the room comes back to the lobby). A game without a file plays
-// in silence (Cave Rave: phones make their own beat). Adding a song needs no code change.
+// in silence. Adding a song needs no code change.
 //
 // Each song is downloaded once and played from a blob URL: Cloudflare's static assets ignore
 // HTTP Range requests, which Safari needs to play a plain <audio src>. Two players crossfade

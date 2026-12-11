@@ -48,7 +48,7 @@ Anything the host might want to tune (rounds, seconds per phase) is a setting. A
      // ...
    });
    ```
-   `SettingField` is in `src/shared/types.ts`: `key` (a key of `defaultSettings`), `label`, optional `hint` and `unit`, and `min`, `max`, `step`. Every default must sit inside its range and on its step (`min + n * step`). Leave `settingsFields` out for a game with nothing to tune.
+   `SettingField` is in `src/shared/types.ts`: `key` (a key of `defaultSettings`), `label`, optional `hint`, `unit`, and `options`, and `min`, `max`, `step`. Set `options` (with `min: 0`, `max: options.length - 1`, `step: 1`) when a setting picks from named choices instead of a numeric stepper. Every default must sit inside its range and on its step (`min + n * step`). Leave `settingsFields` out for a game with nothing to tune.
 2. **Read them in `setup(ctx, players, settings)`** and copy what you need into the state. The room passes `defaultSettings` overlaid with the host's picks, already clamped to the fields, so you never validate against the manifest yourself. Name time settings in seconds and multiply by 1000 once, in `setup`. Keep the old `*_MS` constant as the default (`defaultSettings: { answerSeconds: ASK_MS / 1000 }`).
 3. **Put anything the UI needs in the view.** The UI cannot see settings. If a phase length is now a setting, expose it (`askMs: s.askMs`) and give it to `Timer` as `total`. Never hard-code the old constant in `ui.tsx`.
 4. **Nothing else.** Core sends the fields and current values to the lobby, validates and clamps the host's `setSetting` command, remembers each game's picks for the life of the room (they survive hibernation and the next game), and refuses changes while a game is running. The menu's **Game settings** section shows them to the host in the lobby and on the results screen.
@@ -73,7 +73,7 @@ its header or padding yourself (no `100dvh - 82px`, no `:has()` rules on `.phone
 - `--phone-head-h` (the header bar) and `--phone-top` (everything above the body) are there too,
   but a game should not need them.
 
-Comic Strip Club (`.cs-root`) and Cave Rave (the play page, `.cr-play`) use `.g-fill`; Cracked
+Comic Strip Club (`.cs-root`) uses `.g-fill`; Cracked
 Cookbook and Alphabet Soup size their pages with `--fill-h`.
 
 ## Drafts (autosave)

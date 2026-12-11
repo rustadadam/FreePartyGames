@@ -8,7 +8,7 @@
 //   play('caught')                            so the synth code ships in the game's chunk)
 //   useSfxCount(view.voted.length)          "someone answered" tick when a count goes up
 //   useSfxCue(view.phase, (p) => ...)       run a cue when a value changes (not on mount)
-//   useSfxHold(active)                      silence effects while active (Cave Rave songs)
+//   useSfxHold(active)                      silence effects while active
 //
 // The synth and the shared recipes (recipes.ts) are a lazy chunk, fetched only by the device that
 // becomes the room's audio device; every other phone skips it.

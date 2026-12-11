@@ -52,6 +52,8 @@ export interface SettingField {
   step: number;
   /** Shown after the value, e.g. 's' for seconds. */
   unit?: string;
+  /** Named choices indexed `0..options.length - 1` (renders as choice buttons instead of a stepper). */
+  options?: string[];
 }
 
 /** The selected game's settings, as the lobby shows them. */
