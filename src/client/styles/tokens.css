@@ -137,6 +137,13 @@
   --stage: #2a1a1f;
 }
 
+[data-game='red-handed'] {
+  --accent: #ff5c5c;
+  --accent-ink: #1a0608;
+  --accent-2: #f4b942;
+  --stage: #26121b;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --d-fast: 0ms;
