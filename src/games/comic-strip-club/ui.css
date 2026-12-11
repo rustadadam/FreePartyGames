@@ -4,21 +4,18 @@
   --cs-ink: #14101f;
   --cs-ink-muted: color-mix(in srgb, var(--cs-ink) 65%, var(--cs-paper));
 }
-
 .cs-root {
   display: grid;
   grid-template-rows: 1fr auto;
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
-
 /* The root is .g-fill (the shell's fill mode), so a page can dock its button at the bottom and
    let its main surface (the idea box) take the free height. */
 .cs-call {
   text-align: center;
   padding: var(--s6) 0;
 }
-
 .cs-panel {
   background: var(--cs-paper);
   border: 4px solid var(--cs-ink);
@@ -27,17 +24,14 @@
   min-width: 0;
   box-shadow: 4px 4px 0 rgb(20 16 31 / 0.5);
 }
-
 .cs-panel .k-strokes {
   border-radius: 0;
   display: block;
 }
-
 .cs-ghost {
   aspect-ratio: 4 / 3;
   background: radial-gradient(circle, rgb(20 16 31 / 0.12) 1.5px, transparent 2px) 0 0 / 10px 10px;
 }
-
 .cs-blank {
   aspect-ratio: 4 / 3;
   display: grid;
@@ -45,7 +39,6 @@
   color: var(--cs-ink-muted);
   background: radial-gradient(circle, rgb(20 16 31 / 0.14) 1.5px, transparent 2px) 0 0 / 10px 10px, var(--cs-paper);
 }
-
 /* Speech-tail caption */
 .cs-caption {
   position: relative;
@@ -60,7 +53,6 @@
   line-height: 1.2;
   text-align: left;
 }
-
 .cs-caption::after {
   content: '';
   position: absolute;
@@ -73,14 +65,12 @@
   border-bottom: 4px solid var(--cs-ink);
   transform: skewX(30deg) rotate(45deg) scale(0.8);
 }
-
 .cs-blank svg {
   width: 34%;
   height: auto;
   max-height: 60%;
   opacity: 0.7;
 }
-
 .cs-strip {
   margin: 0;
   display: grid;
@@ -92,30 +82,25 @@
   background-image: radial-gradient(circle, rgb(255 255 255 / 0.07) 1.6px, transparent 2px);
   background-size: 12px 12px;
 }
-
 .cs-row,
 .cs-mini {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  /* the ink gutter */
+  gap: 6px; /* the ink gutter */
   background: var(--cs-ink);
   padding: 6px;
   border-radius: 6px;
 }
-
 .cs-row .cs-panel,
 .cs-mini .cs-panel {
   border-width: 0;
   box-shadow: none;
   border-radius: 0;
 }
-
 .cs-mini {
   padding: 3px;
   gap: 3px;
 }
-
 .cs-dots {
   margin: 0;
   color: var(--muted);
@@ -129,28 +114,23 @@
   gap: var(--s3);
   min-height: 100%;
 }
-
 .cs-head {
   display: flex;
   align-items: center;
   gap: var(--s3);
 }
-
 .cs-head .eyebrow {
   flex: 1;
   min-width: 0;
 }
-
 .cs-head .k-timer {
   width: 48px;
   height: 48px;
 }
-
 .cs-head .k-timer-num {
   font-size: 17px;
 }
-
-.cs-page>.cs-dock {
+.cs-page > .cs-dock {
   margin-top: auto;
   display: flex;
   align-items: center;
@@ -158,11 +138,9 @@
   gap: var(--s4);
   min-height: var(--tap);
 }
-
-.cs-page>.cs-dock .btn {
+.cs-page > .cs-dock .btn {
   width: 100%;
 }
-
 .cs-sent {
   display: grid;
   place-items: center;
@@ -173,12 +151,10 @@
   background: var(--ok);
   color: var(--night);
 }
-
 .cs-sent svg {
   width: 62%;
   height: 62%;
 }
-
 /* Idea page: compact box sized to MAX_PROMPT_CHARS (120 chars), with room on the right for the dice. */
 .cs-field {
   position: relative;
@@ -186,7 +162,6 @@
   display: grid;
   height: clamp(104px, calc(var(--vvh, 100dvh) * 0.21), 168px);
 }
-
 .cs-text {
   height: 100%;
   min-height: 0;
@@ -195,7 +170,6 @@
   font-size: var(--t-m);
   line-height: 1.35;
 }
-
 .cs-dice {
   position: absolute;
   right: 8px;
@@ -211,12 +185,10 @@
   color: var(--accent);
   touch-action: manipulation;
 }
-
 .cs-dice svg {
   width: 26px;
   height: 26px;
 }
-
 /* Draw page: the premise starts expanded (and gets a bottom chevron if long); the previous panel starts as a thumbnail. */
 .cs-brief {
   padding: 8px 14px;
@@ -229,18 +201,15 @@
   line-height: 1.25;
   text-align: left;
 }
-
 .cs-brief.is-long {
   padding-bottom: 4px;
 }
-
 .cs-brief .k-expand-bar {
   padding-top: 4px;
   border-top: 1px solid color-mix(in srgb, var(--cs-ink) 16%, transparent);
   color: var(--cs-ink-muted);
   opacity: 1;
 }
-
 .cs-brief-panel {
   position: relative;
   display: flex;
@@ -253,29 +222,24 @@
   background: var(--stage);
   color: var(--accent);
 }
-
 .cs-brief-panel .cs-panel {
   width: 72px;
   aspect-ratio: 4 / 3;
   flex: none;
 }
-
 .cs-brief-panel.is-open {
   align-self: stretch;
   justify-content: center;
   padding: 10px 44px;
 }
-
 .cs-brief-panel.is-open .cs-panel {
   width: min(70vw, 260px);
 }
-
 .cs-brief-icon {
   display: grid;
   place-items: center;
   flex: none;
 }
-
 .cs-brief-panel.is-open .cs-brief-icon {
   position: absolute;
   top: 8px;
@@ -285,12 +249,10 @@
   border-radius: 50%;
   background: var(--surface-2);
 }
-
 .cs-brief-icon svg {
   width: 20px;
   height: 20px;
 }
-
 /* Phone, short and wide: the canvas gets the full height on the left, the tools and button on the right. */
 @media (orientation: landscape) and (max-height: 520px) {
   .cs-draw {
@@ -303,81 +265,65 @@
     height: var(--ph);
     min-height: 0;
   }
-
   .cs-draw .cs-paper,
   .cs-draw .k-draw {
     display: contents;
   }
-
   .cs-draw .k-draw-paper {
     grid-column: 1;
     grid-row: 1 / -1;
     width: calc(var(--ph) * 4 / 3);
     height: var(--ph);
   }
-
   .cs-draw .cs-head {
     grid-column: 2;
     grid-row: 1;
   }
-
   .cs-draw .cs-brief {
     grid-column: 2;
     grid-row: 2;
     font-size: 15px;
     line-height: 1.2;
   }
-
   .cs-draw .cs-brief-panel:not(.is-open) {
     justify-self: start;
   }
-
   .cs-draw .cs-brief-panel:not(.is-open) .cs-panel {
     height: 54px;
   }
-
   .cs-draw .cs-brief-panel.is-open {
     padding: 6px 44px;
   }
-
   .cs-draw .cs-brief-panel.is-open .cs-panel {
     width: min(34%, 130px);
   }
-
   .cs-draw .cs-head .k-timer {
     width: 40px;
     height: 40px;
   }
-
   .cs-draw .cs-head .k-timer-num {
     font-size: 15px;
   }
-
   .cs-draw .btn {
     min-height: 48px;
   }
-
   .cs-draw .k-draw-tools {
     grid-column: 2;
     grid-row: 3;
     align-self: start;
   }
-
-  .cs-draw>.cs-dock {
+  .cs-draw > .cs-dock {
     grid-column: 2;
     grid-row: 4;
     align-self: end;
   }
-
-  .cs-draw.is-sent>.cs-dock {
+  .cs-draw.is-sent > .cs-dock {
     grid-row: 3 / 5;
     align-self: center;
   }
-
   .cs-prompt {
     min-height: var(--fill-h);
   }
-
   .cs-vote .k-vote {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -387,49 +333,40 @@
 .cs-vote .k-vote {
   gap: var(--s3);
 }
-
 .cs-vote .k-vote-opt {
   min-height: 48px;
   padding: var(--s2);
   gap: var(--s2);
 }
-
 .cs-vote .k-vote-media {
   border-radius: 6px;
 }
-
 .cs-vote .k-vote-label {
   font-size: 16px;
   line-height: 1.25;
   overflow-wrap: break-word;
 }
-
 .cs-vote .k-vote-check {
   display: none;
 }
-
 .cs-opt {
   display: flex;
   align-items: center;
   gap: var(--s2);
 }
-
 .cs-opt-text {
   flex: 1;
   min-width: 0;
 }
-
 .cs-opt-icon,
 .cs-opt-check {
   flex: none;
   width: 22px;
   height: 22px;
 }
-
 .cs-opt-icon {
   color: var(--muted);
 }
-
 .cs-opt-check {
   color: var(--accent);
 }
@@ -441,7 +378,7 @@
 }
 
 /* Points footer (tally page only) */
-.cs-root>.cs-dock {
+.cs-root > .cs-dock {
   position: sticky;
   bottom: 0;
   z-index: 8;
@@ -463,13 +400,11 @@
   font-size: calc(var(--badge, 44px) * 0.55);
   line-height: 1;
 }
-
 .cs-rank.is-top .cs-votes {
   background: var(--accent-2);
   color: var(--cs-ink);
   border-color: var(--cs-ink);
 }
-
 .cs-tally {
   list-style: none;
   margin: 0;
@@ -477,39 +412,32 @@
   display: grid;
   gap: var(--s4);
 }
-
 .cs-rank {
   position: relative;
   display: grid;
   min-width: 0;
 }
-
 .cs-rank.is-shown {
   animation: k-pop var(--d-pop) var(--ease-pop) both;
 }
-
-.cs-rank>.cs-votes {
+.cs-rank > .cs-votes {
   position: absolute;
   top: 0;
   right: var(--s2);
   z-index: 2;
   transform: translateY(-40%);
 }
-
 .cs-rank.is-top .cs-strip {
   box-shadow: 0 0 0 4px var(--accent-2);
 }
-
 .cs-tally.is-phone {
   gap: var(--s6);
   grid-template-columns: minmax(0, 1fr);
 }
-
 .cs-tally.is-phone .cs-rank {
   padding-top: var(--s3);
   gap: var(--s2);
 }
-
 .cs-tally.is-phone .cs-caption {
   font-size: var(--t-m);
   margin-bottom: var(--s3);
@@ -524,15 +452,12 @@
   display: inline-flex;
   align-items: center;
 }
-
-.cs-voter-row .k-avatar+.k-avatar {
+.cs-voter-row .k-avatar + .k-avatar {
   margin-left: calc(-0.8 * var(--u));
 }
-
 .cs-voter-row .k-avatar-dot {
   box-shadow: 0 0 0 max(2px, calc(0.3 * var(--u))) var(--cs-ink);
 }
-
 .cs-voter-more {
   display: grid;
   place-items: center;
@@ -547,19 +472,16 @@
   font-size: calc(2 * var(--u));
   font-weight: 500;
 }
-
 .cs-voters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--s2);
 }
-
 .cs-voters-none {
   margin: 0;
   font-size: var(--t-s);
 }
-
 .cs-voter-chips {
   display: flex;
   flex-wrap: wrap;
@@ -568,7 +490,6 @@
   padding: 0;
   list-style: none;
 }
-
 .cs-voter-chip {
   display: inline-flex;
   align-items: center;
@@ -580,19 +501,16 @@
   font-size: var(--t-s);
   font-weight: 700;
 }
-
 .cs-yours-wait {
   display: grid;
   place-content: center;
   justify-items: center;
   gap: var(--s3);
 }
-
 .cs-no-votes {
   margin: 0;
   text-align: center;
 }
-
 .cs-your-list {
   display: grid;
   gap: var(--s3);
@@ -600,7 +518,6 @@
   padding: 0;
   list-style: none;
 }
-
 .cs-your-card {
   display: grid;
   gap: var(--s2);
@@ -609,14 +526,12 @@
   border: 2px solid var(--line);
   background: var(--stage);
 }
-
 .cs-your-prompt {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--t-m);
   line-height: 1.2;
 }
-
 .cs-your-role {
   margin: 0;
   font-family: var(--font-mono);
@@ -632,44 +547,36 @@
   height: 100%;
   padding: calc(2 * var(--u)) 0;
 }
-
 /* Wall and tally: the title on top, the grid centred in all the room that is left. */
 .cs-stage.is-fill {
   grid-template-rows: auto minmax(0, 1fr);
   gap: calc(1.4 * var(--u));
 }
-
 .cs-center {
   align-content: center;
   justify-items: center;
   text-align: center;
   gap: calc(3 * var(--u));
 }
-
 .cs-center .k-done-grid {
   justify-content: center;
 }
-
 /* The countdown is the page's other big thing: well over the 9u default. */
 .cs-stage.cs-center .k-timer {
   width: calc(20 * var(--u));
   height: calc(20 * var(--u));
 }
-
 .cs-stage.cs-center .k-timer-num {
   font-size: calc(7 * var(--u));
 }
-
 .cs-stage .cs-caption {
   font-size: calc(5 * var(--u));
   border-width: calc(0.6 * var(--u));
   max-width: 90%;
 }
-
 .cs-board {
   position: relative;
 }
-
 .cs-ghosts,
 .cs-overlay {
   display: grid;
@@ -679,12 +586,10 @@
   background: var(--cs-ink);
   border-radius: var(--u);
 }
-
 .cs-ghosts span {
   aspect-ratio: 4 / 3;
   background: radial-gradient(circle, rgb(255 255 255 / 0.14) 2px, transparent 2.5px) 0 0 / 14px 14px, var(--surface);
 }
-
 .cs-overlay {
   position: absolute;
   inset: 0;
@@ -692,32 +597,26 @@
   grid-auto-flow: row;
   align-items: start;
 }
-
 .cs-overlay .k-reveal-item {
   display: grid;
 }
-
 .cs-pane {
   display: grid;
   gap: 4px;
 }
-
 .cs-overlay .cs-pane {
   gap: calc(0.6 * var(--u));
 }
-
 .cs-pane .cs-panel {
   border-width: 0;
   box-shadow: none;
 }
-
 .cs-by {
   font-family: var(--font-mono);
   font-size: var(--t-s);
   color: var(--cs-paper);
   text-align: center;
 }
-
 /* Compact strips (TV tally): one full-width column, sizes in --u, no tails; scrolls cleanly if taller than the frame. */
 .cs-strip.is-compact {
   gap: calc(1 * var(--u));
@@ -725,13 +624,11 @@
   border-radius: calc(1.4 * var(--u));
   background-size: calc(1.2 * var(--u)) calc(1.2 * var(--u));
 }
-
 .cs-strip.is-compact .cs-row {
   gap: calc(0.7 * var(--u));
   padding: calc(0.7 * var(--u));
   border-radius: calc(0.8 * var(--u));
 }
-
 .cs-strip.is-compact .cs-caption {
   margin: 0;
   padding: calc(0.8 * var(--u)) calc(1.6 * var(--u));
@@ -741,11 +638,9 @@
   line-height: 1.15;
   overflow-wrap: break-word;
 }
-
 .cs-strip.is-compact .cs-caption::after {
   display: none;
 }
-
 .cs-tally:not(.is-phone) {
   --badge: calc(6.4 * var(--u));
   display: grid;
@@ -760,25 +655,20 @@
   overflow-y: auto;
   overflow-x: hidden;
 }
-
 .cs-tally:not(.is-phone) .cs-rank {
   padding-top: calc(var(--badge) / 2);
 }
-
-.cs-tally:not(.is-phone) .cs-rank>.cs-votes {
+.cs-tally:not(.is-phone) .cs-rank > .cs-votes {
   right: calc(2.4 * var(--u));
   transform: translateY(0);
 }
-
 .cs-tally:not(.is-phone) .cs-rank.is-top .cs-strip {
   box-shadow: 0 0 0 calc(0.5 * var(--u)) var(--accent-2);
 }
-
 @media (prefers-reduced-motion: reduce) {
   .cs-panel {
     box-shadow: none;
   }
-
   .cs-rank.is-shown {
     animation: none;
   }
