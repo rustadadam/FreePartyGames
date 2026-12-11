@@ -146,6 +146,9 @@
   background: var(--bg);
   box-shadow: 0 -8px 12px -6px var(--bg);
 }
+:root.is-kb-open .sw-dock {
+  position: static;
+}
 /* ---- write ---- */
 .sw-form {
   display: grid;

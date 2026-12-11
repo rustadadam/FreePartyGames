@@ -1,10 +1,10 @@
 // Alphabet Soup UI. Motif: the bowl. Letters float like soup noodles, in the group's color, in a
 // panel shaped like a bowl; on the TV each group is a bowl card that fills when it solves.
 //
-// The phone is deliberately plain: page one is your letters and one Guess button; the guess box is
-// its own step (like cracked-cookbook's NameStep), so the letters never share a page with the keyboard.
+// Phone play keeps your color, letters, and letter-slot text box on one screen so you can type
+// straight in without leaving your letters.
 import { useState } from "preact/hooks";
-import { ArrowLeft, Check, Clock, Flame, Snowflake } from "lucide-preact";
+import { Check, Clock, Flame, Snowflake } from "lucide-preact";
 import {
   Avatar,
   LookUp,
@@ -124,7 +124,7 @@ function Slots({
       {Array.from({ length: len }, (_, i) => (
         <span
           key={i}
-          class={`as-slot${filled && i === filled.length ? " is-next" : ""}`}
+          class={`as-slot${filled !== undefined && i === filled.length ? " is-next" : ""}`}
         >
           {filled?.[i]?.toUpperCase() ?? ""}
         </span>
@@ -135,103 +135,81 @@ function Slots({
 
 // ---------- phone ----------
 
-/** Step two: the guess. One slot per letter, a Guess button, and a way back to the letters. */
-function GuessStep({
+/** Inline guess entry on the same screen as your letters: type the full word to submit. */
+function GuessBox({
   view,
   send,
-  onBack,
 }: {
   view: ASView;
   send(a: ASAction): void;
-  onBack(): void;
 }) {
   const [text, setText] = useState("");
   const fb = view.you?.feedback ?? null;
   useSfxCue(fb?.n ?? null, () => play("miss"));
   const len = view.wordLen;
-  const ready = text.length === len;
-  const submit = (e: Event) => {
-    e.preventDefault();
-    if (!ready) return;
-    send({ type: "guess", word: text });
+  const submitWord = (word: string) => {
+    if (word.length !== len) return;
+    send({ type: "guess", word });
     setText("");
   };
   return (
-    <section
-      class="as-phone as-guess-page"
-      style={
-        view.you?.group != null
-          ? grp(view.groups[view.you.group].color)
-          : undefined
-      }
+    <form
+      class="as-guess"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submitWord(text);
+      }}
     >
-      <Header view={view} />
-      <form class="as-guess" onSubmit={submit}>
-        <div class="as-feedback-slot">
-          {fb && (
-            <p
-              key={fb.n}
-              class={`as-feedback is-${fb.verdict === "wrong" ? "warm" : "cold"}`}
-              role="status"
-            >
-              {fb.verdict === "wrong" ? (
-                <Flame strokeWidth={2.5} aria-hidden="true" />
-              ) : (
-                <Snowflake strokeWidth={2.5} aria-hidden="true" />
-              )}
-              <span>{fb.guess.toUpperCase()}</span>
-              <span class="sr-only">
-                {fb.verdict === "wrong"
-                  ? " uses your group’s letters, but it isn’t the word."
-                  : " doesn’t use your group’s letters."}
-              </span>
-            </p>
+      {fb && (
+        <p
+          key={fb.n}
+          class={`as-feedback is-${fb.verdict === "wrong" ? "warm" : "cold"}`}
+          role="status"
+        >
+          {fb.verdict === "wrong" ? (
+            <Flame strokeWidth={2.5} aria-hidden="true" />
+          ) : (
+            <Snowflake strokeWidth={2.5} aria-hidden="true" />
           )}
-        </div>
-        <label class="as-entry">
-          <Slots len={len} filled={text} />
-          <input
-            class="as-input"
-            type="text"
-            value={text}
-            maxLength={len}
-            autoFocus
-            autocomplete="off"
-            autocapitalize="characters"
-            autocorrect="off"
-            spellcheck={false}
-            enterkeyhint="send"
-            aria-label={`Your group's ${len}-letter word`}
-            onInput={(e) => {
-              const v = Array.from((e.target as HTMLInputElement).value)
-                .filter((c) => /[a-z]/i.test(c))
-                .join("")
-                .slice(0, len);
-              (e.target as HTMLInputElement).value = v;
+          <span>{fb.guess.toUpperCase()}</span>
+          <span class="sr-only">
+            {fb.verdict === "wrong"
+              ? " uses your group’s letters, but it isn’t the word."
+              : " doesn’t use your group’s letters."}
+          </span>
+        </p>
+      )}
+      <label class="as-entry" data-must-see="">
+        <span class="as-entry-hint">Type the {len}-letter word</span>
+        <Slots len={len} filled={text} />
+        <input
+          class="as-input"
+          type="text"
+          value={text}
+          maxLength={len}
+          autocomplete="off"
+          autocapitalize="characters"
+          autocorrect="off"
+          spellcheck={false}
+          enterkeyhint="send"
+          aria-label={`Your group's ${len}-letter word`}
+          onInput={(e) => {
+            const input = e.currentTarget;
+            const v = Array.from(input.value)
+              .filter((c) => /[a-z]/i.test(c))
+              .join("")
+              .slice(0, len);
+            if (v.length === len) {
+              input.value = "";
+              submitWord(v);
+            } else {
+              input.value = v;
               setText(v);
-            }}
-          />
-        </label>
-        <div class="as-guess-btns">
-          <button
-            type="button"
-            class="btn as-back"
-            aria-label="Back to your letters"
-            onClick={onBack}
-          >
-            <ArrowLeft aria-hidden="true" />
-          </button>
-          <button
-            type="submit"
-            class="btn btn-primary as-go"
-            disabled={!ready}
-            data-must-see
-          >
-            Guess
-          </button>
-        </div>
-      </form>
-    </section>
+            }
+          }}
+        />
+      </label>
+    </form>
   );
 }
 
@@ -276,7 +254,6 @@ function Solved({
 }
 
 function PlayPhone({ view, send, lobby, me }: PlayerProps<ASView, ASAction>) {
-  const [guessing, setGuessing] = useState(false);
   const you = view.you;
   useSfxCue(you?.word ?? null, () => play("solved"));
   if (!you || you.group === null) {
@@ -296,10 +273,6 @@ function PlayPhone({ view, send, lobby, me }: PlayerProps<ASView, ASAction>) {
       </section>
     );
   }
-  if (guessing)
-    return (
-      <GuessStep view={view} send={send} onBack={() => setGuessing(false)} />
-    );
   return (
     <section class="as-phone" style={grp(g.color)}>
       <Header view={view} />
@@ -312,16 +285,7 @@ function PlayPhone({ view, send, lobby, me }: PlayerProps<ASView, ASAction>) {
           <p class="as-handed">Your letters went to a teammate.</p>
         )}
       </div>
-      <div class="as-dock">
-        <button
-          type="button"
-          class="btn btn-primary btn-block"
-          data-must-see
-          onClick={() => setGuessing(true)}
-        >
-          Guess
-        </button>
-      </div>
+      <GuessBox key={`${view.round}-${view.wordLen}`} view={view} send={send} />
     </section>
   );
 }
@@ -487,7 +451,7 @@ function Rules() {
       how={[
         `Your phone shows your color and one or two letters. Without saying your color, try to find the other people who share your color to form your group. Groups have 3 to 6 people, and the groups change every round.`,
         `Together your letters spell one word of up to ${MAX_WORD} letters. Every group's word has the same length this round.`,
-        `Anyone in the group can tap Guess and type the word. You can guess as often as you like. If a guess is wrong, a flame means it used your group's letters, and a snowflake means it didn't.`,
+        `Anyone in the group can type the word right on their phone. You can guess as often as you like. If a guess is wrong, a flame means it used your group's letters, and a snowflake means it didn't.`,
         `The round ends when every group has its word, or when time runs out (${ROUND_MS / 1000} seconds, unless the host changed it). Then all the words are shown, and new colors and letters are dealt.`,
       ]}
       scoring={[

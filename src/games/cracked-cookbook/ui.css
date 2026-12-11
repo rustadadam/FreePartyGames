@@ -122,6 +122,9 @@
   padding: var(--s5) var(--gutter) calc(var(--safe-b) + var(--s3));
   background: linear-gradient(to bottom, transparent, var(--bg) 35%);
 }
+:root.is-kb-open .cc-dock {
+  position: static;
+}
 /* Cook, portrait: four things in one column: the order line, the plate (as big as the page
    allows), a row of pictures, and the docked Serve button. Nothing sticky sits over the plate. */
 .cc-compose {

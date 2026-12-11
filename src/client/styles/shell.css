@@ -501,7 +501,7 @@ button.host-option:active:not(:disabled) {
 .view-phone {
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
+  min-height: var(--vvh, 100dvh);
 }
 .portrait-overlay {
   display: none;
@@ -558,7 +558,7 @@ button.host-option:active:not(:disabled) {
 .phone-body {
   --phone-pad-t: var(--s4);
   --phone-pad-b: var(--s5);
-  --fill-h: calc(100dvh - var(--phone-top) - var(--phone-pad-t) - var(--phone-pad-b));
+  --fill-h: calc(var(--vvh, 100dvh) - var(--phone-top) - var(--phone-pad-t) - var(--phone-pad-b));
   flex: 1;
   display: grid;
   align-content: start;
@@ -647,6 +647,13 @@ button.host-option:active:not(:disabled) {
   z-index: 8;
   padding: var(--s5) calc(var(--gutter) + var(--safe-r)) calc(var(--safe-b) + var(--s3)) calc(var(--gutter) + var(--safe-l));
   background: linear-gradient(to bottom, transparent, var(--bg) 35%);
+}
+/* Virtual keyboard open: stop sticking docks under the keyboard and ensure scroll clearance. */
+:root.is-kb-open body {
+  padding-bottom: var(--kb, 0px);
+}
+:root.is-kb-open .dock {
+  position: static;
 }
 .dock-row {
   display: grid;

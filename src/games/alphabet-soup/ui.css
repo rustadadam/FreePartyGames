@@ -5,8 +5,8 @@
   --grp: var(--accent);
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
-  /* The phone page's free height (the shell's --fill-h), so the docked input sits at the bottom. */
+  gap: var(--s3);
+  /* The phone page's free height (the shell's --fill-h), so the typing box sits cleanly at the bottom. */
   min-height: var(--fill-h);
 }
 .as-head {
@@ -17,15 +17,14 @@
   text-align: center;
 }
 
-/* Page one: the bowl is the page. A panel in the group color, bowl-shaped, holding the color name
-   once and the letters as large as the page allows. */
+/* The bowl: holds the group color name once and the letters as large as the page allows. */
 .as-bowl {
   flex: 1;
   min-height: 0;
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: var(--s4);
+  gap: var(--s3);
   padding: var(--s4);
   border: 5px solid var(--grp);
   border-radius: var(--r-l) var(--r-l) 40% 40% / var(--r-l) var(--r-l) 16% 16%;
@@ -46,18 +45,10 @@
   text-align: center;
   font-size: var(--t-l);
 }
-.as-dock {
-  position: sticky;
-  bottom: 0;
-  z-index: 5;
-  margin: 0 calc(var(--gutter) * -1);
-  padding: var(--s5) var(--gutter) calc(var(--safe-b) + var(--s3));
-  background: linear-gradient(to bottom, transparent, var(--bg) 35%);
-}
 
 /* The letters. */
 .as-noodles {
-  --tile: min(40vw, 30dvh, 200px);
+  --tile: min(36vw, calc(var(--vvh, 100dvh) * 0.22), 180px);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -105,26 +96,19 @@
   }
 }
 
-/* Page two: the guess. Slots on top of an invisible input, then Back and Guess. */
+/* Inline guess entry: slots on top of a full-box invisible input, sitting under the bowl. */
 .as-guess {
-  flex: 1;
   display: grid;
-  align-content: start;
-  gap: var(--s5);
-  padding-top: var(--s4);
-}
-.as-feedback-slot {
-  min-height: calc(var(--t-xl) * 1.3);
-  display: grid;
-  place-items: center;
+  gap: var(--s2);
 }
 .as-feedback {
   margin: 0;
+  justify-self: center;
   display: flex;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s2);
   font-family: var(--font-display);
-  font-size: var(--t-xl);
+  font-size: var(--t-l);
   letter-spacing: 0.08em;
   animation: as-shake 360ms var(--ease-out);
 }
@@ -141,7 +125,27 @@
 }
 .as-entry {
   position: relative;
-  display: block;
+  display: grid;
+  gap: var(--s1);
+  justify-items: center;
+  padding: var(--s3) var(--s4);
+  border: 2px solid color-mix(in srgb, var(--grp) 65%, var(--line));
+  border-radius: var(--r-m);
+  background: var(--surface);
+  cursor: text;
+  transition: border-color var(--d-fast), box-shadow var(--d-fast);
+}
+.as-entry:focus-within {
+  border-color: var(--highlight);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--highlight) 30%, transparent);
+}
+.as-entry-hint {
+  font-family: var(--font-mono);
+  font-size: calc(var(--t-s) * 0.86);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 .as-input {
   position: absolute;
@@ -161,6 +165,9 @@
   justify-content: center;
   gap: var(--s2);
 }
+.as-entry .as-slots {
+  width: 100%;
+}
 .as-slot {
   display: grid;
   place-items: end center;
@@ -173,20 +180,30 @@
   font-size: 48px;
   line-height: 1.2;
 }
+.as-entry .as-slot {
+  flex: 0 1 48px;
+  height: 44px;
+  border-bottom-width: 4px;
+  font-size: 36px;
+}
 .as-slot.is-next {
   border-bottom-color: var(--text);
 }
-.as-guess-btns {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--s3);
+.as-entry:focus-within .as-slot.is-next {
+  border-bottom-color: var(--highlight);
 }
-.as-back {
-  min-width: var(--tap);
+.as-entry:focus-within .as-slot.is-next::after {
+  content: '';
+  width: 2px;
+  height: 0.75em;
+  margin-bottom: 6px;
+  background: var(--highlight);
+  animation: as-caret 1s steps(2) infinite;
 }
-.as-back svg {
-  width: 24px;
-  height: 24px;
+@keyframes as-caret {
+  50% {
+    opacity: 0;
+  }
 }
 @keyframes as-shake {
   20%,
@@ -196,6 +213,54 @@
   40%,
   80% {
     transform: translateX(6px);
+  }
+}
+
+/* Compact phone when virtual keyboard is open or in short landscape so letters and entry stay visible. */
+:root.is-kb-open .as-phone {
+  gap: var(--s2);
+}
+:root.is-kb-open .as-bowl {
+  padding: var(--s2) var(--s3);
+  gap: var(--s2);
+}
+:root.is-kb-open .as-you {
+  font-size: var(--t-l);
+}
+:root.is-kb-open .as-noodles:not(.is-s):not(.is-l):not(.is-tv) {
+  --tile: min(24vw, calc(var(--vvh, 100dvh) * 0.16), 96px);
+  gap: var(--s2);
+}
+:root.is-kb-open .as-entry {
+  padding: var(--s2) var(--s3);
+  gap: var(--s1);
+}
+:root.is-kb-open .as-entry .as-slot {
+  height: 44px;
+  font-size: 32px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .as-phone {
+    gap: var(--s2);
+  }
+  .as-bowl {
+    padding: var(--s2) var(--s4);
+    gap: var(--s2);
+  }
+  .as-you {
+    font-size: var(--t-l);
+  }
+  .as-noodles:not(.is-s):not(.is-l):not(.is-tv) {
+    --tile: min(22vw, 20dvh, 88px);
+    gap: var(--s2);
+  }
+  .as-entry {
+    padding: var(--s2) var(--s3);
+    gap: var(--s1);
+  }
+  .as-entry .as-slot {
+    height: 42px;
+    font-size: 30px;
   }
 }
 
@@ -456,6 +521,7 @@
 @media (prefers-reduced-motion: reduce) {
   .as-noodle,
   .as-feedback,
+  .as-entry:focus-within .as-slot.is-next::after,
   .as-solved,
   .as-tvbowl.is-solved {
     animation: none;
