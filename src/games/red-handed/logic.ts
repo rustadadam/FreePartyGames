@@ -558,24 +558,24 @@ export default defineGame<RHState, RHAction, RHSettings>({
       you:
         me && s.status[me]
           ? {
-            status: s.status[me],
-            banked: s.scores[me] ?? 0,
-            stash: s.stash[me] ?? 0,
-            locked: s.choices[me] !== undefined,
-            choice: s.choices[me] ?? null,
-            clue: s.phase === 'decide' && s.status[me] === 'active' ? (s.clues[me] ?? null) : null,
-            canSabotage:
-              s.phase === 'decide' &&
-              s.status[me] === 'bailed' &&
-              !s.sabotagedBy.includes(me) &&
-              !s.bystanderPassed.includes(me) &&
-              (s.scores[me] ?? 0) >= SABOTAGE_COST,
-            bystanderPassedThisStep: s.bystanderPassed.includes(me),
-            sabotagedThisRound: s.sabotagedBy.includes(me),
-            sabotagedThisStep: s.sabotagedThisStep.includes(me),
-            ready: s.ready.includes(me),
-            roundDelta: (s.scores[me] ?? 0) - (s.roundStartScores[me] ?? 0),
-          }
+              status: s.status[me],
+              banked: s.scores[me] ?? 0,
+              stash: s.stash[me] ?? 0,
+              locked: s.choices[me] !== undefined,
+              choice: s.choices[me] ?? null,
+              clue: s.phase === 'decide' && s.status[me] === 'active' ? (s.clues[me] ?? null) : null,
+              canSabotage:
+                s.phase === 'decide' &&
+                s.status[me] === 'bailed' &&
+                !s.sabotagedBy.includes(me) &&
+                !s.bystanderPassed.includes(me) &&
+                (s.scores[me] ?? 0) >= SABOTAGE_COST,
+              bystanderPassedThisStep: s.bystanderPassed.includes(me),
+              sabotagedThisRound: s.sabotagedBy.includes(me),
+              sabotagedThisStep: s.sabotagedThisStep.includes(me),
+              ready: s.ready.includes(me),
+              roundDelta: (s.scores[me] ?? 0) - (s.roundStartScores[me] ?? 0),
+            }
           : null,
     };
   },
