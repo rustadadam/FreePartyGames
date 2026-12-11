@@ -10,17 +10,22 @@ The tokens live in `src/client/styles/tokens.css`; the shared components are in 
 
 ## Subject and signature
 
-**Subject.** The house-party ticket booth: raffle tickets, coat-check stubs, the hole punch,
-the hand stamp. Joining a room is "getting your ticket".
+**Subject.** The royal ball invitation: warm cream parchment, gilded stationery borders,
+crimson wax seals, and velvet evening tables. Joining a room is "opening your invitation".
 
-**Signature: the admission ticket.** The room code is set huge in the display face on a
-raffle-pink ticket with punched half-circle notches and a perforated tear line that separates
-the QR "stub". It is tilted a couple of degrees, like a ticket dropped on the table. The same
-ticket is the hero on the home page (the code input *is* the ticket), the centrepiece of the
-screen lobby, and shrinks to a small stub in the phone header. Players are round "punches":
-a filled circle in their seat color with their initial.
+**Signature: the written royal letter.** The room code is set large in the display face on an
+aged parchment letter (`--parchment`) with subtle brown edge shading and tea-stain mottling, an
+antique inner hairline border, faint ruled stationery lines, an opened envelope V-flap topped by
+a centered crimson wax stamp (`src/client/assets/royal-stamp.png`), a red rubber-ink royal seal
+(`src/client/assets/royal-seal.png`) stamped in the bottom-left corner, and a crisp fold crease
+above the QR or RSVP half. It is tilted slightly, like an invitation laid on the table. The same
+letter is the hero on the home page (the code input *is* the letter), the centrepiece of the
+screen lobby, and shrinks to a small wax-dot parchment tag in the phone header. Players are
+round "punches": a filled circle in their seat color with their initial.
 
-Everything else stays quiet so the ticket is what people remember.
+Everything else stays quiet—unselected game cards and host options share the calm velvet surface
+with tactile button depth, lighting up only when chosen—so the letter and primary actions carry
+the emphasis.
 
 ## Palette
 
@@ -31,13 +36,17 @@ neutral black, so the neon-on-black look stays free for Cave Rave.
 
 | Token | Hex | Name | Use |
 |---|---|---|---|
-| `--night` | `#1A1033` | Grape night | Page background |
-| `--velvet` | `#2B1C52` | Velvet | Cards, sheets, inputs |
-| `--seam` | `#463575` | Seam | Borders, dividers, perforations (derived) |
-| `--chalk` | `#FBF6FF` | Chalk | Body text, icons |
-| `--haze` | `#B3A6D9` | Haze | Secondary text, captions |
-| `--raffle` | `#FF5E87` | Raffle pink | Brand: the ticket, primary buttons |
-| `--marquee` | `#FFD447` | Marquee | Highlights: host crown, winner, focus ring, "your turn" |
+| `--night` | `#1A1033` | Midnight plum | Page background (soft plum chandelier glow) |
+| `--velvet` | `#2B1C52` | Royal velvet | Cards, sheets, inputs |
+| `--seam` | `#49377A` | Gilded seam | Borders, dividers (derived) |
+| `--chalk` | `#FDF8EE` | Candlelight ivory | Body text, icons |
+| `--haze` | `#BEB2DE` | Lavender mist | Secondary text, captions |
+| `--crown` | `#F2C14E` | Imperial gold | Brand: primary buttons |
+| `--wax` | `#C4274A` | Royal crimson | Wax stamp seal, header badge dot |
+| `--ruby` | `#B82246` | Deep ruby | Letter Join button fill (`>= 5.1:1` with ivory) |
+| `--parchment` | `#F4E5C0` | Aged parchment | The written invitation letter & mini tag |
+| `--ink` | `#22143A` | Royal ink | Text on parchment |
+| `--marquee` | `#FFD447` | Marquee gold | Highlights: picked game, host crown, winner, focus ring, "your turn" |
 
 Semantic aliases (use these in components, not the raw names): `--bg`, `--surface`,
 `--surface-2`, `--line`, `--text`, `--muted`, `--accent`, `--accent-ink` (text on accent),
@@ -46,15 +55,15 @@ Semantic aliases (use these in components, not the raw names): `--bg`, `--surfac
 
 Podium steps use three medal tokens, only on the results page: `--gold` `#FFD447` (= marquee), `--silver` `#CFD6EA`, `--bronze` `#E09A62`.
 
-Contrast: chalk on night 16:1, haze on night 7.6:1, night on raffle 6.3:1, night on marquee 12:1.
+Contrast: chalk on night 16:1, haze on night 8.8:1, night on crown 9.4:1, night on marquee 12:1, ink on parchment 13.8:1, chalk on ruby 5.1:1.
 
 ## Type
 
 | Role | Face | Token | Notes |
 |---|---|---|---|
-| Display | **Bagel Fat One** 400 | `--font-display` | Fat, rounded, reads from 3 m. Room codes, titles, the big call ("TAP!"), winner names. Never for paragraphs or buttons. |
+| Display | **Fraunces** 800 | `--font-display` | Bold soft-serif with storybook warmth; reads cleanly from 3 m. Room codes, titles, the big call ("TAP!"), winner names. Never for paragraphs or buttons. |
 | Body / UI | **Atkinson Hyperlegible Next** 400, 700 | `--font-body` | Built for low-vision legibility: right for couch distance and small phones. Everything readable. |
-| Utility | **Martian Mono** 500 | `--font-mono` | Labels, eyebrows, timers, scores, the ticket serial. Tabular by nature. Uppercase + tracking for eyebrows. |
+| Utility | **Martian Mono** 500 | `--font-mono` | Labels, eyebrows, timers, scores, the letter address/serial. Tabular by nature. Uppercase + tracking for eyebrows. |
 
 All three are self-hosted from `@fontsource/*` (latin subset only, imported in `src/client/fonts.ts`), about 60 KB woff2 in total.
 

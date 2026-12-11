@@ -1,19 +1,66 @@
-/* App shell: ticket, home, lobby, phone + screen frames, results, connection chrome. */
+/* App shell: royal letter, home, lobby, phone + screen frames, results, connection chrome. */
 
 /* =========================================================
-   The ticket (signature)
+   The royal letter (signature)
    ========================================================= */
 .ticket {
-  --tk: var(--raffle);
-  --tk-ink: var(--night);
-  --notch: 16px;
+  --tk: var(--parchment);
+  --tk-fold: var(--parchment-2);
+  --tk-ink: var(--ink);
+  --tk-edge: rgb(146 98 38 / 0.55);
+  --seal: 68px;
+  --flap: 38px;
+  --ink-seal: 74px;
+  --ink-seal-b: 12px;
+  --ink-seal-l: 16px;
   position: relative;
   display: grid;
-  background: var(--tk);
+  margin-top: calc(var(--seal) * 0.45);
+  background-color: var(--tk);
+  /* Aged parchment mottling, corner tea-stains, and darkened edges */
+  background-image:
+    radial-gradient(ellipse 46% 32% at 8% 12%, rgb(145 92 32 / 0.16), transparent 70%),
+    radial-gradient(ellipse 38% 28% at 92% 86%, rgb(132 82 26 / 0.18), transparent 72%),
+    radial-gradient(ellipse 32% 24% at 86% 24%, rgb(156 108 42 / 0.11), transparent 70%),
+    radial-gradient(ellipse 40% 26% at 14% 78%, rgb(138 88 30 / 0.12), transparent 70%),
+    linear-gradient(165deg, var(--tk) 0%, var(--tk-fold) 100%);
   color: var(--tk-ink);
-  border-radius: 14px;
-  transform: rotate(-2deg);
-  box-shadow: 0 22px 44px -18px rgb(0 0 0 / 0.7);
+  border: 2px solid var(--tk-edge);
+  border-radius: 10px;
+  transform: rotate(-1.5deg);
+  box-shadow:
+    0 24px 46px -16px rgb(0 0 0 / 0.78),
+    inset 0 0 38px rgb(118 74 22 / 0.28),
+    inset 0 0 10px rgb(92 56 16 / 0.22);
+}
+/* bottom-left royal ink seal stamped into the parchment */
+.ticket::before {
+  content: '';
+  position: absolute;
+  bottom: var(--ink-seal-b);
+  left: var(--ink-seal-l);
+  z-index: 3;
+  width: var(--ink-seal);
+  height: var(--ink-seal);
+  background: url('../assets/royal-seal.png') center / contain no-repeat;
+  transform: rotate(-12deg);
+  opacity: 0.84;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+/* top-center royal wax stamp on the letter */
+.ticket::after {
+  content: '';
+  position: absolute;
+  top: calc(var(--seal) * -0.5);
+  left: 50%;
+  z-index: 4;
+  width: var(--seal);
+  height: var(--seal);
+  transform: translateX(-50%);
+  background: url('../assets/royal-stamp.png') center / contain no-repeat;
+  filter: drop-shadow(0 5px 10px rgb(16 8 34 / 0.48));
+  pointer-events: none;
 }
 .ticket-vertical {
   grid-template-rows: auto auto;
@@ -26,16 +73,29 @@
   display: grid;
   justify-items: start;
   gap: var(--s1);
-  padding: var(--s5) var(--s5) var(--s4);
+  padding: calc(var(--flap) + var(--s3)) var(--s5) calc(var(--s5) + 4px);
   min-width: 0;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 27px, rgb(124 84 32 / 0.09) 27px 28px);
 }
-/* inner printed frame */
+/* subtle antique inner border */
 .ticket-main::before {
   content: '';
   position: absolute;
-  inset: 8px;
-  border: 2px solid rgb(26 16 51 / 0.22);
-  border-radius: 8px;
+  inset: 10px;
+  border: 1px solid rgb(138 92 34 / 0.34);
+  border-radius: 5px;
+  pointer-events: none;
+}
+/* opened envelope V-flap at the top of the letter */
+.ticket-main::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--flap);
+  background: linear-gradient(180deg, rgb(124 80 26 / 0.16) 0%, rgb(164 114 44 / 0.08) 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
   pointer-events: none;
 }
 .ticket-eyebrow {
@@ -44,11 +104,13 @@
   font-size: calc(var(--t-s) * 0.86);
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: rgb(34 20 58 / 0.72);
 }
 .ticket-code {
   font-family: var(--font-display);
+  font-weight: 800;
   font-size: var(--t-mega);
-  line-height: 0.95;
+  line-height: 0.98;
   letter-spacing: 0.06em;
 }
 .ticket-url {
@@ -63,49 +125,21 @@
   justify-items: center;
   align-content: center;
   gap: var(--s2);
-  padding: var(--s4) var(--s5) var(--s5);
+  padding: var(--s5);
 }
 .ticket-vertical .ticket-stub {
-  border-top: 3px dashed rgb(26 16 51 / 0.35);
+  border-top: 1.5px solid rgb(132 88 32 / 0.38);
+  background: linear-gradient(to bottom, rgb(120 76 24 / 0.14), transparent 22px);
 }
 .ticket-horizontal .ticket-stub {
-  border-left: 3px dashed rgb(26 16 51 / 0.35);
-  padding: var(--s4);
-}
-/* punched notches on the perforation line */
-.ticket-stub::before,
-.ticket-stub::after {
-  content: '';
-  position: absolute;
-  width: calc(var(--notch) * 2);
-  height: calc(var(--notch) * 2);
-  border-radius: 50%;
-  background: var(--bg);
-}
-.ticket-vertical .ticket-stub::before,
-.ticket-vertical .ticket-stub::after {
-  top: calc(var(--notch) * -1 - 1.5px);
-}
-.ticket-vertical .ticket-stub::before {
-  left: calc(var(--notch) * -1);
-}
-.ticket-vertical .ticket-stub::after {
-  right: calc(var(--notch) * -1);
-}
-.ticket-horizontal .ticket-stub::before,
-.ticket-horizontal .ticket-stub::after {
-  left: calc(var(--notch) * -1 - 1.5px);
-}
-.ticket-horizontal .ticket-stub::before {
-  top: calc(var(--notch) * -1);
-}
-.ticket-horizontal .ticket-stub::after {
-  bottom: calc(var(--notch) * -1);
+  border-left: 1.5px solid rgb(132 88 32 / 0.38);
+  background: linear-gradient(to right, rgb(120 76 24 / 0.14), transparent 22px);
+  padding: var(--s4) var(--s4) var(--s4) calc(var(--s4) + 6px);
 }
 .ticket-stub .k-qr {
   width: 100%;
   height: auto;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 .ticket-fine {
   font-family: var(--font-mono);
@@ -114,43 +148,57 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   text-align: center;
+  color: rgb(34 20 58 / 0.74);
 }
 
-/* small stub: header / rail */
+/* small sealed letter tag: header / rail */
 .ticket-mini {
-  display: inline-block;
-  padding: 3px 14px 1px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38em;
+  padding: 0.14em 0.55em 0.14em 0.45em;
   border-radius: 6px;
-  background: var(--raffle);
-  color: var(--night);
+  border: 1.5px solid rgb(168 122 52 / 0.75);
+  background: var(--parchment);
+  color: var(--ink);
   font-family: var(--font-display);
-  font-size: 22px;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
-  -webkit-mask:
-    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
-  mask:
-    radial-gradient(circle at 0 50%, transparent 5px, #000 5.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 50%, transparent 5px, #000 5.5px) right / 51% 100% no-repeat;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+}
+.ticket-mini::before {
+  content: '';
+  flex: none;
+  width: 0.36em;
+  height: 0.36em;
+  border-radius: 50%;
+  background: var(--wax);
+  box-shadow: 0 0 0 1px rgb(242 193 78 / 0.7);
 }
 
-/* ticket-local controls */
+/* letter-local controls */
 .btn-ink {
-  background: var(--night);
-  border-color: var(--night);
+  background: var(--ruby);
+  border-color: #8f1735;
   color: var(--chalk);
+  box-shadow: 0 4px 0 #741028;
+}
+.btn-ink:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #741028;
 }
 .ticket .input {
-  background: rgb(255 255 255 / 0.9);
-  border-color: transparent;
-  color: var(--night);
+  background: rgb(255 251 240 / 0.92);
+  border-color: rgb(146 98 38 / 0.4);
+  color: var(--ink);
 }
 .ticket .input::placeholder {
-  color: rgb(26 16 51 / 0.45);
+  color: rgb(34 20 58 / 0.45);
 }
 .ticket :focus-visible {
-  outline-color: var(--night);
+  outline-color: var(--ruby);
 }
 
 /* =========================================================
@@ -171,6 +219,7 @@
 .wordmark {
   font-size: clamp(52px, 16vw, 104px);
   line-height: 0.88;
+  color: var(--text);
 }
 .home-lede {
   max-width: 30ch;
@@ -181,7 +230,7 @@
 }
 .ticket-join .ticket-main {
   justify-items: stretch;
-  padding-bottom: var(--s3);
+  padding-bottom: var(--s5);
 }
 .ticket-input {
   width: 100%;
@@ -190,22 +239,28 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: var(--night);
-  font-size: clamp(72px, 24vw, 128px);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(64px, 21vw, 112px);
   text-transform: uppercase;
 }
 .ticket-input::placeholder {
-  color: rgb(26 16 51 / 0.22);
+  color: rgb(29 20 56 / 0.22);
 }
 .ticket-input:focus-visible {
   outline: none;
-  text-decoration: underline 4px rgb(26 16 51 / 0.4);
+  text-decoration: underline 4px rgb(29 20 56 / 0.4);
   text-underline-offset: 8px;
 }
 .ticket-stub-form {
   justify-items: stretch;
   align-content: start;
   gap: var(--s3);
+  padding-bottom: calc(var(--s6) + 28px);
+}
+.ticket-stub-form .form-error {
+  padding-left: calc(var(--ink-seal) + 8px);
 }
 .form-error {
   min-height: 1.4em;
@@ -228,10 +283,19 @@
   border: 2px solid var(--line);
   border-radius: var(--r-m);
   background: var(--surface);
+  box-shadow: 0 4px 0 rgb(10 5 24 / 0.65);
   text-align: left;
+  transition:
+    transform var(--d-fast) var(--ease-out),
+    box-shadow var(--d-fast) var(--ease-out),
+    border-color var(--d-fast);
+}
+button.host-option:active:not(:disabled),
+.host-option-toggle:active {
+  transform: translateY(2px);
 }
 button.host-option:active:not(:disabled) {
-  transform: scale(0.99);
+  box-shadow: 0 2px 0 rgb(10 5 24 / 0.65);
 }
 .host-option.is-open {
   border-color: var(--accent);
@@ -402,12 +466,24 @@ button.host-option:active:not(:disabled) {
   border: 2px solid var(--line);
   border-radius: var(--r-m);
   background: var(--surface);
+  box-shadow: 0 4px 0 rgb(10 5 24 / 0.65);
   text-align: left;
-  transition: border-color var(--d-fast);
+  transition:
+    transform var(--d-fast) var(--ease-out),
+    box-shadow var(--d-fast) var(--ease-out),
+    border-color var(--d-fast),
+    background var(--d-fast);
+}
+.picker-card:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 rgb(10 5 24 / 0.65);
 }
 .picker-card.is-on {
-  border-color: var(--accent);
-  box-shadow: inset 6px 0 0 var(--accent);
+  border-color: var(--highlight);
+  background: color-mix(in srgb, var(--highlight) 12%, var(--surface));
+  box-shadow:
+    inset 6px 0 0 var(--highlight),
+    0 4px 0 rgb(10 5 24 / 0.65);
 }
 /* Clear the sticky header and the docked Start when the picked card is scrolled into view. */
 .view-phone .picker-card {
@@ -415,11 +491,13 @@ button.host-option:active:not(:disabled) {
 }
 .picker-title {
   font-family: var(--font-display);
+  font-weight: 800;
   font-size: calc(var(--t-m) * 1.25);
   line-height: 1.05;
+  color: var(--text);
 }
 .picker-card.is-on .picker-title {
-  color: var(--accent);
+  color: var(--highlight);
 }
 .picker-tag {
   font-size: var(--t-s);
@@ -632,14 +710,20 @@ button.host-option:active:not(:disabled) {
   gap: var(--s4);
 }
 .phone-ticket {
-  margin: 0 4px;
-  --t-mega: 52px;
+  margin: calc(var(--seal) * 0.45) 4px 0;
+  --seal: 48px;
+  --flap: 26px;
+  --ink-seal: 50px;
+  --ink-seal-b: 8px;
+  --ink-seal-l: 10px;
+  --t-mega: 46px;
 }
 .phone-ticket .ticket-main {
   align-content: center;
+  padding-bottom: 52px;
 }
 .phone-ticket .ticket-stub {
-  width: 132px;
+  width: 136px;
 }
 .dock {
   position: sticky;
@@ -908,22 +992,29 @@ button.host-option:active:not(:disabled) {
   gap: calc(3.5 * var(--u));
 }
 .screen-lobby-ticket .ticket {
-  --notch: calc(2.6 * var(--u));
+  --seal: calc(10.5 * var(--u));
+  --flap: calc(5.8 * var(--u));
+  --ink-seal: calc(8.8 * var(--u));
+  --ink-seal-b: calc(1.4 * var(--u));
+  --ink-seal-l: calc(1.6 * var(--u));
   width: min(100%, calc(66 * var(--u)));
-  /* The code is sized against the ticket, so it never spills off on a narrow frame. Safe here
-     because the TV ticket has an explicit width (containment zeroes the intrinsic one). */
+  /* The code is sized against the letter, so it never spills off on a narrow frame. Safe here
+     because the TV letter has an explicit width (containment zeroes the intrinsic one). */
   container-type: inline-size;
 }
 .screen-lobby-ticket .ticket-main {
   justify-items: center;
-  padding: calc(4 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  padding: calc(var(--flap) + 2.2 * var(--u)) calc(3 * var(--u)) calc(4 * var(--u));
   gap: var(--u);
 }
 .screen-lobby-ticket .ticket-code {
-  font-size: min(calc(19 * var(--u)), 24cqi);
+  font-size: min(calc(18 * var(--u)), 22cqi);
 }
 .screen-lobby-ticket .ticket-stub {
-  padding: calc(3.5 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  padding: calc(4.2 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+}
+.screen-lobby-ticket .ticket-fine {
+  padding-left: calc(8 * var(--u));
 }
 .screen-lobby-ticket .ticket-stub .k-qr {
   width: calc(30 * var(--u));
@@ -1169,34 +1260,32 @@ button.host-option:active:not(:disabled) {
     gap: calc(1.4 * var(--u));
   }
   .screen-lobby-ticket .ticket {
+    --seal: calc(7.6 * var(--u));
+    --flap: calc(4.2 * var(--u));
+    --ink-seal: calc(7.4 * var(--u));
+    --ink-seal-b: calc(1.2 * var(--u));
+    --ink-seal-l: calc(1.4 * var(--u));
     width: min(calc(100% - 14 * var(--u)), calc(100 * var(--u)));
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: auto;
     transform: rotate(-1.2deg);
   }
   .screen-lobby-ticket .ticket-main {
-    padding: calc(1.8 * var(--u)) calc(2.8 * var(--u));
+    padding: calc(var(--flap) + 1 * var(--u)) calc(3.6 * var(--u)) calc(5.4 * var(--u)) calc(2.8 * var(--u));
     gap: calc(1.4 * var(--u));
     align-content: center;
   }
   .screen-lobby-ticket .ticket-code {
-    font-size: min(calc(13 * var(--u)), 15cqi);
+    font-size: min(calc(12.5 * var(--u)), 14cqi);
   }
   .screen-lobby-ticket .ticket-stub {
     border-top: 0;
-    border-left: 3px dashed rgb(26 16 51 / 0.35);
+    border-left: 1.5px solid rgb(132 88 32 / 0.38);
+    background: linear-gradient(to right, rgb(120 76 24 / 0.14), transparent 22px);
     padding: calc(1.6 * var(--u)) calc(2.4 * var(--u));
   }
-  .screen-lobby-ticket .ticket-stub::before,
-  .screen-lobby-ticket .ticket-stub::after {
-    left: calc(var(--notch) * -1 - 1.5px);
-  }
-  .screen-lobby-ticket .ticket-stub::before {
-    top: calc(var(--notch) * -1);
-  }
-  .screen-lobby-ticket .ticket-stub::after {
-    top: auto;
-    bottom: calc(var(--notch) * -1);
+  .screen-lobby-ticket .ticket-fine {
+    padding-left: 0;
   }
   .screen-lobby-ticket .ticket-stub .k-qr {
     width: calc(18 * var(--u));
@@ -1439,10 +1528,9 @@ button.host-option:active:not(:disabled) {
   background: var(--medal);
   color: var(--night);
   font-family: var(--font-display);
+  font-weight: 800;
   font-size: var(--t-xl);
-  /* the ticket notch, punched out of the top edge */
-  -webkit-mask: radial-gradient(circle at 50% 0, transparent 10px, #000 11px);
-  mask: radial-gradient(circle at 50% 0, transparent 10px, #000 11px);
+  box-shadow: inset 0 4px 0 rgb(255 255 255 / 0.35);
 }
 
 .results-list {
@@ -1595,8 +1683,7 @@ button.host-option:active:not(:disabled) {
 }
 .view-screen .podium-block {
   border-radius: calc(1.6 * var(--u)) calc(1.6 * var(--u)) 0 0;
-  -webkit-mask-image: radial-gradient(circle at 50% 0, transparent calc(1.2 * var(--u)), #000 calc(1.2 * var(--u) + 1px));
-  mask-image: radial-gradient(circle at 50% 0, transparent calc(1.2 * var(--u)), #000 calc(1.2 * var(--u) + 1px));
+  box-shadow: inset 0 calc(0.4 * var(--u)) 0 rgb(255 255 255 / 0.35);
 }
 .view-screen .results-list {
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));

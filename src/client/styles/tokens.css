@@ -1,13 +1,18 @@
 /* Design tokens. Source of truth: docs/DESIGN.md. Components use the semantic
    aliases (--bg, --accent, ...), never the raw palette names. */
 :root {
-  /* palette */
+  /* palette — Royal Ballroom */
   --night: #1a1033;
   --velvet: #2b1c52;
-  --seam: #463575;
-  --chalk: #fbf6ff;
-  --haze: #b3a6d9;
-  --raffle: #ff5e87;
+  --seam: #49377a;
+  --chalk: #fdf8ee;
+  --haze: #beb2de;
+  --crown: #f2c14e;
+  --wax: #c4274a;
+  --ruby: #b82246;
+  --parchment: #f4e5c0;
+  --parchment-2: #e4cfa0;
+  --ink: #22143a;
   --marquee: #ffd447;
 
   /* podium steps (docs/DESIGN.md, Results) */
@@ -18,20 +23,20 @@
   /* semantic */
   --bg: var(--night);
   --surface: var(--velvet);
-  --surface-2: #35245f;
+  --surface-2: #362466;
   --line: var(--seam);
   --text: var(--chalk);
   --muted: var(--haze);
-  --accent: var(--raffle);
+  --accent: var(--crown);
   --accent-ink: var(--night);
-  --accent-2: var(--marquee);
+  --accent-2: var(--wax);
   --highlight: var(--marquee);
   --stage: var(--velvet);
   --danger: #ff7a59;
   --ok: #6fe3a1;
 
   /* type */
-  --font-display: 'Bagel Fat One', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-body: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Martian Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --t-mega: 64px;

@@ -1,4 +1,4 @@
-// The signature: the room code on a raffle ticket with a perforated QR stub.
+// The signature: the room code on a royal parchment letter with a folded QR section and crimson wax seal.
 import { useState } from 'preact/hooks';
 import { QR } from '../kit/QR';
 
@@ -12,7 +12,7 @@ export function prettyUrl(code: string): string {
 
 export interface TicketProps {
   code: string;
-  /** 'vertical': code on top, QR stub below (screen lobby). 'horizontal': stub on the right. */
+  /** 'vertical': letter top, QR fold below (screen lobby). 'horizontal': QR fold on the right. */
   layout?: 'vertical' | 'horizontal';
   /** Hide the QR stub. */
   noQr?: boolean;

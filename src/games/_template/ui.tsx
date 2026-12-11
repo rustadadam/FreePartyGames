@@ -68,7 +68,7 @@ function Player({ view, send, lobby, me }: PlayerProps<TapView, TapAction>) {
       >
         {label}
       </button>
-      {view.phase === 'wait' && !locked && <p class="g-muted">Tap the moment it turns pink—not a beat sooner.</p>}
+      {view.phase === 'wait' && !locked && <p class="g-muted">Tap the moment it turns gold—not a beat sooner.</p>}
       {view.phase === 'done' && <Scoreboard view={view} lobby={lobby} me={me} />}
     </section>
   );
