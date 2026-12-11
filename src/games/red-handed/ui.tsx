@@ -24,7 +24,6 @@ import type { BailReveal, Clue, LedgerEntry, OutcomeReveal, RHAction, RHView } f
 import {
   BAIL_CIRCLE_MS,
   DEFAULT_LEDGER_STEP_SECONDS,
-  DEFAULT_MAX_STEPS,
   DEFAULT_ROUNDS,
   DEFAULT_STEP_SECONDS,
   MAX_DEATH_PCT,
@@ -190,13 +189,9 @@ function OutcomeRevealBody({
       </div>
       {out.busted ? (
         <p class={screen ? 'rh-screen-zero-pts' : 'rh-zero-pts'}>+0 points</p>
-      ) : out.finalSharePerSurvivor > 0 ? (
-        <p class={screen ? 'rh-screen-payout-big' : 'rh-payout-big'}>
-          +{out.finalSharePerSurvivor} {out.finalSharePerSurvivor === 1 ? 'point' : 'points'} each (final step)
-        </p>
       ) : (
         <p class="g-muted" style={{ margin: 0 }}>
-          Still alive · pot carries forward
+          Still alive · pot grows for next step
         </p>
       )}
       {out.sabotaged && (
@@ -301,7 +296,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
   if (!you) return null;
 
   if (view.phase === 'decide') {
-    const stepLabel = `Step ${view.step} of ${view.maxSteps} · Pot ${view.pot}`;
+    const stepLabel = `Step ${view.step} · Pot ${view.pot}`;
     return (
       <section class="rh-phone">
         <PhoneHeader view={view} />
@@ -425,11 +420,6 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
             <PointsNote lines={[{ pts: 0, why: 'busted on this step' }]} />
           </div>
         )}
-        {iStayed && !out.busted && out.finalSharePerSurvivor > 0 && (
-          <div class="rh-dock">
-            <PointsNote lines={[{ pts: out.finalSharePerSurvivor, why: 'final step pot split' }]} />
-          </div>
-        )}
       </section>
     );
   }
@@ -498,9 +488,7 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
         <div class="rh-screen-meta">
           <StampMark class="rh-screen-mark" />
           <RoundDots round={view.round} rounds={view.rounds} />
-          <span class="rh-screen-pill">
-            Step {view.step}/{view.maxSteps}
-          </span>
+          <span class="rh-screen-pill">Step {view.step}</span>
           <span class="rh-screen-pill rh-screen-pot">Pot {view.pot}</span>
         </div>
         <Timer deadline={view.deadline} total={view.phaseTotalMs} urgentAt={5} quiet={view.phase !== 'decide'} />
@@ -568,9 +556,9 @@ function Rules() {
     <RulesSheet
       story="Everyone shares the same room, nobody knows the true danger, and everyone has a different piece of the puzzle. Talk it out, bluff your friends, and split the pot before the trap snaps shut."
       how={[
-        `Each game runs ${DEFAULT_ROUNDS} rounds of up to ${DEFAULT_MAX_STEPS} steps (${DEFAULT_STEP_SECONDS}s per step by default).`,
-        'Step 1 starts with points already in the pot, and surviving each step adds more to it. Anyone who bails on a step splits the current pot; unclaimed points roll over.',
-        'On every step, a random death chance is rolled—starting around a 10% median on Step 1 and climbing ~10% each step, though any step can spike up to 90%.',
+        `Each game runs ${DEFAULT_ROUNDS} rounds (${DEFAULT_STEP_SECONDS}s per step by default), with no step limit—each round runs until everyone bails or busts.`,
+        'Step 1 starts with points already in the pot, and surviving each step adds more to it (bigger jumps after dangerous steps). Anyone who bails splits the current pot; unclaimed points roll over.',
+        'On every step, a random death chance is rolled—starting at a 0% median on Step 1 and climbing +10% per step up to a 90% max median, though any step can spike up to 90%.',
         'Every active player gets one private clue on their phone: a 45%-wide band, a floor/ceiling, higher/lower than last step, or higher/lower than another player’s banked score. Share clues aloud—or lie.',
         `Once you bail, you can spend ${SABOTAGE_COST} banked point once per round to secretly raise the current step’s death chance by +${SABOTAGE_STEP_PCT}% (capped at ${MAX_DEATH_PCT}% total), or hold fire.`,
       ]}

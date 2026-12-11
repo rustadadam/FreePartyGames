@@ -9,7 +9,6 @@ import {
   BAIL_PAYOUT_HOLD_MS,
   BAND_WIDTH,
   DEFAULT_LEDGER_STEP_SECONDS,
-  DEFAULT_MAX_STEPS,
   DEFAULT_ROUNDS,
   DEFAULT_STEP_SECONDS,
   LEDGER_LAST_EXTRA_MS,
@@ -33,14 +32,12 @@ export type RHAction = z.infer<typeof actionSchema>;
 export interface RHSettings {
   rounds: number;
   stepSeconds: number;
-  maxSteps: number;
   ledgerStepSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
   { key: 'rounds', label: 'Rounds', hint: 'Banked points carry across rounds', min: 2, max: 6, step: 1 },
   { key: 'stepSeconds', label: 'Step time', hint: 'Time to talk, bluff, and lock in', min: 10, max: 35, step: 5, unit: 's' },
-  { key: 'maxSteps', label: 'Steps per round', hint: 'Survive them all to split the final pot', min: 4, max: 8, step: 1 },
   { key: 'ledgerStepSeconds', label: 'Odds reveal speed', hint: 'Seconds per step in round recap', min: 2, max: 10, step: 1, unit: 's' },
 ];
 
@@ -63,8 +60,6 @@ export interface BailReveal {
 export interface OutcomeReveal {
   busted: boolean;
   stayers: string[];
-  /** Non-zero when stayers survive the final step of the round and split the pot automatically. */
-  finalSharePerSurvivor: number;
   potAfterStep: number;
   sabotaged: boolean;
 }
@@ -89,7 +84,6 @@ export interface RHState {
   round: number;
   rounds: number;
   step: number;
-  maxSteps: number;
   stepMs: number;
   ledgerStepMs: number;
   phase: Phase;
@@ -102,6 +96,7 @@ export interface RHState {
   clues: Record<string, Clue>;
   basePct: number;
   prevBasePct: number | null;
+  lastStepTotalPct: number;
   sabotagePct: number;
   sabotagedBy: string[];
   sabotagedThisStep: string[];
@@ -128,7 +123,6 @@ export interface RHView {
   round: number;
   rounds: number;
   step: number;
-  maxSteps: number;
   deadline: number | null;
   phaseTotalMs: number;
   players: string[];
@@ -162,16 +156,30 @@ export interface RHView {
 }
 
 /**
- * Truly random death percentage in [1, 90] whose median rises by ~10% per step
- * (Step 1 median 10%, Step 2 median 20%, ...), while still allowing rare spikes up to 90% on Step 1.
+ * Truly random death percentage in [0, 90]:
+ * Step 1 median = 0%, rising +10% per step up to a 90% max median on Step 10+,
+ * while still allowing rare high spikes up to 90% even on Step 1.
  */
 export function rollBaseDeathPct(rng: Rng, step: number): number {
-  const targetMedian = Math.min(75, Math.max(10, step * 10));
+  const targetMedian = Math.min(MAX_DEATH_PCT, Math.max(0, (step - 1) * 10));
+  const u = rng.next();
+
+  if (targetMedian === 0) {
+    if (u <= 0.5) return 0;
+    const t = (u - 0.5) * 2;
+    return Math.min(MAX_DEATH_PCT, Math.round(MAX_DEATH_PCT * Math.pow(t, 2.8)));
+  }
+
+  if (targetMedian >= MAX_DEATH_PCT) {
+    if (u >= 0.5) return MAX_DEATH_PCT;
+    const t = u * 2;
+    return Math.max(0, Math.round(MAX_DEATH_PCT * Math.pow(t, 0.35)));
+  }
+
   const m = targetMedian / MAX_DEATH_PCT;
   const k = Math.log(m) / Math.log(0.5);
-  const u = rng.next();
-  const raw = Math.round(1 + (MAX_DEATH_PCT - 1) * Math.pow(u, k));
-  return Math.max(1, Math.min(MAX_DEATH_PCT, raw));
+  const raw = Math.round(MAX_DEATH_PCT * Math.pow(u, k));
+  return Math.max(0, Math.min(MAX_DEATH_PCT, raw));
 }
 
 /** Initial pot on Step 1 so even a Step 1 bail earns points. */
@@ -179,9 +187,21 @@ export function calcStartingPot(activeCount: number): number {
   return Math.max(4, Math.min(12, activeCount));
 }
 
-/** Amount added to the pot when stayers survive into `nextStep`. */
-export function calcStepPotAdd(nextStep: number, survivorCount: number): number {
-  return Math.max(4, Math.min(12, survivorCount) * nextStep + nextStep * 2);
+/**
+ * Amount added to the pot when stayers survive into `nextStep`:
+ * escalates with step, correlates with the danger just survived (`prevTotalPct`),
+ * and adds normal-distributed noise so players cannot invert exact odds from the pot jump.
+ */
+export function calcStepPotAdd(rng: Rng, nextStep: number, activeCount: number, prevTotalPct: number): number {
+  const stepBase = 3 + nextStep * 2.5;
+  const dangerBonus = (prevTotalPct / 100) * (6 + nextStep * 2.5);
+  const scale = 0.75 + Math.min(12, activeCount) * 0.12;
+  const mean = (stepBase + dangerBonus) * scale;
+  const u1 = Math.max(1e-9, rng.next());
+  const u2 = rng.next();
+  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+  const stdDev = Math.max(2, mean * 0.25);
+  return Math.max(nextStep + 2, Math.round(mean + z * stdDev));
 }
 
 function presentIds(s: RHState): string[] {
@@ -287,7 +307,7 @@ function startStep(s: RHState, ctx: GameCtx): void {
   if (s.step === 1) {
     s.pot = calcStartingPot(activeCount);
   } else {
-    s.pot += calcStepPotAdd(s.step, activeCount);
+    s.pot += calcStepPotAdd(ctx.rng, s.step, activeCount, s.lastStepTotalPct);
   }
   dealClues(s, ctx.rng);
   setPhaseTimer(s, ctx, s.stepMs);
@@ -299,6 +319,7 @@ function startRound(s: RHState, ctx: GameCtx): void {
   s.pot = 0;
   s.basePct = 0;
   s.prevBasePct = null;
+  s.lastStepTotalPct = 0;
   s.sabotagedBy = [];
   s.ready = [];
   s.roundStartScores = { ...s.scores };
@@ -324,26 +345,16 @@ function enterOutcomeReveal(s: RHState, ctx: GameCtx): void {
     return;
   }
 
-  let finalSharePerSurvivor = 0;
   if (p.busted) {
     for (const id of p.stayers) {
       s.status[id] = 'busted';
     }
     s.pot = 0;
-  } else if (s.step >= s.maxSteps) {
-    // Surviving the final step of a round automatically splits and banks the current pot.
-    finalSharePerSurvivor = Math.floor(s.pot / p.stayers.length);
-    for (const id of p.stayers) {
-      s.scores[id] = (s.scores[id] ?? 0) + finalSharePerSurvivor;
-      s.status[id] = 'bailed';
-    }
-    s.pot = s.pot - finalSharePerSurvivor * p.stayers.length;
   }
 
   s.outcomeReveal = {
     busted: p.busted,
     stayers: p.stayers,
-    finalSharePerSurvivor,
     potAfterStep: s.pot,
     sabotaged: s.sabotagePct > 0,
   };
@@ -400,6 +411,7 @@ function resolveStep(s: RHState, ctx: GameCtx): void {
     bailedIds: [...bailedNow],
   });
 
+  s.lastStepTotalPct = totalPct;
   s.pendingRoll = { busted, roll, totalPct, stayers, bailedNow };
 
   if (bailedNow.length > 0) {
@@ -421,7 +433,7 @@ function resolveStep(s: RHState, ctx: GameCtx): void {
 
 function advanceAfterOutcome(s: RHState, ctx: GameCtx): void {
   const anyActive = activePresentIds(s).length > 0;
-  if (anyActive && s.step < s.maxSteps) {
+  if (anyActive) {
     startStep(s, ctx);
     return;
   }
@@ -458,7 +470,6 @@ export default defineGame<RHState, RHAction, RHSettings>({
   defaultSettings: {
     rounds: DEFAULT_ROUNDS,
     stepSeconds: DEFAULT_STEP_SECONDS,
-    maxSteps: DEFAULT_MAX_STEPS,
     ledgerStepSeconds: DEFAULT_LEDGER_STEP_SECONDS,
   },
   settingsFields,
@@ -472,7 +483,6 @@ export default defineGame<RHState, RHAction, RHSettings>({
       round: 0,
       rounds: settings.rounds,
       step: 0,
-      maxSteps: settings.maxSteps,
       stepMs: settings.stepSeconds * 1000,
       ledgerStepMs: settings.ledgerStepSeconds * 1000,
       phase: 'decide',
@@ -485,6 +495,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
       clues: {},
       basePct: 0,
       prevBasePct: null,
+      lastStepTotalPct: 0,
       sabotagePct: 0,
       sabotagedBy: [],
       sabotagedThisStep: [],
@@ -591,7 +602,6 @@ export default defineGame<RHState, RHAction, RHSettings>({
       round: s.round,
       rounds: s.rounds,
       step: s.step,
-      maxSteps: s.maxSteps,
       deadline: s.deadline,
       phaseTotalMs: s.phaseTotalMs,
       players: s.playerIds,
@@ -650,15 +660,19 @@ export default defineGame<RHState, RHAction, RHSettings>({
 
       if (v.phase === 'decide') {
         if (you.status === 'active' && !you.locked) {
-          let stayProb = Math.max(0.25, 0.82 - (v.step - 1) * 0.14);
+          let stayProb = Math.max(0.15, 0.85 - (v.step - 1) * 0.12);
           if (you.clue?.kind === 'band') {
             const mid = (you.clue.lo + you.clue.hi) / 2;
-            stayProb = mid >= 55 ? 0.25 : mid <= 25 ? 0.86 : 0.58;
+            stayProb = mid >= 55 ? 0.2 : mid <= 25 ? 0.86 : 0.56;
           } else if (you.clue?.kind === 'bound') {
-            if (you.clue.op === 'min' && you.clue.pct >= 50) stayProb = 0.25;
+            if (you.clue.op === 'min' && you.clue.pct >= 50) stayProb = 0.2;
             if (you.clue.op === 'max' && you.clue.pct <= 35) stayProb = 0.84;
           }
-          if (v.step === 1 && rng.chance(0.7)) stayProb = Math.max(stayProb, 0.7);
+          if (v.step === 1 && rng.chance(0.7)) stayProb = Math.max(stayProb, 0.72);
+          // When alone with a juicy pot or very deep in steps, lean toward cashing out.
+          const activeCount = v.players.filter((id) => !v.gone.includes(id) && v.status[id] === 'active').length;
+          if (activeCount === 1 && v.pot >= 12) stayProb = Math.min(stayProb, 0.35);
+          if (v.step >= 8) stayProb = Math.min(stayProb, 0.2);
           return { type: 'pick', choice: rng.chance(stayProb) ? 'stay' : 'bail' };
         }
         if (you.canSabotage) {

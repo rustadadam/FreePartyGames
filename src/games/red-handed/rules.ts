@@ -1,7 +1,6 @@
 // Shared constants for Red Handed (safe to import from both logic.ts and ui.tsx).
 export const DEFAULT_ROUNDS = 4;
 export const DEFAULT_STEP_SECONDS = 20;
-export const DEFAULT_MAX_STEPS = 5;
 export const DEFAULT_LEDGER_STEP_SECONDS = 4;
 
 export const BAIL_CIRCLE_MS = 1000;

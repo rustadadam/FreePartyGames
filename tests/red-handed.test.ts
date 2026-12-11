@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameCtx } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { createHarness, recordViews } from '../src/core/testkit';
-import redHanded, { rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
+import redHanded, { calcStepPotAdd, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
 import {
   BAIL_CIRCLE_MS,
   BAIL_PAYOUT_HOLD_MS,
@@ -38,30 +38,60 @@ function makeCtx(seed = 1): GameCtx {
   };
 }
 
-describe('red-handed probability curve', () => {
-  it('stays in [1, 90] with increasing medians (~10% per step) and rare high spikes on step 1', () => {
+describe('red-handed probability curve and pot scaling', () => {
+  it('starts at median 0% on step 1, climbs +10% per step up to 90% max median, and allows step 1 spikes', () => {
     const rng = new Rng(42);
     const s1: number[] = [];
     const s2: number[] = [];
     const s3: number[] = [];
+    const s10: number[] = [];
+    const s12: number[] = [];
     for (let i = 0; i < 1500; i++) {
       const v1 = rollBaseDeathPct(rng, 1);
       const v2 = rollBaseDeathPct(rng, 2);
       const v3 = rollBaseDeathPct(rng, 3);
-      expect(v1).toBeGreaterThanOrEqual(1);
+      const v10 = rollBaseDeathPct(rng, 10);
+      const v12 = rollBaseDeathPct(rng, 12);
+      expect(v1).toBeGreaterThanOrEqual(0);
       expect(v1).toBeLessThanOrEqual(MAX_DEATH_PCT);
+      expect(v12).toBeGreaterThanOrEqual(0);
+      expect(v12).toBeLessThanOrEqual(MAX_DEATH_PCT);
       s1.push(v1);
       s2.push(v2);
       s3.push(v3);
+      s10.push(v10);
+      s12.push(v12);
     }
-    expect(median(s1)).toBeGreaterThanOrEqual(7);
-    expect(median(s1)).toBeLessThanOrEqual(13);
-    expect(median(s2)).toBeGreaterThanOrEqual(17);
-    expect(median(s2)).toBeLessThanOrEqual(24);
-    expect(median(s3)).toBeGreaterThanOrEqual(26);
-    expect(median(s3)).toBeLessThanOrEqual(34);
+    expect(median(s1)).toBe(0);
+    expect(median(s2)).toBeGreaterThanOrEqual(7);
+    expect(median(s2)).toBeLessThanOrEqual(13);
+    expect(median(s3)).toBeGreaterThanOrEqual(17);
+    expect(median(s3)).toBeLessThanOrEqual(24);
+    expect(median(s10)).toBe(90);
+    expect(median(s12)).toBe(90);
     expect(Math.max(...s1)).toBeGreaterThanOrEqual(80);
     expect(Math.max(...s2)).toBeGreaterThanOrEqual(85);
+  });
+
+  it('grows pot additions deeper in a round and correlates with danger survived with noisy spread', () => {
+    const rng = new Rng(77);
+    let lowSum = 0;
+    let highSum = 0;
+    let deepSum = 0;
+    const samples = new Set<number>();
+    const n = 500;
+    for (let i = 0; i < n; i++) {
+      const low = calcStepPotAdd(rng, 2, 4, 5);
+      const high = calcStepPotAdd(rng, 2, 4, 85);
+      const deep = calcStepPotAdd(rng, 6, 4, 40);
+      lowSum += low;
+      highSum += high;
+      deepSum += deep;
+      samples.add(high);
+    }
+    expect(highSum / n).toBeGreaterThan(lowSum / n + 4);
+    expect(deepSum / n).toBeGreaterThan(lowSum / n + 6);
+    expect(samples.size).toBeGreaterThan(5);
   });
 });
 
@@ -115,7 +145,7 @@ describe('red-handed clues, secrets, and ledger', () => {
         expect(v.ledger!.length).toBeGreaterThan(0);
         for (const entry of v.ledger!) {
           expect(entry.round).toBe(s.round);
-          expect(entry.basePct).toBeGreaterThanOrEqual(1);
+          expect(entry.basePct).toBeGreaterThanOrEqual(0);
           expect(entry.totalPct).toBeLessThanOrEqual(MAX_DEATH_PCT);
           expect(Array.isArray(entry.bailedIds)).toBe(true);
         }
@@ -159,7 +189,7 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
       { id: 'p2', name: 'Bob', color: '#00ff00', isBot: false },
       { id: 'p3', name: 'Cara', color: '#0000ff', isBot: false },
     ];
-    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5, ledgerStepSeconds: 4 });
+    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, ledgerStepSeconds: 4 });
     expect(s.pot).toBe(4);
     s.scores.p1 = 10;
     s.scores.p2 = 10;
@@ -221,7 +251,7 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
       { id: 'p2', name: 'Bob', color: '#00ff00', isBot: false },
       { id: 'p3', name: 'Cara', color: '#0000ff', isBot: false },
     ];
-    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5, ledgerStepSeconds: 4 });
+    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, ledgerStepSeconds: 4 });
     s.scores.p1 = 15;
     s.basePct = 90;
 
@@ -249,7 +279,7 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
       { id: 'p2', name: 'Bob', color: '#00ff00', isBot: false },
       { id: 'p3', name: 'Cara', color: '#0000ff', isBot: false },
     ];
-    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5, ledgerStepSeconds: 4 });
+    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, ledgerStepSeconds: 4 });
     s.scores.p1 = 5;
     s.basePct = 0;
 
@@ -277,5 +307,27 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
     expect(s.phase).toBe('revealOutcome');
     expect(s.scores.p1).toBe(9); // 5 + 4 from step 1 bail
     expect(s.outcomeReveal?.sabotaged).toBe(false);
+  });
+
+  it('has no step cap per round when survivors keep pushing', () => {
+    const ctx = makeCtx(21);
+    const players = [
+      { id: 'p1', name: 'Alice', color: '#ff0000', isBot: false },
+      { id: 'p2', name: 'Bob', color: '#00ff00', isBot: false },
+      { id: 'p3', name: 'Cara', color: '#0000ff', isBot: false },
+    ];
+    const s = redHanded.setup(ctx, players, { rounds: 2, stepSeconds: 20, ledgerStepSeconds: 4 });
+    for (let step = 1; step <= 7; step++) {
+      expect(s.phase).toBe('decide');
+      expect(s.step).toBe(step);
+      s.basePct = 0; // force survival across 7 steps (> old 5-step cap)
+      redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'stay' });
+      redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
+      redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
+      expect(s.phase).toBe('revealOutcome');
+      redHanded.onTimer!(s, ctx, 'phase');
+    }
+    expect(s.phase).toBe('decide');
+    expect(s.step).toBe(8);
   });
 });
