@@ -1,10 +1,20 @@
-// Red Handed: probability curve, clue truthfulness, sabotage rules, secret leaks, and ledger reveal.
+// Red Handed: probability curve, clue truthfulness, shared rollover pot, sabotage rules, two-stage reveal, secret leaks, and ledger.
 import { describe, expect, it } from 'vitest';
 import type { GameCtx } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { createHarness, recordViews } from '../src/core/testkit';
 import redHanded, { rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
-import { BAND_WIDTH, MAX_DEATH_PCT, SABOTAGE_COST, SABOTAGE_GRACE_MS, SABOTAGE_STEP_PCT } from '../src/games/red-handed/rules';
+import {
+  BAIL_CIRCLE_MS,
+  BAIL_PAYOUT_HOLD_MS,
+  BAND_WIDTH,
+  DEFAULT_LEDGER_STEP_SECONDS,
+  LEDGER_LAST_EXTRA_MS,
+  MAX_DEATH_PCT,
+  SABOTAGE_COST,
+  SABOTAGE_GRACE_MS,
+  SABOTAGE_STEP_PCT,
+} from '../src/games/red-handed/rules';
 
 function median(nums: number[]): number {
   const sorted = [...nums].sort((a, b) => a - b);
@@ -56,18 +66,19 @@ describe('red-handed probability curve', () => {
 });
 
 describe('red-handed clues, secrets, and ledger', () => {
-  it('never leaks basePct, sabotagePct, public scores, or others clues mid-round, and shows true clues + final ledger', () => {
+  it('never leaks basePct, sabotagePct, public scores, or others clues mid-round, and shows each round ledger at the end of that round', () => {
     const { records } = recordViews<RHState>(redHanded, { players: 6, seed: 9, screen: true });
-    let sawLedger = false;
+    const ledgerRounds = new Set<number>();
 
     for (const r of records) {
       const s = r.state;
       const v = r.view as RHView;
       const viewerId = r.viewerKey === 'screen' ? null : r.viewerKey;
 
-      if (s.phase === 'decide' || s.phase === 'reveal') {
+      if (s.phase === 'decide' || s.phase === 'revealBail' || s.phase === 'revealOutcome') {
         expect(v.scores).toBeNull();
         expect(v.ledger).toBeNull();
+        expect(v.ledgerStartAt).toBeNull();
         expect(r.json).not.toContain('basePct');
         expect(r.json).not.toContain('sabotagePct');
         expect(r.json).not.toContain('totalPct');
@@ -95,57 +106,82 @@ describe('red-handed clues, secrets, and ledger', () => {
       }
 
       if (s.phase === 'ledger') {
-        sawLedger = true;
-        expect(v.ledger).toEqual(s.history);
+        ledgerRounds.add(s.round);
+        const expected = s.history.filter((h) => h.round === s.round);
+        expect(v.ledger).toEqual(expected);
+        expect(v.ledgerStartAt).not.toBeNull();
+        expect(v.ledgerStepMs).toBe(DEFAULT_LEDGER_STEP_SECONDS * 1000);
+        expect(s.phaseTotalMs).toBe(expected.length * (DEFAULT_LEDGER_STEP_SECONDS * 1000) + LEDGER_LAST_EXTRA_MS);
         expect(v.ledger!.length).toBeGreaterThan(0);
         for (const entry of v.ledger!) {
+          expect(entry.round).toBe(s.round);
           expect(entry.basePct).toBeGreaterThanOrEqual(1);
           expect(entry.totalPct).toBeLessThanOrEqual(MAX_DEATH_PCT);
+          expect(Array.isArray(entry.bailedIds)).toBe(true);
         }
       }
     }
 
-    expect(sawLedger).toBe(true);
+    expect(ledgerRounds.size).toBe(redHanded.defaultSettings.rounds);
   });
 
-  it('plays cleanly through RoomHarness end-to-end and exposes ledger before done', () => {
+  it('plays cleanly through RoomHarness end-to-end and exposes round 1 ledger with who bailed before roundEnd', () => {
     const h = createHarness({ seed: 11 });
     h.join('Screen', { role: 'screen' });
     const clients = [h.join('A'), h.join('B'), h.join('C')];
     expect(h.room.runHostCommand({ type: 'selectGame', gameId: 'red-handed' })).toBeNull();
     expect(h.room.runHostCommand({ type: 'start' })).toBeNull();
 
-    // Let everyone bail on step 1 across all rounds via timeouts so we reach ledger cleanly.
+    // Step 1 starts with a non-zero pot so bailing on step 1 awards points.
     const st = () => h.room.snapshot().game!.state as RHState;
+    expect(st().pot).toBeGreaterThan(0);
+
+    // Everyone times out on step 1 -> all bail -> revealBail (1s per bailer + 2s hold) -> ledger.
+    h.runUntil(() => st().phase === 'revealBail');
+    expect(st().phaseTotalMs).toBe(3 * BAIL_CIRCLE_MS + BAIL_PAYOUT_HOLD_MS);
+
     h.runUntil(() => st().phase === 'ledger');
     const viewA = clients[0].view() as RHView;
+    expect(viewA.round).toBe(1);
     expect(viewA.phase).toBe('ledger');
-    expect(viewA.ledger?.length).toBe(redHanded.defaultSettings.rounds);
+    expect(viewA.ledger?.length).toBe(1);
+    expect(viewA.ledger?.[0].bailedIds).toHaveLength(3);
+    h.runUntil(() => st().phase === 'roundEnd');
     h.runUntil(() => h.lobby().phase === 'results');
   });
 });
 
-describe('red-handed sabotage & bust rules', () => {
-  it('allows bailed players to spend 1 pt once per round for +3% capped at 90%, without updating stayers clues', () => {
+describe('red-handed sabotage, pot split, and bust rules', () => {
+  it('starts step 1 with a pot, reveals bailers one by one, and enforces sabotage cap and unchanged clues', () => {
     const ctx = makeCtx(12);
     const players = [
       { id: 'p1', name: 'Alice', color: '#ff0000', isBot: false },
       { id: 'p2', name: 'Bob', color: '#00ff00', isBot: false },
       { id: 'p3', name: 'Cara', color: '#0000ff', isBot: false },
     ];
-    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5 });
+    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5, ledgerStepSeconds: 4 });
+    expect(s.pot).toBe(4);
     s.scores.p1 = 10;
     s.scores.p2 = 10;
     s.scores.p3 = 10;
-    // Force step 1 survival by setting basePct = 0 temporarily after setup so p2 & p3 survive step 1.
+    // Force step 1 survival so we advance to step 2.
     s.basePct = 0;
 
     redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'bail' });
     redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
     redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
 
-    expect(s.phase).toBe('reveal');
-    expect(s.lastOutcome?.busted).toBe(false);
+    // First stage: revealBail (1 bailer -> 1000ms + 2000ms hold; p1 gets entire 4 pot)
+    expect(s.phase).toBe('revealBail');
+    expect(s.phaseTotalMs).toBe(1 * BAIL_CIRCLE_MS + BAIL_PAYOUT_HOLD_MS);
+    expect(s.bailReveal?.potBeforeSplit).toBe(4);
+    expect(s.bailReveal?.sharePerBailer).toBe(4);
+    expect(s.scores.p1).toBe(14);
+
+    // Second stage: revealOutcome (SAFE) -> step 2
+    redHanded.onTimer!(s, ctx, 'phase');
+    expect(s.phase).toBe('revealOutcome');
+    expect(s.outcomeReveal?.busted).toBe(false);
     redHanded.onTimer!(s, ctx, 'phase');
 
     expect(s.phase).toBe('decide');
@@ -157,12 +193,12 @@ describe('red-handed sabotage & bust rules', () => {
 
     // p1 spends 1 pt -> +3%, capped at 90% on resolution; bystander view never reveals current %
     redHanded.onAction(s, ctx, 'p1', { type: 'sabotage' });
-    expect(s.scores.p1).toBe(10 - SABOTAGE_COST);
+    expect(s.scores.p1).toBe(14 - SABOTAGE_COST);
     expect(s.sabotagePct).toBe(SABOTAGE_STEP_PCT);
 
     // Second sabotage attempt by p1 in the same round is ignored
     redHanded.onAction(s, ctx, 'p1', { type: 'sabotage' });
-    expect(s.scores.p1).toBe(10 - SABOTAGE_COST);
+    expect(s.scores.p1).toBe(14 - SABOTAGE_COST);
     expect(s.sabotagePct).toBe(SABOTAGE_STEP_PCT);
 
     // Stayers' clues must NOT update when bystander sabotages
@@ -170,39 +206,38 @@ describe('red-handed sabotage & bust rules', () => {
 
     redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
     redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
-    expect(s.phase).toBe('reveal');
+    // Nobody bailed on step 2 -> skips revealBail straight to revealOutcome
+    expect(s.phase).toBe('revealOutcome');
     const last = s.history[s.history.length - 1];
     expect(last.basePct).toBe(88);
     expect(last.sabotagePct).toBe(3);
     expect(last.totalPct).toBe(MAX_DEATH_PCT);
   });
 
-  it('wipes only current round stash on bust and preserves previously banked points', () => {
-    // Seed 7 with basePct = 90 guarantees a bust (roll <= 90) on step 1.
+  it('gives +0 points on bust while preserving previously banked points', () => {
     const ctx = makeCtx(7);
     const players = [
       { id: 'p1', name: 'Alice', color: '#ff0000', isBot: false },
       { id: 'p2', name: 'Bob', color: '#00ff00', isBot: false },
       { id: 'p3', name: 'Cara', color: '#0000ff', isBot: false },
     ];
-    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5 });
+    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5, ledgerStepSeconds: 4 });
     s.scores.p1 = 15;
-    s.stash.p1 = 9;
     s.basePct = 90;
 
     redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'bail' });
     redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'bail' });
     redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'stay' });
 
-    expect(s.phase).toBe('reveal');
-    if (s.lastOutcome?.busted) {
-      expect(s.stash.p1).toBe(0);
+    expect(s.phase).toBe('revealBail');
+    redHanded.onTimer!(s, ctx, 'phase');
+    expect(s.phase).toBe('revealOutcome');
+    if (s.outcomeReveal?.busted) {
       expect(s.scores.p1).toBe(15);
+      expect(s.pot).toBe(0);
       redHanded.onTimer!(s, ctx, 'phase');
-      // Busted player cannot sabotage in roundEnd or next step
       expect((redHanded.view(s, { kind: 'player', id: 'p1' }) as RHView).you?.canSabotage).toBe(false);
     } else {
-      expect(s.stash.p1).toBeGreaterThan(9);
       expect(s.scores.p1).toBe(15);
     }
   });
@@ -214,14 +249,15 @@ describe('red-handed sabotage & bust rules', () => {
       { id: 'p2', name: 'Bob', color: '#00ff00', isBot: false },
       { id: 'p3', name: 'Cara', color: '#0000ff', isBot: false },
     ];
-    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5 });
+    const s = redHanded.setup(ctx, players, { rounds: 3, stepSeconds: 20, maxSteps: 5, ledgerStepSeconds: 4 });
     s.scores.p1 = 5;
     s.basePct = 0;
 
     redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'bail' });
     redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
     redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
-    redHanded.onTimer!(s, ctx, 'phase');
+    redHanded.onTimer!(s, ctx, 'phase'); // revealBail -> revealOutcome
+    redHanded.onTimer!(s, ctx, 'phase'); // revealOutcome -> step 2 decide
 
     expect(s.phase).toBe('decide');
     expect(s.step).toBe(2);
@@ -236,10 +272,10 @@ describe('red-handed sabotage & bust rules', () => {
     redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'bail' });
     expect(s.choices.p2).toBe('stay');
 
-    // Bystander taps Hold fire ('pass') -> resolves immediately with 0 sabotage added.
+    // Bystander taps Hold fire ('pass') -> resolves immediately to revealOutcome with 0 sabotage added.
     redHanded.onAction(s, ctx, 'p1', { type: 'pass' });
-    expect(s.phase).toBe('reveal');
-    expect(s.scores.p1).toBe(5);
-    expect(s.lastOutcome?.sabotaged).toBe(false);
+    expect(s.phase).toBe('revealOutcome');
+    expect(s.scores.p1).toBe(9); // 5 + 4 from step 1 bail
+    expect(s.outcomeReveal?.sabotaged).toBe(false);
   });
 });

@@ -12,14 +12,25 @@ import {
   RulesSheet,
   Timer,
   playerOf,
+  sfx,
   u,
+  useServerNow,
   useSfxCount,
   useSfxCue,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
-import type { Clue, LedgerEntry, RHAction, RHView } from './logic';
-import { DEFAULT_MAX_STEPS, DEFAULT_ROUNDS, DEFAULT_STEP_SECONDS, MAX_DEATH_PCT, SABOTAGE_COST, SABOTAGE_STEP_PCT } from './rules';
+import type { BailReveal, Clue, LedgerEntry, OutcomeReveal, RHAction, RHView } from './logic';
+import {
+  BAIL_CIRCLE_MS,
+  DEFAULT_LEDGER_STEP_SECONDS,
+  DEFAULT_MAX_STEPS,
+  DEFAULT_ROUNDS,
+  DEFAULT_STEP_SECONDS,
+  MAX_DEATH_PCT,
+  SABOTAGE_COST,
+  SABOTAGE_STEP_PCT,
+} from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -98,11 +109,9 @@ function PhoneHeader({ view }: { view: RHView }) {
             <Coins size={14} strokeWidth={2.4} aria-hidden="true" />
             {you.banked}
           </span>
-          {you.status === 'active' && (
-            <span class="rh-pill" aria-label={`${you.stash} unbanked stash`}>
-              +{you.stash} stash
-            </span>
-          )}
+          <span class="rh-pill" aria-label={`Pot ${view.pot}`}>
+            Pot {view.pot}
+          </span>
         </div>
       )}
       <Timer deadline={view.deadline} total={view.phaseTotalMs} urgentAt={5} quiet={view.phase !== 'decide'} />
@@ -110,36 +119,166 @@ function PhoneHeader({ view }: { view: RHView }) {
   );
 }
 
-function LedgerTable({ entries }: { entries: LedgerEntry[] }) {
+function useBailPayoutReady(startAt: number | null, bailCount: number): boolean {
+  const now = useServerNow(150);
+  if (startAt === null || bailCount <= 0) return false;
+  return now >= startAt + bailCount * BAIL_CIRCLE_MS;
+}
+
+function BailRevealBody({
+  bail,
+  startAt,
+  lobby,
+  screen,
+}: {
+  bail: BailReveal;
+  startAt: number | null;
+  lobby: Lobby;
+  screen?: boolean;
+}) {
+  const payoutShown = useBailPayoutReady(startAt, bail.bailedIds.length);
+  useSfxCue(payoutShown, (ready) => ready && sfx.play('score'));
+
   return (
-    <div class="rh-ledger-wrap">
-      <table class="rh-ledger-table">
-        <thead>
-          <tr>
-            <th>Step</th>
-            <th>Base</th>
-            <th>Rig</th>
-            <th>Death</th>
-            <th>Outcome</th>
-          </tr>
-        </thead>
-        <tbody>
-          {entries.map((e) => (
-            <tr key={`${e.round}-${e.step}`}>
-              <td>
-                R{e.round}·S{e.step}
-              </td>
-              <td>{e.basePct}%</td>
-              <td>{e.sabotagePct > 0 ? `+${e.sabotagePct}%` : '—'}</td>
-              <td>{e.totalPct}%</td>
-              <td class={e.stayerCount === 0 ? 'rh-outcome-bail' : e.busted ? 'rh-outcome-bust' : 'rh-outcome-safe'}>
-                {e.stayerCount === 0 ? 'ALL BAILED' : e.busted ? `BUST (${e.roll})` : `SAFE (${e.roll})`}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <>
+      <RevealStage
+        key={startAt ?? 0}
+        class={screen ? 'rh-screen-circle-row' : 'rh-circle-row'}
+        layout="row"
+        startAt={startAt ?? undefined}
+        interval={BAIL_CIRCLE_MS}
+        sound={() => play('bail')}
+        items={bail.bailedIds.map((id) => {
+          const p = playerOf(lobby, id);
+          return <Avatar key={id} name={p?.name ?? '?'} color={p?.color ?? 'currentColor'} size={screen ? u(9) : '54px'} label pop />;
+        })}
+      />
+      {payoutShown && (
+        <div class="rh-payout-box">
+          <p class={screen ? 'rh-screen-payout-big' : 'rh-payout-big'}>
+            +{bail.sharePerBailer} {bail.sharePerBailer === 1 ? 'point' : 'points'} each
+          </p>
+          <p class={screen ? 'rh-screen-payout-sub' : 'rh-payout-sub'}>
+            {bail.potBeforeSplit} pot ÷ {bail.bailedIds.length} bailed
+            {bail.remainder > 0 ? ` (${bail.remainder} rolls over)` : ''}
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
+function OutcomeRevealBody({
+  out,
+  lobby,
+  screen,
+}: {
+  out: OutcomeReveal;
+  lobby: Lobby;
+  screen?: boolean;
+}) {
+  return (
+    <>
+      <p class="g-call" style={{ color: out.busted ? 'var(--accent)' : 'var(--ok)' }}>
+        {out.busted ? 'BUSTED!' : 'SAFE!'}
+      </p>
+      <div class={screen ? 'rh-screen-circle-row' : 'rh-circle-row'}>
+        {out.stayers.map((id) => {
+          const p = playerOf(lobby, id);
+          return <Avatar key={id} name={p?.name ?? '?'} color={p?.color ?? 'currentColor'} size={screen ? u(9) : '52px'} label pop />;
+        })}
+      </div>
+      {out.busted ? (
+        <p class={screen ? 'rh-screen-zero-pts' : 'rh-zero-pts'}>+0 points</p>
+      ) : out.finalSharePerSurvivor > 0 ? (
+        <p class={screen ? 'rh-screen-payout-big' : 'rh-payout-big'}>
+          +{out.finalSharePerSurvivor} {out.finalSharePerSurvivor === 1 ? 'point' : 'points'} each (final step)
+        </p>
+      ) : (
+        <p class="g-muted" style={{ margin: 0 }}>
+          Still alive · pot carries forward
+        </p>
+      )}
+      {out.sabotaged && (
+        <span class="rh-tamper-badge">
+          <Flame size={screen ? u(2.6) : 15} strokeWidth={2.5} aria-hidden="true" />
+          Tampering detected!
+        </span>
+      )}
+    </>
+  );
+}
+
+/** How many steps of the round's death-odds reveal are visible right now (1-indexed). */
+function useLedgerShownCount(startAt: number | null, stepMs: number, count: number): number {
+  const now = useServerNow(150);
+  if (startAt === null || count <= 0) return 0;
+  const t = now - startAt;
+  if (t < 0) return 1;
+  return Math.min(count, Math.floor(t / stepMs) + 1);
+}
+
+function LedgerStepRow({
+  entry,
+  lobby,
+  newest,
+  screen,
+}: {
+  entry: LedgerEntry;
+  lobby: Lobby;
+  newest: boolean;
+  screen?: boolean;
+}) {
+  const capped = entry.basePct + entry.sabotagePct > MAX_DEATH_PCT;
+  const breakdown =
+    entry.sabotagePct > 0
+      ? `${entry.basePct}% base + ${entry.sabotagePct}% sabotage${capped ? ` (${MAX_DEATH_PCT}% cap)` : ''}`
+      : `${entry.basePct}% base · No sabotage`;
+  const outcomeText =
+    entry.stayerCount === 0
+      ? 'Everyone bailed'
+      : entry.busted
+        ? `BUST (${entry.roll})`
+        : `SAFE (${entry.roll})`;
+  const outcomeClass = entry.stayerCount === 0 ? 'rh-outcome-bail' : entry.busted ? 'rh-outcome-bust' : 'rh-outcome-safe';
+
+  return (
+    <div class={`rh-ledger-row${newest ? ' is-newest' : ''}`}>
+      <div class="rh-ledger-row-head">
+        <span class="eyebrow">Step {entry.step}</span>
+        <span class="rh-ledger-pct">{entry.totalPct}%</span>
+        <span class="rh-step-breakdown">{breakdown}</span>
+        <span class={`rh-lede ${outcomeClass}`}>{outcomeText}</span>
+      </div>
+      <div class="rh-ledger-bailed">
+        <span class="eyebrow">Bailed:</span>
+        {entry.bailedIds.length > 0 ? (
+          entry.bailedIds.map((id) => <PlayerChip key={id} lobby={lobby} id={id} size={screen ? u(4) : '24px'} />)
+        ) : (
+          <span class="g-muted">None</span>
+        )}
+      </div>
     </div>
+  );
+}
+
+function LedgerReveal({ view, lobby, screen }: { view: RHView; lobby: Lobby; screen?: boolean }) {
+  const entries = view.ledger ?? [];
+  const shown = useLedgerShownCount(view.ledgerStartAt, view.ledgerStepMs, entries.length);
+  useSfxCue(shown, (n) => n > 1 && play('ledger'));
+  // Newest revealed step always appears at the top, pushing earlier steps down the column.
+  const visible = entries.slice(0, shown).reverse();
+  const newestStep = visible[0]?.step;
+
+  return (
+    <>
+      <RoundDots round={shown} rounds={entries.length} noun="Step" size={screen ? u(2.2) : undefined} />
+      <div class={screen ? 'rh-screen-ledger-col' : 'rh-ledger-col'} aria-live="polite">
+        {visible.map((e) => (
+          <LedgerStepRow key={`${e.round}-${e.step}`} entry={e} lobby={lobby} newest={e.step === newestStep} screen={screen} />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -151,10 +290,9 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
   const you = view.you;
   useSfxCount(view.lockedIds.length);
   useSfxCue(view.phase, (p) => {
-    if (p === 'reveal' && view.lastOutcome) {
-      if (view.lastOutcome.busted) play('bust');
-      else if (view.lastOutcome.stayers.length > 0) play('survive');
-      else play('bail');
+    if (p === 'revealOutcome' && view.outcomeReveal) {
+      if (view.outcomeReveal.busted) play('bust');
+      else play('survive');
     } else if (p === 'ledger') {
       play('ledger');
     }
@@ -163,7 +301,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
   if (!you) return null;
 
   if (view.phase === 'decide') {
-    const stepLabel = `Step ${view.step} of ${view.maxSteps} · Pot ${view.stepPot}`;
+    const stepLabel = `Step ${view.step} of ${view.maxSteps} · Pot ${view.pot}`;
     return (
       <section class="rh-phone">
         <PhoneHeader view={view} />
@@ -182,12 +320,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
             )}
             <div class="rh-dock">
               <div class="rh-choice-row">
-                <button
-                  type="button"
-                  class="btn btn-primary"
-                  disabled={you.locked}
-                  onClick={() => send({ type: 'pick', choice: 'stay' })}
-                >
+                <button type="button" class="btn btn-primary" disabled={you.locked} onClick={() => send({ type: 'pick', choice: 'stay' })}>
                   Stay
                 </button>
                 <button
@@ -199,7 +332,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
                     send({ type: 'pick', choice: 'bail' });
                   }}
                 >
-                  Bail (+{you.stash})
+                  Bail (split {view.pot})
                 </button>
               </div>
             </div>
@@ -259,39 +392,54 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
     );
   }
 
-  if (view.phase === 'reveal' && view.lastOutcome) {
-    const out = view.lastOutcome;
+  if (view.phase === 'revealBail' && view.bailReveal) {
+    const bail = view.bailReveal;
+    const iBailed = bail.bailedIds.includes(me);
+    return (
+      <section class="rh-phone">
+        <PhoneHeader view={view} />
+        <p class="rh-lede">Bailed this step</p>
+        <div class="g-panel rh-status-card">
+          <BailRevealBody bail={bail} startAt={view.bailRevealStartAt} lobby={lobby} />
+        </div>
+        {iBailed && (
+          <div class="rh-dock">
+            <PointsNote lines={[{ pts: bail.sharePerBailer, why: `${bail.potBeforeSplit} pot ÷ ${bail.bailedIds.length} bailed` }]} />
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  if (view.phase === 'revealOutcome' && view.outcomeReveal) {
+    const out = view.outcomeReveal;
     const iStayed = out.stayers.includes(me);
-    const iBailed = out.bailedNow.includes(me);
-    const title = out.busted ? 'BUSTED!' : out.stayers.length === 0 ? 'Everyone bailed!' : `SAFE! +${out.gainPerSurvivor}`;
-    const noteLines = [];
-    if (iBailed) noteLines.push({ pts: out.bankedThisStep[me] ?? 0, why: 'banked safely' });
-    else if (iStayed && !out.busted) {
-      noteLines.push({ pts: out.gainPerSurvivor, why: 'added to round stash' });
-      if (out.bankedThisStep[me] !== undefined) noteLines.push({ pts: out.bankedThisStep[me], why: 'final step banked' });
-    }
     return (
       <section class="rh-phone">
         <PhoneHeader view={view} />
         <div class="g-panel rh-status-card">
-          <h2 class={`rh-status-title ${out.busted ? 'is-bust' : 'is-safe'}`}>{title}</h2>
-          <p class="g-muted">
-            {out.busted
-              ? `${out.stayers.length} player${out.stayers.length === 1 ? '' : 's'} lost their round stash.`
-              : out.stayers.length > 0
-                ? `${out.stayers.length} survivor${out.stayers.length === 1 ? '' : 's'} split the pot.`
-                : 'Nobody risked the roll.'}
-          </p>
-          {out.sabotaged && (
-            <span class="rh-tamper-badge">
-              <Flame size={15} strokeWidth={2.5} aria-hidden="true" />
-              Tampering detected!
-            </span>
-          )}
+          <OutcomeRevealBody out={out} lobby={lobby} />
         </div>
-        <div class="rh-dock">
-          <PointsNote lines={noteLines} />
-        </div>
+        {iStayed && out.busted && (
+          <div class="rh-dock">
+            <PointsNote lines={[{ pts: 0, why: 'busted on this step' }]} />
+          </div>
+        )}
+        {iStayed && !out.busted && out.finalSharePerSurvivor > 0 && (
+          <div class="rh-dock">
+            <PointsNote lines={[{ pts: out.finalSharePerSurvivor, why: 'final step pot split' }]} />
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  if (view.phase === 'ledger' && view.ledger) {
+    return (
+      <section class="rh-phone">
+        <PhoneHeader view={view} />
+        <p class="rh-lede">Round {view.round} True Death Odds</p>
+        <LedgerReveal view={view} lobby={lobby} />
       </section>
     );
   }
@@ -309,23 +457,13 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
           interval={90}
         />
         <div class="rh-dock">
-          <button type="button" class={`btn btn-block ${you.ready ? 'btn-ghost' : 'btn-primary'}`} onClick={() => send({ type: 'ready' })} disabled={you.ready}>
+          <button
+            type="button"
+            class={`btn btn-block ${you.ready ? 'btn-ghost' : 'btn-primary'}`}
+            onClick={() => send({ type: 'ready' })}
+            disabled={you.ready}
+          >
             {you.ready ? 'Waiting for room…' : 'Next round'}
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  if (view.phase === 'ledger' && view.ledger) {
-    return (
-      <section class="rh-phone">
-        <PhoneHeader view={view} />
-        <p class="rh-lede">The True Death Odds</p>
-        <LedgerTable entries={view.ledger} />
-        <div class="rh-dock">
-          <button type="button" class={`btn btn-block ${you.ready ? 'btn-ghost' : 'btn-primary'}`} onClick={() => send({ type: 'ready' })} disabled={you.ready}>
-            {you.ready ? 'Waiting for room…' : 'See podium'}
           </button>
         </div>
       </section>
@@ -338,10 +476,9 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
 function Screen({ view, lobby }: ScreenProps<RHView>) {
   useSfxCount(view.lockedIds.length);
   useSfxCue(view.phase, (p) => {
-    if (p === 'reveal' && view.lastOutcome) {
-      if (view.lastOutcome.busted) play('bust');
-      else if (view.lastOutcome.stayers.length > 0) play('survive');
-      else play('bail');
+    if (p === 'revealOutcome' && view.outcomeReveal) {
+      if (view.outcomeReveal.busted) play('bust');
+      else play('survive');
     } else if (p === 'ledger') {
       play('ledger');
     }
@@ -364,7 +501,7 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
           <span class="rh-screen-pill">
             Step {view.step}/{view.maxSteps}
           </span>
-          {view.phase === 'decide' && <span class="rh-screen-pill rh-screen-pot">Pot {view.stepPot}</span>}
+          <span class="rh-screen-pill rh-screen-pot">Pot {view.pot}</span>
         </div>
         <Timer deadline={view.deadline} total={view.phaseTotalMs} urgentAt={5} quiet={view.phase !== 'decide'} />
       </div>
@@ -383,7 +520,7 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
                   const cls = st === 'busted' ? 'is-busted' : st === 'bailed' ? 'is-bailed' : locked ? 'is-locked' : '';
                   return (
                     <div key={id} class={`rh-screen-seat ${cls}`}>
-                      <Avatar name={p?.name ?? '?'} color={p?.color ?? '#888'} size={u(6)} label />
+                      <Avatar name={p?.name ?? '?'} color={p?.color ?? 'currentColor'} size={u(6)} label />
                       <span class="rh-seat-tag">{seatTag(id)}</span>
                     </div>
                   );
@@ -392,32 +529,19 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
           </>
         )}
 
-        {view.phase === 'reveal' && view.lastOutcome && (
+        {view.phase === 'revealBail' && view.bailReveal && (
           <>
-            <p class="g-call" style={{ color: view.lastOutcome.busted ? 'var(--accent)' : 'var(--ok)' }}>
-              {view.lastOutcome.busted
-                ? 'BUSTED!'
-                : view.lastOutcome.stayers.length === 0
-                  ? 'ALL BAILED!'
-                  : `SAFE! +${view.lastOutcome.gainPerSurvivor}`}
-            </p>
-            {view.lastOutcome.sabotaged && (
-              <span class="rh-tamper-badge">
-                <Flame size={u(2.6)} strokeWidth={2.5} aria-hidden="true" />
-                Tampering detected!
-              </span>
-            )}
-            <div class="rh-screen-roster">
-              {view.lastOutcome.bailedNow.map((id) => (
-                <PlayerChip
-                  key={id}
-                  lobby={lobby}
-                  id={id}
-                  trailing={`+${view.lastOutcome!.bankedThisStep[id] ?? 0} banked`}
-                  size={u(5)}
-                />
-              ))}
-            </div>
+            <p class="g-title">Who bailed?</p>
+            <BailRevealBody bail={view.bailReveal} startAt={view.bailRevealStartAt} lobby={lobby} screen />
+          </>
+        )}
+
+        {view.phase === 'revealOutcome' && view.outcomeReveal && <OutcomeRevealBody out={view.outcomeReveal} lobby={lobby} screen />}
+
+        {view.phase === 'ledger' && view.ledger && (
+          <>
+            <p class="g-title">Round {view.round} True Odds</p>
+            <LedgerReveal view={view} lobby={lobby} screen />
           </>
         )}
 
@@ -434,30 +558,6 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
             />
           </>
         )}
-
-        {view.phase === 'ledger' && view.ledger && (
-          <>
-            <p class="g-title">The True Death Odds</p>
-            <div class="rh-screen-ledger">
-              {view.ledger.map((e) => (
-                <div
-                  key={`${e.round}-${e.step}`}
-                  class={`rh-ledger-card ${e.stayerCount === 0 ? '' : e.busted ? 'is-bust' : 'is-safe'}`}
-                >
-                  <span>
-                    R{e.round}·S{e.step}
-                  </span>
-                  <span>
-                    {e.basePct}%{e.sabotagePct > 0 ? ` + ${e.sabotagePct}%` : ''} = {e.totalPct}%
-                  </span>
-                  <span class={e.stayerCount === 0 ? 'rh-outcome-bail' : e.busted ? 'rh-outcome-bust' : 'rh-outcome-safe'}>
-                    {e.stayerCount === 0 ? 'ALL BAILED' : e.busted ? `BUST (${e.roll})` : `SAFE (${e.roll})`}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
       </div>
     </section>
   );
@@ -466,17 +566,17 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Everyone shares the same room, nobody knows the true danger, and everyone has a different piece of the puzzle. Talk it out, bluff your friends, and slip out before the trap snaps shut."
+      story="Everyone shares the same room, nobody knows the true danger, and everyone has a different piece of the puzzle. Talk it out, bluff your friends, and split the pot before the trap snaps shut."
       how={[
         `Each game runs ${DEFAULT_ROUNDS} rounds of up to ${DEFAULT_MAX_STEPS} steps (${DEFAULT_STEP_SECONDS}s per step by default).`,
+        'Step 1 starts with points already in the pot, and surviving each step adds more to it. Anyone who bails on a step splits the current pot; unclaimed points roll over.',
         'On every step, a random death chance is rolled—starting around a 10% median on Step 1 and climbing ~10% each step, though any step can spike up to 90%.',
         'Every active player gets one private clue on their phone: a 45%-wide band, a floor/ceiling, higher/lower than last step, or higher/lower than another player’s banked score. Share clues aloud—or lie.',
-        'Lock in STAY to split the Step Pot with fellow survivors, or BAIL to bank your current round stash safely.',
-        `Once you bail, you can spend ${SABOTAGE_COST} banked point once per round to secretly raise the current step’s death chance by +${SABOTAGE_STEP_PCT}% (capped at ${MAX_DEATH_PCT}% total, without alerting stayers).`,
+        `Once you bail, you can spend ${SABOTAGE_COST} banked point once per round to secretly raise the current step’s death chance by +${SABOTAGE_STEP_PCT}% (capped at ${MAX_DEATH_PCT}% total), or hold fire.`,
       ]}
       scoring={[
-        'Surviving a step splits the Step Pot into your unbanked round stash; busting wipes only your unbanked stash for that round.',
-        'At the very end, the full Death Ledger reveals what every step’s real death percentage was before the podium rises.',
+        'Bailing splits the current pot evenly (rounded down, with leftovers rolling over). Staying on a bust pays +0 points.',
+        `At the end of each round, the Death Ledger stacks that round’s real death percentages and who bailed on each step (${DEFAULT_LEDGER_STEP_SECONDS}s per step by default).`,
       ]}
     />
   );

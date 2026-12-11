@@ -1,17 +1,20 @@
-// Red Handed: social push-your-luck chicken with mixed odds clues and live bystander sabotage.
+// Red Handed: social push-your-luck chicken with mixed odds clues, shared rollover pot, and live bystander sabotage.
 // Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now (use ctx.rng / ctx.now).
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
 import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
 import {
+  BAIL_CIRCLE_MS,
+  BAIL_PAYOUT_HOLD_MS,
   BAND_WIDTH,
+  DEFAULT_LEDGER_STEP_SECONDS,
   DEFAULT_MAX_STEPS,
   DEFAULT_ROUNDS,
   DEFAULT_STEP_SECONDS,
-  LEDGER_MS,
+  LEDGER_LAST_EXTRA_MS,
   MAX_DEATH_PCT,
-  REVEAL_MS,
+  OUTCOME_REVEAL_MS,
   ROUND_END_MS,
   SABOTAGE_COST,
   SABOTAGE_GRACE_MS,
@@ -31,15 +34,17 @@ export interface RHSettings {
   rounds: number;
   stepSeconds: number;
   maxSteps: number;
+  ledgerStepSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
   { key: 'rounds', label: 'Rounds', hint: 'Banked points carry across rounds', min: 2, max: 6, step: 1 },
   { key: 'stepSeconds', label: 'Step time', hint: 'Time to talk, bluff, and lock in', min: 10, max: 35, step: 5, unit: 's' },
-  { key: 'maxSteps', label: 'Steps per round', hint: 'Survive them all to bank automatically', min: 4, max: 8, step: 1 },
+  { key: 'maxSteps', label: 'Steps per round', hint: 'Survive them all to split the final pot', min: 4, max: 8, step: 1 },
+  { key: 'ledgerStepSeconds', label: 'Odds reveal speed', hint: 'Seconds per step in round recap', min: 2, max: 10, step: 1, unit: 's' },
 ];
 
-export type Phase = 'decide' | 'reveal' | 'roundEnd' | 'ledger' | 'done';
+export type Phase = 'decide' | 'revealBail' | 'revealOutcome' | 'ledger' | 'roundEnd' | 'done';
 export type PlayerRoundStatus = 'active' | 'bailed' | 'busted';
 
 export type Clue =
@@ -48,12 +53,19 @@ export type Clue =
   | { kind: 'trend'; dir: 'higher' | 'lower' }
   | { kind: 'bound'; op: 'min' | 'max'; pct: number };
 
-export interface StepOutcome {
+export interface BailReveal {
+  bailedIds: string[];
+  potBeforeSplit: number;
+  sharePerBailer: number;
+  remainder: number;
+}
+
+export interface OutcomeReveal {
   busted: boolean;
   stayers: string[];
-  bailedNow: string[];
-  gainPerSurvivor: number;
-  bankedThisStep: Record<string, number>;
+  /** Non-zero when stayers survive the final step of the round and split the pot automatically. */
+  finalSharePerSurvivor: number;
+  potAfterStep: number;
   sabotaged: boolean;
 }
 
@@ -67,6 +79,7 @@ export interface LedgerEntry {
   busted: boolean;
   stayerCount: number;
   bailCount: number;
+  bailedIds: string[];
 }
 
 export interface RHState {
@@ -78,11 +91,12 @@ export interface RHState {
   step: number;
   maxSteps: number;
   stepMs: number;
+  ledgerStepMs: number;
   phase: Phase;
   deadline: number | null;
   phaseTotalMs: number;
   scores: Record<string, number>;
-  stash: Record<string, number>;
+  pot: number;
   status: Record<string, PlayerRoundStatus>;
   choices: Record<string, 'stay' | 'bail'>;
   clues: Record<string, Clue>;
@@ -92,9 +106,19 @@ export interface RHState {
   sabotagedBy: string[];
   sabotagedThisStep: string[];
   bystanderPassed: string[];
-  stepPot: number;
-  lastOutcome: StepOutcome | null;
+  bailReveal: BailReveal | null;
+  bailRevealStartAt: number | null;
+  outcomeReveal: OutcomeReveal | null;
+  /** Stored during revealBail/revealOutcome to apply roll outcome & next pot cleanly. */
+  pendingRoll: {
+    busted: boolean;
+    roll: number | null;
+    totalPct: number;
+    stayers: string[];
+    bailedNow: string[];
+  } | null;
   history: LedgerEntry[];
+  ledgerStartAt: number | null;
   ready: string[];
   roundStartScores: Record<string, number>;
 }
@@ -111,17 +135,20 @@ export interface RHView {
   gone: string[];
   status: Record<string, PlayerRoundStatus>;
   lockedIds: string[];
-  stepPot: number;
-  lastOutcome: StepOutcome | null;
-  /** Public scoreboard shown only between rounds and in the final ledger (hidden mid-round so score clues require talking). */
+  pot: number;
+  bailReveal: BailReveal | null;
+  bailRevealStartAt: number | null;
+  outcomeReveal: OutcomeReveal | null;
+  /** Public scoreboard shown only between rounds (hidden mid-round so score clues require talking). */
   scores: Record<string, number> | null;
   readyIds: string[];
-  /** Revealed only at the very end of the game ('ledger' phase). */
+  /** Revealed at the end of each round for that round only ('ledger' phase), stacking top-down. */
   ledger: LedgerEntry[] | null;
+  ledgerStartAt: number | null;
+  ledgerStepMs: number;
   you: {
     status: PlayerRoundStatus;
     banked: number;
-    stash: number;
     locked: boolean;
     choice: 'stay' | 'bail' | null;
     clue: Clue | null;
@@ -147,18 +174,14 @@ export function rollBaseDeathPct(rng: Rng, step: number): number {
   return Math.max(1, Math.min(MAX_DEATH_PCT, raw));
 }
 
-/**
- * Step payout per surviving stayer. Scales smoothly for 3..20 players and rewards staying when others bail.
- */
-export function calcStepPot(step: number, enteringCount: number): number {
-  return Math.max(2, enteringCount) * (step + 1);
+/** Initial pot on Step 1 so even a Step 1 bail earns points. */
+export function calcStartingPot(activeCount: number): number {
+  return Math.max(4, Math.min(12, activeCount));
 }
 
-export function calcStepShare(step: number, enteringCount: number, stayerCount: number): number {
-  if (stayerCount <= 0) return 0;
-  const pot = calcStepPot(step, enteringCount);
-  const maxPerPlayer = step * 4 + 4;
-  return Math.min(maxPerPlayer, Math.max(step, Math.round(pot / stayerCount)));
+/** Amount added to the pot when stayers survive into `nextStep`. */
+export function calcStepPotAdd(nextStep: number, survivorCount: number): number {
+  return Math.max(4, Math.min(12, survivorCount) * nextStep + nextStep * 2);
 }
 
 function presentIds(s: RHState): string[] {
@@ -240,7 +263,6 @@ function dealClues(s: RHState, rng: Rng): void {
       clue = makeBoundClue(rng, s.basePct);
     }
     if (!clue) {
-      // Balanced fallback: try bound or band so no player gets scooped or empty.
       clue = rng.chance(0.45) ? makeBoundClue(rng, s.basePct) : null;
       if (!clue) clue = makeBandClue(rng, s.basePct);
     }
@@ -255,11 +277,18 @@ function startStep(s: RHState, ctx: GameCtx): void {
   s.sabotagePct = 0;
   s.sabotagedThisStep = [];
   s.bystanderPassed = [];
-  s.lastOutcome = null;
+  s.bailReveal = null;
+  s.bailRevealStartAt = null;
+  s.outcomeReveal = null;
+  s.pendingRoll = null;
   s.prevBasePct = s.step === 1 ? null : s.basePct;
   s.basePct = rollBaseDeathPct(ctx.rng, s.step);
-  const entering = activePresentIds(s).length || s.playerIds.filter((id) => s.status[id] === 'active').length;
-  s.stepPot = calcStepPot(s.step, entering);
+  const activeCount = activePresentIds(s).length || s.playerIds.filter((id) => s.status[id] === 'active').length;
+  if (s.step === 1) {
+    s.pot = calcStartingPot(activeCount);
+  } else {
+    s.pot += calcStepPotAdd(s.step, activeCount);
+  }
   dealClues(s, ctx.rng);
   setPhaseTimer(s, ctx, s.stepMs);
 }
@@ -267,69 +296,95 @@ function startStep(s: RHState, ctx: GameCtx): void {
 function startRound(s: RHState, ctx: GameCtx): void {
   s.round++;
   s.step = 0;
+  s.pot = 0;
   s.basePct = 0;
   s.prevBasePct = null;
   s.sabotagedBy = [];
   s.ready = [];
   s.roundStartScores = { ...s.scores };
   for (const id of s.playerIds) {
-    s.stash[id] = 0;
     s.status[id] = s.gone.includes(id) ? 'bailed' : 'active';
   }
   startStep(s, ctx);
+}
+
+function enterLedger(s: RHState, ctx: GameCtx): void {
+  const roundEntries = s.history.filter((h) => h.round === s.round);
+  const totalMs = Math.max(s.ledgerStepMs, roundEntries.length * s.ledgerStepMs + LEDGER_LAST_EXTRA_MS);
+  s.phase = 'ledger';
+  s.ledgerStartAt = ctx.now();
+  s.ready = [];
+  setPhaseTimer(s, ctx, totalMs);
+}
+
+function enterOutcomeReveal(s: RHState, ctx: GameCtx): void {
+  const p = s.pendingRoll;
+  if (!p || p.stayers.length === 0) {
+    enterLedger(s, ctx);
+    return;
+  }
+
+  let finalSharePerSurvivor = 0;
+  if (p.busted) {
+    for (const id of p.stayers) {
+      s.status[id] = 'busted';
+    }
+    s.pot = 0;
+  } else if (s.step >= s.maxSteps) {
+    // Surviving the final step of a round automatically splits and banks the current pot.
+    finalSharePerSurvivor = Math.floor(s.pot / p.stayers.length);
+    for (const id of p.stayers) {
+      s.scores[id] = (s.scores[id] ?? 0) + finalSharePerSurvivor;
+      s.status[id] = 'bailed';
+    }
+    s.pot = s.pot - finalSharePerSurvivor * p.stayers.length;
+  }
+
+  s.outcomeReveal = {
+    busted: p.busted,
+    stayers: p.stayers,
+    finalSharePerSurvivor,
+    potAfterStep: s.pot,
+    sabotaged: s.sabotagePct > 0,
+  };
+  s.phase = 'revealOutcome';
+  setPhaseTimer(s, ctx, OUTCOME_REVEAL_MS);
 }
 
 function resolveStep(s: RHState, ctx: GameCtx): void {
   if (s.phase !== 'decide') return;
   const stayers: string[] = [];
   const bailedNow: string[] = [];
-  const bankedThisStep: Record<string, number> = {};
-  const enteringCount = s.playerIds.filter((id) => s.status[id] === 'active').length;
 
   for (const id of s.playerIds) {
     if (s.status[id] !== 'active') continue;
     const pick = s.choices[id] ?? 'bail';
     if (pick === 'bail') {
       s.status[id] = 'bailed';
-      const banked = s.stash[id] ?? 0;
-      s.scores[id] = (s.scores[id] ?? 0) + banked;
-      s.stash[id] = 0;
       bailedNow.push(id);
-      bankedThisStep[id] = banked;
     } else {
       stayers.push(id);
     }
   }
 
+  const potBeforeSplit = s.pot;
+  let sharePerBailer = 0;
+  let remainder = s.pot;
+  if (bailedNow.length > 0) {
+    sharePerBailer = Math.floor(potBeforeSplit / bailedNow.length);
+    remainder = potBeforeSplit - sharePerBailer * bailedNow.length;
+    for (const id of bailedNow) {
+      s.scores[id] = (s.scores[id] ?? 0) + sharePerBailer;
+    }
+    s.pot = remainder;
+  }
+
   const totalPct = Math.min(MAX_DEATH_PCT, s.basePct + s.sabotagePct);
   let busted = false;
   let roll: number | null = null;
-  let gainPerSurvivor = 0;
-
   if (stayers.length > 0) {
     roll = ctx.rng.int(1, 100);
     busted = roll <= totalPct;
-    if (busted) {
-      for (const id of stayers) {
-        s.status[id] = 'busted';
-        s.stash[id] = 0;
-      }
-    } else {
-      gainPerSurvivor = calcStepShare(s.step, enteringCount, stayers.length);
-      for (const id of stayers) {
-        s.stash[id] = (s.stash[id] ?? 0) + gainPerSurvivor;
-      }
-      // On the final step of the round, surviving stayers automatically bank their full stash.
-      if (s.step >= s.maxSteps) {
-        for (const id of stayers) {
-          const totalStash = s.stash[id] ?? 0;
-          s.scores[id] = (s.scores[id] ?? 0) + totalStash;
-          s.stash[id] = 0;
-          s.status[id] = 'bailed';
-          bankedThisStep[id] = totalStash;
-        }
-      }
-    }
   }
 
   s.history.push({
@@ -342,43 +397,35 @@ function resolveStep(s: RHState, ctx: GameCtx): void {
     busted,
     stayerCount: stayers.length,
     bailCount: bailedNow.length,
+    bailedIds: [...bailedNow],
   });
 
-  s.lastOutcome = {
-    busted,
-    stayers,
-    bailedNow,
-    gainPerSurvivor,
-    bankedThisStep,
-    sabotaged: s.sabotagePct > 0,
-  };
-  s.phase = 'reveal';
-  setPhaseTimer(s, ctx, REVEAL_MS);
+  s.pendingRoll = { busted, roll, totalPct, stayers, bailedNow };
+
+  if (bailedNow.length > 0) {
+    s.bailReveal = {
+      bailedIds: bailedNow,
+      potBeforeSplit,
+      sharePerBailer,
+      remainder,
+    };
+    s.bailRevealStartAt = ctx.now();
+    s.phase = 'revealBail';
+    setPhaseTimer(s, ctx, bailedNow.length * BAIL_CIRCLE_MS + BAIL_PAYOUT_HOLD_MS);
+  } else {
+    s.bailReveal = null;
+    s.bailRevealStartAt = null;
+    enterOutcomeReveal(s, ctx);
+  }
 }
 
-function advanceAfterReveal(s: RHState, ctx: GameCtx): void {
+function advanceAfterOutcome(s: RHState, ctx: GameCtx): void {
   const anyActive = activePresentIds(s).length > 0;
   if (anyActive && s.step < s.maxSteps) {
     startStep(s, ctx);
     return;
   }
-  // Bank any remaining active players (e.g. if an active player disconnected cleanly) just in case.
-  for (const id of s.playerIds) {
-    if (s.status[id] === 'active') {
-      s.scores[id] = (s.scores[id] ?? 0) + (s.stash[id] ?? 0);
-      s.stash[id] = 0;
-      s.status[id] = 'bailed';
-    }
-  }
-  if (s.round >= s.rounds) {
-    s.phase = 'ledger';
-    s.ready = [];
-    setPhaseTimer(s, ctx, LEDGER_MS);
-  } else {
-    s.phase = 'roundEnd';
-    s.ready = [];
-    setPhaseTimer(s, ctx, ROUND_END_MS);
-  }
+  enterLedger(s, ctx);
 }
 
 function maybeAdvanceDecide(s: RHState, ctx: GameCtx): void {
@@ -386,7 +433,6 @@ function maybeAdvanceDecide(s: RHState, ctx: GameCtx): void {
   const active = activePresentIds(s);
   if (!active.every((id) => s.choices[id] !== undefined)) return;
 
-  // If nobody left in the room can sabotage, resolve immediately; otherwise give bystanders a brief live window.
   if (!eligibleBystanderExists(s)) {
     resolveStep(s, ctx);
     return;
@@ -413,6 +459,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
     rounds: DEFAULT_ROUNDS,
     stepSeconds: DEFAULT_STEP_SECONDS,
     maxSteps: DEFAULT_MAX_STEPS,
+    ledgerStepSeconds: DEFAULT_LEDGER_STEP_SECONDS,
   },
   settingsFields,
   actionSchema,
@@ -427,11 +474,12 @@ export default defineGame<RHState, RHAction, RHSettings>({
       step: 0,
       maxSteps: settings.maxSteps,
       stepMs: settings.stepSeconds * 1000,
+      ledgerStepMs: settings.ledgerStepSeconds * 1000,
       phase: 'decide',
       deadline: null,
       phaseTotalMs: settings.stepSeconds * 1000,
       scores: Object.fromEntries(players.map((p) => [p.id, 0])),
-      stash: Object.fromEntries(players.map((p) => [p.id, 0])),
+      pot: 0,
       status: Object.fromEntries(players.map((p) => [p.id, 'active'])),
       choices: {},
       clues: {},
@@ -441,9 +489,12 @@ export default defineGame<RHState, RHAction, RHSettings>({
       sabotagedBy: [],
       sabotagedThisStep: [],
       bystanderPassed: [],
-      stepPot: 0,
-      lastOutcome: null,
+      bailReveal: null,
+      bailRevealStartAt: null,
+      outcomeReveal: null,
+      pendingRoll: null,
       history: [],
+      ledgerStartAt: null,
       ready: [],
       roundStartScores: Object.fromEntries(players.map((p) => [p.id, 0])),
     };
@@ -470,7 +521,6 @@ export default defineGame<RHState, RHAction, RHSettings>({
       s.sabotagedBy.push(playerId);
       s.sabotagedThisStep.push(playerId);
       s.sabotagePct += SABOTAGE_STEP_PCT;
-      // If all active players already locked in and no eligible bystanders remain, resolve right away.
       maybeAdvanceDecide(s, ctx);
       return;
     }
@@ -486,15 +536,10 @@ export default defineGame<RHState, RHAction, RHSettings>({
     }
 
     if (action.type === 'ready') {
-      if (s.phase !== 'roundEnd' && s.phase !== 'ledger') return;
+      if (s.phase !== 'roundEnd') return;
       if (!s.ready.includes(playerId)) s.ready.push(playerId);
       if (presentIds(s).every((id) => s.ready.includes(id))) {
-        if (s.phase === 'roundEnd') startRound(s, ctx);
-        else {
-          s.phase = 'done';
-          s.deadline = null;
-          ctx.clearTimer('phase');
-        }
+        startRound(s, ctx);
       }
     }
   },
@@ -503,14 +548,22 @@ export default defineGame<RHState, RHAction, RHSettings>({
     if (key !== 'phase') return;
     if (s.phase === 'decide') {
       resolveStep(s, ctx);
-    } else if (s.phase === 'reveal') {
-      advanceAfterReveal(s, ctx);
+    } else if (s.phase === 'revealBail') {
+      enterOutcomeReveal(s, ctx);
+    } else if (s.phase === 'revealOutcome') {
+      advanceAfterOutcome(s, ctx);
+    } else if (s.phase === 'ledger') {
+      if (s.round >= s.rounds) {
+        s.phase = 'done';
+        s.deadline = null;
+        ctx.clearTimer('phase');
+      } else {
+        s.phase = 'roundEnd';
+        s.ready = [];
+        setPhaseTimer(s, ctx, ROUND_END_MS);
+      }
     } else if (s.phase === 'roundEnd') {
       startRound(s, ctx);
-    } else if (s.phase === 'ledger') {
-      s.phase = 'done';
-      s.deadline = null;
-      ctx.clearTimer('phase');
     }
   },
 
@@ -521,13 +574,8 @@ export default defineGame<RHState, RHAction, RHSettings>({
         s.choices[playerId] = 'bail';
       }
       maybeAdvanceDecide(s, ctx);
-    } else if ((s.phase === 'roundEnd' || s.phase === 'ledger') && presentIds(s).every((id) => s.ready.includes(id))) {
-      if (s.phase === 'roundEnd') startRound(s, ctx);
-      else {
-        s.phase = 'done';
-        s.deadline = null;
-        ctx.clearTimer('phase');
-      }
+    } else if (s.phase === 'roundEnd' && presentIds(s).every((id) => s.ready.includes(id))) {
+      startRound(s, ctx);
     }
   },
 
@@ -536,7 +584,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
   },
 
   view(s, viewer): RHView {
-    const showPublicScores = s.phase === 'roundEnd' || s.phase === 'ledger' || s.phase === 'done';
+    const showPublicScores = s.phase === 'roundEnd' || s.phase === 'done';
     const me = viewer.kind === 'player' ? viewer.id : null;
     return {
       phase: s.phase,
@@ -550,17 +598,20 @@ export default defineGame<RHState, RHAction, RHSettings>({
       gone: s.gone,
       status: s.status,
       lockedIds: s.phase === 'decide' ? Object.keys(s.choices) : [],
-      stepPot: s.stepPot,
-      lastOutcome: s.phase === 'reveal' ? s.lastOutcome : null,
+      pot: s.pot,
+      bailReveal: s.phase === 'revealBail' ? s.bailReveal : null,
+      bailRevealStartAt: s.phase === 'revealBail' ? s.bailRevealStartAt : null,
+      outcomeReveal: s.phase === 'revealOutcome' ? s.outcomeReveal : null,
       scores: showPublicScores ? { ...s.scores } : null,
-      readyIds: s.phase === 'roundEnd' || s.phase === 'ledger' ? s.ready : [],
-      ledger: s.phase === 'ledger' ? s.history : null,
+      readyIds: s.phase === 'roundEnd' ? s.ready : [],
+      ledger: s.phase === 'ledger' ? s.history.filter((h) => h.round === s.round) : null,
+      ledgerStartAt: s.phase === 'ledger' ? s.ledgerStartAt : null,
+      ledgerStepMs: s.ledgerStepMs,
       you:
         me && s.status[me]
           ? {
               status: s.status[me],
               banked: s.scores[me] ?? 0,
-              stash: s.stash[me] ?? 0,
               locked: s.choices[me] !== undefined,
               choice: s.choices[me] ?? null,
               clue: s.phase === 'decide' && s.status[me] === 'active' ? (s.clues[me] ?? null) : null,
@@ -599,16 +650,15 @@ export default defineGame<RHState, RHAction, RHSettings>({
 
       if (v.phase === 'decide') {
         if (you.status === 'active' && !you.locked) {
-          let stayProb = Math.max(0.25, 0.85 - (v.step - 1) * 0.14);
+          let stayProb = Math.max(0.25, 0.82 - (v.step - 1) * 0.14);
           if (you.clue?.kind === 'band') {
             const mid = (you.clue.lo + you.clue.hi) / 2;
-            stayProb = mid >= 55 ? 0.25 : mid <= 25 ? 0.88 : 0.6;
+            stayProb = mid >= 55 ? 0.25 : mid <= 25 ? 0.86 : 0.58;
           } else if (you.clue?.kind === 'bound') {
             if (you.clue.op === 'min' && you.clue.pct >= 50) stayProb = 0.25;
-            if (you.clue.op === 'max' && you.clue.pct <= 35) stayProb = 0.85;
+            if (you.clue.op === 'max' && you.clue.pct <= 35) stayProb = 0.84;
           }
-          // Step 1: lean slightly more toward staying so games reliably accumulate points before bailing.
-          if (v.step === 1 && you.stash === 0 && rng.chance(0.75)) stayProb = Math.max(stayProb, 0.72);
+          if (v.step === 1 && rng.chance(0.7)) stayProb = Math.max(stayProb, 0.7);
           return { type: 'pick', choice: rng.chance(stayProb) ? 'stay' : 'bail' };
         }
         if (you.canSabotage) {
@@ -617,7 +667,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
         return null;
       }
 
-      if ((v.phase === 'roundEnd' || v.phase === 'ledger') && !you.ready && rng.chance(0.6)) {
+      if (v.phase === 'roundEnd' && !you.ready && rng.chance(0.6)) {
         return { type: 'ready' };
       }
 

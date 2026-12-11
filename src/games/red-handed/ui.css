@@ -167,38 +167,110 @@
   font-weight: 700;
 }
 
-.rh-ledger-wrap {
+.rh-ledger-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: 100%;
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--stage);
 }
 
-.rh-ledger-table {
-  width: 100%;
-  border-collapse: collapse;
+.rh-ledger-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  background: var(--stage);
+  border: 1px solid var(--line);
+  animation: rh-row-in var(--d-pop) var(--ease-pop) both;
+}
+
+.rh-ledger-row.is-newest {
+  border-color: var(--accent);
+}
+
+.rh-ledger-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.rh-ledger-pct {
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  color: var(--accent);
+  line-height: 1;
+}
+
+.rh-step-breakdown {
+  margin: 0;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--t-s);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-.rh-ledger-table th,
-.rh-ledger-table td {
-  padding: 8px 10px;
-  text-align: left;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+.rh-ledger-bailed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
 }
 
-.rh-ledger-table th {
-  position: sticky;
-  top: 0;
-  background: var(--surface);
+@keyframes rh-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rh-circle-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s3);
+}
+
+.rh-payout-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--accent-2) 16%, var(--stage));
+  border: 1px solid var(--accent-2);
+}
+
+.rh-payout-big {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  color: var(--accent-2);
+}
+
+.rh-payout-sub {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
   color: var(--muted);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+}
+
+.rh-zero-pts {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  color: var(--accent);
 }
 
 .rh-outcome-bust {
@@ -325,36 +397,57 @@
   color: var(--accent);
 }
 
-.rh-screen-ledger {
-  width: 100%;
+.rh-screen-ledger-col {
+  width: calc(96 * var(--u));
   max-width: 92%;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(34 * var(--u)), 1fr));
-  gap: calc(1.4 * var(--u));
-  overflow-y: auto;
   max-height: calc(64 * var(--u));
-}
-
-.rh-ledger-card {
+  overflow-y: auto;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: calc(1.4 * var(--u));
-  padding: calc(1.2 * var(--u)) calc(1.8 * var(--u));
-  border-radius: var(--r-m);
-  background: var(--stage);
-  border: 2px solid var(--line);
-  font-family: var(--font-mono);
+}
+
+.rh-screen-ledger-col .rh-ledger-row {
+  padding: calc(1.6 * var(--u)) calc(2.4 * var(--u));
+  gap: calc(1 * var(--u));
+  border-width: 2px;
+}
+
+.rh-screen-ledger-col .rh-ledger-pct {
+  font-size: var(--t-xl);
+}
+
+.rh-screen-ledger-col .rh-step-breakdown {
   font-size: var(--t-s);
-  font-variant-numeric: tabular-nums;
 }
 
-.rh-ledger-card.is-bust {
-  border-color: var(--accent);
+.rh-screen-circle-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2.4 * var(--u));
+  max-width: 90%;
 }
 
-.rh-ledger-card.is-safe {
-  border-color: var(--ok);
+.rh-screen-payout-big {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  color: var(--accent-2);
+}
+
+.rh-screen-payout-sub {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-m);
+  color: var(--muted);
+}
+
+.rh-screen-zero-pts {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  color: var(--accent);
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
