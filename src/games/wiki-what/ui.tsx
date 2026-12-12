@@ -446,19 +446,17 @@ function Screen({ view, lobby }: ScreenProps<WikiView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Every royal ball needs a few tall tales. Each of these questions comes straight from a real, weird corner of Wikipedia—your job is to bury the true answer under a pile of convincing fibs, then try to spot the real one yourself."
+      story="Every royal ball needs a few tall tales, and I do love a good one. Each of these questions comes from a real, weird corner of Wikipedia. Your job is to bury the true answer under a pile of convincing fibs, then try to spot the real one yourself. (King Mustard falls for the first fib every time.)"
       how={[
-        'Write: your phone gives you a few questions one by one. Make up a fake answer that sounds true—you won’t see the real one. Everyone writes the same number of fibs.',
-        'Guess: each question returns with four choices—one truth and three guest fibs. Pick the one you trust! Your own fib is marked so you won’t pick it by mistake, and you can change your pick until time runs out.',
-        'Reveal: we unmask each fib, celebrate who fell for it, and show the true answer and its source.',
-        'If anyone runs short on time, a house fib steps in smoothly so the show goes on.',
+        'Write: make up a fake answer to each question that sounds true. You won’t see the real one.',
+        'Guess: each question returns with four choices, one truth and three fibs. Pick the one you trust. Your own fib is marked so you won’t choose it.',
+        'Reveal: we unmask every fib, cheer for whoever fell for it, and show the true answer.',
       ]}
       scoring={[
         'Every guest who picks your fib: +1 point for you',
-        'Spotting the truth counts toward the end-of-game honour roll',
-        `Final bonus for most truths spotted: +${BONUS_PTS[0]} for 1st, +${BONUS_PTS[1]} for 2nd, +${BONUS_PTS[2]} for 3rd (ties share the honours)`,
+        `Spot the truth: the guests who find the most earn a bonus at the end (+${BONUS_PTS[0]} for 1st, +${BONUS_PTS[1]} for 2nd, +${BONUS_PTS[2]} for 3rd).`,
       ]}
-      note="If a guest's fib happens to match the real answer word for word, both stay in—only one counts as the official truth!"
+      note="If a fib happens to match the true answer word for word, both stay in, and only one counts as the truth."
     />
   );
 }

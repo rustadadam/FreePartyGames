@@ -29,9 +29,7 @@ import type { ASAction, ASView, GroupView } from "./logic";
 import {
   FIRST_BONUS,
   GROUP_COLORS,
-  MAX_WORD,
   REVEAL_MS,
-  ROUND_MS,
 } from "./rules";
 import { play } from "./sfx";
 import "./ui.css";
@@ -447,19 +445,18 @@ function Screen({ view, lobby }: ScreenProps<ASView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Oh dear—someone knocked over the royal soup pot, and the noodle letters spilled onto everyone's phones! Each colour is one word, and the guests wearing your colour hold the rest of your letters. Find each other before the soup gets cold!"
+      story="Oh dear, King Mustard has knocked over the royal soup pot again, and the noodle letters have spilled onto everyone's phones! Each colour is one word, and the guests wearing your colour hold the rest of your letters. Find each other before the soup gets cold!"
       how={[
-        `Your phone shows your colour and one or two letters. Without saying your colour out loud, mingle through the room to find the guests who share it—teams of 3 to 6 form fresh each round.`,
-        `Put your letters together to spell one word of up to ${MAX_WORD} letters. Every team’s word is the same length this round.`,
-        `Anyone on the team can type the word on their phone, with as many tries as you need. A flame means your guess used your team’s letters; a snowflake means a letter didn’t belong.`,
-        `The round wraps up when every team solves its word, or when the ${ROUND_MS / 1000}-second timer runs out (unless the host changed it). Then every word is shown, and fresh soup is served!`,
+        'Your phone shows a colour and a letter or two. Find the guests who share your colour, without saying it out loud!',
+        'Put your letters together to spell your team’s word. Anyone on the team can type it in, and you may try as often as you like.',
+        'The round ends when every team has its word, or when the clock runs out. Then fresh soup is served!',
       ]}
       scoring={[
-        "Everyone on a solving team earns 1 point for each second left on the clock.",
-        `The fastest team to solve also wins a ${FIRST_BONUS}-point royal bonus each!`,
-        "Run out of time? Zero points, warm smiles, and a fresh bowl next round.",
+        'Everyone on a team that solves its word scores, and the faster the better.',
+        `The first team to finish earns a ${FIRST_BONUS}-point royal bonus each!`,
+        'Out of time? No points, warm smiles, and a fresh bowl next round.',
       ]}
-      note="If a guest steps out mid-round, their letters politely pass to a teammate so your team is never stuck. Anyone returning mid-round joins right back in next deal."
+      note="If a guest steps out mid-round, their letters pass to a teammate so nobody is ever stuck."
     />
   );
 }

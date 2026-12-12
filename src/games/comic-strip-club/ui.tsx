@@ -532,9 +532,9 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Welcome to the royal drawing room, friends. Tonight, every comic strip starts with one idea from one of you—and nobody gets to finish their own. Pass it down the table, and let's see what kind of trouble it turns into."
+      story="Welcome to the royal drawing room, friends! Father swears he once drew a masterpiece, though we all agreed it was a little bit of an ugly horse. Tonight, every comic strip starts with one idea from one of you, and nobody gets to finish their own. Pass it down the table and let's see what kind of trouble it turns into."
       how={[
-        'First, everyone dreams up the opening idea for a comic—your premise.',
+        'First, everyone dreams up the opening idea for a comic and types it as a sentence.',
         `Next, you receive a fellow guest's premise and draw the first panel. From there, you only see the panel just before yours and draw what happens next. Every strip runs ${PANELS} panels long.`,
         'When the ink dries, we enjoy every strip together, then vote for our favourite. Naturally, you may not vote for your own premise.',
       ]}

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameCtx } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { createHarness, recordViews } from '../src/core/testkit';
-import redHanded, { calcStepPotAdd, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
+import redHanded, { calcStepPotAdd, clueBounds, MAX_MIN_CLUES, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
 import {
   BAIL_CIRCLE_MS,
   BAIL_PAYOUT_HOLD_MS,
@@ -96,6 +96,33 @@ describe('red-handed probability curve and pot scaling', () => {
 });
 
 describe('red-handed clues, secrets, and ledger', () => {
+  it('deals clues that together pin the bust chance to 3 numbers, with at most two "at least" clues', () => {
+    let checked = 0;
+    for (const [players, seed] of [[3, 3], [5, 7], [8, 11]] as const) {
+      const { records } = recordViews<RHState>(redHanded, { players, seed });
+      for (const { state: s } of records) {
+        if (s.phase !== 'decide') continue;
+        const clues = Object.values(s.clues);
+        if (clues.length < 2) continue;
+        let lo = 0;
+        let hi = MAX_DEATH_PCT;
+        for (const c of clues) {
+          const b = clueBounds(c);
+          if (b) {
+            lo = Math.max(lo, b.lo);
+            hi = Math.min(hi, b.hi);
+          }
+        }
+        expect(s.basePct).toBeGreaterThanOrEqual(lo);
+        expect(s.basePct).toBeLessThanOrEqual(hi);
+        expect(hi - lo).toBeLessThanOrEqual(2);
+        expect(clues.filter((c) => c.kind === 'bound' && c.op === 'min').length).toBeLessThanOrEqual(MAX_MIN_CLUES);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
+
   it('never leaks basePct, sabotagePct, public scores, or others clues mid-round, and shows each round ledger at the end of that round', () => {
     const { records } = recordViews<RHState>(redHanded, { players: 6, seed: 9, screen: true });
     const ledgerRounds = new Set<number>();
@@ -130,8 +157,9 @@ describe('red-handed clues, secrets, and ledger', () => {
         } else if (c.kind === 'trend') {
           expect(s.prevBasePct).not.toBeNull();
           expect(c.dir === 'higher' ? s.basePct > s.prevBasePct! : s.basePct < s.prevBasePct!).toBe(true);
-        } else if (c.kind === 'bound') {
-          expect(c.op === 'min' ? s.basePct >= c.pct : s.basePct <= c.pct).toBe(true);
+        } else if (c.kind === 'bound' || c.kind === 'half') {
+          const b = clueBounds(c)!;
+          expect(s.basePct >= b.lo && s.basePct <= b.hi).toBe(true);
         }
       }
 

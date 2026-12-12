@@ -52,14 +52,19 @@ function clueText(clue: Clue, lobby: Lobby): string {
   if (clue.kind === 'trend') {
     return clue.dir === 'higher' ? 'Bust % is HIGHER than last step' : 'Bust % is LOWER than last step';
   }
+  if (clue.kind === 'half') return `Closer to ${clue.side === 'low' ? clue.lo : clue.hi}% than ${clue.side === 'low' ? clue.hi : clue.lo}%`;
   return clue.op === 'min' ? `At least ${clue.pct}% bust chance` : `Under ${clue.pct}% bust chance`;
 }
 
 function ClueBody({ clue, lobby }: { clue: Clue; lobby: Lobby }) {
   const text = clueText(clue, lobby);
-  if (clue.kind === 'band') {
-    const leftPct = (clue.lo / MAX_DEATH_PCT) * 100;
-    const widthPct = ((clue.hi - clue.lo) / MAX_DEATH_PCT) * 100;
+  if (clue.kind === 'band' || clue.kind === 'half') {
+    const mid = (clue.lo + clue.hi) / 2;
+    // A half clue lights up only the half it points at; the band behind it is the full range.
+    const from = clue.kind === 'half' && clue.side === 'high' ? mid : clue.lo;
+    const to = clue.kind === 'half' && clue.side === 'low' ? mid : clue.hi;
+    const leftPct = (from / MAX_DEATH_PCT) * 100;
+    const widthPct = ((to - from) / MAX_DEATH_PCT) * 100;
     return (
       <div class="rh-clue-body">
         <span>{text}</span>
@@ -552,7 +557,7 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Word has reached the palace that the royal treasury is up for grabs, but the vault is rigged. Each guest has glimpsed a single clue about how close the trap is to springing, and nobody has the full picture. Trade what you know, bluff a little, and slip out with your share of the purse before the doors slam shut."
+      story="King Mustard's treasury is open tonight, though I'm afraid he has rigged the vault. Each guest has glimpsed a single clue about how close the trap is to springing, and nobody has the full picture. Trade what you know, bluff a little, and slip out with your share of the purse before the doors slam shut."
       how={[
         `We play ${DEFAULT_ROUNDS} rounds. In each one, the treasure grows with every step the guests survive.`,
         'Every step, the vault might spring its trap. Each guest gets a private hint on their phone about how dangerous it is. Share it aloud, or fib!',

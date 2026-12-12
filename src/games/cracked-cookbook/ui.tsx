@@ -31,7 +31,7 @@ import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../..
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { CookAction, CookView, DishResult, DishView, PointsLine, Sticker } from './logic';
-import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS, ceremonyDelays, controlSpots } from './rules';
+import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS, ceremonyDelays, controlSpots } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -822,22 +822,15 @@ function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="The banquet hall is packed with hungry royals, and wouldn't you know it—the kitchen pantry is completely empty. First, everyone stocks the shelves with their own drawings. Then you'll plate a mystery dish using whatever strange odds and ends your friends left behind!"
+      story="The banquet hall is packed with hungry royals, and King Mustard has just announced that the pantry is empty. (I have my suspicions about where it all went.) First, everyone stocks the shelves with their own drawings. Then you'll plate a mystery dish using whatever strange odds and ends your friends left behind!"
       how={[
-        'Two quick pantry rounds: first draw an ingredient, then a scene prop. Tap Done drawing, give it a name, and into the pantry it goes.',
-        <>
-          Dinner service! You get a secret meal order and a handful of props drawn by other guests. Tap props to place them on your plate, drag to arrange, pull the corner handle to resize or turn, and tap ✕ to remove (up to{' '}
-          {MAX_STICKERS} props). Then tap Serve it up and name your dish.
-        </>,
-        <>
-          Everyone ranks their top {RANK_SLOTS} dishes, favourite first (naturally, you can't vote for your own). With fewer dishes on the table, you rank fewer.
-        </>,
+        'Stock the pantry: draw an ingredient, then a scene prop, and give each one a name.',
+        'Dinner service! You get a secret meal order and a handful of props drawn by other guests. Arrange them on your plate, then serve it up and name your dish.',
+        'Everyone ranks their favourite dishes, best first. Naturally, you can’t vote for your own.',
       ]}
       scoring={[
-        <>
-          The chef earns {RANK_PTS[0]} points for each 1st place, {RANK_PTS[1]} for each 2nd, and {RANK_PTS[2]} for each 3rd.
-        </>,
-        <>Every artist whose prop is on a ranked dish earns {PROP_PTS} points each time that dish lands in someone’s top {RANK_SLOTS} (once per dish, never your own).</>,
+        'Chefs score when their dish ranks high.',
+        'Artists score when their props appear on a dish that ranks well.',
       ]}
       note="Anything still on your board when the kitchen bell rings is served as-is—never a wasted dish!"
     />

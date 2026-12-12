@@ -614,12 +614,12 @@ function Screen({ view, lobby }: ScreenProps<V>) {
 function Rules() {
   return (
     <RulesSheet
-      story="My honoured guests, welcome to the palace gallery! You've all been invited to paint a grand royal portrait together. Only one tiny catch: a sneaky Forger slipped past the guards, and they don't know the secret word. Keep an eye out—and try not to look too guilty yourself."
+      story="My honoured guests, welcome to the palace gallery! King Mustard has commissioned a grand royal portrait, and you've all been invited to paint it together. Only one tiny catch: a sneaky Forger slipped past the guards and doesn't know the secret word. Keep an eye out, and try not to look too guilty yourself."
       how={[
-        'Each round opens with a five-second secret card on your phone. Everyone gets the category—say, Kitchen tools—and every true artist gets the secret word. The Forger sees only the category.',
-        'Take turns adding one continuous brushstroke to the shared canvas, going around the table twice so everyone can show they know the word.',
-        'Time to point a polite finger! Vote for who you suspect is the Forger. The guest with the most votes is accused; on a tie, nobody is.',
-        'If the Forger is caught, they get one last chance: guess the secret word correctly to steal the round.',
+        'Everyone sees the category, say, Kitchen tools. Every true artist also sees the secret word, but the Forger does not.',
+        'Take turns adding one brushstroke to the shared canvas, and show you know the word without giving it away.',
+        'Time to point a polite finger! Vote for who you suspect is the Forger.',
+        'If the Forger is caught, they get one last guess at the secret word.',
       ]}
       scoring={[
         <>The Forger slips away (or the vote ties): Forger +{POINTS.escaped}</>,

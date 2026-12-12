@@ -11,7 +11,7 @@ import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { SWAction, SWView } from './logic';
 import { normalize } from './match';
-import { MAX_ANSWER_LEN, POINTS, PROMPT_SET_LABELS, ROUNDS, WRITE_MS } from './rules';
+import { MAX_ANSWER_LEN } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -240,21 +240,18 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="There's an old royal rule that a story is proven by two witnesses. Here, an answer only scores if someone else at the ball wrote the same thing! You'll all get the same prompt, jot your answers in secret, and then read them aloud to see who thought alike."
+      story="There's an old royal rule that a story is proven by two witnesses, and King Mustard insists on it, especially about missing pies. Here, an answer only scores if someone else at the ball wrote the same thing! You'll all get the same prompt, jot your answers in secret, and then read them aloud to see who thought alike."
       how={[
-        `We play ${ROUNDS} rounds (unless the host changes it), with points carrying across the whole evening. In Game settings, the host can choose the prompt set (${PROMPT_SET_LABELS.join(', ')}).`,
-        `A prompt arrives and a ${WRITE_MS / 1000}-second clock starts. Type one or two answers on your phone (up to ${MAX_ANSWER_LEN} characters each). One answer is the steady step; two (the dice row) is a bold gamble.`,
-        'Now go around the room and read your answers aloud! Your phone keeps only your own words on screen.',
-        'Tap each word that someone else matched—the table agrees together on what counts, so be generous and fair. Your points add up at the bottom as you tap.',
-        'Tap Done when you’re set (you can undo it until everyone else is done too). Once the room checks in, on to the next chapter!',
+        'Everyone gets the same prompt. Write one or two answers on your phone, in secret.',
+        'Read your answers aloud, then tap each one that someone else matched. Be generous and fair!',
+        'Tap Done when the table agrees, and on to the next chapter!',
       ]}
       scoring={[
-        `One answer matched by another guest: ${POINTS.single} points`,
-        `Two answers, both matched: ${POINTS.second} points`,
-        `Two answers, only one matched: ${POINTS.half} point`,
-        'No match (or no answer): 0 points—better luck next waltz!',
+        'An answer that another guest also wrote scores points.',
+        'Two answers are a bold gamble: more points if both match, fewer if only one does.',
+        'No match? No points, and better luck next waltz!',
       ]}
-      note={`Your words stay private on your phone—never on the big screen. If a guest steps out, the ball keeps rolling without waiting, and matching moves on on its own after a couple of minutes.`}
+      note="Your words stay private on your phone, never on the big screen."
     />
   );
 }
