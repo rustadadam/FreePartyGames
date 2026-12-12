@@ -8,7 +8,7 @@ import { Rng } from '../src/core/rng';
 import { recordViews } from '../src/core/testkit';
 import game, { cleanRanking, tally, type CookState, type CookView, type Dish, type Prop } from '../src/games/cracked-cookbook/logic';
 import { MEAL_PROMPTS } from '../src/games/cracked-cookbook/content';
-import { HAND_SIZE, PROP_PTS, RANK_PTS, TITLE_MAX } from '../src/games/cracked-cookbook/rules';
+import { HAND_SIZE, PROP_PTS, RANK_PTS, TITLE_MAX, ceremonyDelays, controlSpots } from '../src/games/cracked-cookbook/rules';
 
 const strokes = [{ c: '#1a1033', w: 14, p: [100, 100, 400, 400] }];
 
@@ -145,7 +145,16 @@ describe('cracked cookbook: scoring', () => {
   it('pays the creator 300 / 200 / 100 per placement and each distinct prop artist 100 per placement', () => {
     // b: dish0 first. c: dish0 second. d: dish0 third.
     const { scores, detail } = tally(dishes, props, { b: [0], c: [0], d: [0] }, names);
-    expect(detail[0]).toEqual({ places: [3, 0, 0], pts: 3 * RANK_PTS[0], artists: ['b', 'c'] });
+    expect(detail[0]).toEqual({
+      places: [3, 0, 0],
+      pts: 3 * RANK_PTS[0],
+      artists: ['b', 'c'],
+      voters: [
+        { by: 'b', place: 1 },
+        { by: 'c', place: 1 },
+        { by: 'd', place: 1 },
+      ],
+    });
     expect(scores.a).toBe(3 * RANK_PTS[0]);
     expect(scores.b).toBe(3 * PROP_PTS); // two b props on one dish still pay once per placement
     expect(scores.c).toBe(3 * PROP_PTS);
@@ -407,5 +416,67 @@ describe('cracked cookbook: late drafts', () => {
     expect(s.submitted).not.toContain('a');
     game.onAction(s, ctx, 'a', { type: 'prop', strokes, name: 'fresh', round: 2 });
     expect(s.props.map((p) => p.name)).toEqual(['fresh']);
+  });
+});
+
+describe('cracked cookbook: leavers', () => {
+  it('a player who left is not in the view’s active ids, nor counted as waiting', () => {
+    const { ctx } = fakeCtx();
+    const s = game.setup(ctx, players, game.defaultSettings);
+    game.onPlayerLeave!(s, ctx, 'b');
+    const v = game.view(s, { kind: 'screen' }) as CookView;
+    expect(v.active).toEqual(['a', 'c', 'd']);
+    expect(v.waiting).not.toContain('b');
+  });
+});
+
+describe('cracked cookbook: selected prop controls', () => {
+  it('keep both controls on the plate wherever the prop sits, however big or turned', () => {
+    const on = (c: { left: number; top: number }) => c.left >= 0 && c.left <= 100 && c.top >= 0 && c.top <= 100;
+    for (const x of [0, 300, 1000]) {
+      for (const y of [0, 500, 1000]) {
+        for (const s of [0.3, 1, 3]) {
+          for (const r of [-180, -135, -90, -45, 0, 45, 90, 135]) {
+            const spots = controlSpots({ x, y, s, r });
+            expect(on(spots.grip) && on(spots.remove)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+  it('flips the grip to the far corner when its default corner would leave the plate', () => {
+    // A prop dragged to the right edge: the lower-right corner would sit past the plate.
+    const spots = controlSpots({ x: 1000, y: 500, s: 1, r: 0 });
+    expect(spots.grip.left).toBeCloseTo(88);
+    expect(spots.remove.left).toBeCloseTo(100);
+  });
+});
+
+describe('cracked cookbook: reveal settings and voters', () => {
+  it('honors revealSeconds, pauses extra before 1st place, and reveals voters sorted by placement only in reveal', () => {
+    const { ctx } = fakeCtx();
+    const s = game.setup(ctx, players, { ...game.defaultSettings, revealSeconds: 6 });
+    for (let round = 0; round < 2; round++) {
+      for (const p of players) game.onAction(s, ctx, p.id, { type: 'prop', strokes, name: `${p.id}${round}` });
+    }
+    for (const p of players) game.onAction(s, ctx, p.id, { type: 'dish', stickers: [{ p: s.hands[p.id][0], x: 500, y: 500, s: 1, r: 0 }], title: p.name });
+    expect(s.phase).toBe('vote');
+    expect((game.view(s, { kind: 'screen' }) as CookView).reveal).toBeNull();
+
+    for (const p of players) {
+      const own = s.dishes.findIndex((d) => d.by === p.id);
+      const others = s.dishes.map((_, i) => i).filter((i) => i !== own);
+      game.onAction(s, ctx, p.id, { type: 'rank', dishes: others.slice(0, 3) });
+    }
+    expect(s.phase).toBe('reveal');
+    const sv = game.view(s, { kind: 'screen' }) as CookView;
+    expect(sv.reveal?.interval).toBe(6000);
+    expect(sv.reveal?.detail.some((d) => d.voters.length > 0)).toBe(true);
+    for (const d of sv.reveal!.detail) {
+      for (let i = 1; i < d.voters.length; i++) {
+        expect(d.voters[i].place).toBeGreaterThanOrEqual(d.voters[i - 1].place);
+      }
+    }
+    expect(ceremonyDelays(5)).toEqual([4650, 3150, 2150, 1150, 400]);
   });
 });

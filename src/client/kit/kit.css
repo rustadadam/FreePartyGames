@@ -68,6 +68,113 @@
   font-weight: 700;
 }
 
+/* ---- DoneWall: who has acted (lit + check) and who hasn't (dimmed) ---- */
+.k-done-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--done-size) * 0.28);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.g-center .k-done-grid {
+  justify-content: center;
+}
+.k-done.is-named .k-done-grid {
+  row-gap: calc(var(--done-size) * 0.2);
+}
+.k-done-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  opacity: 0.35;
+  transition: opacity var(--d-fast);
+}
+.k-done-item.is-done {
+  opacity: 1;
+}
+/* The check sits on the punch's top-right shoulder (clear of the bot tag, bottom-right). */
+.k-done-check {
+  position: absolute;
+  top: calc(var(--done-size) * -0.08);
+  left: calc(50% + var(--done-size) * 0.16);
+  display: grid;
+  place-items: center;
+  width: max(16px, calc(var(--done-size) * 0.46));
+  height: max(16px, calc(var(--done-size) * 0.46));
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--night);
+  box-shadow: 0 0 0 max(2px, calc(var(--done-size) * 0.06)) var(--bg);
+  animation: k-pop var(--d-pop) var(--ease-pop) both;
+}
+.k-done-check svg {
+  width: 70%;
+  height: 70%;
+}
+
+/* ---- RoundDots: one dot per round ---- */
+.k-rounds {
+  --dot: 0.7em;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--dot) * 0.55);
+  vertical-align: middle;
+}
+.k-round {
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 max(1.5px, calc(var(--dot) * 0.16)) var(--muted);
+  flex: none;
+}
+.k-round.is-past {
+  background: var(--muted);
+  box-shadow: none;
+}
+.k-round.is-now {
+  width: calc(var(--dot) * 1.45);
+  height: calc(var(--dot) * 1.45);
+  background: var(--accent);
+  box-shadow: none;
+}
+
+/* ---- LookUp: "look at the screen", one big TV and a few words ---- */
+.k-lookup {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  min-height: 50svh;
+  text-align: center;
+}
+.k-lookup-tv {
+  width: min(40vw, 160px);
+  height: auto;
+  color: var(--accent);
+}
+.k-lookup-words {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.05;
+}
+/* Landscape phone: glyph and words side by side, so the page needs no scroll. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .k-lookup {
+    grid-auto-flow: column;
+    align-items: center;
+    gap: var(--s5);
+    min-height: 0;
+    padding-block: var(--s5);
+  }
+  .k-lookup-tv {
+    width: 96px;
+  }
+}
+
 /* ---- QR ---- */
 .k-qr {
   border-radius: 6%;
@@ -185,6 +292,52 @@
   font-family: var(--font-mono);
   font-size: var(--t-s);
   opacity: 0.8;
+}
+
+/* ---- ExpandableText: starts expanded; shows a bottom chevron button only when long ---- */
+.k-expand {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+.k-expand.is-long {
+  touch-action: manipulation;
+}
+.k-expand-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.k-expand-text.is-single {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.k-expand-text.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--k-expand-lines, 1);
+  overflow: hidden;
+}
+.k-expand-bar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding-top: 2px;
+  opacity: 0.72;
+}
+.k-expand-bar svg {
+  width: 20px;
+  height: 20px;
 }
 
 /* ---- Vote ---- */
@@ -346,25 +499,32 @@
 }
 .k-draw-tools {
   display: grid;
-  gap: var(--s3);
-}
-.k-draw-swatches {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--s2);
 }
+/* One row of inks at any width: each swatch takes an equal share (--n is the ink count, set
+   inline), up to 40px. The row is padded so the picked ring is never clipped. */
+.k-draw-swatches {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--s2);
+  padding: 6px;
+}
 .k-swatch {
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: min(40px, calc((100% - (var(--n, 8) - 1) * var(--s2)) / var(--n, 8)));
+  height: auto;
+  aspect-ratio: 1;
   border-radius: 50%;
   border: 3px solid var(--bg);
   background: var(--sw);
   box-shadow: 0 0 0 2px var(--line);
   padding: 0;
+  transition: transform var(--d-fast);
 }
+/* The picked ink: a thick marquee ring outside the dark gap, and a little larger. */
 .k-swatch.is-on {
-  box-shadow: 0 0 0 3px var(--highlight);
-  transform: scale(1.08);
+  box-shadow: 0 0 0 5px var(--highlight);
+  transform: scale(1.12);
 }
 .k-draw-actions {
   display: flex;
@@ -387,9 +547,18 @@
 }
 .k-width.is-on {
   border-color: var(--highlight);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 3px var(--highlight);
 }
+/* Undo is an arrow, square like the brush buttons. */
 .k-draw-undo {
   margin-left: auto;
+  width: 44px;
+  padding: 0;
+}
+.k-draw-undo svg {
+  width: 22px;
+  height: 22px;
 }
 
 /* ---- PlayerChip ---- */

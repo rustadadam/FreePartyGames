@@ -9,7 +9,7 @@ You build exactly one game, which is named in your task, inside `src/games/<game
 - **Read first:**
   - `CLAUDE.md`;
   - `plan/PLAN.md` (Game contract, and your game's entry under Games);
-  - `docs/DESIGN.md`;
+  - `docs/DESIGN.md` and `docs/LESSONS.md`;
   - `.claude/skills/frontend-design/SKILL.md`;
   - `src/games/_template/`, which is the pattern to copy.
 - **Reuse, don't re-implement:**

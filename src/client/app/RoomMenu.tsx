@@ -79,10 +79,10 @@ export function RoomMenu({
           {fx.device && (
             <div class="menu-section">
               <h2 class="eyebrow">Sound</h2>
-              <Switch label="Music" hint="A song for the lobby and each game" on={m.enabled} onChange={(on) => music.setEnabled(on)} />
+              <Switch label="Music" hint="Ballroom tunes for the lobby and each game" on={m.enabled} onChange={(on) => music.setEnabled(on)} />
               <Switch
                 label="Sound effects"
-                hint="Joins, timers, reveals and winners"
+                hint="Cheerful chimes for joins, timers, and winners"
                 on={fx.enabled}
                 onChange={(on) => {
                   sfx.setEnabled(on);
@@ -92,11 +92,11 @@ export function RoomMenu({
             </div>
           )}
           <div class="menu-section menu-actions">
-            {/* The safety net when a screen looks wrong: a fresh connection re-sends everything. */}
+            {/* The safety net when a screen looks wrong: reload the page and rejoin the saved seat. */}
             <button
               type="button"
               class={`btn${placement === 'phone' ? '' : ' btn-s'} btn-block btn-ghost`}
-              onClick={() => (client.resync(), close())}
+              onClick={() => (client.reload(), close())}
             >
               Refresh my screen
             </button>
@@ -140,18 +140,49 @@ function GameSettings({ settings, onSet }: { settings: NonNullable<Lobby['settin
   useEffect(() => setLocal({}), [served, settings.gameId]);
   return (
     <>
-      {settings.fields.map((f) => (
-        <Stepper
-          key={f.key}
-          field={f}
-          value={local[f.key] ?? settings.values[f.key]}
-          onChange={(v) => {
-            setLocal((l) => ({ ...l, [f.key]: v }));
-            onSet(f.key, v);
-          }}
-        />
-      ))}
+      {settings.fields.map((f) => {
+        const value = local[f.key] ?? settings.values[f.key];
+        const pick = (v: number) => {
+          setLocal((l) => ({ ...l, [f.key]: v }));
+          onSet(f.key, v);
+        };
+        return f.options?.length ? (
+          <OptionPicker key={f.key} field={f} value={value} onChange={pick} />
+        ) : (
+          <Stepper key={f.key} field={f} value={value} onChange={pick} />
+        );
+      })}
     </>
+  );
+}
+
+function OptionPicker({ field, value, onChange }: { field: SettingField; value: number; onChange(value: number): void }) {
+  const options = field.options ?? [];
+  const active = clampSetting(field, value);
+  return (
+    <div class="menu-choice-field">
+      <span class="switch-label">
+        {field.label}
+        {field.hint && <span class="switch-hint">{field.hint}</span>}
+      </span>
+      <div class="setting-options" role="radiogroup" aria-label={field.label}>
+        {options.map((name, i) => {
+          const on = active === i;
+          return (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              class="setting-option"
+              onClick={() => onChange(i)}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

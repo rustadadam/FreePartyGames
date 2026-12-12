@@ -3,7 +3,9 @@
 // Two stacked canvases: `base` (underlay + finished strokes, redrawn on change) and
 // `live` (the stroke under the finger, redrawn each frame).
 import type { ComponentChildren } from 'preact';
+import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Undo2 } from 'lucide-preact';
 import {
   countPoints,
   MAX_DRAWING_POINTS,
@@ -246,7 +248,8 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
       {tools && (showPalette || showWidths || showUndo) && (
         <div class="k-draw-tools">
           {showPalette && (
-            <div class="k-draw-swatches" role="radiogroup" aria-label="Ink color">
+            // One row at any width: the swatches shrink to share it (--n, kit.css).
+            <div class="k-draw-swatches" role="radiogroup" aria-label="Ink color" style={{ '--n': colors.length } as JSX.CSSProperties}>
               {colors.map((c) => (
                 <button
                   key={c}
@@ -282,8 +285,8 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
                 </button>
               ))}
             {showUndo && (
-              <button type="button" class="btn btn-s k-draw-undo" disabled={!strokes.length || disabled} onClick={undo}>
-                Undo
+              <button type="button" class="btn btn-s k-draw-undo" aria-label="Undo" title="Undo" disabled={!strokes.length || disabled} onClick={undo}>
+                <Undo2 aria-hidden="true" strokeWidth={2.5} />
               </button>
             )}
           </div>

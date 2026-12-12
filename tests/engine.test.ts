@@ -532,6 +532,20 @@ describe('game settings', () => {
     h.send(host, { type: 'host', cmd: { type: 'returnToLobby' } });
     expect(h.lobby().settings!.values.rounds).toBe(5);
   });
+
+  it('choice settings (options) default to 0, clamp to option indices, and reach setup', () => {
+    const { h, host } = hostPlayerRoom(2);
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: 'second-witness' } });
+    const field = h.lobby().settings!.fields.find((f) => f.key === 'set')!;
+    expect(field.options).toEqual(['General', 'Utah', 'Fantasy', 'Brandon Sanderson', 'Christmas']);
+    expect(h.lobby().settings!.values.set).toBe(0);
+    h.send(host, { type: 'host', cmd: { type: 'setSetting', key: 'set', value: 99 } });
+    expect(h.lobby().settings!.values.set).toBe(4);
+    h.send(host, { type: 'host', cmd: { type: 'setSetting', key: 'set', value: 2 } });
+    expect(h.lobby().settings!.values.set).toBe(2);
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect((h.room.snapshot().game!.state as { setId: string }).setId).toBe('fantasy');
+  });
 });
 
 

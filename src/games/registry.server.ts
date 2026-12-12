@@ -5,9 +5,9 @@ import forgery from './forgery/logic';
 import comicStripClub from './comic-strip-club/logic';
 import wikiWhat from './wiki-what/logic';
 import crackedCookbook from './cracked-cookbook/logic';
-import caveRave from './cave-rave/logic';
 import secondWitness from './second-witness/logic';
 import alphabetSoup from './alphabet-soup/logic';
+import redHanded from './red-handed/logic';
 
 export const serverGames: GameRegistry = {
   [tapDuel.manifest.id]: tapDuel,
@@ -15,7 +15,7 @@ export const serverGames: GameRegistry = {
   [comicStripClub.manifest.id]: comicStripClub,
   [wikiWhat.manifest.id]: wikiWhat,
   [crackedCookbook.manifest.id]: crackedCookbook,
-  [caveRave.manifest.id]: caveRave,
   [secondWitness.manifest.id]: secondWitness,
   [alphabetSoup.manifest.id]: alphabetSoup,
+  [redHanded.manifest.id]: redHanded,
 };

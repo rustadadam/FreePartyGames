@@ -9,6 +9,7 @@ You own how Free Party Games looks and feels.
 - **Before any UI work:**
   - read `CLAUDE.md`;
   - read `plan/PLAN.md` (Design direction, Rooms and joining);
+  - read `docs/LESSONS.md`;
   - read `.claude/skills/frontend-design/SKILL.md`, and follow its token-plan process.
 - **Design tokens.** Write the token plan (palette, type, layout concept, signature) to `docs/DESIGN.md` before building, so game-builders can reuse it. Each game gets a sub-palette and motif within the shared identity.
 - **Phones:** portrait, one-handed, with big touch targets, safe-area insets, and no hover-only affordances. Phones also get the Screen Wake Lock API and a reconnect banner.

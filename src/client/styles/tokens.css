@@ -1,13 +1,18 @@
 /* Design tokens. Source of truth: docs/DESIGN.md. Components use the semantic
    aliases (--bg, --accent, ...), never the raw palette names. */
 :root {
-  /* palette */
+  /* palette — Royal Crimson Cloth & Gilded Gold */
   --night: #1a1033;
-  --velvet: #2b1c52;
-  --seam: #463575;
-  --chalk: #fbf6ff;
-  --haze: #b3a6d9;
-  --raffle: #ff5e87;
+  --velvet: #35163e;
+  --seam: #63305e;
+  --chalk: #fdf8ee;
+  --haze: #d1bddb;
+  --crown: #ffd23f;
+  --wax: #d62849;
+  --ruby: #b81d3c;
+  --parchment: #f6e8c4;
+  --parchment-2: #e7d2a1;
+  --ink: #22143a;
   --marquee: #ffd447;
 
   /* podium steps (docs/DESIGN.md, Results) */
@@ -18,20 +23,20 @@
   /* semantic */
   --bg: var(--night);
   --surface: var(--velvet);
-  --surface-2: #35245f;
+  --surface-2: #461e52;
   --line: var(--seam);
   --text: var(--chalk);
   --muted: var(--haze);
-  --accent: var(--raffle);
+  --accent: var(--crown);
   --accent-ink: var(--night);
-  --accent-2: var(--marquee);
+  --accent-2: var(--wax);
   --highlight: var(--marquee);
   --stage: var(--velvet);
   --danger: #ff7a59;
   --ok: #6fe3a1;
 
   /* type */
-  --font-display: 'Bagel Fat One', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
   --font-body: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Martian Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --t-mega: 64px;
@@ -53,8 +58,8 @@
   --r-l: 24px;
   --tap: 56px;
   --gutter: 16px;
-  /* TV unit (16:9-safe): see .view-screen below. On :root so portals and overlays share it. */
-  --u: min(1vh, 0.5625vw);
+  /* TV unit (4:3 to 16:9+ safe): see .view-screen below. On :root so portals and overlays share it. */
+  --u: min(1vh, 0.75vw);
 
   /* safe areas */
   --safe-t: env(safe-area-inset-top, 0px);
@@ -69,10 +74,16 @@
   --d-pop: 420ms;
 }
 
-/* The screen view scales with the TV, not with pixels. --u is 1vh on a 16:9 (or wider) frame and
-   shrinks with the width on anything narrower (16:10, 4:3, a laptop with its browser bar), so a
-   layout drawn for 1080p never comes out wider than its columns. TV sizes use --u, never vh;
-   phones keep px/vh; full-frame heights (100vh) stay vh. */
+/* The screen view scales with the TV, not with pixels. --u is 1vh from 4:3 up to 16:9+
+   landscape, and switches to 0.85vw on portrait/square frames where stacked layouts take over,
+   so elements stay as large as possible while fitting. TV sizes use --u, never vh; phones keep
+   px/vh; full-frame heights (100vh) stay vh. */
+@media (max-aspect-ratio: 6/5) {
+  :root {
+    --u: min(1vh, 0.85vw);
+  }
+}
+
 .view-screen {
   --t-mega: calc(16 * var(--u));
   --t-xl: calc(7 * var(--u));
@@ -85,46 +96,52 @@
 
 /* Per-game sub-palettes (docs/DESIGN.md, Games). Ids are manifest ids. */
 [data-game='forgery'] {
-  --accent: #e9b949;
-  --accent-ink: #1d1406;
-  --accent-2: #e5484d;
+  --accent: #ff4f4f;
+  --accent-ink: #1c0404;
+  --accent-2: #e9b949;
   --stage: #221a33;
 }
+
 [data-game='comic-strip-club'] {
   --accent: #36c5f4;
   --accent-ink: #0b1a24;
   --accent-2: #ffe14d;
   --stage: #1c1a3a;
 }
+
 [data-game='cracked-cookbook'] {
-  --accent: #ffb020;
-  --accent-ink: #2a1600;
+  --accent: #c28458;
+  --accent-ink: #1e0f07;
   --accent-2: #6ccb5f;
   --stage: #2a1a2e;
 }
+
 [data-game='wiki-what'] {
   --accent: #7aa2ff;
   --accent-ink: #0b1433;
   --accent-2: #c58b5a;
   --stage: #17183a;
 }
+
 [data-game='second-witness'] {
-  --accent: #d8a647;
-  --accent-ink: #2b1b05;
+  --accent: #ffd447;
+  --accent-ink: #241600;
   --accent-2: #63d2bd;
   --stage: #261820;
 }
+
 [data-game='alphabet-soup'] {
-  --accent: #f2913d;
-  --accent-ink: #2a1405;
+  --accent: #4cd468;
+  --accent-ink: #07220e;
   --accent-2: #d9475b;
   --stage: #2a1a1f;
 }
-[data-game='cave-rave'] {
-  --accent: #b76cff;
-  --accent-ink: #12051f;
-  --accent-2: #3dffb5;
-  --stage: #0b0716;
+
+[data-game='red-handed'] {
+  --accent: #ff5c5c;
+  --accent-ink: #1a0608;
+  --accent-2: #f4b942;
+  --stage: #26121b;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -35,8 +35,8 @@ export interface ASSettings {
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'rounds', label: 'Rounds', hint: 'New colors and words each round', min: 1, max: 10, step: 1 },
-  { key: 'roundSeconds', label: 'Round time', hint: 'To find your group and solve', min: 30, max: 180, step: 15, unit: 's' },
+  { key: 'rounds', label: 'Rounds', hint: 'Fresh colours and words each round', min: 1, max: 10, step: 1 },
+  { key: 'roundSeconds', label: 'Round time', hint: 'To gather your table and solve', min: 30, max: 180, step: 15, unit: 's' },
 ];
 
 export type Phase = 'play' | 'reveal' | 'done';
@@ -207,7 +207,7 @@ export default defineGame<ASState, ASAction, ASSettings>({
   manifest: {
     id: 'alphabet-soup',
     title: 'Alphabet Soup',
-    tagline: 'Find everyone who shares your color, then unscramble your word together.',
+    tagline: 'Find the guests wearing your colour, then unscramble your royal word together.',
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
@@ -321,8 +321,8 @@ export default defineGame<ASState, ASAction, ASSettings>({
     if (s.phase !== 'done') return null;
     const b = s.best;
     const summary = b
-      ? `Fastest bowl: ${GROUP_COLORS[b.color].name} unscrambled "${b.word}" in ${Math.max(1, Math.round(b.ms / 1000))}s`
-      : 'Nobody unscrambled a word in time';
+      ? `Quickest table: ${GROUP_COLORS[b.color].name} solved ${b.word.toUpperCase()} in ${Math.max(1, Math.round(b.ms / 1000))}s!`
+      : 'Every pot stayed simmering—no words solved this time.';
     return { scores: { ...s.scores }, summary };
   },
 

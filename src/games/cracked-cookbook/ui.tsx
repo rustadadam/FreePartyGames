@@ -3,22 +3,27 @@
 // (src/client/kit) and the sub-palette; names and colors come from `lobby`, views carry ids.
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
+import { MoveDiagonal2, Palette, X } from 'lucide-preact';
 import {
+  Avatar,
   DEFAULT_COLORS,
+  DoneWall,
   DrawingCanvas,
+  LookUp,
   PlayerChip,
   PointsNote,
-  PromptCard,
-  RevealStage,
+  RoundDots,
   RulesSheet,
   StrokeView,
   Timer,
   playerOf,
   sfx,
+  u,
   useAssets,
   useDraft,
   useServerNow,
   useSfxCount,
+  useSfxCue,
   type Drawing,
   type Stroke,
 } from '../../client/kit';
@@ -26,7 +31,7 @@ import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../..
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { CookAction, CookView, DishResult, DishView, PointsLine, Sticker } from './logic';
-import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS } from './rules';
+import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS, ceremonyDelays, controlSpots } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -75,53 +80,48 @@ function DishPlate({ dish, pantry, assets }: { dish: DishView; pantry: Pantry; a
   );
 }
 
-/** The pantry: every prop so far as a taped index card. */
-function PantryWall({ pantry, assets, lobby, class: cls }: { pantry: Pantry; assets: AssetMap; lobby: Lobby; class?: string }) {
-  if (!pantry.length) return <p class="g-muted cc-empty">No drawings yet. Everyone's props will show up here.</p>;
+/** Columns for a wall of `n` square cards on a wide screen: as few rows as fill the frame. */
+const wallCols = (n: number) => Math.max(1, Math.min(n, Math.ceil(Math.sqrt(n * 1.5))));
+
+/** The pantry: every prop so far as a taped index card. Pictures only (names stay in the label). */
+function PantryWall({ pantry, assets, class: cls, fill }: { pantry: Pantry; assets: AssetMap; class?: string; fill?: boolean }) {
+  if (!pantry.length) return null;
   return (
-    <ul class={`cc-wall${cls ? ` ${cls}` : ''}`} aria-label="Pantry">
+    <ul class={`cc-wall${cls ? ` ${cls}` : ''}`} aria-label="Pantry" style={fill ? { '--cols': wallCols(pantry.length) } : undefined}>
       {[...pantry].reverse().map((p) => (
-        <li key={p.id} class="cc-card" style={{ '--tilt': `${((p.id * 37) % 7) - 3}deg` }}>
-          <Art asset={p.asset} assets={assets} label={p.name} />
-          <span class="cc-card-name">{p.name}</span>
-          {p.by && <span class="cc-card-by">{playerOf(lobby, p.by)?.name ?? 'Someone'}</span>}
+        <li key={p.id} class="cc-cell" title={p.name}>
+          <div class="cc-card" style={{ '--tilt': `${((p.id * 37) % 7) - 3}deg` }}>
+            <Art asset={p.asset} assets={assets} label={p.name} />
+          </div>
         </li>
       ))}
     </ul>
   );
 }
 
-function Waiting({ ids, lobby, size }: { ids: string[]; lobby: Lobby; size?: string }) {
-  if (!ids.length) return null;
-  const shown = ids.slice(0, 10);
-  return (
-    <div class="cc-waiting" aria-live="polite">
-      <span class="eyebrow">Waiting for</span>
-      {shown.map((id) => (
-        <PlayerChip key={id} lobby={lobby} id={id} size={size} />
-      ))}
-      {ids.length > shown.length && <span class="g-muted">+{ids.length - shown.length} more</span>}
-    </div>
-  );
+/** Who has handed in their work: the players who are not in `view.waiting` light up with a check. */
+function DoneBy({ view, lobby, size, named }: { view: CookView; lobby: Lobby; size?: string; named?: boolean }) {
+  const ids = view.active;
+  return <DoneWall lobby={lobby} ids={ids} done={ids.filter((id) => !view.waiting.includes(id))} size={size} named={named} class="cc-done-wall" />;
 }
 
 function phaseTotal(view: CookView): number {
   return view.phase === 'draw' ? view.drawMs : view.phase === 'cook' ? view.cookMs : VOTE_MS;
 }
 
-function phaseLabel(v: CookView): string {
-  if (v.phase === 'draw') return `Pantry ${v.round} of ${v.rounds}`;
-  if (v.phase === 'cook') return 'Cook your dish';
-  if (v.phase === 'vote') return 'Rank the dishes';
-  return 'Results';
+function phaseLabel(v: CookView): ComponentChildren {
+  if (v.phase === 'draw') return <RoundDots round={v.round} rounds={v.rounds} noun="Drawing" />;
+  if (v.phase === 'cook') return 'Plate your dish';
+  if (v.phase === 'vote') return 'Taste test';
+  return 'The menu!';
 }
 
 /** The phases players act in (they have a clock). The reveal and the end run on the TV's clock. */
 const isOpen = (v: CookView) => v.phase === 'draw' || v.phase === 'cook' || v.phase === 'vote';
 
 /** Sound (room audio device only): a tick per drawing and vote in; a service bell per dish in. */
-function useCookCues(view: CookView, lobby: Lobby) {
-  const done = isOpen(view) ? Math.max(0, lobby.inGame.length - view.waiting.length) : 0;
+function useCookCues(view: CookView) {
+  const done = isOpen(view) ? Math.max(0, view.active.length - view.waiting.length) : 0;
   useSfxCount(done, view.phase === 'cook' ? () => play('serve', { vol: 0.6 }) : 'lockIn');
 }
 
@@ -141,7 +141,7 @@ function assetIds(v: CookView): string[] {
 // ------------------------------------------------------------------ phone: drawing a prop
 
 /** The one-line ask at the top of a working page: what to do, and the clock. */
-function Ask({ eyebrow, text, deadline, total, class: cls }: { eyebrow: string; text: string; deadline: number | null; total: number; class?: string }) {
+function Ask({ eyebrow, text, deadline, total, class: cls }: { eyebrow: ComponentChildren; text: string; deadline: number | null; total: number; class?: string }) {
   return (
     <div class={`cc-order-line${cls ? ` ${cls}` : ''}`}>
       <p class="cc-order-text">
@@ -216,12 +216,12 @@ function DrawProp({ view, send }: { view: CookView; send(a: CookAction): void })
     deadline: view.deadline,
     isEmpty: (d) => d.strokes.length === 0,
   });
-  const ask = <Ask class="cc-ask" eyebrow={`Draw this · ${view.round} of ${view.rounds}`} text={prompt} deadline={view.deadline} total={view.drawMs} />;
+  const ask = <Ask class="cc-ask" eyebrow={<RoundDots round={view.round} rounds={view.rounds} noun="Drawing" />} text={prompt} deadline={view.deadline} total={view.drawMs} />;
   if (naming) {
     return (
       <NameStep
         ask={ask}
-        heading="Name your drawing"
+        heading="Give your drawing a name"
         value={name}
         placeholder={prompt}
         max={NAME_MAX}
@@ -250,10 +250,15 @@ function DrawProp({ view, send }: { view: CookView; send(a: CookAction): void })
 
 interface Placed extends Sticker {
   uid: number;
+  /** Stacking order: the last one touched is on top. */
+  z: number;
 }
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+const wrapDeg = (r: number) => ((((r + 180) % 360) + 360) % 360) - 180;
 const toStickers = (placed: Placed[]): Sticker[] =>
-  placed.map(({ p, x, y, s, r }) => ({ p, x: Math.round(x), y: Math.round(y), s: Math.round(s * 100) / 100, r: Math.round(r) }));
+  [...placed]
+    .sort((a, b) => a.z - b.z)
+    .map(({ p, x, y, s, r }) => ({ p, x: Math.round(x), y: Math.round(y), s: Math.round(s * 100) / 100, r: Math.round(r) }));
 
 function DragSticker(props: {
   st: Placed;
@@ -287,9 +292,68 @@ function DragSticker(props: {
     el.addEventListener('pointercancel', up);
   };
   return (
-    <span class={`cc-sticker is-live${selected ? ' is-selected' : ''}`} style={stickerStyle(st)} onPointerDown={down}>
+    <span
+      class={`cc-sticker is-live${selected ? ' is-selected' : ''}`}
+      style={{ ...stickerStyle(st), zIndex: st.z }}
+      tabIndex={0}
+      role="button"
+      aria-pressed={selected}
+      aria-label={pantry[st.p]?.name ?? 'Prop'}
+      onPointerDown={down}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        props.onSelect();
+      }}
+    >
       <Art asset={pantry[st.p]?.asset} assets={assets} outline label={pantry[st.p]?.name ?? 'Prop'} />
     </span>
+  );
+}
+
+/** A control's place on the plate, as CSS percentages. */
+const spot = (c: { left: number; top: number }) => ({ left: `${c.left}%`, top: `${c.top}%` });
+
+/**
+ * The corner handle: drag it and the prop scales and turns around its centre together. How far the
+ * finger is from the centre sets the size; its angle sets the turn.
+ */
+function Grip({ st, plate, onChange }: { st: Placed; plate: { current: HTMLElement | null }; onChange(c: Partial<Placed>): void }) {
+  const down = (e: PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    const box = plate.current!.getBoundingClientRect();
+    const cx = box.left + (st.x / 1000) * box.width;
+    const cy = box.top + (st.y / 1000) * box.height;
+    const polar = (ev: PointerEvent) => ({ d: Math.max(8, Math.hypot(ev.clientX - cx, ev.clientY - cy)), a: (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI });
+    const from = { ...polar(e), s: st.s, r: st.r };
+    el.setPointerCapture(e.pointerId);
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const now = polar(ev);
+      onChange({ s: clamp(from.s * (now.d / from.d), 0.3, 3), r: wrapDeg(from.r + now.a - from.a) });
+    };
+    const up = () => {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+    };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  };
+  const key = (e: KeyboardEvent) => {
+    const turn = e.key === 'ArrowLeft' ? -10 : e.key === 'ArrowRight' ? 10 : 0;
+    const grow = e.key === 'ArrowUp' ? 1.1 : e.key === 'ArrowDown' ? 1 / 1.1 : 1;
+    if (!turn && grow === 1) return;
+    e.preventDefault();
+    onChange({ s: clamp(st.s * grow, 0.3, 3), r: wrapDeg(st.r + turn) });
+  };
+  return (
+    <button type="button" class="cc-grip" style={spot(controlSpots(st).grip)} aria-label="Resize and turn" onPointerDown={down} onKeyDown={key}>
+      <MoveDiagonal2 aria-hidden="true" strokeWidth={3} />
+    </button>
   );
 }
 
@@ -303,6 +367,8 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
   const [naming, setNaming] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const next = useRef(1);
+  const top = useRef(1);
+  const plate = useRef<HTMLDivElement>(null);
   const picked = placed.find((p) => p.uid === sel) ?? null;
 
   const submit = () => send({ type: 'dish', stickers: toStickers(placed), title: title.trim() || meal });
@@ -314,10 +380,15 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
   );
 
   const patch = (uid: number, change: Partial<Placed>) => setPlaced((ps) => ps.map((p) => (p.uid === uid ? { ...p, ...change } : p)));
+  /** Picking a prop also brings it to the front. */
+  const select = (uid: number) => {
+    setSel(uid);
+    patch(uid, { z: ++top.current });
+  };
   const add = (p: number) => {
     if (placed.length >= MAX_STICKERS) return;
     const uid = next.current++;
-    setPlaced([...placed, { uid, p, x: 500 + ((uid * 97) % 240) - 120, y: 500 + ((uid * 61) % 240) - 120, s: 1, r: 0 }]);
+    setPlaced([...placed, { uid, p, x: 500 + ((uid * 97) % 240) - 120, y: 500 + ((uid * 61) % 240) - 120, s: 1, r: 0, z: ++top.current }]);
     setSel(uid);
     play('sticker');
   };
@@ -325,16 +396,13 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
     setPlaced(placed.filter((p) => p.uid !== sel));
     setSel(null);
   };
-  const front = () => {
-    if (picked) setPlaced([...placed.filter((p) => p.uid !== sel), picked]);
-  };
 
   // Naming is its own step, so the field is never mistaken for a pre-filled one. The in-progress
   // title is part of the draft above, so running out of time while naming still saves the dish.
   if (naming) {
     return (
       <NameStep
-        ask={<Ask eyebrow="Your order" text={meal} deadline={view.deadline} total={view.cookMs} />}
+        ask={<Ask eyebrow="Your royal order" text={meal} deadline={view.deadline} total={view.cookMs} />}
         heading="Name your dish"
         value={title}
         placeholder={meal}
@@ -348,15 +416,13 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
     );
   }
 
-  // Phone layout (CSS places the parts): the order line; the hint; the plate beside the Size and
-  // Turn controls, which are always there and disabled until a prop is picked, so nothing jumps;
-  // the tray of props; the docked "Serve it up". In landscape the plate is the left column.
-  const hint = placed.length ? 'Drag to move it; use Size and Turn to adjust it' : 'Tap a prop to put it on your plate';
+  // Four things: the order line, the plate, the tray of pictures, the docked Serve button. The
+  // selected prop carries its own two controls: a corner grip (size and turn) and an X (remove).
   return (
     <section class="cc-phone cc-compose">
-      <div class="cc-pin">
-        <Ask class="cc-ask" eyebrow="Your order" text={meal} deadline={view.deadline} total={view.cookMs} />
-        <div class="cc-plate cc-canvas" role="group" aria-label={`Plate for ${meal}`} onPointerDown={() => setSel(null)}>
+      <Ask class="cc-ask" eyebrow="Your royal order" text={meal} deadline={view.deadline} total={view.cookMs} />
+      <div class="cc-stagebox">
+        <div ref={plate} class="cc-plate cc-canvas" role="group" aria-label={`Plate for ${meal}`} onPointerDown={() => setSel(null)}>
           {placed.map((st) => (
             <DragSticker
               key={st.uid}
@@ -364,80 +430,40 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
               pantry={view.pantry}
               assets={assets}
               selected={st.uid === sel}
-              onSelect={() => setSel(st.uid)}
+              onSelect={() => select(st.uid)}
               onMove={(x, y) => patch(st.uid, { x, y })}
             />
           ))}
         </div>
+        {picked && (
+          <div class="cc-controls">
+            <button type="button" class="cc-x" style={spot(controlSpots(picked).remove)} aria-label={`Remove ${view.pantry[picked.p]?.name ?? 'prop'}`} onClick={remove}>
+              <X aria-hidden="true" strokeWidth={3.5} />
+            </button>
+            <Grip key={picked.uid} st={picked} plate={plate} onChange={(c) => patch(picked.uid, c)} />
+          </div>
+        )}
       </div>
 
-      <div class="cc-side">
-        <p class="cc-hint">{hint}</p>
-        <div class="cc-adjust" role="group" aria-label="Selected prop">
-          <label>
-            <span class="eyebrow">Size</span>
-            <input
-              type="range"
-              min={30}
-              max={300}
-              disabled={!picked}
-              value={picked ? Math.round(picked.s * 100) : 100}
-              onInput={(e) => picked && patch(picked.uid, { s: Number((e.target as HTMLInputElement).value) / 100 })}
-            />
-          </label>
-          <label>
-            <span class="eyebrow">Turn</span>
-            <input
-              type="range"
-              min={-180}
-              max={180}
-              disabled={!picked}
-              value={picked?.r ?? 0}
-              onInput={(e) => picked && patch(picked.uid, { r: Number((e.target as HTMLInputElement).value) })}
-            />
-          </label>
-          <div class="cc-adjust-btns">
-            <button type="button" class="btn btn-s" disabled={!picked} onClick={front}>
-              Bring to front
-            </button>
-            <button type="button" class="btn btn-s btn-danger" disabled={!picked} onClick={remove}>
-              Remove
-            </button>
-          </div>
+      {hand.length ? (
+        <div class="cc-tray" role="group" aria-label="Your props, drawn by the others: tap one to add it">
+          {hand.map((i) => {
+            const name = view.pantry[i]?.name ?? 'Prop';
+            return (
+              <button key={i} type="button" class="cc-tray-item" disabled={placed.length >= MAX_STICKERS} onClick={() => add(i)} aria-label={`Add ${name}`} title={name}>
+                <Art asset={view.pantry[i]?.asset} assets={assets} outline label="" />
+              </button>
+            );
+          })}
         </div>
+      ) : (
+        <p class="g-muted cc-empty-hand">The pantry is bare today—nothing to plate just yet.</p>
+      )}
 
-        {hand.length ? (
-          <div class="cc-tray" role="group" aria-label="Your props, drawn by the others: tap one to add it">
-            {hand.map((i) => {
-              const name = view.pantry[i]?.name ?? 'Prop';
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  class="cc-tray-item"
-                  disabled={placed.length >= MAX_STICKERS}
-                  onClick={() => add(i)}
-                  aria-label={`Add ${name}`}
-                  title={name}
-                >
-                  <Art asset={view.pantry[i]?.asset} assets={assets} outline label="" />
-                  <span class="cc-tray-name">{name}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <p class="g-muted cc-empty-hand">The pantry is empty, so there is nothing to cook with.</p>
-        )}
-
-        <div class="cc-dock cc-dock-cook">
-          <p class="cc-count">
-            {placed.length} of {MAX_STICKERS} props
-          </p>
-          <button type="button" class="btn btn-primary btn-block" disabled={!placed.length} data-must-see onClick={() => setNaming(true)}>
-            Serve it up
-          </button>
-        </div>
+      <div class="cc-dock cc-dock-cook">
+        <button type="button" class="btn btn-primary btn-block" disabled={!placed.length} data-must-see onClick={() => setNaming(true)}>
+          Serve it up
+        </button>
       </div>
     </section>
   );
@@ -445,18 +471,13 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
 
 // ------------------------------------------------------------------ phone: waiting and ranking
 
-function PhoneWait({ view, lobby, assets, title, note }: { view: CookView; lobby: Lobby; assets: AssetMap; title: string; note: string }) {
+function PhoneWait({ view, lobby, assets, title }: { view: CookView; lobby: Lobby; assets: AssetMap; title: string }) {
   return (
     <section class="cc-phone">
       <Bar view={view} />
-      <PromptCard eyebrow={note}>{title}</PromptCard>
-      <Waiting ids={view.waiting} lobby={lobby} />
-      {!lobby.screenConnected && (
-        <>
-          <span class="eyebrow">The pantry so far</span>
-          <PantryWall pantry={view.pantry} assets={assets} lobby={lobby} class="cc-wall-phone" />
-        </>
-      )}
+      <p class="cc-wait-title">{title}</p>
+      <DoneBy view={view} lobby={lobby} />
+      {!lobby.screenConnected && <PantryWall pantry={view.pantry} assets={assets} class="cc-wall-phone" />}
     </section>
   );
 }
@@ -474,8 +495,8 @@ function PhoneRank({ view, send, assets }: { view: CookView; send(a: CookAction)
   return (
     <section class="cc-phone cc-rank">
       <Ask
-        eyebrow="Rank the dishes"
-        text={`Tap your top ${need === 1 ? 'dish' : need}, best first`}
+        eyebrow="Taste test"
+        text={`Tap your top ${need === 1 ? 'dish' : need}, favourite first`}
         deadline={view.deadline}
         total={VOTE_MS}
       />
@@ -510,86 +531,211 @@ function PhoneRank({ view, send, assets }: { view: CookView; send(a: CookAction)
   );
 }
 
-// ------------------------------------------------------------------ reveal (phones without a screen, and the screen)
+// ------------------------------------------------------------------ ceremony (Comic Chaos style stacked tally)
 
-function DishReveal({ dish, res, lobby, pantry, assets }: { dish: DishView; res: DishResult; lobby: Lobby; pantry: Pantry; assets: AssetMap }) {
-  const placed = res.places.flatMap((n, i) => (n > 0 ? [`${ORDINAL[i]} × ${n}`] : []));
+/** Server-clock reveal schedule for dishes ordered highest-points-first (0 = top, last = bottom). */
+function useCeremonySchedule(view: CookView) {
+  const r = view.reveal;
+  const order = r?.order ?? [];
+  const delays = ceremonyDelays(order.length);
+  const now = useServerNow(100);
+  const reduced = typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const startAt = r?.startAt ?? now;
+  const isShown = (i: number) => view.phase === 'done' || reduced || now >= startAt + (delays[i] ?? 0);
+  const shownCount = order.reduce((n, _, i) => n + (isShown(i) ? 1 : 0), 0);
+  const allShown = order.length === 0 || isShown(0);
+  return { order, isShown, shownCount, allShown, reduced };
+}
+
+/** Voter punches: overlapping mini badges on TV card corner, or named chips on phone. */
+function VoterPunches({ ids, lobby, screen }: { ids: readonly string[]; lobby: Lobby; screen: boolean }) {
+  if (!ids.length) return null;
+  const names = ids.map((id) => playerOf(lobby, id)?.name ?? 'Someone');
+  if (screen) {
+    const shown = ids.slice(0, ids.length > 5 ? 4 : 5);
+    const more = ids.length - shown.length;
+    return (
+      <span class="cc-voter-row" role="img" aria-label={`Ranked by ${names.join(', ')}`}>
+        {shown.map((id) => {
+          const pl = playerOf(lobby, id);
+          return <Avatar key={id} name={pl?.name ?? '?'} color={pl?.color ?? '#9aa5b1'} size={u(4.2)} />;
+        })}
+        {more > 0 && <span class="cc-voter-more">+{more}</span>}
+      </span>
+    );
+  }
   return (
-    <article class="cc-reveal">
+    <ul class="cc-voters" aria-label={`Ranked by ${names.join(', ')}`}>
+      {ids.map((id) => {
+        const pl = playerOf(lobby, id);
+        return (
+          <li key={id} class="cc-voter-chip">
+            <Avatar name={pl?.name ?? '?'} color={pl?.color ?? '#9aa5b1'} size="24px" />
+            <span>{pl?.name ?? 'Someone'}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Overlaid citation-style stamp showing bonus points earned by prop artists for how often this dish was ranked. */
+function SideBonusStamp({ res, lobby, screen }: { res: DishResult; lobby: Lobby; screen: boolean }) {
+  const placed = res.places.reduce((a, b) => a + b, 0);
+  if (!placed || !res.artists.length) return null;
+  const bonus = PROP_PTS * placed;
+  const artistNames = res.artists.map((id) => playerOf(lobby, id)?.name ?? 'Someone').join(', ');
+  return (
+    <div class="cc-side-bonus" aria-label={`Side bonus +${bonus} to ${artistNames}`}>
+      <span class="cc-side-stamp">+{bonus} SIDE BONUS</span>
+      <span class="cc-side-artists">
+        <Palette aria-hidden="true" />
+        {res.artists.map((id) => {
+          const pl = playerOf(lobby, id);
+          return <Avatar key={id} name={pl?.name ?? 'Someone'} color={pl?.color ?? '#9aa5b1'} size={screen ? u(3.6) : '24px'} />;
+        })}
+      </span>
+    </div>
+  );
+}
+
+function DishCeremonyCard({
+  dish,
+  res,
+  lobby,
+  pantry,
+  assets,
+  screen,
+}: {
+  dish: DishView;
+  res: DishResult;
+  lobby: Lobby;
+  pantry: Pantry;
+  assets: AssetMap;
+  screen: boolean;
+}) {
+  const voterIds = res.voters.map((v) => v.by);
+  return (
+    <article class="cc-dish-card">
       <DishPlate dish={dish} pantry={pantry} assets={assets} />
-      <div class="cc-reveal-info">
-        <p class="eyebrow">{dish.meal}</p>
-        <h2 class="cc-reveal-name">{dish.title}</h2>
-        <p class="cc-by">
-          cooked by <PlayerChip lobby={lobby} id={dish.by ?? ''} />
-        </p>
-        <p class="cc-votes">
-          {placed.length ? <b>{placed.join(' · ')}</b> : <span class="g-muted">Nobody ranked it</span>}
-          {res.pts > 0 && <span class="g-muted"> · +{res.pts} pts</span>}
-        </p>
-        {res.pts > 0 && res.artists.length > 0 && (
-          <div class="cc-credit">
-            <span class="eyebrow">Prop artists, +{PROP_PTS} per ranking</span>
-            <div class="g-row">
-              {res.artists.map((id) => (
-                <PlayerChip key={id} lobby={lobby} id={id} />
-              ))}
-            </div>
-          </div>
-        )}
+      <div class="cc-dish-info">
+        <h2 class="cc-dish-title">{dish.title}</h2>
+        <PlayerChip lobby={lobby} id={dish.by ?? ''} size={screen ? u(4.2) : '28px'} />
+        {!voterIds.length && <p class="g-muted cc-no-votes">No votes</p>}
       </div>
+      <SideBonusStamp res={res} lobby={lobby} screen={screen} />
+      {!screen && voterIds.length > 0 && <VoterPunches ids={voterIds} lobby={lobby} screen={false} />}
     </article>
   );
 }
 
 /** The player's own points, with where each came from. */
 function MyPoints({ lines, size }: { lines: PointsLine[]; size?: 'm' | 'l' }) {
-  if (!lines.length) return <p class="g-muted">No points from the dishes this time.</p>;
+  if (!lines.length) return <p class="g-muted">No points on the menu this round—still looked delicious!</p>;
   return <PointsNote lines={lines} total={lines.length > 1 ? lines.reduce((a, l) => a + l.pts, 0) : undefined} size={size} />;
 }
 
-/** True once the last dish has been revealed (the same clock the RevealStage runs on). */
-function useRevealed(view: CookView): boolean {
-  const now = useServerNow(500);
+/** What players voted for your dish (shown on phone once that dish lands in the TV ceremony). */
+function YourDishVotes({ view, lobby }: { view: CookView; lobby: Lobby }) {
+  const { order, isShown, allShown } = useCeremonySchedule(view);
+  const you = view.you!;
   const r = view.reveal;
-  return !!r && now >= r.startAt + r.order.length * r.interval;
+  const ownId = you.ownDish;
+  const ownOrderIdx = ownId >= 0 ? order.indexOf(ownId) : -1;
+  const ownRevealed = allShown || (ownOrderIdx >= 0 && isShown(ownOrderIdx));
+  const ownRes = r && ownId >= 0 ? r.detail[ownId] : null;
+  const ownDish = ownId >= 0 ? view.dishes[ownId] : null;
+
+  return (
+    <div class="cc-phone-reveal">
+      {allShown ? <MyPoints lines={you.points} /> : <LookUp lobby={lobby} words="Eyes up front" />}
+      {ownDish && ownRes && ownRevealed && (
+        <div class="cc-my-voters">
+          <p class="eyebrow">Votes for “{ownDish.title}” · +{ownRes.pts}</p>
+          {ownRes.voters.length ? (
+            <VoterPunches ids={ownRes.voters.map((v) => v.by)} lobby={lobby} screen={false} />
+          ) : (
+            <p class="g-muted">No votes on your dish this time—a hidden gem!</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
-function RevealBoard({ view, assets, lobby, closer }: { view: CookView; assets: AssetMap; lobby: Lobby; closer: ComponentChildren }) {
+function RevealBoard({ view, assets, lobby, screen, closer }: { view: CookView; assets: AssetMap; lobby: Lobby; screen: boolean; closer?: ComponentChildren }) {
   const r = view.reveal!;
-  const items = r.order.map((id) => <DishReveal key={id} dish={view.dishes[id]} res={r.detail[id]} lobby={lobby} pantry={view.pantry} assets={assets} />);
-  items.push(<div key="closer" class="cc-closer">{closer}</div>);
-  // Each dish arrives with the service bell; the closing card with the points ding.
-  const sound = (i: number) => (i < r.order.length ? play('serve') : sfx.play('score'));
-  return <RevealStage items={items} startAt={r.startAt} interval={r.interval} layout="single" class="cc-stage" sound={sound} />;
+  const { order, isShown, shownCount, allShown, reduced } = useCeremonySchedule(view);
+  useSfxCue(shownCount, (n) => {
+    if (!n || reduced) return;
+    const idx = order.length - n;
+    const id = order[idx];
+    const pts = r.detail[id]?.pts ?? 0;
+    if (pts > 0 && idx === 0) sfx.play('winner');
+    else if (pts > 0 && idx === 1) sfx.play('award', { pitch: 2 });
+    else if (pts > 0 && idx === 2) sfx.play('award', { pitch: 0 });
+    else play('serve');
+  });
+
+  const topPts = order.length ? (r.detail[order[0]]?.pts ?? 0) : 0;
+  const visible = order.filter((_, i) => isShown(i));
+  const list = (
+    <ol class={screen ? 'cc-tally' : 'cc-tally is-phone'}>
+      {visible.map((id) => {
+        const dish = view.dishes[id];
+        const res = r.detail[id];
+        const isTop = topPts > 0 && res.pts === topPts;
+        return (
+          <li key={id} class={`cc-rank${isTop ? ' is-top' : ''} is-shown`}>
+            <span class="cc-pts-badge" role="img" aria-label={`${res.pts} points`}>
+              {res.pts > 0 ? `+${res.pts}` : '0'}
+            </span>
+            <DishCeremonyCard dish={dish} res={res} lobby={lobby} pantry={view.pantry} assets={assets} screen={screen} />
+            {screen && <VoterPunches ids={res.voters.map((v) => v.by)} lobby={lobby} screen />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+
+  return screen ? (
+    <section class="cc-ceremony is-fill">
+      <p class="g-title">And the royal tasting is in!</p>
+      {list}
+    </section>
+  ) : (
+    <section class="cc-ceremony">
+      {list}
+      {allShown && closer && <div class="cc-closer-inline">{closer}</div>}
+    </section>
+  );
 }
 
 // ------------------------------------------------------------------ top-level components
 
 function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, CookAction>) {
-  useCookCues(view, lobby);
+  useCookCues(view);
   const assets = useAssets(assetIds(view));
-  const revealed = useRevealed(view);
   const you = view.you;
-  if (!you) return <p class="g-muted">You joined after this game started. Watch the screen.</p>;
+  if (!you) return <LookUp lobby={lobby} words={lobby.screenConnected ? 'Watch the screen' : 'You play next'} />;
 
   if (view.phase === 'draw') {
     return you.submitted ? (
-      <PhoneWait view={view} lobby={lobby} assets={assets} title="Drawing submitted. Waiting for the other players." note={`Pantry ${view.round} of ${view.rounds}`} />
+      <PhoneWait view={view} lobby={lobby} assets={assets} title="Tucked safely into the pantry!" />
     ) : (
       <DrawProp key={view.round} view={view} send={send} />
     );
   }
   if (view.phase === 'cook') {
     return you.submitted ? (
-      <PhoneWait view={view} lobby={lobby} assets={assets} title="Dish served. Waiting for the other players." note="Cooking round" />
+      <PhoneWait view={view} lobby={lobby} assets={assets} title="Compliments to the chef—dish served!" />
     ) : (
       <Compose view={view} send={send} assets={assets} />
     );
   }
   if (view.phase === 'vote') {
     return you.submitted ? (
-      <PhoneWait view={view} lobby={lobby} assets={assets} title="Ranking sent. Waiting for the other players." note="Ranking round" />
+      <PhoneWait view={view} lobby={lobby} assets={assets} title="Your rankings are in!" />
     ) : (
       <PhoneRank view={view} send={send} assets={assets} />
     );
@@ -598,112 +744,77 @@ function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, Co
   // reveal / done
   return (
     <section class="cc-phone">
-      <Bar view={view} />
       {lobby.screenConnected ? (
-        <>
-          <PromptCard eyebrow="The reveal">Look at the screen.</PromptCard>
-          <p class="cc-reveal-note">Dishes are being revealed on the TV, one at a time. Your points show here when it ends.</p>
-          {revealed && <MyPoints lines={you.points} />}
-        </>
+        <YourDishVotes view={view} lobby={lobby} />
       ) : (
-        <RevealBoard view={view} assets={assets} lobby={lobby} closer={<MyPoints lines={you.points} />} />
+        <RevealBoard view={view} assets={assets} lobby={lobby} screen={false} closer={<MyPoints lines={you.points} />} />
       )}
     </section>
   );
 }
 
 function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
-  useCookCues(view, lobby);
+  useCookCues(view);
   const assets = useAssets(assetIds(view));
+  const few = view.active.length <= 8;
 
   if (view.phase === 'draw') {
+    const none = view.pantry.length === 0;
     return (
       <section class="cc-screen">
         <header class="cc-head">
           <div>
             <p class="cc-tape eyebrow">{phaseLabel(view)}</p>
-            <h1 class="g-title">{view.round === 1 ? 'Draw an ingredient on your phone, then name it.' : 'Draw a scene element on your phone, then name it.'}</h1>
+            <h1 class="g-title">{view.round === 1 ? 'Sketch your ingredient' : 'Sketch a scene prop'}</h1>
           </div>
           <Timer deadline={view.deadline} total={view.drawMs} size="l" />
         </header>
-        <PantryWall pantry={view.pantry} assets={assets} lobby={lobby} class="cc-wall-screen" />
-        <Waiting ids={view.waiting} lobby={lobby} size="calc(4 * var(--u))" />
+        {none ? (
+          <div class="cc-done-stage">
+            <DoneBy view={view} lobby={lobby} size={u(13)} named={few} />
+          </div>
+        ) : (
+          <>
+            <PantryWall pantry={view.pantry} assets={assets} class="cc-wall-screen" fill />
+            <DoneBy view={view} lobby={lobby} size={u(6)} named={few} />
+          </>
+        )}
       </section>
     );
   }
 
   if (view.phase === 'cook') {
-    // Cooks and orders stay unpaired: each dish shows its meal in the vote.
-    const cooks = lobby.inGame;
     return (
-      <section class="cc-screen cc-screen-cook">
+      <section class="cc-screen">
         <header class="cc-head">
-          <div>
-            <p class="cc-tape eyebrow">{phaseLabel(view)}</p>
-            <h1 class="g-title">Cook on your phone with other players’ drawings, then name your dish.</h1>
-          </div>
+          <h1 class="g-title">Plate your masterpiece</h1>
           <Timer deadline={view.deadline} total={view.cookMs} size="l" />
         </header>
-        <div class="cc-orders-block">
-          <p class="cc-orders-label eyebrow">One order per cook. Each cook has their own meal.</p>
-          <div class="cc-orders">
-            {(view.orders ?? []).map((meal, i) => (
-              <div key={i} class="cc-order">
-                <span class="cc-order-meal">{meal}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div class="cc-cooks" aria-label="Cooks">
-          {cooks.map((id) => {
-            const done = !view.waiting.includes(id);
-            return (
-              <span key={id} class={`cc-cook${done ? ' is-done' : ''}`}>
-                <PlayerChip lobby={lobby} id={id} size="calc(4.4 * var(--u))" />
-                {done && <b class="cc-done">Done</b>}
-              </span>
-            );
-          })}
-        </div>
-        <PantryWall pantry={view.pantry} assets={assets} lobby={lobby} class="cc-wall-strip" />
+        <PantryWall pantry={view.pantry} assets={assets} class="cc-wall-screen" fill />
+        <DoneBy view={view} lobby={lobby} size={u(6)} named={few} />
       </section>
     );
   }
 
   if (view.phase === 'vote') {
-    const n = view.dishes.length;
-    const cols = clamp(Math.ceil(Math.sqrt(n * 1.8)), 2, 7);
+    const need = Math.min(RANK_SLOTS, Math.max(1, view.dishes.length - 1));
     return (
       <section class="cc-screen">
         <header class="cc-head">
-          <div>
-            <p class="cc-tape eyebrow">{phaseLabel(view)}</p>
-            <h1 class="g-title">Pick your top three dishes on your phone.</h1>
-          </div>
+          <h1 class="g-title">Taste test on your phone!</h1>
           <Timer deadline={view.deadline} total={VOTE_MS} size="l" />
         </header>
-        <div class="cc-vgrid" style={{ '--cols': cols }}>
-          {view.dishes.map((d) => (
-            <figure key={d.id} class="cc-dish">
-              <DishPlate dish={d} pantry={view.pantry} assets={assets} />
-              <figcaption>{d.title}</figcaption>
-            </figure>
-          ))}
+        <div class="cc-vote-stage">
+          <p class="cc-closer-text">Rank your top {need === 1 ? 'dish' : need} on your phone</p>
         </div>
-        <Waiting ids={view.waiting} lobby={lobby} size="calc(4 * var(--u))" />
+        <DoneBy view={view} lobby={lobby} size={u(6)} named={few} />
       </section>
     );
   }
 
   return (
     <section class="cc-screen cc-screen-reveal">
-      <header class="cc-head">
-        <div>
-          <p class="cc-tape eyebrow">{phaseLabel(view)}</p>
-          <h1 class="g-title">The ranking is in</h1>
-        </div>
-      </header>
-      <RevealBoard view={view} assets={assets} lobby={lobby} closer={<p class="cc-closer-text">That is dinner. Your points, and where they came from, are on your phone.</p>} />
+      <RevealBoard view={view} assets={assets} lobby={lobby} screen />
     </section>
   );
 }
@@ -711,25 +822,17 @@ function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="The kitchen is empty, and the guests are already seated. So everyone stocks the pantry with their own drawings, then cooks dinner from whatever the others left behind. Put it on a plate, give it a name worth ordering, and let the table decide."
+      story="The banquet hall is packed with hungry royals, and King Mustard has just announced that the pantry is empty. (I have my suspicions about where it all went.) First, everyone stocks the shelves with their own drawings. Then you'll plate a mystery dish using whatever strange odds and ends your friends left behind!"
       how={[
-        'Two pantry rounds. First you get an ingredient, then a scene element. Draw it, tap Done drawing, then name it. Every drawing goes into the shared pantry.',
-        <>
-          Then you cook. You get a meal order (Breakfast, Lunch or Dessert, with a twist) that is yours alone, and a hand of props that other
-          players drew. You do not draw now. Tap a prop to put it on your plate, drag it to move it, and use Size and Turn to adjust it (up to{' '}
-          {MAX_STICKERS}). Then tap Serve it up and name your dish.
-        </>,
-        <>
-          Everyone ranks their top {RANK_SLOTS} dishes: tap them best first. You cannot rank your own. With fewer dishes to choose from, you rank fewer.
-        </>,
+        'Stock the pantry: draw an ingredient, then a scene prop, and give each one a name.',
+        'Dinner service! You get a secret meal order and a handful of props drawn by other guests. Arrange them on your plate, then serve it up and name your dish.',
+        'Everyone ranks their favourite dishes, best first. Naturally, you can’t vote for your own.',
       ]}
       scoring={[
-        <>
-          The cook earns {RANK_PTS[0]} points for each 1st place, {RANK_PTS[1]} for each 2nd and {RANK_PTS[2]} for each 3rd.
-        </>,
-        <>Every artist whose prop is on a dish earns {PROP_PTS} points each time that dish is ranked in someone’s top {RANK_SLOTS}. This counts once per dish, and never on your own.</>,
+        'Chefs score when their dish ranks high.',
+        'Artists score when their props appear on a dish that ranks well.',
       ]}
-      note="Anything half-finished when time runs out is handed in as it is."
+      note="Anything still on your board when the kitchen bell rings is served as-is—never a wasted dish!"
     />
   );
 }

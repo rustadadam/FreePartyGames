@@ -15,7 +15,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    - `view(state, viewer)` projects the state for one viewer (`{kind:'player', id}` or `{kind:'screen'}`). **Hide every secret here.** Keep views under 64 KB: reference drawings by asset id.
    - `result(state)` returns `null` until the game is over, then `{scores, summary?}`.
    - `bot.act(view, rng, me)` returns a legal action or `null`. Bots let one person test an 8-player game and let the contract test play your game.
-4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one.
+4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one.
 5. **Register it** with one line in each registry:
    ```ts
    // src/games/registry.server.ts
@@ -48,12 +48,33 @@ Anything the host might want to tune (rounds, seconds per phase) is a setting. A
      // ...
    });
    ```
-   `SettingField` is in `src/shared/types.ts`: `key` (a key of `defaultSettings`), `label`, optional `hint` and `unit`, and `min`, `max`, `step`. Every default must sit inside its range and on its step (`min + n * step`). Leave `settingsFields` out for a game with nothing to tune.
+   `SettingField` is in `src/shared/types.ts`: `key` (a key of `defaultSettings`), `label`, optional `hint`, `unit`, and `options`, and `min`, `max`, `step`. Set `options` (with `min: 0`, `max: options.length - 1`, `step: 1`) when a setting picks from named choices instead of a numeric stepper. Every default must sit inside its range and on its step (`min + n * step`). Leave `settingsFields` out for a game with nothing to tune.
 2. **Read them in `setup(ctx, players, settings)`** and copy what you need into the state. The room passes `defaultSettings` overlaid with the host's picks, already clamped to the fields, so you never validate against the manifest yourself. Name time settings in seconds and multiply by 1000 once, in `setup`. Keep the old `*_MS` constant as the default (`defaultSettings: { answerSeconds: ASK_MS / 1000 }`).
 3. **Put anything the UI needs in the view.** The UI cannot see settings. If a phase length is now a setting, expose it (`askMs: s.askMs`) and give it to `Timer` as `total`. Never hard-code the old constant in `ui.tsx`.
 4. **Nothing else.** Core sends the fields and current values to the lobby, validates and clamps the host's `setSetting` command, remembers each game's picks for the life of the room (they survive hibernation and the next game), and refuses changes while a game is running. The menu's **Game settings** section shows them to the host in the lobby and on the results screen.
 
 Keep to a few settings per game: the ones a group would plausibly change (length of the game, time pressure). Not every game needs them.
+
+## Filling the phone
+
+Some pages want the whole phone: a canvas as tall as the screen allows, lanes to the bottom edge,
+a button docked at the bottom with the work above it. The shell owns the frame, so never measure
+its header or padding yourself (no `100dvh - 82px`, no `:has()` rules on `.phone-body` or `.stage`).
+
+- **`.g-fill` on your page's root** puts it in fill mode: the phone body and the stage become flex
+  columns, the root grows to the full free height (`flex: 1 0 auto`, at least `--fill-h`), and the
+  body's padding tightens (8px in landscape) and makes room for the bottom safe area. Make the root
+  a flex column or a grid with a `1fr` row, and give the main surface the free space
+  (`flex: 1 1 0; min-height: 0`). It can sit on some pages and not others.
+- **`var(--fill-h)`** is the free height itself, set on every phone page: the viewport less the
+  header (or the reconnect banner) and the body's padding. Use it when a size has to be computed
+  from the height, such as a canvas whose width follows its height in landscape
+  (`width: calc(var(--fill-h) * 4 / 3)`). A page no taller than `--fill-h` never scrolls.
+- `--phone-head-h` (the header bar) and `--phone-top` (everything above the body) are there too,
+  but a game should not need them.
+
+Comic Strip Club (`.cs-root`) uses `.g-fill`; Cracked
+Cookbook and Alphabet Soup size their pages with `--fill-h`.
 
 ## Drafts (autosave)
 
@@ -99,4 +120,6 @@ Don't weaken this test to get green. Fix the game.
 - Use `ctx.broadcastEphemeral` only for live, public, unstored traffic, such as in-progress stroke points. Spectators receive it too.
 - Validate any user-supplied keys (player ids, indices) against your own state.
 - Games are original: their own names, art, prompts and music.
-- Size TV (`Screen`) CSS in `calc(N * var(--u))`, the 16:9-safe unit, never `vh`, so it fits 4:3 and laptop windows too. Phone rules and full-frame heights (`100vh`) keep `vh`. See docs/DESIGN.md, Type.
+- Size TV (`Screen`) CSS in `calc(N * var(--u))`, the 16:9-safe unit, never `vh`, so it fits 4:3 and laptop windows too; from TSX use the kit's `u(N)` (`<Avatar size={u(8)} />`). Phone rules and full-frame heights (`100vh`) keep `vh`. See docs/DESIGN.md, Type.
+- Show "who has acted" with the kit's `DoneWall` and the round with `RoundDots`, never "2 of 4 done" or "Round 1 of 5" text (docs/DESIGN.md, principle 13).
+- While the TV shows the thing (a reveal, a tally, a song), the phone shows the kit's `LookUp` (a TV glyph and at most three words), never a paragraph about the screen.

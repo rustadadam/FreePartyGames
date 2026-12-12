@@ -1,16 +1,17 @@
 // Forgery UI. Phone: the role card, your secret card, your one stroke, the vote, the reveal.
-// Screen: "check your phone", then the canvas in its gilt frame, the turn order, the vote and the
-// reveal. With no screen the phone also shows the shared parts itself. Everything comes from the kit.
+// Screen: "check your phone", then the canvas in its gilt frame beside the current drawer, the vote
+// wall and one big reveal page. With no screen the phone also shows the shared parts itself.
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
-import { Avatar, DrawingCanvas, PlayerChip, PointsNote, PromptCard, RevealStage, RoleCard, RulesSheet, StrokeView, Timer, Vote, playerOf, sfx, useAssets, useDraft, useEphemeral, useSfxCount, useSfxCue } from '../../client/kit';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Ban, Check, Clock, Equal, Eye, EyeOff, Gavel, Pencil, Repeat2, Smartphone, Trophy, X } from 'lucide-preact';
+import { Avatar, DoneWall, DrawingCanvas, PlayerChip, PointsNote, PromptCard, RoleCard, RoundDots, RulesSheet, StrokeView, Timer, Vote, playerOf, sfx, u, useAssets, useDraft, useEphemeral, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
 import type { Drawing, Stroke } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { ForgeryAction, ForgeryView } from './logic';
 import { GUESS_WORDS, normalizeGuess, suggestWords } from './words';
-import { ASPECT, GUESS_MS, LAPS, POINTS, REVEAL_MS, REVEAL_STEP_MS, ROLE_MS, STROKE_W, VOTE_MS } from './rules';
+import { ASPECT, GUESS_MS, LAPS, POINTS, REVEAL_MS, REVEAL_STEP_MS, ROLE_MS, STROKE_W, VOTE_MS, turnQueue } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -19,6 +20,7 @@ const GREY = '#9aa5b1';
 
 const nameOf = (lobby: Lobby, id: string | null | undefined): string => playerOf(lobby, id)?.name ?? 'Someone';
 const colorOf = (lobby: Lobby, id: string): string => playerOf(lobby, id)?.color ?? GREY;
+const activeIds = (view: V): string[] => view.players.filter((id) => !view.gone.includes(id));
 
 // ---------- canvas ----------
 
@@ -49,14 +51,14 @@ function useLiveStroke(view: V, lobby: Lobby): Stroke | null {
   return { c: colorOf(lobby, live.by), w: STROKE_W, p: live.pts };
 }
 
-/** The shared canvas in its gilt frame with the category on a brass plate. */
-function Gallery({ view, lobby }: { view: V; lobby: Lobby }) {
+/** The shared canvas in its gilt frame. On a phone the category sits on a brass plate; the TV shows it in the header. */
+function Gallery({ view, lobby, plate }: { view: V; lobby: Lobby; plate?: boolean }) {
   const done = useRoundStrokes(view);
   const live = useLiveStroke(view, lobby);
   return (
     <figure class="fg-frame">
       <StrokeView strokes={live ? [...done, live] : done} aspect={ASPECT} paper="var(--stage)" label="Shared canvas" />
-      <figcaption class="fg-plate">{view.category}</figcaption>
+      {plate && <figcaption class="fg-plate">{view.category}</figcaption>}
     </figure>
   );
 }
@@ -100,60 +102,105 @@ function phaseTiming(view: V): number {
   return by[view.phase];
 }
 
-function Bar({ view, size }: { view: V; size?: 'm' | 'l' }) {
+/** The header: where we are as dots (round, and on the TV the lap), the category on the TV, the clock. */
+function Bar({ view, tv, extra }: { view: V; tv?: boolean; extra?: ComponentChildren }) {
   const lap = view.turns.length ? Math.min(LAPS, Math.floor(view.turn / (view.turns.length / LAPS)) + 1) : 1;
+  const dot = tv ? u(1.5) : undefined;
   return (
-    <div class="g-spread fg-bar">
-      <span class="eyebrow">
-        Round {view.round} of {view.rounds}
-        {view.phase === 'role' && ' · roles'}
-        {view.phase === 'draw' && ` · lap ${lap} of ${LAPS}`}
-        {view.phase === 'vote' && ' · vote'}
-        {view.phase === 'guess' && ' · last chance'}
+    <div class={`g-spread fg-bar${tv ? ' is-tv' : ''}`}>
+      <span class="fg-dots">
+        <RoundDots round={view.round} rounds={view.rounds} size={dot} />
+        {tv && view.phase === 'draw' && (
+          <>
+            <Repeat2 class="fg-lap-icon" aria-hidden="true" strokeWidth={2.5} />
+            <RoundDots round={lap} rounds={LAPS} size={dot} noun="Lap" />
+          </>
+        )}
       </span>
-      {view.phase !== 'reveal' && view.phase !== 'done' && <Timer deadline={view.deadline} total={phaseTiming(view)} size={size} />}
+      {tv && <span class="fg-cat">{view.category}</span>}
+      {extra}
+      {view.phase !== 'reveal' && view.phase !== 'done' && <Timer deadline={view.deadline} total={phaseTiming(view)} size={tv ? 'l' : undefined} />}
     </div>
   );
 }
 
-/** Turn order, one lap, in seat colors: done, now, to come. */
-function TurnOrder({ view, lobby, size = '36px', named }: { view: V; lobby: Lobby; size?: string; named?: boolean }) {
-  const lapLen = view.turns.length / LAPS;
-  const lap = Math.floor(view.turn / lapLen);
-  const order = view.turns.slice(0, lapLen);
+/** The TV draw-order queue: all players when they fit, or a rotating window centered on the current drawer. */
+function TurnQueue({ view, lobby }: { view: V; lobby: Lobby }) {
+  const slots = turnQueue(view.turns, view.turn, view.strokes);
   return (
-    <ol class={`fg-order${named ? ' is-named' : ''}`} aria-label="Turn order">
-      {order.map((id, i) => {
-        const at = lap * lapLen + i;
-        const state = view.phase !== 'draw' || at < view.turn ? 'done' : at === view.turn ? 'now' : 'next';
-        const skipped = view.strokes[at] && view.strokes[at].id === null;
-        const p = playerOf(lobby, id);
-        return (
-          <li key={id} class={`fg-turn is-${state}${skipped ? ' is-skipped' : ''}`} aria-current={state === 'now' ? 'step' : undefined}>
-            <Avatar name={p?.name ?? '?'} color={colorOf(lobby, id)} size={size} away={view.gone.includes(id)} />
-            {named && <span class="fg-turn-name">{p?.name ?? 'Someone'}</span>}
-          </li>
-        );
-      })}
-    </ol>
+    <div class="fg-queue-wrap">
+      <p class="eyebrow fg-queue-head">Drawing order</p>
+      <ol class="fg-queue" aria-label="Drawing order">
+        {slots.map((slot) => {
+          const p = playerOf(lobby, slot.id);
+          const color = p?.color ?? GREY;
+          const name = p?.name ?? 'Someone';
+          const isNow = slot.state === 'now';
+          return (
+            <li
+              key={slot.id}
+              class={`fg-q-item is-${slot.state}${slot.skipped ? ' is-skipped' : ''}`}
+              style={{ '--seat': color } as never}
+              aria-current={isNow ? 'step' : undefined}
+            >
+              <span class="fg-q-swatch" aria-hidden="true" />
+              <span class="fg-drawer-av">
+                <Avatar name={name} color={color} size={u(isNow ? 6 : 4.4)} away={view.gone.includes(slot.id)} />
+                {isNow && (
+                  <span class="fg-pencil fg-q-pencil" aria-hidden="true">
+                    <Pencil strokeWidth={2.5} />
+                  </span>
+                )}
+              </span>
+              <span class="fg-q-name">{name}</span>
+              {slot.state === 'done' && (
+                <span class="fg-q-mark" aria-hidden="true">
+                  <Check strokeWidth={3} />
+                </span>
+              )}
+              {isNow && <span class="sr-only">drawing now</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+/** The current drawer: their avatar with a pencil on its shoulder. */
+function Drawer({ view, lobby, size, named }: { view: V; lobby: Lobby; size: string; named?: boolean }) {
+  if (!view.drawer) return null;
+  const name = nameOf(lobby, view.drawer);
+  return (
+    <div class="fg-drawer" style={{ '--pencil': `calc(${size} * 0.42)` } as never}>
+      <span class="fg-drawer-av">
+        <Avatar name={name} color={colorOf(lobby, view.drawer)} size={size} />
+        <span class="fg-pencil" aria-hidden="true">
+          <Pencil strokeWidth={2.5} />
+        </span>
+      </span>
+      {named && <span class="fg-drawer-name">{name}</span>}
+      <span class="sr-only">{name} is drawing</span>
+    </div>
   );
 }
 
-function drawerLine(view: V, lobby: Lobby, me?: string): string {
-  if (!view.drawer) return '';
-  if (view.drawer === me) return 'Your turn. Draw one line.';
-  const next = view.turns[view.turn + 1];
-  return `${nameOf(lobby, view.drawer)} is drawing${next && next === me ? '. You are up next.' : ''}`;
+/** How the vote went: nobody voted, a tie, or one player with the most. Read from the logic's own tally. */
+type VoteCase = 'none' | 'tie' | 'accused';
+function voteCase(view: V): VoteCase {
+  const r = view.result;
+  if (!r) return 'none';
+  if (r.accused) return 'accused';
+  return Object.keys(r.tally).length ? 'tie' : 'none';
 }
 
-/** Vote pips: who voted for whom, popping in. */
-function VoteTally({ view, lobby, size = '28px' }: { view: V; lobby: Lobby; size?: string }) {
+/** Vote pips: who voted for whom, most votes at the top. */
+function VoteTally({ view, lobby, size = '28px', dense }: { view: V; lobby: Lobby; size?: string; dense?: boolean }) {
   if (!view.result) return null;
   const { votes, tally } = view.result;
-  const targets = Object.keys(tally).sort((a, b) => tally[b] - tally[a]);
-  if (!targets.length) return <p class="g-muted">Nobody voted.</p>;
+  const targets = Object.keys(tally).sort((a, b) => tally[b] - tally[a] || view.players.indexOf(a) - view.players.indexOf(b));
+  if (!targets.length) return null;
   return (
-    <ul class="g-list fg-tally">
+    <ul class={`g-list fg-tally${dense && targets.length > 8 ? ' is-dense' : ''}`}>
       {targets.map((t) => (
         <li key={t} class="g-spread">
           <PlayerChip lobby={lobby} id={t} />
@@ -172,131 +219,196 @@ function VoteTally({ view, lobby, size = '28px' }: { view: V; lobby: Lobby; size
   );
 }
 
-/** This round's points, top few only (the shell's podium shows the full ranking at the end). */
-function Scoreboard({ view, lobby, me, size, max = 6 }: { view: V; lobby: Lobby; me?: string; size?: string; max?: number }) {
-  const gain = view.reveal?.gain ?? {};
-  const ids = view.players.filter((id) => gain[id]).sort((a, b) => gain[b] - gain[a]);
-  if (!ids.length) return <p class="g-muted">Nobody scored this round.</p>;
+/** "Adam was the forger" ("You were the forger" on the forger's own phone). */
+function forgerHeading(view: V, lobby: Lobby, me?: string): string {
+  const r = view.reveal;
+  if (!r) return '';
+  return r.forger === me ? 'You were our sneaky Forger!' : `${nameOf(lobby, r.forger)} was the Forger!`;
+}
+
+/** Plain status line underneath the forger's circle: whether they got away or not. */
+function outcomeStatus(view: V): { text: string; tone: 'escaped' | 'caught' | 'void' } {
+  const r = view.reveal!;
+  if (r.outcome === 'void') return { text: 'Stepped away mid-round', tone: 'void' };
+  if (r.outcome === 'escaped') return { text: 'Slipped right past us!', tone: 'escaped' };
+  if (r.outcome === 'stolen') return { text: 'Caught—and still stole the show!', tone: 'escaped' };
+  return { text: 'Caught red-handed!', tone: 'caught' };
+}
+
+/** The second line of the reveal: a symbol and a few words. TV and phone share it, so they always agree. */
+function Verdict({ view, lobby, me }: { view: V; lobby: Lobby; me?: string }) {
+  const r = view.reveal;
+  if (!r) return null;
+  let icon = <Ban />;
+  let text = 'Round gracefully skipped';
+  if (r.outcome === 'stolen') {
+    icon = <Trophy />;
+    text = 'Guessed the secret word and stole the win!';
+  } else if (r.outcome === 'caught') {
+    icon = r.guess ? <X /> : <Clock />;
+    text = r.guess ? `Guessed “${r.guess}”—not quite!` : 'Ran out of time before guessing';
+  } else if (r.outcome === 'escaped') {
+    const accused = view.result?.accused;
+    const how = voteCase(view);
+    if (how === 'none') {
+      icon = <Ban />;
+      text = 'Nobody cast a vote';
+    } else if (how === 'tie') {
+      icon = <Equal />;
+      text = 'A dead tie—nobody was accused';
+    } else {
+      icon = <Gavel />;
+      text = accused === me ? 'You took the blame—how noble!' : `${nameOf(lobby, accused)} took the blame!`;
+    }
+  }
   return (
-    <ul class="g-list fg-scores">
-      {ids.slice(0, max).map((id) => (
-        <li key={id}>
-          <PlayerChip lobby={lobby} id={id} you={id === me} size={size} trailing={<b class="fg-gain">+{gain[id]}</b>} />
-        </li>
-      ))}
-      {ids.length > max && <li class="g-muted">+{ids.length - max} more</li>}
-    </ul>
+    <p class="fg-verdict-line">
+      <span class="fg-verdict-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span>{text}</span>
+    </p>
   );
-}
-
-/** "[Name] was the forger and escaped": the headline of the reveal ("You were ..." on the forger's own phone). */
-function headline(view: V, lobby: Lobby, me?: string): string {
-  const r = view.reveal;
-  if (!r) return '';
-  const you = r.forger === me;
-  const who = you ? 'You were' : `${nameOf(lobby, r.forger)} was`;
-  if (r.outcome === 'void') return `${who} the forger and left`;
-  if (r.outcome === 'escaped') return `${who} the forger and escaped`;
-  return `${who} the forger and ${you ? 'were' : 'was'} caught`;
-}
-
-/** The smaller second line: how the guess went, or who took the blame. */
-function detail(view: V, lobby: Lobby, me?: string): string {
-  const r = view.reveal;
-  if (!r) return '';
-  const they = r.forger === me ? 'You' : 'They';
-  if (r.outcome === 'void') return 'The round was skipped.';
-  if (r.outcome === 'stolen') return `${they} guessed the word and stole the win.`;
-  if (r.outcome === 'caught') return r.guess ? `${they} guessed “${r.guess}”, which was wrong.` : `${they} ran out of time to guess.`;
-  const accused = view.result?.accused;
-  if (!accused) return 'The vote tied, so nobody was accused.';
-  return accused === me ? 'You took the blame.' : `${nameOf(lobby, accused)} took the blame.`;
 }
 
 /**
- * The motion: votes land, the wax seal stamps the forger, the word, then points. `full` adds the
- * shared parts (vote tally, round points): the TV always shows them, a phone only with no TV.
+ * The reveal: shows who got votes first (most votes at the top), then reveals who the forger was
+ * at the top with their large circle and whether they got away underneath, plus the secret word.
  */
-function RevealPanel({ view, lobby, me, full, big }: { view: V; lobby: Lobby; me?: string; full?: boolean; big?: boolean }) {
+function RevealPanel({ view, lobby, me, big }: { view: V; lobby: Lobby; me?: string; big?: boolean }) {
   const r = view.reveal;
   if (!r) return null;
+  const hasVotes = !!view.result && Object.keys(view.result.tally).length > 0 && r.outcome !== 'void';
+  const offset = hasVotes ? 1 : 0;
+  const forgerStep = offset;
+  const outcomeStep = offset + 1;
+  const wordStep = offset + 2;
+
+  const now = useServerNow(150);
   const startAt = (view.deadline ?? 0) - REVEAL_MS;
-  const items: ComponentChildren[] = [];
-  if (full && r.outcome !== 'void') {
-    items.push(
-      <div class="fg-rv" key="votes">
-        <p class="eyebrow">The room voted</p>
-        <VoteTally view={view} lobby={lobby} size={big ? '4vh' : '28px'} />
-      </div>,
-    );
-  }
-  const forgerAt = items.length;
-  items.push(
-    <div class="fg-rv" key="forger">
-      <div class="fg-seal-wrap">
-        <Avatar name={nameOf(lobby, r.forger)} color={colorOf(lobby, r.forger)} size={big ? '7vh' : '44px'} />
-        <span class="fg-seal" aria-label="Forged">
-          FORGED
-        </span>
-      </div>
-      <p class="fg-verdict">{headline(view, lobby, me)}</p>
-      <p class="g-muted fg-detail">{detail(view, lobby, me)}</p>
-    </div>,
-    <div class="fg-rv" key="word">
-      <p class="eyebrow">The word was</p>
-      <p class="fg-word">{r.word}</p>
-    </div>,
+  const step =
+    view.phase === 'done' || !view.deadline
+      ? wordStep
+      : Math.min(wordStep, Math.max(0, Math.floor((now - startAt) / REVEAL_STEP_MS)));
+
+  const prev = useRef(-1);
+  useEffect(() => {
+    prev.current = -1;
+  }, [view.round]);
+  useEffect(() => {
+    if (step <= prev.current) return;
+    const fresh = view.phase === 'reveal' && !!view.deadline && now - startAt < step * REVEAL_STEP_MS + 1200;
+    prev.current = step;
+    if (!fresh) return;
+    if (hasVotes && step === 0) sfx.play('reveal');
+    else if (step === forgerStep) play('stamp');
+    else if (step === outcomeStep && r.outcome !== 'void') play(r.outcome === 'caught' ? 'caught' : 'escaped');
+    else if (step === wordStep) sfx.play(!big && view.mine.length ? 'score' : 'reveal');
+  }, [step]);
+
+  const showForger = step >= forgerStep;
+  const showOutcome = step >= outcomeStep;
+  const showWord = step >= wordStep;
+  const status = outcomeStatus(view);
+
+  return (
+    <div class={`fg-reveal${big ? ' is-tv' : ''}${hasVotes ? ' has-votes' : ''}${showForger ? ' has-hero' : ''}`}>
+      {showForger && (
+        <div class="fg-rv fg-reveal-hero">
+          <p class="fg-verdict-who fg-rise">{forgerHeading(view, lobby, me)}</p>
+          <div class="fg-seal-wrap fg-rise">
+            <Avatar name={nameOf(lobby, r.forger)} color={colorOf(lobby, r.forger)} size={big ? u(19) : '96px'} />
+            <span class="fg-seal">FORGED</span>
+          </div>
+          {showOutcome && (
+            <div class="fg-outcome-box fg-rise">
+              <p class={`fg-verdict is-${status.tone}`}>{status.text}</p>
+              <Verdict view={view} lobby={lobby} me={me} />
+            </div>
+          )}
+          {showWord && (
+            <div class="fg-word-box fg-rise">
+              <p class="eyebrow">The secret word was</p>
+              <p class="fg-word">{r.word}</p>
+            </div>
+          )}
+          {!big && showWord && view.mine.length > 0 && (
+            <div class="fg-rise">
+              <PointsNote lines={view.mine} total={view.mine.length > 1 ? view.mine.reduce((n, l) => n + l.pts, 0) : undefined} />
+            </div>
+          )}
+        </div>
+      )}
+      {hasVotes && (
+        <div class="fg-rv fg-reveal-votes fg-rise">
+          <p class="eyebrow">Who drew suspicion</p>
+          <VoteTally view={view} lobby={lobby} size={big ? u(4) : '28px'} dense={big} />
+        </div>
+      )}
+    </div>
   );
-  if (full) {
-    items.push(
-      <div class="fg-rv" key="score">
-        <Scoreboard view={view} lobby={lobby} me={me} size={big ? '4.4vh' : undefined} max={big ? 3 : 6} />
-      </div>,
-    );
-  }
-  if (view.mine.length) {
-    const total = view.mine.reduce((n, l) => n + l.pts, 0);
-    items.push(
-      <div class="fg-rv" key="mine">
-        <PointsNote lines={view.mine} total={view.mine.length > 1 ? total : undefined} />
-      </div>,
-    );
-  }
-  // The seal stamps on the forger; the last step stings with how the round went.
-  const sound = (i: number) => {
-    if (i === forgerAt) play('stamp');
-    else if (i === items.length - 1 && r.outcome !== 'void') play(r.outcome === 'caught' ? 'caught' : 'escaped');
-    else sfx.play('reveal');
-  };
-  return <RevealStage class="fg-reveal" items={items} startAt={startAt} interval={REVEAL_STEP_MS} layout="stack" sound={sound} />;
 }
 
 // ---------- phone ----------
 
-/** The role card that opens every round. Both roles share one layout and similar line lengths. */
+/**
+ * The role card that opens every round. Artist: tag "Secret word", the word big, the category small.
+ * Forger: tag "Secret role", "Forger" big, the category small. The tags are the same length and the
+ * big text is a word in the same style either way, so a glance across the room cannot tell the roles apart.
+ */
 function RolePage({ view }: { view: V }) {
   const you = view.you;
-  if (!you) return <p class="fg-status">The round is about to start.</p>;
+  if (!you) return <p class="fg-status">Take a breath—the round is about to begin.</p>;
   return (
     <RoleCard
       key={view.round}
-      eyebrow={`Round ${view.round} of ${view.rounds} · your role`}
-      role={you.role === 'forger' ? 'You are the Forger' : 'You are an artist'}
-      detail={`Category: ${view.category} · Word: ${you.word ?? 'none'}`}
+      eyebrow={you.role === 'forger' ? 'Secret role' : 'Secret word'}
+      role={you.word ?? 'Forger'}
+      detail={view.category}
       deadline={view.deadline}
       total={ROLE_MS}
     />
   );
 }
 
-/** A small reminder of your secret during draw and vote (both roles share one look). */
+/** What your secret card says: the word, or "Forger" (a word in the same slot, same look). */
+const secretOf = (view: V): string => view.you?.word ?? 'Forger';
+
+/** One card: the category small, the word big, an eye to hide it. Both roles share one look. */
 function SecretCard({ view }: { view: V }) {
-  const you = view.you;
-  if (!you) return null;
+  const [shown, setShown] = useState(true);
+  if (!view.you) return null;
   return (
-    <PromptCard secret eyebrow="Your secret" quiet>
-      {you.role === 'forger' ? 'You are the forger' : you.word}
-    </PromptCard>
+    <div class="fg-secret">
+      <div class="fg-secret-text">
+        <span class="eyebrow">{view.category}</span>
+        <span class="fg-secret-word" aria-hidden={!shown || undefined}>
+          {shown ? secretOf(view) : '••••'}
+        </span>
+      </div>
+      <button type="button" class="fg-eye" aria-pressed={!shown} aria-label={shown ? 'Hide the word' : 'Show the word'} onClick={() => setShown(!shown)}>
+        {shown ? <EyeOff /> : <Eye />}
+      </button>
+    </div>
+  );
+}
+
+/** Vote page: the secret is one eye in the header. Tap to peek, tap again to put it away. */
+function PeekEye({ view }: { view: V }) {
+  const [open, setOpen] = useState(false);
+  if (!view.you) return null;
+  return (
+    <span class="fg-peek">
+      <button type="button" class="fg-eye" aria-expanded={open} aria-label={open ? 'Hide the word' : 'Peek at the word'} onClick={() => setOpen(!open)}>
+        {open ? <EyeOff /> : <Eye />}
+      </button>
+      {open && (
+        <span class="fg-peek-card" role="status">
+          <span class="eyebrow">{view.category}</span>
+          <span class="fg-secret-word">{secretOf(view)}</span>
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -372,62 +484,67 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
   }
 
   let body: ComponentChildren = null;
+  let barExtra: ComponentChildren = null;
   if (view.phase === 'draw') {
-    body = (
+    const mine = view.drawer === me;
+    const next = view.turns[view.turn + 1];
+    body = mine ? (
       <>
-        <p class={`fg-status${view.drawer === me ? ' is-me' : ''}`}>{drawerLine(view, lobby, me)}</p>
-        {view.drawer === me ? <MyStroke view={view} lobby={lobby} me={me} send={send} /> : shared && <Gallery view={view} lobby={lobby} />}
-        {shared && <TurnOrder view={view} lobby={lobby} />}
+        <p class="fg-status is-me">Your turn—draw one line</p>
+        <SecretCard view={view} />
+        <MyStroke view={view} lobby={lobby} me={me} send={send} />
+      </>
+    ) : (
+      <>
+        <div class="fg-watch">
+          <Drawer view={view} lobby={lobby} size="56px" />
+          {next === me && <p class="fg-status is-me">Brush ready—you’re up next!</p>}
+        </div>
+        <SecretCard view={view} />
+        {shared && <Gallery view={view} lobby={lobby} plate />}
       </>
     );
   } else if (view.phase === 'vote') {
+    barExtra = <PeekEye view={view} />;
     body = (
       <>
-        <p class="fg-status">Who is the forger?</p>
-        {shared && <Gallery view={view} lobby={lobby} />}
+        <p class="fg-status">Who is our Forger?</p>
+        {shared && <Gallery view={view} lobby={lobby} plate />}
         {seated ? (
-          <Vote
-            label="Who is the forger?"
-            changeable
-            value={view.myVote}
-            onVote={(id) => send({ type: 'vote', target: id })}
-            options={others.map((id) => ({ id, label: nameOf(lobby, id), color: colorOf(lobby, id) }))}
-          />
+          <div class="fg-vote">
+            <Vote
+              label="Who is the forger?"
+              changeable
+              value={view.myVote}
+              onVote={(id) => send({ type: 'vote', target: id })}
+              options={others.map((id) => ({ id, label: nameOf(lobby, id), color: colorOf(lobby, id) }))}
+            />
+          </div>
         ) : null}
-        {shared && (
-          <p class="g-muted fg-status">
-            {view.voted.length} of {view.players.length - view.gone.length} voted
-          </p>
-        )}
+        {shared && <DoneWall lobby={lobby} ids={activeIds(view)} done={view.voted} size="30px" />}
       </>
     );
   } else if (view.phase === 'guess') {
     body = isForger ? (
       <>
-        <p class="fg-status is-me">They found you. Type the word to steal the win.</p>
+        <p class="fg-status is-me">Aha, they spotted you! Name the word to steal the win.</p>
         <GuessBox view={view} onGuess={(word) => send({ type: 'guess', word })} onDraft={(word) => send({ type: 'draft', word })} />
-        {shared && <Gallery view={view} lobby={lobby} />}
+        {shared && <Gallery view={view} lobby={lobby} plate />}
       </>
     ) : (
       <>
-        <p class="fg-status">{nameOf(lobby, view.result?.accused)} is the forger. If they guess the word, they steal the win.</p>
+        <p class="fg-status">We caught {nameOf(lobby, view.result?.accused)}! If they guess the secret word, they steal the win.</p>
         {shared && <VoteTally view={view} lobby={lobby} />}
-        {shared && <Gallery view={view} lobby={lobby} />}
+        {shared && <Gallery view={view} lobby={lobby} plate />}
       </>
     );
   } else {
-    body = (
-      <>
-        {shared && <Gallery view={view} lobby={lobby} />}
-        <RevealPanel view={view} lobby={lobby} me={me} full={shared} />
-      </>
-    );
+    body = <RevealPanel view={view} lobby={lobby} me={me} />;
   }
 
   return (
     <section class="g-stack fg-player">
-      <Bar view={view} />
-      {(view.phase === 'draw' || view.phase === 'vote') && <SecretCard view={view} />}
+      <Bar view={view} extra={barExtra} />
       {body}
     </section>
   );
@@ -440,56 +557,53 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   if (view.phase === 'role') {
     return (
       <section class="fg-hush">
-        <Bar view={view} size="l" />
+        <Bar view={view} tv />
         <div class="fg-hush-main">
-          <p class="fg-call">Everyone, check your phone</p>
-          <PromptCard size="l" eyebrow="Category" quiet>
-            {view.category}
-          </PromptCard>
+          <Smartphone class="fg-hush-glyph" aria-hidden="true" strokeWidth={1.5} />
+          <p class="fg-call">Peek at your phone!</p>
         </div>
       </section>
     );
   }
+  if (view.phase === 'reveal' || view.phase === 'done') {
+    return (
+      <section class="fg-screen-reveal">
+        <Bar view={view} tv />
+        <div class="fg-reveal-main">
+          <RevealPanel view={view} lobby={lobby} big />
+        </div>
+      </section>
+    );
+  }
+  const ids = activeIds(view);
+  const wall = ids.length > 12 ? u(6) : ids.length > 6 ? u(8) : u(10);
   let rail: ComponentChildren;
   if (view.phase === 'draw') {
-    rail = (
-      <>
-        <p class="fg-call">{view.drawer ? nameOf(lobby, view.drawer) : ''}</p>
-        <p class="g-muted">is drawing one line</p>
-        <TurnOrder view={view} lobby={lobby} size="5vh" named />
-      </>
-    );
+    rail = <TurnQueue view={view} lobby={lobby} />;
   } else if (view.phase === 'vote') {
     rail = (
       <>
-        <p class="fg-call">Who is the forger?</p>
-        <p class="g-muted">Vote on your phone</p>
-        <ul class="g-list fg-voters">
-          {view.players
-            .filter((id) => !view.gone.includes(id))
-            .map((id) => (
-              <li key={id} class={view.voted.includes(id) ? 'is-done' : ''}>
-                <PlayerChip lobby={lobby} id={id} size="4.4vh" trailing={view.voted.includes(id) ? 'voted' : '…'} />
-              </li>
-            ))}
-        </ul>
-      </>
-    );
-  } else if (view.phase === 'guess') {
-    rail = (
-      <>
-        <p class="fg-call">Caught!</p>
-        <p class="g-muted">{nameOf(lobby, view.result?.accused)} gets one guess at the word</p>
-        <VoteTally view={view} lobby={lobby} size="4vh" />
+        <p class="fg-call">Who is the Forger?</p>
+        <DoneWall class="g-center" lobby={lobby} ids={ids} done={view.voted} size={wall} named={ids.length <= 12} />
       </>
     );
   } else {
-    rail = <RevealPanel view={view} lobby={lobby} full big />;
+    rail = (
+      <>
+        <p class="fg-call">Caught!</p>
+        <div class="fg-caught">
+          <Avatar name={nameOf(lobby, view.result?.accused)} color={colorOf(lobby, view.result?.accused ?? '')} size={u(10)} />
+          <span class="fg-caught-name">{nameOf(lobby, view.result?.accused)}</span>
+        </div>
+        <p class="g-muted">gets one royal guess at the word</p>
+        <VoteTally view={view} lobby={lobby} size={u(4)} />
+      </>
+    );
   }
   return (
     <section class="fg-screen">
+      <Bar view={view} tv />
       <div class="fg-screen-main">
-        <Bar view={view} />
         <Gallery view={view} lobby={lobby} />
       </div>
       <aside class="fg-rail g-panel">{rail}</aside>
@@ -500,20 +614,20 @@ function Screen({ view, lobby }: ScreenProps<V>) {
 function Rules() {
   return (
     <RulesSheet
-      story="You and a few distinguished guests have been invited to the world's greatest art challenge. Together, you will paint the next masterpiece, one that will stun the world and make every one of you rich. But one artist was never invited. They slipped in to take your fortune. Find them, or lose it all."
+      story="My honoured guests, welcome to the palace gallery! King Mustard has commissioned a grand royal portrait, and you've all been invited to paint it together. Only one tiny catch: a sneaky Forger slipped past the guards and doesn't know the secret word. Keep an eye out, and try not to look too guilty yourself."
       how={[
-        'Each round opens with a role card on your phone for five seconds. Everyone gets a category, like Kitchen tools. Everyone except the forger also gets a secret word from that category. The forger sees only the category.',
-        'Take turns drawing one line on the shared canvas, to show you know the word. Go around the table twice.',
-        'Vote on who you think the forger is. The player with the most votes is accused. If votes are tied, nobody is.',
-        'If the forger is accused, they get one last chance: type the word. A right guess steals the win.',
+        'Everyone sees the category, say, Kitchen tools. Every true artist also sees the secret word, but the Forger does not.',
+        'Take turns adding one brushstroke to the shared canvas, and show you know the word without giving it away.',
+        'Time to point a polite finger! Vote for who you suspect is the Forger.',
+        'If the Forger is caught, they get one last guess at the secret word.',
       ]}
       scoring={[
-        <>The forger gets away (or the vote is tied): forger +{POINTS.escaped}</>,
-        <>The forger is caught but guesses the word: forger +{POINTS.stolen}</>,
-        <>The forger is caught and guesses wrong: every artist +{POINTS.caught}</>,
-        <>Each artist who voted for the forger: +{POINTS.sharpEye}</>,
+        <>The Forger slips away (or the vote ties): Forger +{POINTS.escaped}</>,
+        <>The Forger is caught, yet guesses the word: Forger +{POINTS.stolen}</>,
+        <>The Forger is caught and misses the word: every artist +{POINTS.caught}</>,
+        <>Every artist who voted for the true Forger: +{POINTS.sharpEye}</>,
       ]}
-      note="Every round has a new forger. If the forger leaves, the round is skipped. If a drawer leaves, their turn is skipped."
+      note="Each round picks a new Forger. If the Forger steps out, we skip straight ahead; if an artist steps out, we gently skip their turn."
     />
   );
 }

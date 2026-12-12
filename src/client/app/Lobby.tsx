@@ -1,20 +1,21 @@
 // Lobby building blocks shared by the screen and phone views:
 // the player wall, the game picker, the host bar, and the selected-game card.
 import type { JSX } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Gamepad2 } from 'lucide-preact';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
 import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
+import { u } from '../kit/units';
 import type { RoomClient } from '../net/room';
 import { useGameModule } from './useGameModule';
 
-/** Avatar size for a wall of `n` players: shrinks in steps so 30 fit (screen: vh, phone: px). */
+/** Avatar size for a wall of `n` players: shrinks in steps so 30 fit (screen: --u, phone: px). */
 export function wallSize(n: number, kind: 'screen' | 'phone'): string {
-  const steps = kind === 'screen' ? ([[8, 9], [14, 7.5], [22, 6.2]] as const) : ([[12, 48], [20, 42]] as const);
+  const steps = kind === 'screen' ? ([[6, 10], [8, 9], [14, 7.5], [22, 6.2]] as const) : ([[12, 48], [20, 42]] as const);
   const last = kind === 'screen' ? 5.4 : 38;
   const size = steps.find(([upTo]) => n <= upTo)?.[1] ?? last;
-  return `${size}${kind === 'screen' ? 'vh' : 'px'}`;
+  return kind === 'screen' ? u(size) : `${size}px`;
 }
 
 /** Past this many players the wall tightens its gaps, and the TV lobby trades the Next-up rules for room. */
@@ -44,7 +45,7 @@ export function PlayerWall({
   const [picked, setPicked] = useState<string | null>(null);
   const pickedPlayer = lobby.players.find((p) => p.id === picked);
   const remotable = !!onMakeRemote && !!pickedPlayer && canBeRemote(lobby, pickedPlayer);
-  if (!lobby.players.length) return <p class="empty">Nobody yet. Scan the code or open the link to join.</p>;
+  if (!lobby.players.length) return <p class="empty">No guests yet! Scan the code or open the link to take your seat.</p>;
   return (
     <div class={`wall${lobby.players.length > DENSE_WALL ? ' wall-dense' : ''}`} style={{ '--punch': size } as JSX.CSSProperties}>
       <ul class="wall-grid" aria-label="Players">
@@ -100,14 +101,22 @@ export function PlayerWall({
   );
 }
 
-/** The remote wears the host ring (it holds host controls) and a controller beside its name. */
+/**
+ * The remote wears the host ring (it holds host controls) and a controller badge on its shoulder,
+ * so the name under it keeps the whole width. Your own name is in the highlight color.
+ */
 function PlayerPunch({ p, size, me, remote }: { p: LobbyPlayer; size: string; me: boolean; remote: boolean }) {
   return (
     <span class={`punch${me ? ' is-me' : ''}${remote ? ' is-remote' : ''}`}>
       <Avatar name={p.name} color={p.color} size={size} host={p.isHost || remote} away={!p.connected} bot={p.isBot} pop />
+      {remote && (
+        <span class="punch-remote" aria-hidden="true">
+          <Gamepad2 strokeWidth={2.5} />
+        </span>
+      )}
       <span class="punch-name">
-        {remote && <RemoteMark />}
-        {me ? `${p.name} (you)` : p.name}
+        {p.name}
+        {me && <span class="sr-only"> (you)</span>}
         {remote && <span class="sr-only"> (remote)</span>}
       </span>
     </span>
@@ -125,7 +134,7 @@ export function startBlocker(lobby: Lobby): string | null {
   if (!g) return 'Pick a game';
   // Only players here right now count: one whose phone dropped (inside the grace) can't make a game startable.
   const n = readyCount(lobby.players);
-  if (n < g.minPlayers) return `Needs ${g.minPlayers - n} more player${g.minPlayers - n === 1 ? '' : 's'}`;
+  if (n < g.minPlayers) return `Need ${g.minPlayers - n} more ${g.minPlayers - n === 1 ? 'guest' : 'guests'}`;
   if (g.screen === 'required' && !lobby.screenConnected) return 'This game needs the TV screen';
   return null;
 }
@@ -145,6 +154,23 @@ function playersLabel(m: Manifest): string {
 /** `compact`: title-only chips (the TV, where seven full cards do not fit beside a wall of players). */
 export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby; client: RoomClient; showRules?: boolean; compact?: boolean }) {
   const sel = lobby.games.find((g) => g.id === lobby.selectedGameId);
+  const selRef = useRef<HTMLButtonElement>(null);
+  // Phone: keep the picked game in view above the docked Start (scroll-margin in shell.css), when
+  // it is picked (here or on the TV) and when the phone turns. Only a width change counts as a
+  // turn: the height also changes as the browser bar hides on scroll, and that must not jump.
+  useEffect(() => {
+    if (compact) return;
+    const show = () => selRef.current?.scrollIntoView({ block: 'nearest' });
+    show();
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      show();
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [lobby.selectedGameId, compact]);
   return (
     <>
       <div class={`picker${compact ? ' picker-compact' : ''}`} role="radiogroup" aria-label="Choose a game">
@@ -153,6 +179,7 @@ export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby
           return (
             <button
               key={g.id}
+              ref={on ? selRef : undefined}
               type="button"
               role="radio"
               aria-checked={on}
@@ -190,18 +217,25 @@ export function LazyRules({ id }: { id: string }) {
   return Rules ? <Rules /> : null;
 }
 
-/** The selected game: title, tagline and its Rules component (lazy). */
-export function SelectedGame({ lobby, seating }: { lobby: Lobby; seating?: boolean }) {
+/**
+ * The selected game: title and tagline, plus its Rules component (lazy) when `rules` is set.
+ * The TV shows the tagline only (read from the couch); the story and steps are in How to play.
+ */
+export function SelectedGame({ lobby, seating, rules }: { lobby: Lobby; seating?: boolean; rules?: boolean }) {
   const g = lobby.games.find((m) => m.id === lobby.selectedGameId);
+  // Without the rules, still fetch the game's chunk now, so Start doesn't wait on it.
+  useGameModule(g?.id ?? null);
   if (!g) return null;
   return (
-    <section class="selected" data-game={g.id} aria-label="Next game">
+    <section class={`selected${rules ? '' : ' selected-tagline'}`} data-game={g.id} aria-label="Next game">
       <span class="eyebrow">Next up</span>
       <h2 class="selected-title">{g.title}</h2>
       <p class="selected-tag">{g.tagline}</p>
-      <div class="selected-rules">
-        <LazyRules id={g.id} />
-      </div>
+      {rules && (
+        <div class="selected-rules">
+          <LazyRules id={g.id} />
+        </div>
+      )}
       <span class="selected-meta">
         {playersLabel(g)} · about {g.estMinutes} min
       </span>

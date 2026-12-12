@@ -1,4 +1,4 @@
-// The shared TV / laptop display. Landscape, readable at 3 m (sizes in vh, see tokens.css).
+// The shared TV / laptop display. Landscape, readable at 3 m (sizes in --u, see tokens.css).
 import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
@@ -20,13 +20,13 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
         <div class="screen-lobby-ticket">
           <Ticket code={lobby.code} maxPlayers={lobby.maxPlayers} />
           <p class="screen-howto">
-            Join on your phone: scan the code, or go to <strong>{location.host}</strong> and type <strong>{lobby.code}</strong>.
+            Join on your phone: scan the code, or visit <strong>{location.host}</strong> and enter <strong>{lobby.code}</strong>.
           </p>
         </div>
         <div class="screen-lobby-side">
           <section class="screen-who" aria-labelledby="who-title">
             <h2 id="who-title" class="screen-h">
-              Who's here{' '}
+              Guests here{' '}
               <span class="count">
                 {lobby.players.length}/{lobby.maxPlayers}
               </span>
@@ -36,7 +36,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           {isHost ? (
             <section class="screen-host" aria-label="Host controls">
               <h2 class="screen-h">
-                Pick a game
+                Choose a game
                 {remote && (
                   <span class="screen-h-note">
                     <RemoteMark />
@@ -51,7 +51,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
               </div>
             </section>
           ) : (
-            <p class="screen-wait">The host picks the game from their phone.</p>
+            <p class="screen-wait">Our host is choosing the next game from their phone.</p>
           )}
           <SelectedGame lobby={lobby} seating={!isHost} />
         </div>

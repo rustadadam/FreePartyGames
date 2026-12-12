@@ -32,10 +32,10 @@ export const MAX_ASSETS_MSG_BYTES = 256 * 1024;
  * readable with Avatar's inkOn; no two are closer than 0.08 in OKLab (tests/engine.test.ts).
  */
 export const PLAYER_COLORS = [
-  '#ff5d5d', '#3fa7ff', '#ffe14d', '#7bd85a', '#d46bff', '#ffa028', '#2ec4b6', '#ff6bb5',
-  '#ccc6e7', '#8bf9ee', '#b68554', '#a08dce', '#ea9a9a', '#aedaa9', '#f2f2f2', '#adf764',
-  '#e29aea', '#64d9f7', '#54b65d', '#5498b6', '#f316f3', '#c27091', '#16f316', '#8db4ce',
-  '#16f3b1', '#6481f7', '#b6b654', '#d6fbb1', '#db57c1', '#fbcfb1',
+  '#ff4d4d', '#2ea3ff', '#ffe135', '#5cd647', '#d946ff', '#ff8c1a', '#00e5d4', '#f5f5f5',
+  '#3c9669', '#ffa5ff', '#a578a5', '#ff00a5', '#b4b4a5', '#b4783c', '#a5ff00', '#9678ff',
+  '#a5a500', '#f078b4', '#b4ffb4', '#b4d2ff', '#ffc396', '#3cb4b4', '#00b400', '#b4a5ff',
+  '#b4d278', '#00ff96', '#ff69f0', '#5a87c3', '#78ffff', '#d25ac3',
 ];
 
 export type ConnIdentity = Viewer;

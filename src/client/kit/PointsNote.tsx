@@ -11,7 +11,7 @@ export interface PointsNoteProps {
   lines: readonly PointsLine[];
   /** Adds a closing "Total" line (only worth showing with two or more lines). */
   total?: number;
-  /** 'm' (default, --t-s) or 'l' for the TV (--t-m, vh based). */
+  /** 'm' (default, --t-s) or 'l' for the TV (--t-m, --u based). */
   size?: 'm' | 'l';
 }
 

@@ -6,21 +6,56 @@ handful of phones held in one hand. The single job of every screen is to get peo
 
 This file is the token plan. Build from it; don't invent new colors or faces inside a game.
 The tokens live in `src/client/styles/tokens.css`; the shared components are in `src/client/kit/`
-(see **Kit** below). Screenshots of the shell are in `docs/screenshots/`.
+(see **Kit** below), and styling pitfalls to avoid are recorded in `docs/LESSONS.md`. Screenshots of the shell are in `docs/screenshots/`.
 
 ## Subject and signature
 
-**Subject.** The house-party ticket booth: raffle tickets, coat-check stubs, the hole punch,
-the hand stamp. Joining a room is "getting your ticket".
+**Subject.** Royal crimson cloth and gilded gold: rich burgundy-crimson velvet drapery,
+gilded gold highlights, aged parchment invitations, and crimson wax seals. Joining a room
+is "opening your invitation".
 
-**Signature: the admission ticket.** The room code is set huge in the display face on a
-raffle-pink ticket with punched half-circle notches and a perforated tear line that separates
-the QR "stub". It is tilted a couple of degrees, like a ticket dropped on the table. The same
-ticket is the hero on the home page (the code input *is* the ticket), the centrepiece of the
-screen lobby, and shrinks to a small stub in the phone header. Players are round "punches":
-a filled circle in their seat color with their initial.
+**Signature: the written royal letter.** The room code is set large in the display face on an
+aged parchment letter (`--parchment`) framed in gilded gold (`--crown`) and crimson (`--wax`),
+with brown edge shading and tea-stain mottling, an antique inner gold-and-red hairline border,
+faint ruled stationery lines, an opened envelope V-flap topped by a centered crimson wax stamp
+(`src/client/assets/royal-stamp.png`), a large red-ink royal seal (`src/client/assets/royal-seal.png`)
+watermarked across the bottom-left background at roughly half the letter's width, and a crisp fold
+crease above the QR or RSVP half. It is tilted slightly, like an invitation laid on velvet cloth.
+The same letter is the hero on the home page (the code input *is* the letter), the centrepiece
+of the screen lobby, and shrinks to a small gold-and-crimson sealed parchment tag in the phone
+header. Players are round "punches": a filled circle in their seat color with their initial.
 
-Everything else stays quiet so the ticket is what people remember.
+Everything else stays quiet—unselected game cards and host options share the calm crimson-velvet
+cloth surface with tactile button depth, lighting up in gilded gold only when chosen—while major
+display titles carry gold-and-crimson royal accents.
+
+## Voice and theme
+
+The whole platform is a **royal court**, and every word of copy plays along. The visuals are above;
+this is how it sounds.
+
+**The host is the Prince.** Think Prince Charming: kind, good-natured, a little theatrical, quick
+to laugh and fond of wholesome jokes (never mean, never sarcastic at a player's expense). He
+welcomes the players as "honoured guests" and cheers them on. His father is **King Mustard**, who
+can be mentioned, blamed or teased in copy (the royal treasury, the royal soup pot). Keep him
+affectionate and silly, not a villain.
+
+**Setting.** Palace, ball, banquet, gallery, treasury, vault, guards, invitations, wax seals. Pick the
+court setting that fits the game, and let guests, the purse, the realm and so on replace modern
+words where it costs no clarity.
+
+**Structure of a game's copy** (see `RulesSheet`): title; a one-line plain tagline; one story
+paragraph that sets the scene in the Prince's voice; then the rules.
+
+**Rules are short and plain.**
+- Say what to do, in order, in a few lines. Players learn the rest by playing.
+- Don't explain the math, the odds, the timers or the settings. No percentages, caps or formulas
+  unless a player must act on the number.
+- Scoring is one line per way to win points. Fine print goes in `note`.
+- Rules text must still match what the logic really does.
+
+**Tone checks.** Second person, concrete, literal. Warm and playful, never cryptic ("AI speech").
+One light joke per paragraph at most.
 
 ## Palette
 
@@ -31,13 +66,17 @@ neutral black, so the neon-on-black look stays free for Cave Rave.
 
 | Token | Hex | Name | Use |
 |---|---|---|---|
-| `--night` | `#1A1033` | Grape night | Page background |
-| `--velvet` | `#2B1C52` | Velvet | Cards, sheets, inputs |
-| `--seam` | `#463575` | Seam | Borders, dividers, perforations (derived) |
-| `--chalk` | `#FBF6FF` | Chalk | Body text, icons |
-| `--haze` | `#B3A6D9` | Haze | Secondary text, captions |
-| `--raffle` | `#FF5E87` | Raffle pink | Brand: the ticket, primary buttons |
-| `--marquee` | `#FFD447` | Marquee | Highlights: host crown, winner, focus ring, "your turn" |
+| `--night` | `#1A1033` | Midnight plum | Page background (layered with crimson velvet & gilded chandelier glows) |
+| `--velvet` | `#35163E` | Crimson velvet | Cards, sheets, inputs (rich royal cloth) |
+| `--seam` | `#63305E` | Gilded seam | Borders, dividers (derived) |
+| `--chalk` | `#FDF8EE` | Candlelight ivory | Body text, icons |
+| `--haze` | `#D1BDDB` | Soft lavender | Secondary text, captions |
+| `--crown` | `#FFD23F` | Gilded gold | Brand: primary buttons, letter trim, royal titles |
+| `--wax` | `#D62849` | Royal crimson | Wax stamp seal, letter outer ring, title drop shadow |
+| `--ruby` | `#B81D3C` | Deep crimson cloth | Letter Join button fill (`>= 5.1:1` with ivory) |
+| `--parchment` | `#F6E8C4` | Aged parchment | The written invitation letter & mini tag |
+| `--ink` | `#22143A` | Royal ink | Text on parchment |
+| `--marquee` | `#FFD447` | Marquee gold | Highlights: picked game, host crown, winner, focus ring, "your turn" |
 
 Semantic aliases (use these in components, not the raw names): `--bg`, `--surface`,
 `--surface-2`, `--line`, `--text`, `--muted`, `--accent`, `--accent-ink` (text on accent),
@@ -46,24 +85,26 @@ Semantic aliases (use these in components, not the raw names): `--bg`, `--surfac
 
 Podium steps use three medal tokens, only on the results page: `--gold` `#FFD447` (= marquee), `--silver` `#CFD6EA`, `--bronze` `#E09A62`.
 
-Contrast: chalk on night 16:1, haze on night 7.6:1, night on raffle 6.3:1, night on marquee 12:1.
+Contrast: chalk on night 16:1, haze on night 8.8:1, night on crown 9.4:1, night on marquee 12:1, ink on parchment 13.8:1, chalk on ruby 5.1:1.
 
 ## Type
 
 | Role | Face | Token | Notes |
 |---|---|---|---|
-| Display | **Bagel Fat One** 400 | `--font-display` | Fat, rounded, reads from 3 m. Room codes, titles, the big call ("TAP!"), winner names. Never for paragraphs or buttons. |
+| Display | **Fraunces** 800 | `--font-display` | Bold soft-serif with storybook warmth; reads cleanly from 3 m. Room codes, titles, the big call ("TAP!"), winner names. Never for paragraphs or buttons. |
 | Body / UI | **Atkinson Hyperlegible Next** 400, 700 | `--font-body` | Built for low-vision legibility: right for couch distance and small phones. Everything readable. |
-| Utility | **Martian Mono** 500 | `--font-mono` | Labels, eyebrows, timers, scores, the ticket serial. Tabular by nature. Uppercase + tracking for eyebrows. |
+| Utility | **Martian Mono** 500 | `--font-mono` | Labels, eyebrows, timers, scores, the letter address/serial. Tabular by nature. Uppercase + tracking for eyebrows. |
 
 All three are self-hosted from `@fontsource/*` (latin subset only, imported in `src/client/fonts.ts`), about 60 KB woff2 in total.
 
 Scale (phone / screen). Inside `.view-screen` the same tokens switch to `--u` values, so text
-keeps its size relative to the TV, not to its pixel count. `--u` is `min(1vh, 0.5625vw)`: exactly
-`1vh` on a 16:9 (or wider) frame, and smaller on anything narrower (16:10, 4:3, a laptop with its
-browser bar), so a layout drawn for 1080p never comes out wider than its columns.
+keeps its size relative to the TV, not to its pixel count. `--u` is `min(1vh, 0.75vw)` (`1vh`
+from 4:3 through 16:9+ landscape, so a 4:3 iPad mirroring to a TV fills the whole frame instead
+of letterboxing), and switches to `min(1vh, 0.85vw)` on portrait or near-square frames (`max-aspect-ratio: 6/5`)
+where stacked layouts take over.
 
-**Unit convention.** TV sizes use `calc(N * var(--u))`, never `Nvh`. Phones keep `px` (and `vh`
+**Unit convention.** TV sizes use `calc(N * var(--u))`, never `Nvh`; from TSX (an avatar `size`, an
+inline style) write it with the kit helper `u(N)`, which returns that string. Phones keep `px` (and `vh`
 where they already use it). Full-frame heights (`height: 100vh`, `100dvh`, `min-height` of a
 whole frame, `max-height` that caps an overlay to the viewport) stay `vh`, since they are the frame,
 not something drawn in it.
@@ -96,10 +137,28 @@ affordances anywhere.
 +----------------------+
 ```
 
-**Screen: "the marquee board".** Landscape, 16:9. In the lobby, the ticket takes the left
-two-fifths (code, QR stub, link) and the player wall fills the right. In a game, the game owns
-the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
+**Fill mode.** A game page that needs the whole phone (a canvas, the lanes) puts `.g-fill` on its
+root; the shell then makes the body and stage flex columns the root grows into and tightens the
+padding. `--fill-h` is the free height on every phone page, for sizes computed from it. The shell
+owns these numbers (header `--phone-head-h`, 65px), so a game never subtracts the header itself.
+See **Filling the phone** in `docs/ADDING_A_GAME.md`.
+
+**Screen: "the marquee board".** Landscape (4:3 through 16:9+), or stacked vertically on portrait
+and square frames (`max-aspect-ratio: 6/5`). In the landscape lobby, the ticket takes the left
+two-fifths (code, QR stub, link) and the player wall fills the right; on portrait/square frames,
+a horizontal ticket sits across the top above the full-width wall and picker. In a game, the game
+owns the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
 can still join.
+
+**Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
+one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
+steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened
+from the gear menu, and under the picker on the remote's phone). Phones that are not the remote
+still show the full rules under Next up, since they have nothing else to do while waiting.
+
+**Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
+tapping a punch (host only) opens its actions. The picked game is scrolled into view above the
+docked Start when it is picked, on this phone or on the TV, and when the phone turns.
 
 ```
 Lobby                                   In game
@@ -151,6 +210,9 @@ understood in one glance. Check each screen against these before shipping it.
     step: naming a drawing or a dish is a separate page after the work, never a field below it.
 12. **One meaning per control.** A control shows one thing. A brush size is a dot of that size,
     not a dot plus a word. If a control needs a label to be understood, rethink the control.
+13. **Symbols over words.** Tools, states and counts are shown as symbols: an undo arrow, a check
+    for done, a dot per prop left. Words are kept for the one instruction line, the primary
+    button and content the player wrote. Every icon-only control still carries an `aria-label`.
 
 ## Results: the podium
 
@@ -167,7 +229,14 @@ own. Both views show the same thing in the same order.
   podium has fewer steps; when nobody scored there is no podium, the headline says "Nobody scored"
   and the places show "-".
 - **Phone** (portrait): podium, then the whole ranking for every player (this game's points, room
-  total), your row highlighted with "(you)". Scrolls for 30 players.
+  total, on one line), your row highlighted with "(you)". Scrolls for 30 players, ending above the
+  dock. The header already names the game, so there is no "Game · final" eyebrow. On short phones
+  (720px tall or less) the podium is lower, the punches smaller, and the game's summary line is
+  dropped when a TV is connected (the TV keeps it; a phone-only room keeps it), so with a handful of players your own row is in view without scrolling.
+  In landscape the heading and a capped podium sit left and the ranking right.
+- **Timing.** 1st place lands about 4.1 s after results open (`START_MS`, `GAP_MS`, `LAST_BEAT_MS`
+  in `Results.tsx`, plus the 620 ms rise). The simulator waits for the page's animations to finish
+  before shooting, so a contact sheet never shows the podium mid-rise.
 - **TV** (landscape): the heading on the left, the podium on the right, and under them only the
   players who are not on the podium, in 1 to 4 columns so 30 players fit at 1080p without
   scrolling. The summary line stays under the headline.
@@ -192,13 +261,12 @@ says which game this is. Draw it with CSS or SVG in the game's folder; keep it t
 
 | Game (id) | `--accent` | `--accent-2` | `--stage` | Motif |
 |---|---|---|---|---|
-| Forgery (`forgery`) | Gilt `#E9B949` | Seal red `#E5484D` | `#221A33` | The gallery frame: the shared canvas sits in a double gilt frame with a brass name plate. The reveal stamps a red wax seal reading FORGED on the forger's punch. |
-| Comic Strip Club (`comic-strip-club`) | Process cyan `#36C5F4` | Process yellow `#FFE14D` | `#1C1A3A` | Halftone dots and thick ink gutters: panels are white paper (`#FFFDF7`) in 3-up strips with 6px ink (`#14101F`) gutters; prompts sit in speech-tail captions. |
-| Cracked Cookbook (`cracked-cookbook`) | Yolk `#FFB020` | Basil `#6CCB5F` | `#2A1A2E` | The recipe card and tape: drawings sit on index cards with a torn masking-tape corner; props become die-cut stickers (white 4px outline, soft drop shadow) on a gingham plate; the cook only places stickers and names the dish. |
-| Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "citation needed" rubber stamp, tilted 8° in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
-| Cave Rave (`cave-rave`) | Ultraviolet `#B76CFF` | Glowstick `#3DFFB5` | `#0B0716` | Three glowing lanes under a stalactite zigzag edge. The only game allowed glow (`box-shadow` blooms) and a near-black stage. Sabotage effects (fog, mirror, wobble) are full-lane overlays in `--accent-2`. |
-| Second Witness (`second-witness`) | Plate gold `#D8A647` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
-| Alphabet Soup (`alphabet-soup`) | Squash `#F2913D` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
+| Forgery (`forgery`) | Gallery red `#FF4F4F` | Gilt `#E9B949` | `#221A33` | The gallery frame: the shared canvas sits in a double frame with a brass name plate. The reveal stamps a gilt wax seal reading FORGED on the forger's punch. |
+| Comic Chaos (`comic-strip-club`) | Process cyan `#36C5F4` | Process yellow `#FFE14D` | `#1C1A3A` | Halftone dots and thick ink gutters: panels are white paper (`#FFFDF7`) in 3-up strips with 6px ink (`#14101F`) gutters; prompts sit in speech-tail captions. |
+| Cracked Cookbook (`cracked-cookbook`) | Chestnut `#C28458` | Basil `#6CCB5F` | `#2A1A2E` | The recipe card and tape: drawings sit on index cards with a torn masking-tape corner; props become die-cut stickers (white 4px outline, soft drop shadow) on a gingham plate; the cook only places stickers and names the dish. |
+| Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "HEARSAY" rubber stamp, tilted in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
+| Second Witness (`second-witness`) | Royal gold `#FFD447` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
+| Alphabet Soup (`alphabet-soup`) | Herb `#4CD468` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
 | Tap Duel (`tap-duel`, dev template) | Raffle (default) | Marquee (default) | Velvet | None: it is the plain reference. |
 
 If a game's final id differs from the table, rename the selector in `tokens.css`; don't add a
@@ -209,7 +277,7 @@ second one.
 Everything below is exported from `src/client/kit/index.ts`:
 
 ```ts
-import { Timer, Vote, PromptCard, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, useAssets, useDraft } from '../../client/kit';
+import { Timer, Vote, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
 ```
 
 Kit styles load once with the shell; a game never imports kit CSS. Preview every component
@@ -227,7 +295,8 @@ sub-palette). `src/games/_template/ui.tsx` is the worked example.
 - **Theming is automatic.** The shell wraps `Player`, `Screen` and `Rules` in
   `data-game="<id>"`; use `var(--accent)`, `var(--accent-2)`, `var(--stage)`, never hex.
 - **Screen sizes.** Inside `Screen` the type tokens (`--t-*`, `--tap`, `--gutter`) are already
-  `--u`-based. For your own sizes on the screen use `calc(N * var(--u))`, not `vh`, and keep text
+  `--u`-based. For your own sizes on the screen use `calc(N * var(--u))` in CSS and `u(N)` in TSX
+  (`<Avatar size={u(8)} />`), not `vh`, and keep text
   at `--t-s` (2.2u) or larger. Only full-frame heights stay `vh`. Check 1366×657 and 1024×768 as
   well as 1080p.
 - **Game CSS** goes in a `ui.css` next to `ui.tsx` (imported from it); it ships in the game's
@@ -246,6 +315,36 @@ a seat color; `initialOf(name)`.
 **`<PlayerChip lobby id trailing? size? you? />`**: inline avatar + name for an id from a
 view. `trailing` renders right-aligned (a score). `playerOf(lobby, id)` returns the `LobbyPlayer`.
 
+**`<DoneWall lobby ids done size? named? />`**: who has acted (submitted, voted, tapped Done). One
+punch per id in `ids` (who should act, in your order; leave out players who left), wrapping for 3
+to 30. A punch whose id is in `done` is lit with a green check on its shoulder; the rest are dimmed.
+There is no count text: the wall is the count (principle 13), and screen readers get "3 of 5 done".
+`size` is the punch size (default `36px`; `u(n)` on the TV). `named` adds names under the punches,
+for small rooms or when the names matter. Use it for every "who's in" row and every "2 of 4 done"
+counter, on the phone (when no TV is connected) and on the TV:
+
+```tsx
+<DoneWall lobby={lobby} ids={view.players.filter((id) => !view.gone.includes(id))} done={view.voted} size={u(8)} />
+```
+
+**`<RoundDots round rounds size? noun? />`**: where we are in the game, as one dot per round: past
+rounds small and filled, the current one larger in the accent, rounds to come hollow. Replaces
+"Round 2 of 5" text in game headers; screen readers get "Round 2 of 5" (`noun` changes the word:
+`noun="Strip"`). Dots follow the surrounding font size (`0.7em`); `size` overrides it.
+
+```tsx
+<RoundDots round={view.round} rounds={view.rounds} />
+```
+
+**`<LookUp lobby words? />`**: the phone page while the TV shows the thing (a reveal, a tally, a
+song, a game you sit out): one big TV glyph in the game accent and at most three words ("Watch the
+strips"). Without a TV (`lobby.screenConnected` false, or not a TV room) the glyph hides and only
+the words stay, so the same call works in both rooms. In landscape the glyph and words sit side by
+side. Never add a paragraph about the screen under it. The shell's spectator page uses it too.
+
+**`u(n)`**: returns `calc(n * var(--u))`, the TV unit, for sizes set from TSX inside `Screen`
+(`size={u(8)}`).
+
 **`<Timer deadline total? size? urgentAt? onExpire? label? quiet? />`**: a countdown to a
 **server-time** deadline using the room's clock offset, so every device agrees. `total` (ms)
 draws the ring; `urgentAt` (default 5 s) turns it marquee yellow; `onExpire` fires once
@@ -258,6 +357,12 @@ a prompt, category or word sits on (display face, punched corner). `secret` adds
 toggle against shoulder-surfing (`hidden` starts it hidden). `tone="accent"` fills it with the
 game accent. `size="l"` for screen prompts. `footer` is a mono footnote line (citations). It flicks
 (`card`) when it appears, unless `quiet`.
+
+**`<ExpandableText text defaultOpen? lines? class? label? />`**: a text box that starts expanded
+by default (`defaultOpen = true` across all games) and only shows a bottom `ChevronUp` / `ChevronDown`
+button (from `lucide-preact`) when the text overflows `lines` (default 1). Use `lucide-preact` for
+all UI icons across every game (e.g. `ChevronUp` / `ChevronDown` for vertical text collapse/expand,
+`Maximize2` / `X` for media preview expand/close).
 
 **`<RoleCard eyebrow? role detail? deadline? total? />`**: the full-page private card that opens a
 round of a hidden-role game (principle 8). `role` is the big call ("You are the Forger"), `eyebrow`
@@ -328,7 +433,7 @@ Exports `DEFAULT_COLORS` and `DEFAULT_WIDTHS`.
 
 | Hook | Returns |
 |---|---|
-| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. Cave Rave: schedule notes at `clock.toLocal(view.startAt)`. |
+| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. |
 | `useServerNow(everyMs = 250)` | Server ms, re-rendering on an interval (0 = no ticking). |
 | `useAssets(ids)` | The page-wide asset map. Missing ids are requested once (batched, shared across games and rooms, since ids are content hashes) and appear when they arrive. The `assets` prop that `Player` and `Screen` receive is the same map. |
 | `useAsset<T>(id)` | One asset, or `undefined` while loading. |
@@ -377,6 +482,8 @@ sting, then brings it back over half a second.
 | `card` | *auto*: a `PromptCard` appears | Papery flick |
 | `lockIn` | `useSfxCount(n)` | Soft glassy tick: someone answered, voted, locked in |
 | `score` | points land | Three quick rising dings |
+| `award` | podium 3rd / 2nd | Rising award flourish (pitched up for 2nd) |
+| `winner` | podium 1st | Full fanfare with shimmer (ducks) |
 
 **API** (all from the kit):
 
@@ -385,7 +492,7 @@ import { sfx, defineSfx, useSfxCount, useSfxCue, useSfxHold } from '../../client
 
 useSfxCount(view.voted.length);                     // lockIn tick, climbing, each time it goes up
 useSfxCue(view.phase, (p) => p === 'tally' && play('rimshot')); // on change, never on mount
-useSfxHold(view.phase === 'play');                  // silence effects while true (Cave Rave songs)
+useSfxHold(view.phase === 'play');                  // silence effects while true
 sfx.play('score', { delay: 1700 });                 // options: pitch (semitones), delay (ms), vol, n
 ```
 
@@ -413,15 +520,11 @@ sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 | Game | Signature cues |
 |---|---|
 | Forgery | `busted` (gallery alarm when the vote lands), `stamp` (the FORGED seal), `caught` / `escaped` (last reveal step) |
-| Comic Strip Club | `flip` (each panel in the reveal), `rimshot` (the tally) |
+| Comic Chaos | `flip` (each panel in the reveal), `rimshot` (the tally), `award` (2nd/3rd place), `winner` (1st place) |
 | Cracked Cookbook | `serve` (service bell: a dish submitted, each dish revealed), `sticker` (a prop placed) |
 | Wiki-what | `fooled` (a fake that fooled someone is unmasked), `right` (the real answer is shown) |
 | Second Witness | `witness` (a chime when you tap a word as matched) |
 | Alphabet Soup | `solved` (a spoon on a bowl: your group got its word; on the TV, each group that solves), `miss` (a soft plop on a wrong guess) |
-| Cave Rave | `advance` (the bracket moves on), `sabotage` (TV only, during the song) |
-
-Cave Rave's phones make the music, so every effect is held during the song; only the TV's
-soft-attack `sabotage` cue plays through (`{ through: true }`), shaped so it never reads as a beat.
 
 ### Stroke format (`src/shared/strokes.ts`, `src/shared/strokeSchema.ts`)
 
@@ -452,7 +555,8 @@ interface Drawing { v: 1; aspect: number /* w/h */; strokes: Stroke[] }
 | `g-panel` | Card on the game's `--stage` color |
 | `g-list` | Unstyled list of surface rows |
 | `g-hit` | The giant full-width phone button (pressed state included) |
+| `g-fill` | On a phone page's root: fill mode, the page takes the phone's whole free height (see **Fill mode**) |
 | `eyebrow` | Mono uppercase label |
-| `btn`, `btn-primary`, `btn-ghost`, `btn-danger`, `btn-block`, `btn-s` | Buttons (56px tall; `btn-s` is 44px) |
+| `btn`, `btn-primary`, `btn-ghost`, `btn-danger`, `btn-block`, `btn-s` | Buttons (56px tall; `btn-s` is 44px). A disabled `btn-primary` is a dashed outline in the accent over a faint tint, at full opacity: clearly a button that isn't ready yet, never a muddy half-faded fill. Don't restyle it per game. |
 | `input`, `field` | Text inputs |
 

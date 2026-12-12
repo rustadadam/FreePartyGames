@@ -10,20 +10,20 @@ import { useWakeLock } from './wakeLock';
 
 const ENDED: Record<EndReason, { title: string; body: string }> = {
   kicked: {
-    title: 'You were removed',
-    body: 'The host removed you from this room. You can join again with the code if they let you back in.',
+    title: 'You’ve been excused',
+    body: 'The host gently showed you out of this room. Join again with the code whenever you are invited back.',
   },
   replaced: {
-    title: 'Opened somewhere else',
-    body: 'This seat is now open in another tab or device. Close this one, or rejoin here to take it back.',
+    title: 'Your seat moved',
+    body: 'Looks like you opened this seat in another tab or device. Close that one, or tap below to take your seat back here.',
   },
-  left: { title: 'You left the room', body: 'Your seat is free. Join again any time with the code.' },
+  left: { title: 'Until next time!', body: 'You’ve left the room, and your seat is open whenever you want to rejoin with the code.' },
   gone: {
-    title: 'This room has closed',
-    body: 'Rooms close after a couple of hours with nobody in them. Start a new one from the home page.',
+    title: 'The ballroom has closed',
+    body: 'Rooms close after a quiet couple of hours. Head home anytime to open a fresh one.',
   },
-  full: { title: 'This room is full', body: 'A room holds 30 players. Ask the host to make space, or start your own room.' },
-  screen_taken: { title: 'This room already has a TV', body: 'Another device is the big screen for this room. Join as a player instead.' },
+  full: { title: 'A full house!', body: 'A room seats up to 30 guests. Ask the host to make room, or open a ballroom of your own.' },
+  screen_taken: { title: 'We already have a TV', body: 'Another screen is already hosting the big show here. Join on your phone as a guest instead!' },
 };
 
 export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(): void; onRejoin(): void }) {
@@ -85,7 +85,7 @@ export function Room({ client, onExit, onRejoin }: { client: RoomClient; onExit(
         {!state.lobby || !state.you ? (
           <main class="arriving" aria-busy="true">
             <span class="ticket-mini">{client.code}</span>
-            <p>{state.status === 'reconnecting' ? 'Trying to reach the room…' : 'Joining the room…'}</p>
+            <p>{state.status === 'reconnecting' ? 'Finding our way back to the room…' : 'Stepping into the room…'}</p>
           </main>
         ) : state.you.kind === 'screen' ? (
           <ScreenView client={client} lobby={state.lobby} view={state.view} sync={sync} />

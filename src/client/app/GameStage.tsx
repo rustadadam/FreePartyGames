@@ -29,7 +29,7 @@ class Boundary extends Component<{ children: ComponentChildren; resetKey: unknow
     if (this.state.failed)
       return (
         <div class="stage-msg">
-          <p>This screen hit a snag. It will try again on the next update.</p>
+          <p>Well, that was unexpected—this screen tripped over its own cape! It will right itself on the next update.</p>
         </div>
       );
     return this.props.children;
@@ -59,7 +59,7 @@ export function GameStage({
   if (error)
     body = (
       <div class="stage-msg">
-        <p>Couldn't load this game. Check your connection.</p>
+        <p>Couldn’t quite reach this game. Check your connection and let’s try again.</p>
         <button type="button" class="btn" onClick={retry}>
           Try again
         </button>

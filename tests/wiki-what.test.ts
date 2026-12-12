@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import wikiWhat, { type WikiState, type WikiView } from '../src/games/wiki-what/logic';
 import { QUESTIONS } from '../src/games/wiki-what/content';
-import { MAX_EACH, planQuestions } from '../src/games/wiki-what/rules';
+import { MAX_EACH, bonusDelays, planQuestions } from '../src/games/wiki-what/rules';
 import { createHarness, findLeaks, recordViews } from '../src/core/testkit';
 
 describe('wiki-what content pack', () => {
@@ -227,5 +227,29 @@ describe('wiki-what rules', () => {
     expect(st().bonus[ids[1]]).toBe(5);
     h.runUntil(() => st().phase === 'done');
     expect(wikiWhat.result(st())!.scores[ids[0]]).toBe(st().points[ids[0]]);
+  });
+
+  it('honors revealSeconds and schedules bonus rows with 1000ms/1500ms podium cadence', () => {
+    const h = createHarness({ seed: 7 });
+    const ids = [1, 2, 3].map((n) => h.join(`P${n}`).id);
+    h.room.runHostCommand({ type: 'selectGame', gameId: 'wiki-what' });
+    h.room.runHostCommand({ type: 'setSetting', key: 'revealSeconds', value: 18 });
+    h.room.runHostCommand({ type: 'start' });
+    const s = h.room.snapshot().game!.state as WikiState;
+    for (const id of ids) {
+      s.writers.forEach((w, q) => {
+        if (w.includes(id)) h.room.runAction(id, { type: 'write', q, text: `${id}-${q}` });
+      });
+    }
+    const cur = h.room.snapshot().game!.state as WikiState;
+    for (const id of ids) {
+      const own = cur.opts[0].findIndex((o) => o.by === id);
+      const choice = cur.opts[0].findIndex((_, i) => i !== own);
+      h.room.runAction(id, { type: 'pick', choice });
+    }
+    const v = wikiWhat.view(h.room.snapshot().game!.state as WikiState, { kind: 'screen' }) as WikiView;
+    expect(v.phase).toBe('reveal');
+    expect(v.revealMs).toBe(18_000);
+    expect(bonusDelays(3)).toEqual([0, 1000, 2500]);
   });
 });
