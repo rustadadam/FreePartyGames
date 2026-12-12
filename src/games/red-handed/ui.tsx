@@ -1,6 +1,6 @@
 // Red Handed UI: Phone, Screen, and Rules.
 // Only type imports from logic.ts so zod stays out of the browser bundle.
-import { AlertTriangle, Coins, Flame, ShieldCheck, Skull, TrendingDown, TrendingUp } from 'lucide-preact';
+import { Coins, Flame, ShieldCheck, Skull, TrendingDown, TrendingUp } from 'lucide-preact';
 import {
   Avatar,
   DoneWall,
@@ -27,6 +27,7 @@ import {
   MAX_DEATH_PCT,
   SABOTAGE_COST,
   SABOTAGE_STEP_PCT,
+  clueBounds,
 } from './rules';
 import { play } from './sfx';
 import './ui.css';
@@ -44,7 +45,10 @@ function StampMark({ class: cls }: { class?: string }) {
 }
 
 function clueText(clue: Clue): string {
-  if (clue.kind === 'triple') return `Bust chance is ${clue.values.map((v) => `${v}%`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`;
+  if (clue.kind === 'triple') {
+    const [a, b, c] = clue.values;
+    return `Busting is ${a}%, ${b}% or ${c}% likely`;
+  }
   if (clue.kind === 'trend') {
     return clue.dir === 'higher' ? 'Bust % is HIGHER than last step' : 'Bust % is LOWER than last step';
   }
@@ -53,46 +57,34 @@ function clueText(clue: Clue): string {
 }
 
 function ClueBody({ clue }: { clue: Clue }) {
-  if (clue.kind === 'triple' || clue.kind === 'half') {
-    const mid = clue.kind === 'half' ? (clue.lo + clue.hi) / 2 : 0;
-    // A half clue lights up only the half it points at; a triple marks its three numbers.
-    const from = clue.kind === 'half' && clue.side === 'high' ? mid : clue.kind === 'half' ? clue.lo : 0;
-    const to = clue.kind === 'half' && clue.side === 'low' ? mid : clue.kind === 'half' ? clue.hi : 0;
+  if (clue.kind === 'triple') return <p class="rh-triple-text">{clueText(clue)}</p>;
+  if (clue.kind === 'trend') {
+    const Icon = clue.dir === 'higher' ? TrendingUp : TrendingDown;
     return (
-      <div class="rh-clue-body">
-        {clue.kind === 'triple' ? (
-          <div class="rh-triple">
-            {clue.values.map((v) => (
-              <span key={v} class="rh-triple-num">
-                {v}%
-              </span>
-            ))}
-          </div>
-        ) : (
-          <span>{clueText(clue)}</span>
-        )}
-        <div class="rh-band-wrap" aria-hidden="true">
-          <div class="rh-band-track">
-            {clue.kind === 'half' && (
-              <div class="rh-band-fill" style={{ left: `${(from / MAX_DEATH_PCT) * 100}%`, width: `${((to - from) / MAX_DEATH_PCT) * 100}%` }} />
-            )}
-            {clue.kind === 'triple' &&
-              clue.values.map((v) => <div key={v} class="rh-band-tick" style={{ left: `${(v / MAX_DEATH_PCT) * 100}%` }} />)}
-          </div>
-          <div class="rh-band-scale">
-            <span>0%</span>
-            <span>45%</span>
-            <span>90%</span>
-          </div>
-        </div>
+      <div class="rh-clue-row">
+        <Icon class="rh-clue-icon" size={22} strokeWidth={2.4} aria-hidden="true" />
+        <span>{clueText(clue)}</span>
       </div>
     );
   }
-  const Icon = clue.kind === 'trend' ? (clue.dir === 'higher' ? TrendingUp : TrendingDown) : AlertTriangle;
+  // Over/under and "closer to" clues: the graph lights up every number the bust chance could be.
+  const range = clueBounds(clue)!;
   return (
-    <div class="rh-clue-row">
-      <Icon class="rh-clue-icon" size={22} strokeWidth={2.4} aria-hidden="true" />
+    <div class="rh-clue-body">
       <span>{clueText(clue)}</span>
+      <div class="rh-band-wrap" aria-hidden="true">
+        <div class="rh-band-track">
+          <div
+            class="rh-band-fill"
+            style={{ left: `${(range.lo / MAX_DEATH_PCT) * 100}%`, width: `${((range.hi - range.lo) / MAX_DEATH_PCT) * 100}%` }}
+          />
+        </div>
+        <div class="rh-band-scale">
+          <span>0%</span>
+          <span>45%</span>
+          <span>90%</span>
+        </div>
+      </div>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameCtx } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { createHarness, recordViews } from '../src/core/testkit';
-import redHanded, { calcStepPotAdd, clueBounds, clueSetWorks, makeClueSet, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
+import redHanded, { calcStepPotAdd, clueSetWorks, makeClueSet, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
 import {
   BAIL_CIRCLE_MS,
   BAIL_PAYOUT_HOLD_MS,
@@ -15,6 +15,7 @@ import {
   SABOTAGE_GRACE_MS,
   SABOTAGE_STEP_PCT,
   TRIPLE_MIN_SPREAD,
+  clueBounds,
 } from '../src/games/red-handed/rules';
 
 function median(nums: number[]): number {
@@ -100,12 +101,13 @@ describe('red-handed clues, secrets, and ledger', () => {
   it('deals true, different clues where no two name the number but all together name it exactly', () => {
     const rng = new Rng(5);
     for (let truth = 0; truth <= MAX_DEATH_PCT; truth++) {
-      for (const n of [3, 4, 6, 12]) {
+      for (const n of [3, 4, 5, 6, 12, 20]) {
         const trend = truth % 2 ? 'higher' : null;
         const clues = makeClueSet(rng, truth, n, trend);
         expect(clues.length, `truth ${truth}, ${n} players`).toBe(n);
         expect(clueSetWorks(clues, truth), `truth ${truth}, ${n} players: ${JSON.stringify(clues)}`).toBe(true);
         expect(clues.filter((c) => c.kind === 'bound' && c.op === 'min').length).toBeLessThanOrEqual(MAX_MIN_CLUES);
+        expect(clues.filter((c) => c.kind === 'triple').length).toBe(3);
       }
       for (const n of [1, 2]) expect(makeClueSet(rng, truth, n, null).length).toBe(n);
     }

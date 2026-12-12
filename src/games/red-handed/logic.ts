@@ -19,6 +19,7 @@ import {
   SABOTAGE_GRACE_MS,
   SABOTAGE_STEP_PCT,
   TRIPLE_MIN_SPREAD,
+  clueBounds,
 } from './rules';
 
 export const actionSchema = z.discriminatedUnion('type', [
@@ -233,16 +234,6 @@ function setPhaseTimer(s: RHState, ctx: GameCtx, ms: number): void {
   s.phaseTotalMs = ms;
 }
 
-/** Inclusive whole-number range a bound or half clue allows, or null for clues that aren't a range. */
-export function clueBounds(c: Clue): { lo: number; hi: number } | null {
-  if (c.kind === 'bound') return c.op === 'min' ? { lo: c.pct, hi: MAX_DEATH_PCT } : { lo: 0, hi: c.pct - 1 };
-  if (c.kind === 'half') {
-    const mid = (c.lo + c.hi) / 2;
-    return c.side === 'low' ? { lo: c.lo, hi: Math.ceil(mid) - 1 } : { lo: Math.floor(mid) + 1, hi: c.hi };
-  }
-  return null;
-}
-
 type TrendDir = 'higher' | 'lower' | null;
 
 /** Which whole numbers 0..MAX a clue leaves possible. A trend clue counts as its worst case, as if last step were `truth` itself. */
@@ -255,14 +246,21 @@ function allowedBy(c: Clue, truth: number): boolean[] {
   });
 }
 
+/** True when two clues' possible numbers still overlap in at least two places. */
+function leavesTwo(a: boolean[], b: boolean[]): boolean {
+  let both = 0;
+  for (let v = 0; v < a.length && both < 2; v++) if (a[v] && b[v]) both++;
+  return both >= 2;
+}
+
 /**
- * True when the clues are all true, no two of them narrow the bust chance to one number, and all
- * the range and triple clues together narrow it to exactly the real number. Trend clues never help
- * the full set (players only know last step roughly), but they can't make a pair enough either.
+ * True when the clues are all true and all different, every triple is spread wide enough, at most
+ * MAX_MIN_CLUES say "at least", and (from three players up) no two clues name the number while all
+ * of them together do. Trend clues never count toward naming it (players only know last step
+ * roughly), and they count as their sharpest reading when checking pairs.
  */
 export function clueSetWorks(clues: Clue[], truth: number): boolean {
-  const keys = new Set(clues.map((c) => JSON.stringify(c)));
-  if (keys.size !== clues.length) return false;
+  if (new Set(clues.map((c) => JSON.stringify(c))).size !== clues.length) return false;
   if (clues.filter((c) => c.kind === 'bound' && c.op === 'min').length > MAX_MIN_CLUES) return false;
   const allowed = clues.map((c) => allowedBy(c, truth));
   if (!allowed.every((a) => a[truth])) return false;
@@ -272,171 +270,131 @@ export function clueSetWorks(clues: Clue[], truth: number): boolean {
   if (clues.length < 3) return true;
   for (let i = 0; i < clues.length; i++) {
     for (let j = i + 1; j < clues.length; j++) {
-      if (allowed[i].filter((a, v) => a && allowed[j][v]).length < 2) return false;
+      if (!leavesTwo(allowed[i], allowed[j])) return false;
     }
   }
   const together = allowed.filter((_, i) => clues[i].kind !== 'trend').reduce((acc, a) => acc.map((ok, v) => ok && a[v]));
   return together.filter(Boolean).length === 1;
 }
 
-/** "Closer to the low end of lo–hi": the number is below the midpoint, so the effective ceiling is `edge`. */
-function makeLowHalf(rng: Rng, edge: number, truth: number): Clue | null {
+/** "Closer to lo than hi" with the midpoint just above `edge`: the number is at most `edge`. */
+function makeLowHalf(rng: Rng, edge: number): Clue | null {
   for (const w of rng.shuffle(Array.from({ length: 41 }, (_, i) => i + 10))) {
     const lo = (2 * edge + (w % 2 === 0 ? 2 : 1) - w) / 2;
-    if (lo >= 0 && lo <= truth && lo + w <= MAX_DEATH_PCT) return { kind: 'half', lo, hi: lo + w, side: 'low' };
+    if (lo >= 0 && lo + w <= MAX_DEATH_PCT) return { kind: 'half', lo, hi: lo + w, side: 'low' };
   }
   return null;
 }
 
-/** "Closer to the high end of lo–hi": the number is above the midpoint, so the effective floor is `edge`. */
-function makeHighHalf(rng: Rng, edge: number, truth: number): Clue | null {
+/** "Closer to hi than lo" with the midpoint just below `edge`: the number is at least `edge`. */
+function makeHighHalf(rng: Rng, edge: number): Clue | null {
   for (const w of rng.shuffle(Array.from({ length: 41 }, (_, i) => i + 10))) {
     const lo = (2 * edge - (w % 2 === 0 ? 2 : 1) - w) / 2;
-    if (lo >= 0 && lo + w >= truth && lo + w <= MAX_DEATH_PCT) return { kind: 'half', lo, hi: lo + w, side: 'high' };
+    if (lo >= 0 && lo + w <= MAX_DEATH_PCT) return { kind: 'half', lo, hi: lo + w, side: 'high' };
   }
   return null;
 }
 
-/** A true clue whose floor is exactly `floor` (the number is at least that). */
-function makeFloor(rng: Rng, floor: number, truth: number, minLeft: boolean): Clue | null {
-  if (floor < 1) return null;
-  if (minLeft && rng.chance(0.5)) return { kind: 'bound', op: 'min', pct: floor };
-  return makeHighHalf(rng, floor, truth) ?? (minLeft ? { kind: 'bound', op: 'min', pct: floor } : null);
-}
-
-/** A true clue whose ceiling is exactly `ceil` (the number is at most that). */
-function makeCeiling(rng: Rng, ceil: number, truth: number): Clue | null {
-  if (ceil >= MAX_DEATH_PCT) return null;
-  if (rng.chance(0.5)) return { kind: 'bound', op: 'max', pct: ceil + 1 };
-  return makeLowHalf(rng, ceil, truth) ?? { kind: 'bound', op: 'max', pct: ceil + 1 };
-}
-
-/** A true range clue that rules out `decoy`. */
-function makeBoundAgainst(rng: Rng, truth: number, decoy: number, minLeft: boolean): Clue | null {
-  return decoy > truth ? makeCeiling(rng, rng.int(truth, decoy - 1), truth) : makeFloor(rng, rng.int(decoy + 1, truth), truth, minLeft);
-}
-
 /**
- * A true range clue on a random side, with a floor or ceiling up to 45 points from the number.
- * `floorMax` and `ceilMin` keep it loose enough that every triple still has a decoy left.
+ * A true range clue ("at least", "under" or "closer to") whose edge is up to 45 points from the
+ * number. `floorMax` and `ceilMin` keep it loose enough that every triple keeps a decoy.
  */
-function makeLooseBound(rng: Rng, truth: number, minLeft: boolean, floorMax: number, ceilMin: number): Clue | null {
+function makeRange(rng: Rng, truth: number, minLeft: boolean, floorMax: number, ceilMin: number): Clue | null {
   const floorHi = Math.min(truth, floorMax);
+  const floorLo = Math.max(1, truth - 45);
   const ceilLo = Math.max(truth, ceilMin);
   const ceilHi = Math.min(truth + 45, MAX_DEATH_PCT - 1);
-  const canFloor = floorHi >= Math.max(1, truth - 45);
+  const canFloor = floorLo <= floorHi;
   const canCeil = ceilLo <= ceilHi;
-  if (!canFloor && !canCeil) return null;
-  return canFloor && (!canCeil || rng.chance(0.5))
-    ? makeFloor(rng, rng.int(Math.max(1, truth - 45), floorHi), truth, minLeft)
-    : makeCeiling(rng, rng.int(ceilLo, ceilHi), truth);
-}
-
-/** True when `clue` and `other` still leave at least two numbers possible together. */
-function pairLeavesTwo(clue: Clue, other: Clue, truth: number): boolean {
-  const a = allowedBy(clue, truth);
-  const b = allowedBy(other, truth);
-  return a.filter((ok, v) => ok && b[v]).length >= 2;
+  if (canFloor && (!canCeil || rng.chance(0.5))) {
+    const edge = rng.int(floorLo, floorHi);
+    return minLeft && rng.chance(0.5) ? { kind: 'bound', op: 'min', pct: edge } : makeHighHalf(rng, edge);
+  }
+  if (!canCeil) return null;
+  const edge = rng.int(ceilLo, ceilHi);
+  return rng.chance(0.5) ? { kind: 'bound', op: 'max', pct: edge + 1 } : makeLowHalf(rng, edge);
 }
 
 /**
- * One try at a clue set. Every triple holds the real number, one decoy shared by all the triples
- * and one of its own. One range clue rules out the shared decoy and the own decoys are kept on its
- * safe side, so a triple and a range together never name the number. The other players get
- * looser ranges (or a trend), each checked against everything dealt so far.
+ * One try at a clue set. The triples come from four numbers: the real one and three decoys A, B, C.
+ * The only true triples are {real, A, B}, {real, A, C} and {real, B, C}: any two share the real number
+ * and one decoy (a fair 50/50), and all three together name it. Decoys are knocked out by other
+ * triples, never by a range, so no decoy is forced to be the highest or lowest number and nothing
+ * about a triple's order gives the answer away. Players past the third get ranges (or the trend),
+ * each loose enough that it never names the number with any one other clue.
  */
 function proposeClueSet(rng: Rng, truth: number, n: number, trend: TrendDir): Clue[] {
-  const drawFrom = (lo: number, hi: number, taken: number[], mustSpan: number[]): number | null => {
-    for (let i = 0; i < 40 && lo <= hi; i++) {
-      const v = rng.int(lo, hi);
-      if (taken.includes(v)) continue;
-      const all = [...mustSpan, v];
-      if (Math.max(...all) - Math.min(...all) > TRIPLE_MIN_SPREAD) return v;
-    }
-    return null;
-  };
-  const triple = (...v: number[]): Clue => ({ kind: 'triple', values: v.sort((x, y) => x - y) });
-  const nTriples = n < 3 ? n : rng.int(1, Math.ceil(n / 2));
+  const decoys: number[] = [];
+  while (decoys.length < 3) {
+    const v = rng.int(0, MAX_DEATH_PCT);
+    if (v !== truth && !decoys.includes(v)) decoys.push(v);
+  }
+  const [a, b, c] = decoys;
+  const pairs = [
+    [a, b],
+    [a, c],
+    [b, c],
+  ].slice(0, Math.min(n, 3));
+  const clues: Clue[] = pairs.map(([x, y]) => ({ kind: 'triple', values: [truth, x, y].sort((p, q) => p - q) }));
+  const allowed = clues.map((x) => allowedBy(x, truth));
+  const keys = new Set(clues.map((x) => JSON.stringify(x)));
+
+  // A floor at or below each triple's top decoy, or a ceiling at or above its bottom one, keeps a decoy alive.
+  const floorMax = Math.min(...pairs.map((p) => Math.max(...p)));
+  const ceilMin = Math.max(...pairs.map((p) => Math.min(...p)));
   let minLeft = MAX_MIN_CLUES;
-  const asRange = (c: Clue | null): Clue | null => {
-    if (c?.kind === 'bound' && c.op === 'min') minLeft--;
-    return c;
-  };
-
-  const shared = drawFrom(0, MAX_DEATH_PCT, [truth], [truth]) ?? (truth > 45 ? 0 : MAX_DEATH_PCT);
-  const up = shared > truth;
-  const cut = n >= 3 ? asRange(makeBoundAgainst(rng, truth, shared, minLeft > 0)) : null;
-  if (n >= 3 && !cut) return [];
-  const kept = cut ? clueBounds(cut)! : { lo: 0, hi: MAX_DEATH_PCT };
-
-  const clues: Clue[] = [];
-  const privates: number[] = [];
-  for (let i = 0; i < nTriples; i++) {
-    let region: [number, number];
-    if (n < 3) region = [0, MAX_DEATH_PCT];
-    else if (nTriples === 1) region = up ? [0, truth - 1] : [truth + 1, MAX_DEATH_PCT];
-    else region = up ? [0, kept.hi] : [kept.lo, MAX_DEATH_PCT];
-    const p = drawFrom(region[0], region[1], [truth, shared, ...privates], [truth, shared]);
-    if (p === null) return [];
-    privates.push(p);
-    clues.push(triple(truth, shared, p));
-  }
-  if (n < 3) return clues;
-
-  clues.push(cut!);
-  if (nTriples === 1) {
-    const other = asRange(makeBoundAgainst(rng, truth, privates[0], minLeft > 0));
-    if (!other) return [];
-    clues.push(other);
-  }
-  // When no loose range fits any more (near 0% or 90% there are few), another triple fills the seat.
-  const addTriple = (): boolean => {
-    for (let k = 0; k < 20; k++) {
-      const p = drawFrom(up ? 0 : kept.lo, up ? kept.hi : MAX_DEATH_PCT, [truth, shared, ...privates], [truth, shared]);
-      if (p === null) return false;
-      const t = triple(truth, shared, p);
-      if (clues.every((x) => x.kind === 'triple' || pairLeavesTwo(t, x, truth))) {
-        privates.push(p);
-        clues.push(t);
-        return true;
-      }
-    }
-    return false;
-  };
   while (clues.length < n) {
-    // Each triple must keep a decoy through any loose range: at most its top decoy for a floor, at least its bottom one for a ceiling.
-    const decoys = privates.map((p) => [shared, p]);
-    const floorMax = Math.min(...decoys.map((d) => Math.max(...d)));
-    const ceilMin = Math.max(...decoys.map((d) => Math.min(...d)));
     let placed = false;
-    for (let tries = 0; tries < 10 && !placed; tries++) {
-      const c: Clue | null =
+    for (let tries = 0; tries < 20 && !placed; tries++) {
+      const r: Clue | null =
         trend && rng.chance(0.3) && !clues.some((x) => x.kind === 'trend')
           ? { kind: 'trend', dir: trend }
-          : makeLooseBound(rng, truth, minLeft > 0, floorMax, ceilMin);
-      const key = JSON.stringify(c);
-      if (!c || clues.some((x) => JSON.stringify(x) === key || !pairLeavesTwo(c, x, truth))) continue;
-      asRange(c);
-      clues.push(c);
+          : makeRange(rng, truth, minLeft > 0, floorMax, ceilMin);
+      if (!r || keys.has(JSON.stringify(r))) continue;
+      const rAllowed = allowedBy(r, truth);
+      if (!allowed.every((x) => leavesTwo(rAllowed, x))) continue;
+      if (r.kind === 'bound' && r.op === 'min') minLeft--;
+      clues.push(r);
+      allowed.push(rAllowed);
+      keys.add(JSON.stringify(r));
       placed = true;
     }
-    if (!placed && !addTriple()) break;
+    if (!placed) return [];
   }
   return clues;
 }
 
+/** How likely a deal is kept, per triple where the real number is the odd one out. Tuned so that is about 1 in 3. */
+const KEEP_IF_APART = 0.55;
+
+/** The number in a triple farthest from its nearest neighbour. */
+function oddOneOut(values: number[]): number {
+  const gap = (x: number) => Math.min(...values.filter((y) => y !== x).map((y) => Math.abs(x - y)));
+  return values.reduce((best, x) => (gap(x) > gap(best) ? x : best));
+}
+
+/** Never used in practice; keeps a player from getting no clue if every try fails. */
+function fallbackTriple(truth: number): Clue {
+  const others = truth <= 45 ? [truth + 42, truth + 45] : [truth - 42, truth - 45];
+  return { kind: 'triple', values: [truth, ...others].sort((x, y) => x - y) };
+}
+
 /**
- * Builds one clue per player: some get "it's one of these three numbers", the rest get a range or
- * a trend. Every clue is true and different, no two are enough to name the number, and all of them
- * together name it exactly.
+ * Builds one clue per player: up to three get "busting is X, Y or Z% likely", the rest get a range
+ * or the trend. Every clue is true and different, no two are enough to name the number, and all of
+ * them together name it exactly.
  */
 export function makeClueSet(rng: Rng, truth: number, n: number, trend: TrendDir): Clue[] {
-  let last: Clue[] = [];
-  for (let i = 0; i < 200; i++) {
-    last = proposeClueSet(rng, truth, n, trend);
-    if (last.length === n && clueSetWorks(last, truth)) return last;
+  for (let i = 0; i < 300; i++) {
+    const set = proposeClueSet(rng, truth, n, trend);
+    if (set.length !== n || !clueSetWorks(set, truth)) continue;
+    // The spread rule pushes decoys together, away from the real number, so it would stand apart
+    // in too many triples. Turning down some of those deals keeps "pick the odd one out" at chance.
+    const standsApart = set.filter((c) => c.kind === 'triple' && oddOneOut(c.values) === truth).length;
+    if (i < 250 && !rng.chance(KEEP_IF_APART ** standsApart)) continue;
+    return set;
   }
-  return last;
+  return Array.from({ length: n }, () => fallbackTriple(truth));
 }
 
 function dealClues(s: RHState, rng: Rng): void {
@@ -822,7 +780,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
         if (you.status === 'active' && !you.locked) {
           let stayProb = Math.max(0.15, 0.85 - (v.step - 1) * 0.12);
           const range = you.clue?.kind === 'half' ? clueBounds(you.clue) : null;
-          const guess = you.clue?.kind === 'triple' ? you.clue.values[1] : range ? (range.lo + range.hi) / 2 : null;
+          const guess = you.clue?.kind === 'triple' ? (you.clue.values[0] + you.clue.values[1] + you.clue.values[2]) / 3 : range ? (range.lo + range.hi) / 2 : null;
           if (guess !== null) {
             const mid = guess;
             stayProb = mid >= 55 ? 0.2 : mid <= 25 ? 0.86 : 0.56;
