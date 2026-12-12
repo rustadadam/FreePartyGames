@@ -95,6 +95,29 @@
   background: linear-gradient(90deg, var(--accent-2), var(--accent));
 }
 
+.rh-triple {
+  display: flex;
+  justify-content: space-around;
+  gap: var(--s2);
+}
+
+.rh-triple-num {
+  font-family: var(--font-mono);
+  font-size: var(--t-l, 28px);
+  font-weight: 800;
+  color: var(--text);
+}
+
+.rh-band-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
 .rh-band-scale {
   display: flex;
   justify-content: space-between;

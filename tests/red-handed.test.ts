@@ -3,17 +3,18 @@ import { describe, expect, it } from 'vitest';
 import type { GameCtx } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { createHarness, recordViews } from '../src/core/testkit';
-import redHanded, { calcStepPotAdd, clueBounds, MAX_MIN_CLUES, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
+import redHanded, { calcStepPotAdd, clueBounds, clueSetWorks, makeClueSet, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
 import {
   BAIL_CIRCLE_MS,
   BAIL_PAYOUT_HOLD_MS,
-  BAND_WIDTH,
   DEFAULT_LEDGER_STEP_SECONDS,
   LEDGER_LAST_EXTRA_MS,
   MAX_DEATH_PCT,
+  MAX_MIN_CLUES,
   SABOTAGE_COST,
   SABOTAGE_GRACE_MS,
   SABOTAGE_STEP_PCT,
+  TRIPLE_MIN_SPREAD,
 } from '../src/games/red-handed/rules';
 
 function median(nums: number[]): number {
@@ -96,31 +97,18 @@ describe('red-handed probability curve and pot scaling', () => {
 });
 
 describe('red-handed clues, secrets, and ledger', () => {
-  it('deals clues that together pin the bust chance to 3 numbers, with at most two "at least" clues', () => {
-    let checked = 0;
-    for (const [players, seed] of [[3, 3], [5, 7], [8, 11]] as const) {
-      const { records } = recordViews<RHState>(redHanded, { players, seed });
-      for (const { state: s } of records) {
-        if (s.phase !== 'decide') continue;
-        const clues = Object.values(s.clues);
-        if (clues.length < 2) continue;
-        let lo = 0;
-        let hi = MAX_DEATH_PCT;
-        for (const c of clues) {
-          const b = clueBounds(c);
-          if (b) {
-            lo = Math.max(lo, b.lo);
-            hi = Math.min(hi, b.hi);
-          }
-        }
-        expect(s.basePct).toBeGreaterThanOrEqual(lo);
-        expect(s.basePct).toBeLessThanOrEqual(hi);
-        expect(hi - lo).toBeLessThanOrEqual(2);
+  it('deals true, different clues where no two name the number but all together name it exactly', () => {
+    const rng = new Rng(5);
+    for (let truth = 0; truth <= MAX_DEATH_PCT; truth++) {
+      for (const n of [3, 4, 6, 12]) {
+        const trend = truth % 2 ? 'higher' : null;
+        const clues = makeClueSet(rng, truth, n, trend);
+        expect(clues.length, `truth ${truth}, ${n} players`).toBe(n);
+        expect(clueSetWorks(clues, truth), `truth ${truth}, ${n} players: ${JSON.stringify(clues)}`).toBe(true);
         expect(clues.filter((c) => c.kind === 'bound' && c.op === 'min').length).toBeLessThanOrEqual(MAX_MIN_CLUES);
-        checked++;
       }
+      for (const n of [1, 2]) expect(makeClueSet(rng, truth, n, null).length).toBe(n);
     }
-    expect(checked).toBeGreaterThan(5);
   });
 
   it('never leaks basePct, sabotagePct, public scores, or others clues mid-round, and shows each round ledger at the end of that round', () => {
@@ -144,16 +132,9 @@ describe('red-handed clues, secrets, and ledger', () => {
       if (s.phase === 'decide' && viewerId && v.you?.clue) {
         const c = v.you.clue;
         expect(c).toEqual(s.clues[viewerId]);
-        if (c.kind === 'band') {
-          expect(c.hi - c.lo).toBe(BAND_WIDTH);
-          expect(c.lo).toBeGreaterThanOrEqual(0);
-          expect(c.hi).toBeLessThanOrEqual(MAX_DEATH_PCT);
-          expect(s.basePct).toBeGreaterThanOrEqual(c.lo);
-          expect(s.basePct).toBeLessThanOrEqual(c.hi);
-        } else if (c.kind === 'vsPlayer') {
-          expect(c.targetId).not.toBe(viewerId);
-          const targetScore = s.scores[c.targetId];
-          expect(c.dir === 'higher' ? s.basePct > targetScore : s.basePct < targetScore).toBe(true);
+        if (c.kind === 'triple') {
+          expect(c.values).toContain(s.basePct);
+          expect(Math.max(...c.values) - Math.min(...c.values)).toBeGreaterThan(TRIPLE_MIN_SPREAD);
         } else if (c.kind === 'trend') {
           expect(s.prevBasePct).not.toBeNull();
           expect(c.dir === 'higher' ? s.basePct > s.prevBasePct! : s.basePct < s.prevBasePct!).toBe(true);

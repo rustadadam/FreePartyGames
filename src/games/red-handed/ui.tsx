@@ -1,6 +1,6 @@
 // Red Handed UI: Phone, Screen, and Rules.
 // Only type imports from logic.ts so zod stays out of the browser bundle.
-import { AlertTriangle, Coins, Flame, MessagesSquare, ShieldCheck, Skull, TrendingDown, TrendingUp } from 'lucide-preact';
+import { AlertTriangle, Coins, Flame, ShieldCheck, Skull, TrendingDown, TrendingUp } from 'lucide-preact';
 import {
   Avatar,
   DoneWall,
@@ -43,12 +43,8 @@ function StampMark({ class: cls }: { class?: string }) {
   );
 }
 
-function clueText(clue: Clue, lobby: Lobby): string {
-  if (clue.kind === 'band') return `Bust chance is between ${clue.lo}% and ${clue.hi}%`;
-  if (clue.kind === 'vsPlayer') {
-    const name = playerOf(lobby, clue.targetId)?.name ?? 'another player';
-    return clue.dir === 'higher' ? `Bust % is MORE than ${name}’s score` : `Bust % is LESS than ${name}’s score`;
-  }
+function clueText(clue: Clue): string {
+  if (clue.kind === 'triple') return `Bust chance is ${clue.values.map((v) => `${v}%`).join(', ').replace(/, ([^,]*)$/, ' or $1')}`;
   if (clue.kind === 'trend') {
     return clue.dir === 'higher' ? 'Bust % is HIGHER than last step' : 'Bust % is LOWER than last step';
   }
@@ -56,21 +52,32 @@ function clueText(clue: Clue, lobby: Lobby): string {
   return clue.op === 'min' ? `At least ${clue.pct}% bust chance` : `Under ${clue.pct}% bust chance`;
 }
 
-function ClueBody({ clue, lobby }: { clue: Clue; lobby: Lobby }) {
-  const text = clueText(clue, lobby);
-  if (clue.kind === 'band' || clue.kind === 'half') {
-    const mid = (clue.lo + clue.hi) / 2;
-    // A half clue lights up only the half it points at; the band behind it is the full range.
-    const from = clue.kind === 'half' && clue.side === 'high' ? mid : clue.lo;
-    const to = clue.kind === 'half' && clue.side === 'low' ? mid : clue.hi;
-    const leftPct = (from / MAX_DEATH_PCT) * 100;
-    const widthPct = ((to - from) / MAX_DEATH_PCT) * 100;
+function ClueBody({ clue }: { clue: Clue }) {
+  if (clue.kind === 'triple' || clue.kind === 'half') {
+    const mid = clue.kind === 'half' ? (clue.lo + clue.hi) / 2 : 0;
+    // A half clue lights up only the half it points at; a triple marks its three numbers.
+    const from = clue.kind === 'half' && clue.side === 'high' ? mid : clue.kind === 'half' ? clue.lo : 0;
+    const to = clue.kind === 'half' && clue.side === 'low' ? mid : clue.kind === 'half' ? clue.hi : 0;
     return (
       <div class="rh-clue-body">
-        <span>{text}</span>
+        {clue.kind === 'triple' ? (
+          <div class="rh-triple">
+            {clue.values.map((v) => (
+              <span key={v} class="rh-triple-num">
+                {v}%
+              </span>
+            ))}
+          </div>
+        ) : (
+          <span>{clueText(clue)}</span>
+        )}
         <div class="rh-band-wrap" aria-hidden="true">
           <div class="rh-band-track">
-            <div class="rh-band-fill" style={{ left: `${leftPct}%`, width: `${widthPct}%` }} />
+            {clue.kind === 'half' && (
+              <div class="rh-band-fill" style={{ left: `${(from / MAX_DEATH_PCT) * 100}%`, width: `${((to - from) / MAX_DEATH_PCT) * 100}%` }} />
+            )}
+            {clue.kind === 'triple' &&
+              clue.values.map((v) => <div key={v} class="rh-band-tick" style={{ left: `${(v / MAX_DEATH_PCT) * 100}%` }} />)}
           </div>
           <div class="rh-band-scale">
             <span>0%</span>
@@ -81,18 +88,11 @@ function ClueBody({ clue, lobby }: { clue: Clue; lobby: Lobby }) {
       </div>
     );
   }
-  const Icon =
-    clue.kind === 'vsPlayer'
-      ? MessagesSquare
-      : clue.kind === 'trend'
-        ? clue.dir === 'higher'
-          ? TrendingUp
-          : TrendingDown
-        : AlertTriangle;
+  const Icon = clue.kind === 'trend' ? (clue.dir === 'higher' ? TrendingUp : TrendingDown) : AlertTriangle;
   return (
     <div class="rh-clue-row">
       <Icon class="rh-clue-icon" size={22} strokeWidth={2.4} aria-hidden="true" />
-      <span>{text}</span>
+      <span>{clueText(clue)}</span>
     </div>
   );
 }
@@ -310,7 +310,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
             <p class="rh-lede">{you.locked ? `Locked in: ${you.choice === 'stay' ? 'STAY' : 'BAIL'}` : 'Talk it out, then stay or bail'}</p>
             {you.clue && (
               <PromptCard key={`${view.round}-${view.step}`} eyebrow="Your secret odds clue" secret>
-                <ClueBody clue={you.clue} lobby={lobby} />
+                <ClueBody clue={you.clue} />
               </PromptCard>
             )}
             {(!lobby.screenConnected || you.locked) && (

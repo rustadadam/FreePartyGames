@@ -13,4 +13,7 @@ export const SABOTAGE_GRACE_MS = 4000;
 export const SABOTAGE_COST = 1;
 export const SABOTAGE_STEP_PCT = 3;
 export const MAX_DEATH_PCT = 90;
-export const BAND_WIDTH = 45;
+/** At most this many players per step get an "At least X%" clue. */
+export const MAX_MIN_CLUES = 2;
+/** The biggest and smallest number in a three-number clue differ by more than this. */
+export const TRIPLE_MIN_SPREAD = 40;
