@@ -29,6 +29,34 @@ Everything else stays quiet—unselected game cards and host options share the c
 cloth surface with tactile button depth, lighting up in gilded gold only when chosen—while major
 display titles carry gold-and-crimson royal accents.
 
+## Voice and theme
+
+The whole platform is a **royal court**, and every word of copy plays along. The visuals are above;
+this is how it sounds.
+
+**The host is the Prince.** Think Prince Charming: kind, good-natured, a little theatrical, quick
+to laugh and fond of wholesome jokes (never mean, never sarcastic at a player's expense). He
+welcomes the players as "honoured guests" and cheers them on. His father is **King Mustard**, who
+can be mentioned, blamed or teased in copy (the royal treasury, the royal soup pot). Keep him
+affectionate and silly, not a villain.
+
+**Setting.** Palace, ball, banquet, gallery, treasury, vault, guards, invitations, wax seals. Pick the
+court setting that fits the game, and let guests, the purse, the realm and so on replace modern
+words where it costs no clarity.
+
+**Structure of a game's copy** (see `RulesSheet`): title; a one-line plain tagline; one story
+paragraph that sets the scene in the Prince's voice; then the rules.
+
+**Rules are short and plain.**
+- Say what to do, in order, in a few lines. Players learn the rest by playing.
+- Don't explain the math, the odds, the timers or the settings. No percentages, caps or formulas
+  unless a player must act on the number.
+- Scoring is one line per way to win points. Fine print goes in `note`.
+- Rules text must still match what the logic really does.
+
+**Tone checks.** Second person, concrete, literal. Warm and playful, never cryptic ("AI speech").
+One light joke per paragraph at most.
+
 ## Palette
 
 The 30 player colors (set by the engine, `PLAYER_COLORS`, one per seat in a room of 30) include white,

@@ -461,7 +461,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
   manifest: {
     id: 'red-handed',
     title: 'Red Handed',
-    tagline: 'Push your luck, decode the room’s odds, and rig the table once you bail.',
+    tagline: 'Share clues, push your luck, and leave the royal vault with your share before the trap springs.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',

@@ -23,9 +23,7 @@ import type { Lobby } from '../../shared/types';
 import type { BailReveal, Clue, LedgerEntry, OutcomeReveal, RHAction, RHView } from './logic';
 import {
   BAIL_CIRCLE_MS,
-  DEFAULT_LEDGER_STEP_SECONDS,
   DEFAULT_ROUNDS,
-  DEFAULT_STEP_SECONDS,
   MAX_DEATH_PCT,
   SABOTAGE_COST,
   SABOTAGE_STEP_PCT,
@@ -554,18 +552,18 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Everyone shares the same room, nobody knows the true danger, and everyone has a different piece of the puzzle. Talk it out, bluff your friends, and split the pot before the trap snaps shut."
+      story="Word has reached the palace that the royal treasury is up for grabs, but the vault is rigged. Each guest has glimpsed a single clue about how close the trap is to springing, and nobody has the full picture. Trade what you know, bluff a little, and slip out with your share of the purse before the doors slam shut."
       how={[
-        `Each game runs ${DEFAULT_ROUNDS} rounds (${DEFAULT_STEP_SECONDS}s per step by default), with no step limit—each round runs until everyone bails or busts.`,
-        'Step 1 starts with points already in the pot, and surviving each step adds more to it (bigger jumps after dangerous steps). Anyone who bails splits the current pot; unclaimed points roll over.',
-        'On every step, a random death chance is rolled—starting at a 0% median on Step 1 and climbing +10% per step up to a 90% max median, though any step can spike up to 90%.',
-        'Every active player gets one private clue on their phone: a 45%-wide band, a floor/ceiling, higher/lower than last step, or higher/lower than another player’s banked score. Share clues aloud—or lie.',
-        `Once you bail, you can spend ${SABOTAGE_COST} banked point once per round to secretly raise the current step’s death chance by +${SABOTAGE_STEP_PCT}% (capped at ${MAX_DEATH_PCT}% total), or hold fire.`,
+        `We play ${DEFAULT_ROUNDS} rounds. In each one, the treasure grows with every step the guests survive.`,
+        'Every step, the vault might spring its trap. Each guest gets a private hint on their phone about how dangerous it is. Share it aloud, or fib!',
+        'Tap Bail to slip out with a share of the treasure. Stay too long and the trap takes you.',
+        'Once you’ve bailed, you can spend a point to make the trap a little more likely for those still inside. Mischief is allowed.',
       ]}
       scoring={[
-        'Bailing splits the current pot evenly (rounded down, with leftovers rolling over). Staying on a bust pays +0 points.',
-        `At the end of each round, the Death Ledger stacks that round’s real death percentages and who bailed on each step (${DEFAULT_LEDGER_STEP_SECONDS}s per step by default).`,
+        'Bail in time: you split the treasure with everyone else who bailed on that step.',
+        'Caught inside when the trap springs: nothing this round.',
       ]}
+      note="After each round, the Death Ledger reveals the true odds, so you can see who was honest."
     />
   );
 }
