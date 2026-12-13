@@ -1,5 +1,5 @@
 // A phone in the room: portrait, one-handed. Header stub, content, docked action.
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
 import { Avatar } from '../kit/Avatar';
 import { LookUp } from '../kit/LookUp';
@@ -13,6 +13,21 @@ import { ShareButton, Ticket, TicketStub } from './Ticket';
 
 // These one-column, text-and-card phone games are designed around a portrait layout.
 const PORTRAIT_GAME_IDS = new Set(['alphabet-soup', 'wiki-what', 'second-witness']);
+
+// CSS `orientation: landscape` only means the page is wider than tall, which a tall keyboard does
+// to an upright Android phone. So the rotate hint also asks how the device itself is held.
+const heldSideways = () => window.screen.orientation?.type.startsWith('landscape') ?? true;
+
+function useHeldSideways(): boolean {
+  const [sideways, setSideways] = useState(heldSideways);
+  useEffect(() => {
+    const orientation = window.screen.orientation;
+    const update = () => setSideways(heldSideways());
+    orientation?.addEventListener('change', update);
+    return () => orientation?.removeEventListener('change', update);
+  }, []);
+  return sideways;
+}
 
 export function PlayerView({
   client,
@@ -36,6 +51,7 @@ export function PlayerView({
   const playing = lobby.phase === 'playing';
   const seated = lobby.inGame.includes(meId);
   const portraitGame = playing && PORTRAIT_GAME_IDS.has(game?.id ?? '');
+  const sideways = useHeldSideways();
 
   useEffect(() => {
     if (!portraitGame || typeof window === 'undefined') return;
@@ -99,7 +115,7 @@ export function PlayerView({
 
   return (
     <div class={`view-phone phase-${lobby.phase}${portraitGame ? ' is-portrait-game' : ''}`}>
-      {portraitGame && <div class="portrait-overlay" role="status">Turn your phone upright to play {game?.title ?? 'this game'}.</div>}
+      {portraitGame && sideways && <div class="portrait-overlay" role="status">Turn your phone upright to play {game?.title ?? 'this game'}.</div>}
       <header class="phone-head">
         <TicketStub code={lobby.code} />
         <span class="phone-head-title">{playing || lobby.phase === 'results' ? (game?.title ?? '') : 'Lobby'}</span>

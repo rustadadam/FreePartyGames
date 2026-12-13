@@ -13,6 +13,7 @@ import {
   LEDGER_LAST_EXTRA_MS,
   MAX_DEATH_PCT,
   MAX_MIN_CLUES,
+  MAX_UNIQUE_CLUES,
   OUTCOME_REVEAL_MS,
   ROUND_END_MS,
   SABOTAGE_COST,
@@ -380,11 +381,18 @@ function fallbackTriple(truth: number): Clue {
 }
 
 /**
- * Builds one clue per player: up to three get "busting is X, Y or Z% likely", the rest get a range
- * or the trend. Every clue is true and different, no two are enough to name the number, and all of
- * them together name it exactly.
+ * Builds one clue per player. The first MAX_UNIQUE_CLUES are all different: three get "busting is
+ * X, Y or Z% likely", the rest a range or the trend. Bigger tables get copies, of the triples first,
+ * then of the ranges (never another "at least"). Every clue is true, no two are enough to name the
+ * number, and all of them together name it exactly.
  */
 export function makeClueSet(rng: Rng, truth: number, n: number, trend: TrendDir): Clue[] {
+  const unique = makeUniqueClues(rng, truth, Math.min(n, MAX_UNIQUE_CLUES), trend);
+  const copyable = unique.filter((c) => !(c.kind === 'bound' && c.op === 'min'));
+  return [...unique, ...Array.from({ length: n - unique.length }, (_, i) => copyable[i % copyable.length])];
+}
+
+function makeUniqueClues(rng: Rng, truth: number, n: number, trend: TrendDir): Clue[] {
   for (let i = 0; i < 300; i++) {
     const set = proposeClueSet(rng, truth, n, trend);
     if (set.length !== n || !clueSetWorks(set, truth)) continue;

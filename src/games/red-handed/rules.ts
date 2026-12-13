@@ -16,6 +16,8 @@ export const SABOTAGE_STEP_PCT = 3;
 export const MAX_DEATH_PCT = 90;
 /** At most this many players per step get an "At least X%" clue. */
 export const MAX_MIN_CLUES = 2;
+/** Tables with more clue holders than this get copies of clues already dealt. */
+export const MAX_UNIQUE_CLUES = 8;
 /** The biggest and smallest number in a three-number clue differ by more than this. */
 export const TRIPLE_MIN_SPREAD = 40;
 

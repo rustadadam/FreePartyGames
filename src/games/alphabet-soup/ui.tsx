@@ -86,7 +86,7 @@ function Noodles({
   return (
     <div
       class={`as-noodles${size ? ` is-${size}` : ""}`}
-      style={{ "--n": letters.length }}
+      style={{ "--n": letters.length, "--half": Math.ceil(letters.length / 2) }}
       aria-label={letters.join(" ").toUpperCase()}
     >
       {letters.map((c, i) => (

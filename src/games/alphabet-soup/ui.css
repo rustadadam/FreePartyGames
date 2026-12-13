@@ -20,10 +20,10 @@
 /* The bowl: holds the group color name once and the letters as large as the page allows. */
 .as-bowl {
   flex: 1;
-  min-height: 0;
-  display: grid;
-  place-content: center;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   gap: var(--s3);
   padding: var(--s4);
   border: 5px solid var(--grp);
@@ -48,11 +48,26 @@
 
 /* The letters. */
 .as-noodles {
-  --tile: min(36vw, calc(var(--vvh, 100dvh) * 0.22), 180px);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--s4);
+}
+/* In the bowl the letters take all the room left, so they grow and shrink with the screen and the
+   keyboard. A tile is whichever is larger: everything in one row, or two rows of --half. The 8px
+   is headroom for the bob. */
+.as-bowl .as-noodles {
+  --gap: var(--s3);
+  container-type: size;
+  flex: 1;
+  align-self: stretch;
+  align-content: center;
+  min-height: 64px;
+  gap: var(--gap);
+  --tile: max(
+    min((100cqw - (var(--n) - 1) * var(--gap)) / var(--n), 100cqh - 8px),
+    min((100cqw - (var(--half) - 1) * var(--gap)) / var(--half), (100cqh - var(--gap)) / 2 - 8px)
+  );
 }
 .as-noodle {
   display: grid;
@@ -227,9 +242,9 @@
 :root.is-kb-open .as-you {
   font-size: var(--t-l);
 }
-:root.is-kb-open .as-noodles:not(.is-s):not(.is-l):not(.is-tv) {
-  --tile: min(24vw, calc(var(--vvh, 100dvh) * 0.16), 96px);
-  gap: var(--s2);
+/* The slots already show the length; the line goes to the letters. */
+:root.is-kb-open .as-entry-hint {
+  display: none;
 }
 :root.is-kb-open .as-entry {
   padding: var(--s2) var(--s3);
@@ -249,10 +264,6 @@
   }
   .as-you {
     font-size: var(--t-l);
-  }
-  .as-noodles:not(.is-s):not(.is-l):not(.is-tv) {
-    --tile: min(22vw, 20dvh, 88px);
-    gap: var(--s2);
   }
   .as-entry {
     padding: var(--s2) var(--s3);

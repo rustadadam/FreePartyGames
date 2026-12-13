@@ -11,6 +11,7 @@ import {
   LEDGER_LAST_EXTRA_MS,
   MAX_DEATH_PCT,
   MAX_MIN_CLUES,
+  MAX_UNIQUE_CLUES,
   SABOTAGE_COST,
   SABOTAGE_GRACE_MS,
   SABOTAGE_STEP_PCT,
@@ -98,16 +99,20 @@ describe('red-handed probability curve and pot scaling', () => {
 });
 
 describe('red-handed clues, secrets, and ledger', () => {
-  it('deals true, different clues where no two name the number but all together name it exactly', () => {
+  it('deals true clues where no two name the number but all together name it exactly, copying only past 8 players', () => {
     const rng = new Rng(5);
     for (let truth = 0; truth <= MAX_DEATH_PCT; truth++) {
-      for (const n of [3, 4, 5, 6, 12, 20]) {
+      for (const n of [3, 4, 5, 6, 8, 9, 12, 20]) {
         const trend = truth % 2 ? 'higher' : null;
         const clues = makeClueSet(rng, truth, n, trend);
         expect(clues.length, `truth ${truth}, ${n} players`).toBe(n);
-        expect(clueSetWorks(clues, truth), `truth ${truth}, ${n} players: ${JSON.stringify(clues)}`).toBe(true);
+        const unique = clues.slice(0, MAX_UNIQUE_CLUES);
+        expect(clueSetWorks(unique, truth), `truth ${truth}, ${n} players: ${JSON.stringify(clues)}`).toBe(true);
+        // Seats past the eighth repeat earlier clues, starting with the three triples.
+        clues.slice(MAX_UNIQUE_CLUES).forEach((c) => expect(unique).toContain(c));
+        clues.slice(MAX_UNIQUE_CLUES, MAX_UNIQUE_CLUES + 3).forEach((c) => expect(c.kind).toBe('triple'));
         expect(clues.filter((c) => c.kind === 'bound' && c.op === 'min').length).toBeLessThanOrEqual(MAX_MIN_CLUES);
-        expect(clues.filter((c) => c.kind === 'triple').length).toBe(3);
+        expect(unique.filter((c) => c.kind === 'triple').length).toBe(3);
       }
       for (const n of [1, 2]) expect(makeClueSet(rng, truth, n, null).length).toBe(n);
     }
