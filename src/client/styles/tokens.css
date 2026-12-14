@@ -144,6 +144,13 @@
   --stage: #26121b;
 }
 
+[data-game='royal-decree'] {
+  --accent: #e58bff;
+  --accent-ink: #250533;
+  --accent-2: #ffd447;
+  --stage: #2a1240;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --d-fast: 0ms;

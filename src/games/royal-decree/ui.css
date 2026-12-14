@@ -1,0 +1,374 @@
+/* Royal Decree. Tokens only (docs/DESIGN.md); motif: the royal sceptre. */
+
+/* ---- the gesture pad ---- */
+.rd-turn,
+.rd-arm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.rd-turn {
+  height: var(--fill-h);
+}
+.rd-pad {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  overflow: hidden;
+  border: 4px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--stage);
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rd-pad.is-live {
+  border-color: var(--accent);
+}
+.rd-pad.is-freeze {
+  border-color: var(--chalk);
+  background: color-mix(in srgb, var(--chalk) 14%, var(--stage));
+}
+.rd-pad.is-failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.rd-ask {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+  text-align: center;
+  pointer-events: none;
+}
+.rd-drain {
+  position: absolute;
+  inset: auto 0 0;
+  height: 14px;
+  background: var(--accent-2);
+  transform-origin: left;
+  pointer-events: none;
+}
+/* The sceptre lands: the whole pad flashes (the signal every phone can give). */
+.rd-flash .rd-pad {
+  animation: rd-flash 600ms ease-out;
+}
+@keyframes rd-flash {
+  from {
+    background: var(--accent);
+  }
+}
+
+/* ---- move symbols ---- */
+.rd-symbol {
+  --rd-size: min(46vw, 26vh);
+  display: grid;
+  place-items: center;
+  width: var(--rd-size);
+  height: var(--rd-size);
+  color: var(--accent);
+}
+.rd-symbol svg {
+  width: 100%;
+  height: 100%;
+}
+.rd-taps {
+  display: flex;
+  gap: calc(var(--rd-size) * 0.07);
+}
+.rd-taps i {
+  width: calc(var(--rd-size) * 0.28);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rd-ring {
+  width: 80%;
+  aspect-ratio: 1;
+  border: calc(var(--rd-size) * 0.1) solid currentColor;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor 32%, transparent 34%);
+}
+.rd-word {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1;
+}
+.rd-sceptre {
+  width: 2.4em;
+  height: 6em;
+  color: var(--accent-2);
+}
+
+/* ---- lives and chain dots ---- */
+.rd-lives {
+  display: inline-flex;
+  gap: 4px;
+}
+.rd-lives svg {
+  width: 1.3em;
+  height: 1.3em;
+  color: var(--muted);
+}
+.rd-lives svg.is-full {
+  color: var(--danger);
+  fill: currentColor;
+}
+.rd-steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.rd-steps i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+.rd-steps i.is-done {
+  background: var(--accent);
+}
+.rd-steps i.is-now {
+  border-color: var(--accent-2);
+  background: var(--accent-2);
+}
+
+/* ---- waiting and jesting ---- */
+.view-phone .rd-center {
+  min-height: var(--fill-h);
+}
+.rd-wait .rd-lives {
+  font-size: var(--t-xl);
+}
+.rd-holders {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s4);
+}
+.rd-holders li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--t-s);
+}
+.rd-targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--s2);
+}
+.rd-target {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-height: var(--tap);
+  padding: var(--s2);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  color: var(--text);
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.rd-target:disabled {
+  opacity: 0.5;
+}
+.rd-curse {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 0 var(--s2);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+}
+
+/* ---- duel ---- */
+.rd-reveal {
+  justify-items: center;
+  text-align: center;
+}
+.rd-royal {
+  font-family: var(--font-display);
+  font-size: var(--t-mega);
+  line-height: 1;
+  color: var(--accent-2);
+}
+.rd-fighter {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+}
+.rd-winners {
+  justify-content: center;
+}
+
+/* ---- TV ---- */
+.rd-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(1.5 * var(--u));
+  min-height: 0;
+  height: 100%;
+}
+.rd-screen .rd-symbol {
+  --rd-size: calc(12 * var(--u));
+}
+.rd-screen .rd-word {
+  font-size: var(--t-l);
+}
+.rd-screen .rd-sceptre {
+  width: calc(3 * var(--u));
+  height: calc(7.5 * var(--u));
+}
+.rd-screen .rd-steps i {
+  width: calc(1.4 * var(--u));
+  height: calc(1.4 * var(--u));
+}
+.rd-screen .rd-reveal {
+  gap: calc(1.5 * var(--u));
+}
+.rd-screen .rd-royal {
+  font-size: calc(12 * var(--u));
+}
+.rd-spots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+}
+.rd-spot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  width: calc(26 * var(--u));
+  padding: calc(1.5 * var(--u));
+  border: calc(0.5 * var(--u)) solid var(--accent);
+  border-radius: var(--r-l);
+  background: var(--stage);
+  text-align: center;
+  font-size: var(--t-m);
+}
+.rd-big .rd-spot {
+  width: calc(50 * var(--u));
+  font-size: var(--t-l);
+}
+.rd-big .rd-symbol {
+  --rd-size: calc(26 * var(--u));
+}
+.rd-big .rd-word {
+  font-size: var(--t-xl);
+}
+/* Four or more sceptres: each holder is a strip (punch, symbol, decree). Lives are on the wall. */
+.rd-many .rd-spot {
+  display: grid;
+  grid-template-columns: calc(9 * var(--u)) auto minmax(0, 1fr);
+  grid-template-areas:
+    'who symbol word'
+    'who symbol dots';
+  align-content: center;
+  column-gap: calc(1 * var(--u));
+  width: calc(36 * var(--u));
+  padding: calc(0.8 * var(--u));
+}
+.rd-many .rd-who {
+  grid-area: who;
+}
+.rd-many .rd-symbol {
+  --rd-size: calc(9 * var(--u));
+  grid-area: symbol;
+}
+.rd-many .rd-word {
+  grid-area: word;
+  align-self: end;
+  font-size: var(--t-m);
+}
+.rd-many .rd-steps {
+  grid-area: dots;
+  align-self: start;
+}
+.rd-many .rd-spot > .rd-lives,
+.rd-many .rd-sceptre {
+  display: none;
+}
+/* More than six (the host can ask for up to ten): the symbol says it without the word. */
+.rd-lots .rd-spot {
+  grid-template-columns: calc(9 * var(--u)) auto;
+  grid-template-areas:
+    'who symbol'
+    'who dots';
+  justify-content: center;
+  width: calc(23 * var(--u));
+  padding-block: calc(0.3 * var(--u));
+}
+.rd-lots .rd-word {
+  display: none;
+}
+.rd-lots .rd-symbol {
+  --rd-size: calc(7 * var(--u));
+}
+.rd-who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+}
+.rd-banner {
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  color: var(--highlight);
+}
+.rd-wall {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(1 * var(--u)) calc(1.5 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-s);
+}
+.rd-wall li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: calc(9 * var(--u));
+  padding: calc(0.2 * var(--u)) calc(0.5 * var(--u));
+  border: calc(0.3 * var(--u)) solid transparent;
+  border-radius: var(--r-m);
+}
+.rd-wall li.is-holding {
+  border-color: var(--accent);
+}
+.rd-wall li.is-out {
+  opacity: 0.35;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .rd-symbol {
+    --rd-size: 30vh;
+  }
+  .rd-turn .rd-pad,
+  .rd-turn .rd-ask {
+    gap: var(--s2);
+  }
+}

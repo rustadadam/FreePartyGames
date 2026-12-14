@@ -1,0 +1,54 @@
+// Shared constants for Royal Decree (safe to import from both logic.ts and the UI).
+
+export type Move = 'tap' | 'double' | 'triple' | 'up' | 'down' | 'hold' | 'shake' | 'shout' | 'freeze';
+
+export const MOVE_LABEL: Record<Move, string> = {
+  tap: 'Tap',
+  double: 'Double tap',
+  triple: 'Triple tap',
+  up: 'Swipe up',
+  down: 'Swipe down',
+  hold: 'Press and hold',
+  shake: 'Shake',
+  shout: 'Shout',
+  freeze: 'Freeze',
+};
+
+/** Extra time a slower move gets on top of the current time per move. */
+export const MOVE_EXTRA_MS: Record<Move, number> = {
+  tap: 0,
+  double: 300,
+  triple: 400,
+  up: 0,
+  down: 0,
+  hold: 800,
+  shake: 300,
+  shout: 300,
+  freeze: 0,
+};
+
+/** The "catch" beat on the phone before a turn's first move is timed. */
+export const LEAD_MS = 700;
+/** Pause between moves, so one gesture never spills into the next. */
+export const GAP_MS = 300;
+/** A tap burst is over after this long with no further tap. */
+export const TAP_GAP_MS = 250;
+/** How long a finger must rest for a press and hold. */
+export const HOLD_MS = 600;
+/** Travel that turns a touch into a swipe. */
+export const SWIPE_PX = 50;
+export const FREEZE_MS = 1500;
+/** Time to come to rest before a freeze starts judging. */
+export const FREEZE_SETTLE_MS = 300;
+export const MAX_CHAIN = 10;
+
+export const REHEARSAL_MS = 45_000;
+export const COUNTDOWN_MS = 3000;
+/** The duel reveal: "Royal", "Duel", first player, second player. */
+export const DUEL_STEP_MS = 1250;
+export const DUEL_REVEAL_MS = 4 * DUEL_STEP_MS;
+export const DUEL_HOLD_MS = 3000;
+export const DUEL_RESULT_MS = 3500;
+export const CROWN_MS = 3500;
+export const CURSE_COOLDOWN_MS = 20_000;
+export const MAX_CURSES = 2;

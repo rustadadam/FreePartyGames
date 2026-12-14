@@ -1,9 +1,9 @@
 // Background music: the lobby song and one song per game, played by one device per room
 // (the TV, or the host's phone when there is no TV).
 //
-// Songs are files in /songs named `<game id>.mp3`, or `lobby.mp3`, `lobby2.mp3`, ... for the lobby
-// (one is picked at random each time the room comes back to the lobby). A game without a file plays
-// in silence. Adding a song needs no code change.
+// Songs are files in /songs named `<game id>.mp3` or `lobby.mp3`. Either may have more than one
+// (`lobby2.mp3`, `my-game2.mp3`, ...): one is picked at random each time a game starts or the room
+// comes back to the lobby. A game without a file plays in silence. Adding a song needs no code change.
 //
 // Each song is downloaded once and played from a blob URL: Cloudflare's static assets ignore
 // HTTP Range requests, which Safari needs to play a plain <audio src>. Two players crossfade
@@ -22,24 +22,17 @@ const SONGS: Record<string, string> = Object.fromEntries(
   Object.entries(FILES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.mp3'.length), url]),
 );
 
-/** Lobby songs: `lobby.mp3`, `lobby2.mp3`, `lobby3.mp3`, ... (tests/songs.test.ts uses the same rule). */
-export const LOBBY_SONG = /^lobby\d*$/;
-const LOBBY_URLS = Object.keys(SONGS)
-  .filter((k) => LOBBY_SONG.test(k))
-  .sort()
-  .map((k) => SONGS[k]);
-let lastLobby: string | null = null;
+/** Every key's songs: `lobby.mp3`, `lobby2.mp3` are both `lobby` (tests/songs.test.ts uses the same rule). */
+const BY_KEY: Record<string, string[]> = {};
+for (const name of Object.keys(SONGS).sort()) (BY_KEY[name.replace(/\d+$/, '')] ??= []).push(SONGS[name]);
+const last: Record<string, string> = {};
 
-/** A random lobby song, never the one that played last time when there is a choice. */
-function pickLobbySong(): string | null {
-  const choices = LOBBY_URLS.length > 1 ? LOBBY_URLS.filter((u) => u !== lastLobby) : LOBBY_URLS;
-  lastLobby = choices.length ? choices[Math.floor(Math.random() * choices.length)] : null;
-  return lastLobby;
-}
-
-/** The song URL for `lobby` (a random lobby song) or a game id, or null when there is none. */
+/** One of the songs for `lobby` or a game id, never the one it played last when there is a choice. */
 export function songFor(key: string): string | null {
-  return key === 'lobby' ? pickLobbySong() : (SONGS[key] ?? null);
+  const all = BY_KEY[key] ?? [];
+  const choices = all.length > 1 ? all.filter((u) => u !== last[key]) : all;
+  if (!choices.length) return null;
+  return (last[key] = choices[Math.floor(Math.random() * choices.length)]);
 }
 
 const VOLUME = 0.5;

@@ -12,4 +12,5 @@ export const clientGames: Record<string, () => Promise<ClientGameModule>> = {
   'second-witness': () => import('./second-witness/ui').then((m) => m.default),
   'alphabet-soup': () => import('./alphabet-soup/ui').then((m) => m.default),
   'red-handed': () => import('./red-handed/ui').then((m) => m.default),
+  'royal-decree': () => import('./royal-decree/ui').then((m) => m.default),
 };

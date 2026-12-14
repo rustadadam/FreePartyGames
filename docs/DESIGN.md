@@ -267,6 +267,7 @@ says which game this is. Draw it with CSS or SVG in the game's folder; keep it t
 | Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "HEARSAY" rubber stamp, tilted in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
 | Second Witness (`second-witness`) | Royal gold `#FFD447` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
 | Alphabet Soup (`alphabet-soup`) | Herb `#4CD468` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
+| Royal Decree (`royal-decree`) | Orchid `#E58BFF` | Marquee gold `#FFD447` | `#2A1240` | The sceptre: it marks whoever holds it. On the holder's phone the whole page is one gesture pad that flashes as the sceptre lands, with one huge symbol per move and a draining bar. |
 | Tap Duel (`tap-duel`, dev template) | Raffle (default) | Marquee (default) | Velvet | None: it is the plain reference. |
 
 If a game's final id differs from the table, rename the selector in `tokens.css`; don't add a
@@ -449,7 +450,9 @@ files, no samples, nothing to download. Repeats get a little random pitch so the
 
 **One device plays.** The TV plays the room's music and effects, or the host's phone when no TV
 is connected. Every other phone stays silent: `sfx.play` there does nothing, so call it freely
-from `Player` and `Screen`. Audio starts after the first tap anywhere (browser rule). A TV that
+from `Player` and `Screen`. The one exception is a cue meant only for the person holding that
+phone (Royal Decree's "the sceptre is yours" chime): call `sfx.armLocal()` from a tap, then play
+it with `{ local: true }`. Keep it rare, and always pair it with something visible. Audio starts after the first tap anywhere (browser rule). A TV that
 rejoins mid-game in Safari stays silent until someone taps it.
 
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
@@ -525,6 +528,7 @@ sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 | Wiki-what | `fooled` (a fake that fooled someone is unmasked), `right` (the real answer is shown) |
 | Second Witness | `witness` (a chime when you tap a word as matched) |
 | Alphabet Soup | `solved` (a spoon on a bowl: your group got its word; on the TV, each group that solves), `miss` (a soft plop on a wrong guess) |
+| Royal Decree | `land` (two bells: the sceptre lands), `hit` (a life lost), `boom` (the duel reveal); music and effects hush while someone has to shout |
 
 ### Stroke format (`src/shared/strokes.ts`, `src/shared/strokeSchema.ts`)
 
