@@ -1,6 +1,7 @@
 // The picture and everything drawn on it, in board units (1000 x 750): the coins, rings and pins
-// scale with the board, so they stay true at any zoom. ZoomBoard is the phone's two-tap surface.
-import type { ComponentChildren, ComponentType } from 'preact';
+// scale with the board, so they stay true at any zoom. ZoomBoard is the phone's surface: tap or drag to
+// place, and only the magnifier zooms.
+import type { ComponentChildren, ComponentType, RefObject } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   Anchor,
@@ -36,6 +37,7 @@ import {
   Key,
   Lamp,
   Moon,
+  Pointer,
   Puzzle,
   Rabbit,
   Sailboat,
@@ -199,26 +201,105 @@ export function Board({ background, label, children }: BoardProps) {
   );
 }
 
-/** A finger that moved this far was panning, not tapping. */
+/** A finger that moved this far was panning or dragging, not tapping. */
 const SLOP_PX = 10;
 /** A tap this soon after a scroll only stops the glide. */
 const GLIDE_MS = 120;
+/** A dragged coin rides this far above a finger, which would otherwise hide it. */
+const LIFT_PX = 44;
 
 /**
- * The phone's picture. Whole at first; a tap zooms into that area, where native scrolling pans
- * and (with `onSpot`) a second tap picks the exact spot. The magnifier zooms back out. Only the
- * viewer's own taps move the zoom: a redraw keeps it and the scroll where they are.
+ * Where a screen point falls on the picture, or null off its visible part. With `clamp`, the
+ * nearest visible spot instead.
  */
-export function ZoomBoard({ onSpot, onZoom, ...board }: BoardProps & { onSpot?(spot: Point): void; onZoom?(zoomed: boolean): void }) {
+export type Aim = (x: number, y: number, clamp?: boolean) => Point | null;
+
+/**
+ * Follows the pointer that went down in `e`. `move` gets how far it has travelled and the lift to
+ * apply, once it has gone far enough to be a drag; `end` follows every release or cancel, told
+ * whether a drag was let go.
+ */
+function drag(e: PointerEvent, move: (dx: number, dy: number, lift: number) => void, end?: (dropped: boolean) => void): void {
+  const el = e.currentTarget as HTMLElement;
+  const { pointerId, clientX: x0, clientY: y0 } = e;
+  const lift = e.pointerType === 'touch' ? LIFT_PX : 0;
+  let dragging = false;
+  el.setPointerCapture(pointerId);
+  const onMove = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    dragging ||= Math.hypot(ev.clientX - x0, ev.clientY - y0) > SLOP_PX;
+    if (dragging) move(ev.clientX - x0, ev.clientY - y0, lift);
+  };
+  const onEnd = (ev: PointerEvent) => {
+    if (ev.pointerId !== pointerId) return;
+    el.removeEventListener('pointermove', onMove);
+    el.removeEventListener('pointerup', onEnd);
+    el.removeEventListener('pointercancel', onEnd);
+    end?.(dragging && ev.type === 'pointerup');
+  };
+  el.addEventListener('pointermove', onMove);
+  el.addEventListener('pointerup', onEnd);
+  el.addEventListener('pointercancel', onEnd);
+}
+
+/** Your object before it has a spot: drag it from here onto the picture. */
+export function CoinTray({ icon, color, aim, onSpot }: Thing & { aim: RefObject<Aim>; onSpot(spot: Point): void }) {
+  const [ghost, setGhost] = useState<Point | null>(null);
+  const at = useRef<Point | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        class="pib-tray"
+        data-must-see=""
+        aria-label="Drag your object onto the picture, or tap the picture where it was"
+        onPointerDown={(e) => {
+          const { clientX, clientY } = e;
+          drag(
+            e,
+            (dx, dy, lift) => setGhost((at.current = { x: clientX + dx, y: clientY + dy - lift })),
+            (dropped) => {
+              setGhost(null);
+              const spot = dropped && at.current && aim.current?.(at.current.x, at.current.y);
+              if (spot) onSpot(spot);
+            },
+          );
+        }}
+      >
+        <Pointer size={28} aria-hidden="true" />
+        <CoinIcon icon={icon} color={color} size="44px" />
+      </button>
+      {ghost && (
+        <span class="pib-ghost" style={{ left: ghost.x, top: ghost.y }}>
+          <CoinIcon icon={icon} color={color} size="52px" />
+        </span>
+      )}
+    </>
+  );
+}
+
+export interface ZoomBoardProps extends BoardProps {
+  /** Given: a tap picks a spot, and the marker can be dragged. */
+  onSpot?(spot: Point): void;
+  /** The viewer's marker: what dragging moves and the magnifier zooms in on. */
+  marker?: Point | null;
+  aim?: RefObject<Aim>;
+}
+
+/**
+ * The phone's picture. Whole at first; the magnifier, and only it, zooms in and out. Zoomed,
+ * native scrolling pans. Only the viewer's own presses move the zoom: a redraw keeps it and the
+ * scroll where they are.
+ */
+export function ZoomBoard({ onSpot, marker, aim, ...board }: ZoomBoardProps) {
   const [zoom, setZoom] = useState<{ fx: number; fy: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const scrolledAt = useRef(0);
   const press = useRef<{ x: number; y: number; left: number; top: number; gliding: boolean } | null>(null);
 
-  // Centre the zoomed picture on the tapped area, once.
+  // Centre the zoomed picture, once per press of the magnifier.
   useLayoutEffect(() => {
-    onZoom?.(!!zoom);
     const el = scroller.current;
     const s = sheet.current;
     if (!el || !s) return;
@@ -226,20 +307,40 @@ export function ZoomBoard({ onSpot, onZoom, ...board }: BoardProps & { onSpot?(s
     el.scrollTop = zoom ? zoom.fy * s.offsetHeight - el.clientHeight / 2 : 0;
   }, [zoom]);
 
+  const pointAt: Aim = (x, y, clamp) => {
+    if (!scroller.current || !sheet.current) return null;
+    const r = sheet.current.getBoundingClientRect();
+    const v = scroller.current.getBoundingClientRect();
+    const cx = Math.min(r.right, v.right, Math.max(r.left, v.left, x));
+    const cy = Math.min(r.bottom, v.bottom, Math.max(r.top, v.top, y));
+    if (!clamp && (cx !== x || cy !== y)) return null;
+    return { x: Math.round(((cx - r.left) / r.width) * BOARD_W), y: Math.round(((cy - r.top) / r.height) * BOARD_H) };
+  };
+  if (aim) aim.current = onSpot ? pointAt : null;
+
   const tap = (e: MouseEvent) => {
     const el = scroller.current!;
     const p = press.current;
     press.current = null;
     if (p && (p.gliding || Math.hypot(e.clientX - p.x, e.clientY - p.y) > SLOP_PX || Math.abs(el.scrollLeft - p.left) + Math.abs(el.scrollTop - p.top) > 3)) return;
+    const spot = pointAt(e.clientX, e.clientY, true);
+    if (spot) onSpot?.(spot);
+  };
+
+  /** The drag keeps the grip it started with, so the marker never jumps to the finger. */
+  const grab = (e: PointerEvent) => {
     const r = sheet.current!.getBoundingClientRect();
-    const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    const fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
-    if (!zoom) setZoom({ fx, fy });
-    else onSpot?.({ x: Math.round(fx * BOARD_W), y: Math.round(fy * BOARD_H) });
+    const x = r.left + (marker!.x / BOARD_W) * r.width;
+    const y = r.top + (marker!.y / BOARD_H) * r.height;
+    drag(e, (dx, dy, lift) => {
+      if (press.current) press.current.gliding = true; // a drag is never also a tap
+      const spot = pointAt(x + dx, y + dy - lift, true);
+      if (spot) onSpot?.(spot);
+    });
   };
 
   return (
-    <div class={`pib-zoom${zoom ? ' is-zoomed' : ''}`}>
+    <div class={`pib-zoom${zoom ? ' is-zoomed' : ''}${onSpot ? ' is-placing' : ''}`}>
       <div
         class="pib-scroll"
         ref={scroller}
@@ -257,6 +358,9 @@ export function ZoomBoard({ onSpot, onZoom, ...board }: BoardProps & { onSpot?(s
       >
         <div class="pib-sheet" ref={sheet} onClick={tap}>
           <Board {...board} />
+          {onSpot && marker && (
+            <span class="pib-grab" style={{ left: `${(marker.x / BOARD_W) * 100}%`, top: `${(marker.y / BOARD_H) * 100}%` }} onPointerDown={grab} />
+          )}
         </div>
       </div>
       {zoom ? (
@@ -264,7 +368,12 @@ export function ZoomBoard({ onSpot, onZoom, ...board }: BoardProps & { onSpot?(s
           <ZoomOut size={26} strokeWidth={2.5} aria-hidden="true" />
         </button>
       ) : (
-        <button type="button" class="pib-zoom-btn" aria-label="Zoom in" onClick={() => setZoom({ fx: 0.5, fy: 0.5 })}>
+        <button
+          type="button"
+          class="pib-zoom-btn"
+          aria-label="Zoom in"
+          onClick={() => setZoom(marker ? { fx: marker.x / BOARD_W, fy: marker.y / BOARD_H } : { fx: 0.5, fy: 0.5 })}
+        >
           <ZoomIn size={26} strokeWidth={2.5} aria-hidden="true" />
         </button>
       )}

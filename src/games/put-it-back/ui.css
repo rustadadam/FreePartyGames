@@ -231,14 +231,16 @@
   flex: none;
   width: min(100cqw, 133.333cqh);
   margin: auto;
-  cursor: zoom-in;
   -webkit-tap-highlight-color: transparent;
+  position: relative;
+}
+.pib-zoom.is-placing .pib-sheet {
+  cursor: crosshair;
 }
 /* The bottom margin lets the lowest corner scroll clear of the magnifier. */
 .pib-zoom.is-zoomed .pib-sheet {
   width: max(2.5 * min(100cqw, 133.333cqh), 850px, 133.333cqh);
   margin: 0 auto 60px;
-  cursor: crosshair;
 }
 /* On the picture's own corner, hanging off it where the frame has room. */
 .pib-zoom-btn {
@@ -306,18 +308,37 @@
   background: color-mix(in srgb, var(--accent) 20%, var(--surface));
   color: var(--accent);
 }
-/* No spot yet: what the next tap on the picture does. Zoom is quiet; setting the spot is lit. */
-.btn.pib-next:disabled {
-  gap: var(--s3);
-  opacity: 1;
-  border: 2px dashed var(--muted);
-  background: transparent;
-  color: var(--paper);
+/* Dragging: a finger-sized handle over your marker (the picture still pans everywhere else), the
+   slot your object starts in, and the coin in flight from it. */
+.pib-grab {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  cursor: grab;
+  touch-action: none;
 }
-.btn.pib-next.is-spot:disabled {
-  border: 2px solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
+.pib-tray {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  min-height: var(--tap);
+  padding: var(--s1);
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
+  cursor: grab;
+  touch-action: none;
+}
+.pib-ghost {
+  position: fixed;
+  z-index: 20;
+  display: block;
+  translate: -50% -50%;
+  pointer-events: none;
 }
 .pib-set {
   display: grid;

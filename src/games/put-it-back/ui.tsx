@@ -1,11 +1,11 @@
 // Put It Back UI. Motif: the painted coin. Every object is one, on the owner's paintings of King
 // Mustard's court; a bet is a ring, a player is a pin.
 //
-// Phone: look (the picture only without a TV) → place (two taps, a ring, Set it down) → reveal
+// Phone: look (the picture only without a TV) → place (tap or drag, a ring, Set it down) → reveal
 // (points; the picture too without a TV). TV: the picture at full height, with the timer, who is
 // done, or the marker now landing beside it.
-import { useEffect, useState } from 'preact/hooks';
-import { Check, MapPin, Pointer, ZoomIn } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Check } from 'lucide-preact';
 import {
   Avatar,
   DoneWall,
@@ -25,7 +25,7 @@ import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/ga
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { PIBAction, PIBView } from './logic';
-import { ART, Board, Coin, CoinIcon, Pin, RingMark, ZoomBoard } from './board';
+import { ART, Board, Coin, CoinIcon, CoinTray, Pin, RingMark, ZoomBoard, type Aim } from './board';
 import { objectName } from './content';
 import { DEFAULT_RING, RINGS, RING_IDS, type Point, type Ring } from './rules';
 import { play } from './sfx';
@@ -194,7 +194,7 @@ function PlacePhone({ view, send, lobby }: { view: PIBView; send: Send; lobby: L
   // A drafted marker comes back after a reload.
   const [spot, setSpot] = useState<Point | null>(you.marker ? { x: you.marker.x, y: you.marker.y } : null);
   const [ring, setRing] = useState<Ring>(you.marker?.ring ?? DEFAULT_RING);
-  const [zoomed, setZoomed] = useState(false);
+  const aim = useRef<Aim>(null);
   const marker = you.locked ? you.marker : spot && { ...spot, ring };
   useDraft(spot ? { ...spot, ring } : null, (m) => m && send({ type: 'draft', round: view.round, ...m }), {
     deadline: view.deadline,
@@ -214,7 +214,7 @@ function PlacePhone({ view, send, lobby }: { view: PIBView; send: Send; lobby: L
         </div>
         <Timer deadline={view.deadline} total={view.total} />
       </header>
-      <ZoomBoard background={view.background} label={`${PICTURE}. Tap to zoom, then tap where it was.`} onSpot={you.locked ? undefined : setSpot} onZoom={setZoomed}>
+      <ZoomBoard background={view.background} label={`${PICTURE}. Tap or drag to where it was.`} marker={marker} aim={aim} onSpot={you.locked ? undefined : setSpot}>
         {marker && <Marked marker={marker} object={object} />}
       </ZoomBoard>
       <div class="pib-controls">
@@ -239,17 +239,7 @@ function PlacePhone({ view, send, lobby }: { view: PIBView; send: Send; lobby: L
                 Set it down
               </button>
             ) : (
-              <button
-                key="next"
-                type="button"
-                class={`btn btn-block pib-next${zoomed ? ' is-spot' : ''}`}
-                data-must-see=""
-                disabled
-                aria-label={zoomed ? 'Tap the picture to set the spot' : 'Tap the picture to zoom in'}
-              >
-                <Pointer size={30} aria-hidden="true" />
-                {zoomed ? <MapPin size={30} aria-hidden="true" /> : <ZoomIn size={30} aria-hidden="true" />}
-              </button>
+              <CoinTray key="tray" icon={object.icon} color={object.color} aim={aim} onSpot={setSpot} />
             )}
           </>
         )}
@@ -385,7 +375,7 @@ function Rules() {
       story="The grand feast has gone quite wrong! Goblets have wandered, the royal key is under a pie, and the Queen is on her way. Take a good long look at the hall, then help me put everything back before she arrives, and King Mustard need never know."
       how={[
         'Study the picture. Everything on it is about to be swept away.',
-        'Your phone hands you one object. Tap the picture to zoom in, then tap where it was.',
+        'Your phone hands you one object. Drag it to where it was, or just tap there. The magnifier zooms in.',
         'Pick your ring, small for a bold bet or wide to be safe, and Set it down.',
         'Stuck? Ask the room. They might even tell the truth.',
       ]}

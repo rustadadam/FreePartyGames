@@ -170,7 +170,7 @@ Each game is original in name, look and prompt content. Game mechanics follow th
    - **Actions:** `place` and `draft`, both carrying `round`.
    - **Art:** backgrounds are `src/games/put-it-back/backgrounds/{feast,joust,village}.jpg` (the owner's paintings, 1440×1080, already prepared) plus plain white. Show them whole and uncropped at 4:3; no added medallion or corner marks. Import them as URLs so each device downloads only the chosen one.
    - **Objects' look:** about 48 `lucide-preact` icons with distinct silhouettes, 5 colours, each icon on a filled coloured disc with a white rim, a thin dark edge and a shadow so it reads on the busy art and on white. The colour is always named ("Blue key"). Rings need both a light and a dark edge for the same reason.
-   - **Phone picture:** 4:3 is small in portrait, so placing is two taps: tap an area to zoom in there, then tap the exact spot. Native scrolling pans; a magnifier button on the picture's corner zooms back out. Until there is a spot, the docked button shows what the next tap does (zoom, or set the spot). The same in portrait and landscape.
+   - **Phone picture** (owner, after the first build): a tap places the object at either zoom level; the marker can be dragged, and the object can be dragged from the slot under the rings onto the picture. A dragged coin rides above a finger so it stays visible. **Only the magnifier button zooms in and out**; zoomed, native scrolling pans. The same in portrait and landscape.
    - **TV:** the painting takes the full height; timer and `DoneWall` sit beside it.
    - **Sound:** `songs/put-it-back.mp3` (in place). Signature cues in `sfx.ts`: objects drop, ring catches, miss.
    - **Theme:** King Mustard's mustard-yellow accent.
