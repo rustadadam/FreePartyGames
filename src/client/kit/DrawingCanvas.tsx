@@ -143,6 +143,16 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
 
   useEffect(redrawBase, [strokes, underlay]);
 
+  // touch-action stops scrolling, but iOS still starts a selection or magnifier from a touch unless
+  // the touch itself is cancelled. That needs a non-passive listener; pointer events still arrive.
+  useEffect(() => {
+    const el = live.current;
+    if (!el) return;
+    const stop = (e: Event) => e.preventDefault();
+    el.addEventListener('touchstart', stop, { passive: false });
+    return () => el.removeEventListener('touchstart', stop);
+  }, []);
+
   const toPoint = (e: PointerEvent): [number, number] => {
     const r = live.current!.getBoundingClientRect();
     const k = STROKE_UNITS / r.width;

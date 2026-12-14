@@ -11,3 +11,11 @@ Concrete pitfalls hit while building and reviewing this repo, so future changes 
 - **One landscape-phone breakpoint: `520px`.** Every short-landscape phone rule across `shell.css`, `kit.css`, and game `ui.css` files uses `@media (orientation: landscape) and (max-height: 520px)`. Do not introduce `500px` or other one-off heights.
 - **Don't duplicate selector blocks.** Keep consecutive rules for the same selector (such as `.is-reconnecting > .view-phone` in `src/client/styles/shell.css`) merged in one block.
 - **Automated guardrail:** `tests/styles.test.ts` checks `theme-color`, `!important`, stray hexes outside `[data-game='...']`, `vh` inside `*-screen` rules, and the `520px` landscape breakpoint on every `npm test`.
+
+## Game logic & networking
+
+- **An action names the round it was tapped in.** The client resends unconfirmed actions after a reconnect, so an action can arrive up to 20 s late. Without a round, question or turn number in the payload it is applied to whatever is open by then (a Wiki-what pick landed on the next question). Check it in `onAction`.
+
+## iOS Safari
+
+- **A drawing page must not be selectable.** `touch-action: none` is not enough: iOS highlights the whole page on a long press. Set `-webkit-user-select` and `-webkit-touch-callout` to `none` on the page and cancel `touchstart` on the canvas.

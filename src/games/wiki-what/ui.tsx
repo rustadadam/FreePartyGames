@@ -378,7 +378,7 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
                 i={i}
                 text={c}
                 state={you?.own === i ? 'own' : you?.pick === i ? 'mine' : 'open'}
-                onPick={() => send({ type: 'pick', choice: i })}
+                onPick={() => send({ type: 'pick', q: view.qi, choice: i })}
               />
             ))}
           </div>

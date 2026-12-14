@@ -53,6 +53,14 @@ describe('styling invariants', () => {
     expect(themeColor).toBe(night);
   });
 
+  it('keeps pages with a drawing canvas unselectable on iOS', () => {
+    const kit = stripComments(readFileSync(join(ROOT, 'src', 'client', 'kit', 'kit.css'), 'utf8'));
+    const rule = kit.match(/\.view-phone:has\(\.k-draw\)\s*\{([^}]*)\}/)?.[1] ?? '';
+    // Safari still needs the prefixed forms.
+    expect(rule).toMatch(/-webkit-user-select:\s*none/);
+    expect(rule).toMatch(/-webkit-touch-callout:\s*none/);
+  });
+
   it('forbids !important in game stylesheets', () => {
     const hits = gameCssFiles()
       .filter((g) => /!\s*important\b/i.test(g.css))

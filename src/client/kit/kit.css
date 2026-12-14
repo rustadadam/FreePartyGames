@@ -468,6 +468,18 @@
 }
 
 /* ---- DrawingCanvas ---- */
+/* A page with a canvas on it is never selectable: iOS Safari answers a long press or a quick double
+   stroke by highlighting the whole page, and then the finger drags the selection instead of drawing. */
+.view-phone:has(.k-draw) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Typing still needs a caret and selection. */
+.view-phone:has(.k-draw) :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+}
 .k-draw {
   display: grid;
   gap: var(--s3);

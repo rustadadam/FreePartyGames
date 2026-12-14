@@ -133,17 +133,30 @@ describe('wiki-what rules', () => {
     const fake = opts.findIndex((o) => o.by !== null);
     const author = opts[fake].by!;
     expect(view(author).you!.own).toBe(fake);
-    h.room.runAction(author, { type: 'pick', choice: fake }); // own fake: ignored
+    h.room.runAction(author, { type: 'pick', q: st().qi, choice: fake }); // own fake: ignored
     expect(st().picks[author]).toBeUndefined();
     const others = ids.filter((id) => id !== author);
-    for (const id of others) h.room.runAction(id, { type: 'pick', choice: fake });
-    h.room.runAction(author, { type: 'pick', choice: truth });
+    for (const id of others) h.room.runAction(id, { type: 'pick', q: st().qi, choice: fake });
+    h.room.runAction(author, { type: 'pick', q: st().qi, choice: truth });
     expect(st().phase).toBe('reveal');
     expect(st().points[author]).toBe(others.length);
     expect(st().right[author]).toBe(1);
     for (const id of others) expect(st().points[id] ?? 0).toBe(0);
     expect(view(author).you!.note).toEqual([{ pts: others.length, why: `your fake fooled ${others.length} players` }]);
     expect(view(others[0]).you!.note).toEqual([]);
+  });
+
+  it('ignores a pick that arrives after its question has closed', () => {
+    const { h, ids, st, writeAll } = start(4, 5);
+    writeAll();
+    const [late] = ids;
+    h.runUntil(() => st().phase === 'guess' && st().qi === 1);
+    const open = st().opts[1].findIndex((o) => o.by !== late);
+    // Tapped on question 1, delivered (or resent after a reconnect) during question 2.
+    h.room.runAction(late, { type: 'pick', q: 0, choice: open });
+    expect(st().picks[late]).toBeUndefined();
+    h.room.runAction(late, { type: 'pick', q: 1, choice: open });
+    expect(st().picks[late]).toBe(open);
   });
 
   it('keeps a fake that matches the real answer as its own, identical-looking option', () => {
@@ -159,7 +172,7 @@ describe('wiki-what rules', () => {
     const opts = st().opts[0];
     expect(opts.filter((o) => o.text === real(0))).toHaveLength(2);
     const copy = opts.findIndex((o) => o.by === a);
-    for (const id of ids.slice(1)) h.room.runAction(id, { type: 'pick', choice: copy });
+    for (const id of ids.slice(1)) h.room.runAction(id, { type: 'pick', q: st().qi, choice: copy });
     h.runUntil(() => st().phase === 'reveal');
     expect(st().points[a]).toBe(2);
     expect(st().right[ids[1]] ?? 0).toBe(0);
@@ -209,7 +222,7 @@ describe('wiki-what rules', () => {
         const truth = opts.findIndex((o) => o.truth);
         ids.forEach((id, i) => {
           const wrong = opts.findIndex((o, j) => j !== truth && o.by !== id);
-          h.room.runAction(id, { type: 'pick', choice: qi < want[i] ? truth : wrong });
+          h.room.runAction(id, { type: 'pick', q: st().qi, choice: qi < want[i] ? truth : wrong });
         });
         qi++;
       }
@@ -245,7 +258,7 @@ describe('wiki-what rules', () => {
     for (const id of ids) {
       const own = cur.opts[0].findIndex((o) => o.by === id);
       const choice = cur.opts[0].findIndex((_, i) => i !== own);
-      h.room.runAction(id, { type: 'pick', choice });
+      h.room.runAction(id, { type: 'pick', q: cur.qi, choice });
     }
     const v = wikiWhat.view(h.room.snapshot().game!.state as WikiState, { kind: 'screen' }) as WikiView;
     expect(v.phase).toBe('reveal');

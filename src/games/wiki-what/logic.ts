@@ -30,7 +30,8 @@ const QIndex = z.number().int().min(0).max(99);
 export const actionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('write'), q: QIndex, text: Fake }).strict(),
   z.object({ type: z.literal('draft'), q: QIndex, text: Fake }).strict(),
-  z.object({ type: z.literal('pick'), choice: z.number().int().min(0).max(OPTIONS - 1) }).strict(),
+  // `q` pins the pick to the question it was tapped on: a late or resent one must not land on the next.
+  z.object({ type: z.literal('pick'), q: QIndex, choice: z.number().int().min(0).max(OPTIONS - 1) }).strict(),
 ]);
 export type WikiAction = z.infer<typeof actionSchema>;
 
@@ -335,7 +336,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
       if (!setFake(s, playerId, a.q, a.text)) return;
       if (s.drafts[playerId]?.q === a.q) delete s.drafts[playerId];
     } else {
-      if (s.phase !== 'guess' || s.picks[playerId] === a.choice) return;
+      if (s.phase !== 'guess' || a.q !== s.qi || s.picks[playerId] === a.choice) return;
       if (s.opts[s.qi][a.choice]?.by === playerId) return; // your own fake
       s.picks[playerId] = a.choice;
       s.order = s.order.filter((id) => id !== playerId);
@@ -437,7 +438,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
       }
       if (v.phase === 'guess' && v.you.pick === null && v.q && rng.chance(0.7)) {
         const open = v.q.options.map((_, i) => i).filter((i) => i !== v.you!.own);
-        return { type: 'pick', choice: rng.pick(open) };
+        return { type: 'pick', q: v.qi, choice: rng.pick(open) };
       }
       return null;
     },
