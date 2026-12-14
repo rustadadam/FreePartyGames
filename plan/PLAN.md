@@ -151,6 +151,32 @@ Each game is original in name, look and prompt content. Game mechanics follow th
    - **Sabotage:** eliminated players spend sabotage on any player still in the bracket, on a cooldown. Effects include a lane fog for 2 seconds, mirrored lanes, and a screen wobble.
    - **Drawn beats:** eliminated players paint a beat grid that becomes the next round's chart. This is optional and in the cut order.
 
+6. **Put It Back** (`put-it-back`, added after the first run; owner decisions unless marked)
+   - A spatial memory game. Objects sit on a painting of King Mustard's court. Everyone studies it, then each phone gets one object the player did not know about in advance, and they put it back where it was. Closer is better. The rules invite players to ask the room, and others may fib. There is no UI for that.
+   - **Manifest:** title "Put It Back", 2–30 players, screen optional, about 5 minutes. **Tagline:** "Study the royal feast, then put your piece back where it was." **Story:** the grand feast has gone wrong and everything must be back before the Queen arrives. The How steps include "Stuck? Ask the room. They might even tell the truth."
+   - **Phases per round:** `look` → `place` → `reveal`, then the next round or done.
+
+     | Phase | TV | Phone |
+     |---|---|---|
+     | `look` | The painting with all objects, timer | `LookUp` ("Watch the picture"). With no TV, the painting with objects |
+     | `place` | The painting without objects, `DoneWall`, timer (about 25 s; ends early when all present players have locked) | Own object (disc and name), the painting, three ring sizes, one button **Set it down** |
+     | `reveal` | Every object returns; markers land one by one, **worst first**, at least 0.7 s each, each with its ring and a line to the true spot. From the first landing the unwanted objects go, and other players' objects turn grey and smaller | Own `PointsNote`. With no TV, the painting with the reveal too |
+
+   - **Scoring:** true spot inside your ring: small 5, medium 3, wide 1. Dead on: +2. A miss scores 0. The last round is doubled. Board is 1000×750 units; start with ring radii about 70 / 135 / 240 and dead on ≤ 40, all in `rules.ts` for tuning.
+   - **Timeout:** a marker that was set (drafted) but not locked counts with the wide ring. No marker scores 0.
+   - **Objects:** round 1 has one per player, at least 6, at most 16. Each round adds 3 extras, up to 36 in total. From round 3 some objects come in lookalike pairs (same icon, another colour), at least as many among the unwanted as among the wanted and with singles left among both, so neither a pair nor a single says who is wanted. Over 16 players, players share wanted objects and go head to head. Objects never overlap, stay inside the board and keep clear of the bottom-right corner, where the phone's magnifier sits.
+   - **Settings:** `background` (named choices: Grand Feast (default), The Joust, Village Road, Plain White; the hint says white is the hard one; scoring does not change), `rounds` (2–8, default 5), `lookSeconds` (base look time; it grows with the object count).
+   - **Secrets:** no object positions in any view during `place`; no assignments in any view during `look`; other players' markers are hidden until `reveal`.
+   - **Actions:** `place` and `draft`, both carrying `round`.
+   - **Art:** backgrounds are `src/games/put-it-back/backgrounds/{feast,joust,village}.jpg` (the owner's paintings, 1440×1080, already prepared) plus plain white. Show them whole and uncropped at 4:3; no added medallion or corner marks. Import them as URLs so each device downloads only the chosen one.
+   - **Objects' look:** about 48 `lucide-preact` icons with distinct silhouettes, 5 colours, each icon on a filled coloured disc with a white rim, a thin dark edge and a shadow so it reads on the busy art and on white. The colour is always named ("Blue key"). Rings need both a light and a dark edge for the same reason.
+   - **Phone picture:** 4:3 is small in portrait, so placing is two taps: tap an area to zoom in there, then tap the exact spot. Native scrolling pans; a magnifier button on the picture's corner zooms back out. Until there is a spot, the docked button shows what the next tap does (zoom, or set the spot). The same in portrait and landscape.
+   - **TV:** the painting takes the full height; timer and `DoneWall` sit beside it.
+   - **Sound:** `songs/put-it-back.mp3` (in place). Signature cues in `sfx.ts`: objects drop, ring catches, miss.
+   - **Theme:** King Mustard's mustard-yellow accent.
+   - **Kit:** `useRevealStep` (the step timer behind `RevealStage`) keeps the markers in sync across devices.
+   - **Tests** (`tests/put-it-back.test.ts`): counts grow by round; no secret in any view; ring and dead-on scoring; doubled last round; draft on timeout; stale round ignored; a leaver (including right after `setup`) does not stall the game; objects never overlap; the background setting reaches the view.
+
 ## Design direction
 
 - Load and follow `.claude/skills/frontend-design/SKILL.md` before building any UI.

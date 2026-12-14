@@ -151,6 +151,13 @@
   --stage: #2a1240;
 }
 
+[data-game='put-it-back'] {
+  --accent: #e3ae1c;
+  --accent-ink: #221500;
+  --accent-2: #f26a4b;
+  --stage: #2b1d16;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --d-fast: 0ms;

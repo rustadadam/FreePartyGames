@@ -268,6 +268,7 @@ says which game this is. Draw it with CSS or SVG in the game's folder; keep it t
 | Second Witness (`second-witness`) | Royal gold `#FFD447` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
 | Alphabet Soup (`alphabet-soup`) | Herb `#4CD468` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
 | Royal Decree (`royal-decree`) | Orchid `#E58BFF` | Marquee gold `#FFD447` | `#2A1240` | The sceptre: it marks whoever holds it. On the holder's phone the whole page is one gesture pad that flashes as the sceptre lands, with one huge symbol per move and a draining bar. |
+| Put It Back (`put-it-back`) | Mustard `#E3AE1C` | Ketchup `#F26A4B` | Oak hall `#2B1D16` | The owner's paintings of King Mustard's court, shown whole at 4:3. Objects are coloured coin discs (an icon on a filled disc with a white rim, a thin dark edge and a shadow) so they read on the busy art and on plain white; a colour is always named ("Blue key"). Rings carry a light and a dark edge. Mustard is darker and more ochre than the gold of Second Witness and the shell's `--crown`: the King's robe, not the crown. Contrast: accent 8.9:1 on `--night`, 7.7:1 on `--velvet`, 6.6:1 on `--surface-2`; `--accent-ink` on accent 8.8:1; ketchup 5.2:1 on `--velvet`. |
 | Tap Duel (`tap-duel`, dev template) | Raffle (default) | Marquee (default) | Velvet | None: it is the plain reference. |
 
 If a game's final id differs from the table, rename the selector in `tokens.css`; don't add a
@@ -442,6 +443,7 @@ Exports `DEFAULT_COLORS` and `DEFAULT_WIDTHS`.
 | `useAssets(ids)` | The page-wide asset map. Missing ids are requested once (batched, shared across games and rooms, since ids are content hashes) and appear when they arrive. The `assets` prop that `Player` and `Screen` receive is the same map. |
 | `useAsset<T>(id)` | One asset, or `undefined` while loading. |
 | `useDraft(value, send, opts?)` | Autosave for half-typed text or a half-finished drawing, without server load. Calls `send(value)` only when the page is hidden (`visibilitychange` / `pagehide`) and once `leadMs` (default 1500) before the server-time `deadline`, skipping an empty value, an unchanged one, `enabled: false` (already submitted) and anything after unmount. `opts`: `{ deadline?, enabled?, leadMs?, isEmpty? }`. The game side is in `docs/ADDING_A_GAME.md`, **Drafts (autosave)**. |
+| `useRevealStep(startAt, interval, count, enabled = true)` | The index of the last visible reveal item, from the server clock: -1 before `startAt` (server ms), one more every `interval` ms, capped at `count - 1`. It is the timer inside `RevealStage`; use it when a game draws its own reveal (markers placed absolutely on a picture) and can't use `RevealStage`'s flow layout. Every device stays in step with no extra messages. `startAt` omitted counts from mount; `interval` omitted shows everything. It plays no sound: cue each new step yourself. |
 | `useEphemeral(handler)` | Subscribes to `ephemeral` messages (live, unstored traffic) while mounted. |
 
 ### Sound
@@ -532,6 +534,7 @@ sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 | Second Witness | `witness` (a chime when you tap a word as matched) |
 | Alphabet Soup | `solved` (a spoon on a bowl: your group got its word; on the TV, each group that solves), `miss` (a soft plop on a wrong guess) |
 | Royal Decree | `land` (two bells: the sceptre lands), `hit` (a life lost), `boom` (the duel reveal); music and effects hush while someone has to shout |
+| Put It Back | `drop` (objects land on the painting), `catch` (a ring catches the true spot at the reveal), `miss` (a marker that missed every ring) |
 
 ### Stroke format (`src/shared/strokes.ts`, `src/shared/strokeSchema.ts`)
 

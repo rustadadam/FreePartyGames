@@ -1,0 +1,464 @@
+/* Put It Back. The paints for the coins live here; everything else uses the shared tokens. */
+[data-game='put-it-back'] {
+  --pib-red: #c4202b;
+  --pib-blue: #1c58c4;
+  --pib-green: #12803c;
+  --pib-yellow: #f8c800;
+  --pib-black: #25212e;
+  --pib-grey: #716d79;
+  --pib-ink: #221500;
+  --pib-paper: #fffdf7;
+}
+
+/* ---- the picture ---- */
+.pib-board {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--pib-paper);
+}
+.pib-art,
+.pib-layer {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Coins: a painted face, a white rim, a thin dark edge (yellow is lost on gold without it) and a
+   shadow. */
+.pib-coin-shadow {
+  fill: black;
+  opacity: 0.4;
+}
+.pib-coin-edge {
+  fill: white;
+  stroke: var(--pib-ink);
+  stroke-width: 4;
+}
+.pib-c-0 .pib-coin-face {
+  fill: var(--pib-red);
+}
+.pib-c-1 .pib-coin-face {
+  fill: var(--pib-blue);
+}
+.pib-c-2 .pib-coin-face {
+  fill: var(--pib-green);
+}
+.pib-c-3 .pib-coin-face {
+  fill: var(--pib-yellow);
+}
+.pib-c-4 .pib-coin-face {
+  fill: var(--pib-black);
+}
+.pib-glyph {
+  color: white;
+}
+.pib-c-3 .pib-glyph {
+  color: var(--pib-ink);
+}
+.pib-coin-icon {
+  flex: none;
+}
+/* Other players' objects once markers land: grey and smaller, so none passes for a hit, but solid
+   enough to read. */
+.pib-thing.is-other .pib-coin {
+  transform: scale(0.8);
+}
+.pib-thing.is-other .pib-coin-face {
+  fill: var(--pib-grey);
+}
+.pib-thing.is-other .pib-glyph {
+  color: white;
+}
+
+/* Rings and lines: dark underneath, light on top. */
+.pib-ring-fill {
+  fill: white;
+  opacity: 0.2;
+}
+.pib-line-dark {
+  fill: none;
+  stroke: black;
+  stroke-width: 12;
+  stroke-linecap: round;
+}
+.pib-line-light {
+  fill: none;
+  stroke: white;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.pib-now.is-miss .pib-ring .pib-line-light {
+  stroke: var(--accent-2);
+}
+.pib-halo {
+  fill: var(--accent);
+  stroke: black;
+  stroke-width: 3;
+}
+.pib-pin-face {
+  stroke: white;
+  stroke-width: 5;
+  filter: drop-shadow(0 4px 3px rgb(0 0 0 / 0.5));
+}
+.pib-pin-letter {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 30px;
+  text-anchor: middle;
+}
+.pib-past {
+  opacity: 0.65;
+}
+.pib-past .pib-line-light {
+  stroke-width: 4;
+}
+
+@keyframes pib-land {
+  from {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+@keyframes pib-fade {
+  from {
+    opacity: 0;
+  }
+}
+.pib-land,
+.pib-now .pib-pin {
+  animation: pib-land var(--d-pop) var(--ease-pop) both;
+}
+.pib-now .pib-ring,
+.pib-now > line,
+.pib-mine .pib-ring {
+  animation: pib-fade var(--d-pop) var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pib-land,
+  .pib-now .pib-pin,
+  .pib-now .pib-ring,
+  .pib-now > line,
+  .pib-mine .pib-ring {
+    animation: none;
+  }
+}
+
+/* ---- phone ---- */
+.pib-phone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'top' 'board' 'ctl';
+  gap: var(--s2);
+  min-width: 0;
+}
+.pib-phone.g-fill {
+  height: var(--fill-h);
+}
+.pib-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.pib-what {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.pib-lead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--s2);
+  color: var(--muted);
+  font-size: var(--t-s);
+}
+.pib-rounds {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--t-s);
+}
+.pib-lead .pib-rounds {
+  font-size: calc(var(--t-s) * 0.75);
+}
+.pib-double {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+}
+.pib-ask {
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+/* The frame takes all the room there is, and the picture fits or pans inside it. */
+.pib-zoom {
+  grid-area: board;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, black 35%, transparent);
+}
+.pib-scroll {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  /* Never stretch the picture to the box: taps are measured on it, so it must stay 4:3. */
+  align-items: flex-start;
+  overflow: hidden;
+  container-type: size;
+  border-radius: var(--r-s);
+  touch-action: pan-x pan-y;
+}
+.pib-zoom.is-zoomed .pib-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.pib-sheet {
+  flex: none;
+  width: min(100cqw, 133.333cqh);
+  margin: auto;
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+}
+/* The bottom margin lets the lowest corner scroll clear of the magnifier. */
+.pib-zoom.is-zoomed .pib-sheet {
+  width: max(2.5 * min(100cqw, 133.333cqh), 850px, 133.333cqh);
+  margin: 0 auto 60px;
+  cursor: crosshair;
+}
+/* On the picture's own corner, hanging off it where the frame has room. */
+.pib-zoom-btn {
+  --pic: min(100cqw, 133.333cqh);
+  position: absolute;
+  right: max(var(--s1), calc((100cqw - var(--pic)) / 2 - 32px));
+  bottom: max(var(--s1), calc((100cqh - var(--pic) * 0.75) / 2 - 24px));
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--night) 85%, transparent);
+  color: white;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+  touch-action: manipulation;
+}
+.pib-zoom.is-zoomed .pib-zoom-btn {
+  right: var(--s1);
+  bottom: var(--s1);
+}
+
+.pib-controls {
+  grid-area: ctl;
+  display: grid;
+  align-content: end;
+  gap: var(--s2);
+  min-height: 0;
+  overflow-y: auto;
+}
+.pib-controls .k-done-grid {
+  justify-content: center;
+}
+.pib-rings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+}
+.pib-ring-opt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  padding: var(--s1);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--t-m);
+  touch-action: manipulation;
+}
+.pib-ring-opt svg {
+  width: 44px;
+  height: 44px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+}
+.pib-ring-opt[aria-checked='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  color: var(--accent);
+}
+/* No spot yet: what the next tap on the picture does. Zoom is quiet; setting the spot is lit. */
+.btn.pib-next:disabled {
+  gap: var(--s3);
+  opacity: 1;
+  border: 2px dashed var(--muted);
+  background: transparent;
+  color: var(--paper);
+}
+.btn.pib-next.is-spot:disabled {
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+.pib-set {
+  display: grid;
+  place-items: center;
+  min-height: var(--tap);
+  color: var(--ok);
+}
+
+.pib-pts {
+  color: var(--ok);
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1;
+}
+.pib-pts.is-miss {
+  color: var(--accent-2);
+}
+.pib-earned {
+  min-height: 3em;
+}
+.pib-earned .k-points {
+  justify-items: center;
+}
+
+.pib-phone.pib-watch {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .pib-phone {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 236px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: 'board top' 'board ctl';
+    column-gap: var(--s3);
+  }
+  /* The question drops under the coin and the clock, where it has the column's width. */
+  .pib-top {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .pib-what {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .pib-top .pib-pts {
+    order: 2;
+  }
+  .pib-earned .k-points {
+    justify-items: start;
+  }
+}
+
+/* ---- TV ---- */
+.pib-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(32 * var(--u));
+  grid-template-rows: minmax(0, 1fr);
+  gap: calc(3 * var(--u));
+  min-width: 0;
+  min-height: 0;
+  /* The picture wants the height, so it borrows some of the stage's top and bottom padding. */
+  height: calc(100% + 7 * var(--u));
+  margin-block: calc(-3.5 * var(--u));
+}
+.pib-stage {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+}
+.pib-stage .pib-board {
+  width: min(100cqw, 133.333cqh);
+  border-radius: calc(1.2 * var(--u));
+  box-shadow: 0 0 0 calc(0.4 * var(--u)) var(--line);
+}
+.pib-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(3.5 * var(--u));
+  min-width: 0;
+  min-height: 0;
+  text-align: center;
+}
+.pib-screen .pib-rounds,
+.pib-screen .pib-double {
+  font-size: var(--t-m);
+}
+.pib-side .k-done-grid {
+  justify-content: center;
+}
+.pib-call {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: calc(5.4 * var(--u));
+  line-height: 1.05;
+}
+.pib-card {
+  display: grid;
+  justify-items: center;
+  gap: calc(1.4 * var(--u));
+  max-width: 100%;
+  animation: k-pop var(--d-pop) var(--ease-pop) both;
+}
+.pib-card-name {
+  max-width: 100%;
+  font-size: var(--t-l);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.pib-card-thing {
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  font-size: var(--t-m);
+  line-height: 1.1;
+}
+.pib-screen .pib-pts {
+  font-size: calc(11 * var(--u));
+}
+.pib-dead {
+  padding: calc(0.4 * var(--u)) calc(2 * var(--u));
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--t-m);
+  font-weight: 700;
+}
+@media (max-aspect-ratio: 6/5) {
+  .pib-screen {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    /* The picture is as wide as it can be here: no height to borrow. */
+    height: 100%;
+    margin-block: 0;
+  }
+  .pib-screen .pib-side {
+    flex-flow: row wrap;
+  }
+}
