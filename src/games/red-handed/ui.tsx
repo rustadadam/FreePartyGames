@@ -219,11 +219,8 @@ function LedgerStepRow({
   newest: boolean;
   screen?: boolean;
 }) {
-  const capped = entry.basePct + entry.sabotagePct > MAX_DEATH_PCT;
-  const breakdown =
-    entry.sabotagePct > 0
-      ? `${entry.basePct}% base + ${entry.sabotagePct}% sabotage${capped ? ` (${MAX_DEATH_PCT}% cap)` : ''}`
-      : `${entry.basePct}% base · No sabotage`;
+  // The big number is the chance the clues were about; sabotage sits beside it, never folded in.
+  const sabotage = entry.totalPct - entry.basePct;
   const outcomeText =
     entry.stayerCount === 0
       ? 'Everyone bailed'
@@ -236,8 +233,9 @@ function LedgerStepRow({
     <div class={`rh-ledger-row${newest ? ' is-newest' : ''}`}>
       <div class="rh-ledger-row-head">
         <span class="eyebrow">Step {entry.step}</span>
-        <span class="rh-ledger-pct">{entry.totalPct}%</span>
-        <span class="rh-step-breakdown">{breakdown}</span>
+        <span class="rh-ledger-pct">
+          {entry.basePct}%{sabotage > 0 && <span class="rh-ledger-sab"> +{sabotage}% sabotage</span>}
+        </span>
         <span class={`rh-lede ${outcomeClass}`}>{outcomeText}</span>
       </div>
       <div class="rh-ledger-bailed">
@@ -310,7 +308,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
             )}
             <div class="rh-dock">
               <div class="rh-choice-row">
-                <button type="button" class="btn btn-primary" disabled={you.locked} onClick={() => send({ type: 'pick', choice: 'stay' })}>
+                <button type="button" class="btn btn-primary" disabled={you.locked} onClick={() => send({ type: 'pick', round: view.round, step: view.step, choice: 'stay' })}>
                   Stay
                 </button>
                 <button
@@ -319,7 +317,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
                   disabled={you.locked}
                   onClick={() => {
                     play('bail');
-                    send({ type: 'pick', choice: 'bail' });
+                    send({ type: 'pick', round: view.round, step: view.step, choice: 'bail' });
                   }}
                 >
                   Bail (split {view.pot})
@@ -345,13 +343,13 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
                     class="btn rh-btn-sabotage"
                     onClick={() => {
                       play('sabotage');
-                      send({ type: 'sabotage' });
+                      send({ type: 'sabotage', round: view.round, step: view.step });
                     }}
                   >
                     <Flame size={18} strokeWidth={2.4} aria-hidden="true" />
                     +{SABOTAGE_STEP_PCT}% ({SABOTAGE_COST} pt)
                   </button>
-                  <button type="button" class="btn btn-ghost" onClick={() => send({ type: 'pass' })}>
+                  <button type="button" class="btn btn-ghost" onClick={() => send({ type: 'pass', round: view.round, step: view.step })}>
                     Hold fire
                   </button>
                 </div>
@@ -445,7 +443,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
           <button
             type="button"
             class={`btn btn-block ${you.ready ? 'btn-ghost' : 'btn-primary'}`}
-            onClick={() => send({ type: 'ready' })}
+            onClick={() => send({ type: 'ready', round: view.round })}
             disabled={you.ready}
           >
             {you.ready ? 'Waiting for room…' : 'Next round'}
@@ -492,7 +490,9 @@ function Screen({ view, lobby }: ScreenProps<RHView>) {
       <div class="rh-screen-stage">
         {view.phase === 'decide' && (
           <>
-            <p class="g-call">Stay or Bail?</p>
+            <p class="g-call rh-screen-call">
+              <span class="rh-screen-share">Share clues.</span> Stay or bail?
+            </p>
             <div class="rh-screen-roster">
               {view.players
                 .filter((id) => !view.gone.includes(id))

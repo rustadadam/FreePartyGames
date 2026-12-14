@@ -71,7 +71,14 @@ function rig(n: number, seed = 1): Rig {
   expect(h.room.runHostCommand({ type: 'selectGame', gameId: 'forgery' })).toBeNull();
   expect(h.room.runHostCommand({ type: 'start' })).toBeNull();
   const st = () => h.room.snapshot().game!.state as ForgeryState;
-  return { h, clients, screen, st, act: (id, a) => void h.room.runAction(id, a) };
+  // Stamps the current round and turn, as a phone would; an action that carries its own keeps it.
+  const stamp = (a: object) => {
+    const { type } = a as { type: string };
+    if (type === 'ink') return a;
+    const { round, turn } = st();
+    return { round, ...(type === 'stroke' && { turn }), ...a };
+  };
+  return { h, clients, screen, st, act: (id, a) => void h.room.runAction(id, stamp(a as object)) };
 }
 
 const STROKE = { type: 'stroke', stroke: { c: '#ffffff', w: 14, p: [10, 10, 200, 150] } };
@@ -91,6 +98,17 @@ function voteAll(r: Rig, pick: (voter: string) => string): void {
 }
 
 describe('forgery rules', () => {
+  it('draws as many lines each as the host picks', () => {
+    const h = createHarness();
+    h.join('Screen', { role: 'screen' });
+    for (let i = 1; i <= 4; i++) h.join(`P${i}`);
+    expect(h.room.runHostCommand({ type: 'selectGame', gameId: 'forgery' })).toBeNull();
+    expect(h.room.runHostCommand({ type: 'setSetting', key: 'laps', value: 1 })).toBeNull();
+    expect(h.room.runHostCommand({ type: 'start' })).toBeNull();
+    const { turns, playerIds } = h.room.snapshot().game!.state as ForgeryState;
+    expect([...turns].sort()).toEqual([...playerIds].sort());
+  });
+
   it('plays two laps of single strokes in the voter-visible seat colors', () => {
     const r = rig(4);
     const s0 = r.st();
@@ -232,6 +250,27 @@ describe('forgery rules', () => {
     expect(s.outcome).toBe('void');
     expect(Object.keys(s.gain)).toHaveLength(0);
     r.h.runUntil(() => r.h.lobby().phase === 'results');
+  });
+
+  it('deals the round again when the forger leaves before anything is drawn', () => {
+    const r = rig(4);
+    const forger = r.st().forger;
+    r.h.room.runHostCommand({ type: 'kick', playerId: forger });
+    expect(r.st()).toMatchObject({ round: 1, phase: 'role', outcome: null });
+    expect(r.st().forger).not.toBe(forger);
+    expect(r.st().turns).not.toContain(forger);
+  });
+
+  it('drops a stroke or a vote that arrives after its moment has passed', () => {
+    const r = rig(4);
+    toDraw(r);
+    const { turns } = r.st();
+    r.act(turns[0], STROKE);
+    r.act(turns[1], { ...STROKE, turn: 0 }); // sent during the turn before theirs
+    expect(r.st().turn).toBe(1);
+    drawAll(r);
+    r.act(turns[0], { type: 'vote', round: 0, target: turns[1] });
+    expect(r.st().votes).toEqual({});
   });
 
   it('skips the drawer who leaves', () => {
@@ -394,7 +433,7 @@ describe('forgery turn queue', () => {
   it('shows the whole lap when every player fits, and a centered rotating window when there are too many', () => {
     const small = ['a', 'b', 'c', 'd'];
     const smallTurns = [...small, ...small];
-    expect(turnQueue(smallTurns, 2, [{ id: '1' }, { id: '2' }])).toEqual([
+    expect(turnQueue(smallTurns, 2, [{ id: '1' }, { id: '2' }], 2)).toEqual([
       { id: 'a', turnAt: 0, state: 'done', skipped: false },
       { id: 'b', turnAt: 1, state: 'done', skipped: false },
       { id: 'c', turnAt: 2, state: 'now', skipped: false },
@@ -403,13 +442,13 @@ describe('forgery turn queue', () => {
 
     const big = Array.from({ length: 12 }, (_, i) => `p${i}`);
     const bigTurns = [...big, ...big];
-    const atStart = turnQueue(bigTurns, 0, []);
+    const atStart = turnQueue(bigTurns, 0, [], 2);
     expect(atStart).toHaveLength(QUEUE_CAP);
     expect(atStart.map((s) => s.id)).toEqual(['p9', 'p10', 'p11', 'p0', 'p1', 'p2', 'p3']);
     expect(atStart.map((s) => s.state)).toEqual(['next', 'next', 'next', 'now', 'next', 'next', 'next']);
 
     const mid = Math.floor(QUEUE_CAP / 2);
-    const lap2 = turnQueue(bigTurns, 12, Array.from({ length: 12 }, () => ({ id: 'x' })));
+    const lap2 = turnQueue(bigTurns, 12, Array.from({ length: 12 }, () => ({ id: 'x' })), 2);
     expect(lap2[mid]).toEqual({ id: 'p0', turnAt: 12, state: 'now', skipped: false });
     expect(lap2.slice(0, mid).map((s) => `${s.id}:${s.state}`)).toEqual(['p9:done', 'p10:done', 'p11:done']);
     expect(lap2.slice(mid + 1).map((s) => `${s.id}:${s.state}`)).toEqual(['p1:next', 'p2:next', 'p3:next']);

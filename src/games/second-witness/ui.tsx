@@ -91,10 +91,10 @@ function WriteForm({ view, send }: { view: SWView; send(a: SWAction): void }) {
   const same = list.length === 2 && normalize(list[0]) === normalize(list[1]);
   const n = same ? 1 : list.length;
   // Half-typed words are sent when the page hides and just before time is up, and submitted for you then.
-  useDraft([ta, tb], (answers) => send({ type: 'draft', answers }), { deadline: view.deadline, isEmpty: (v) => !v.some(Boolean) });
+  useDraft([ta, tb], (answers) => send({ type: 'draft', round: view.round, answers }), { deadline: view.deadline, isEmpty: (v) => !v.some(Boolean) });
   const lock = (e: Event) => {
     e.preventDefault();
-    if (list.length) send({ type: 'submit', answers: list });
+    if (list.length) send({ type: 'submit', round: view.round, answers: list });
   };
   return (
     <>
@@ -179,7 +179,7 @@ function MatchPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
                 aria-disabled={you.done}
                 onClick={() => {
                   if (you.done) return;
-                  send({ type: 'match', word: i, on: !on });
+                  send({ type: 'match', round: view.round, word: i, on: !on });
                   if (!on) play('witness', { n: 2 });
                 }}
               >
@@ -196,7 +196,7 @@ function MatchPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
       <div class="sw-dock">
         <PointsNote lines={you.why} />
         {mine.length > 0 && (
-          <button type="button" class={`btn btn-block ${you.done ? 'btn-ghost' : 'btn-primary'}`} onClick={() => send({ type: 'done', on: !you.done })}>
+          <button type="button" class={`btn btn-block ${you.done ? 'btn-ghost' : 'btn-primary'}`} onClick={() => send({ type: 'done', round: view.round, on: !you.done })}>
             {you.done ? 'Done. Tap to undo' : 'Done'}
           </button>
         )}

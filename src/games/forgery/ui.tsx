@@ -11,7 +11,7 @@ import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { ForgeryAction, ForgeryView } from './logic';
 import { GUESS_WORDS, normalizeGuess, suggestWords } from './words';
-import { ASPECT, GUESS_MS, LAPS, POINTS, REVEAL_MS, REVEAL_STEP_MS, ROLE_MS, STROKE_W, VOTE_MS, turnQueue } from './rules';
+import { ASPECT, GUESS_MS, POINTS, REVEAL_MS, REVEAL_STEP_MS, ROLE_MS, STROKE_W, VOTE_MS, turnQueue } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -81,7 +81,7 @@ function MyStroke({ view, lobby, me, send }: { view: V; lobby: Lobby; me: string
         onStrokeProgress={(pts) => {
           for (let i = 0; i < pts.length; i += 200) send({ type: 'ink', pts: pts.slice(i, i + 200) });
         }}
-        onStroke={(stroke) => send({ type: 'stroke', stroke })}
+        onStroke={(stroke) => send({ type: 'stroke', round: view.round, turn: view.turn, stroke })}
       />
       <figcaption class="fg-plate">{view.category}</figcaption>
     </figure>
@@ -104,16 +104,16 @@ function phaseTiming(view: V): number {
 
 /** The header: where we are as dots (round, and on the TV the lap), the category on the TV, the clock. */
 function Bar({ view, tv, extra }: { view: V; tv?: boolean; extra?: ComponentChildren }) {
-  const lap = view.turns.length ? Math.min(LAPS, Math.floor(view.turn / (view.turns.length / LAPS)) + 1) : 1;
+  const lap = view.turns.length ? Math.min(view.laps, Math.floor(view.turn / (view.turns.length / view.laps)) + 1) : 1;
   const dot = tv ? u(1.5) : undefined;
   return (
     <div class={`g-spread fg-bar${tv ? ' is-tv' : ''}`}>
       <span class="fg-dots">
         <RoundDots round={view.round} rounds={view.rounds} size={dot} />
-        {tv && view.phase === 'draw' && (
+        {tv && view.phase === 'draw' && view.laps > 1 && (
           <>
             <Repeat2 class="fg-lap-icon" aria-hidden="true" strokeWidth={2.5} />
-            <RoundDots round={lap} rounds={LAPS} size={dot} noun="Lap" />
+            <RoundDots round={lap} rounds={view.laps} size={dot} noun="Lap" />
           </>
         )}
       </span>
@@ -126,7 +126,7 @@ function Bar({ view, tv, extra }: { view: V; tv?: boolean; extra?: ComponentChil
 
 /** The TV draw-order queue: all players when they fit, or a rotating window centered on the current drawer. */
 function TurnQueue({ view, lobby }: { view: V; lobby: Lobby }) {
-  const slots = turnQueue(view.turns, view.turn, view.strokes);
+  const slots = turnQueue(view.turns, view.turn, view.strokes, view.laps);
   return (
     <div class="fg-queue-wrap">
       <p class="eyebrow fg-queue-head">Drawing order</p>
@@ -516,7 +516,7 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
               label="Who is the forger?"
               changeable
               value={view.myVote}
-              onVote={(id) => send({ type: 'vote', target: id })}
+              onVote={(id) => send({ type: 'vote', round: view.round, target: id })}
               options={others.map((id) => ({ id, label: nameOf(lobby, id), color: colorOf(lobby, id) }))}
             />
           </div>
@@ -528,7 +528,7 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
     body = isForger ? (
       <>
         <p class="fg-status is-me">Aha, they spotted you! Name the word to steal the win.</p>
-        <GuessBox view={view} onGuess={(word) => send({ type: 'guess', word })} onDraft={(word) => send({ type: 'draft', word })} />
+        <GuessBox view={view} onGuess={(word) => send({ type: 'guess', round: view.round, word })} onDraft={(word) => send({ type: 'draft', round: view.round, word })} />
         {shared && <Gallery view={view} lobby={lobby} plate />}
       </>
     ) : (

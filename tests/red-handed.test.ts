@@ -213,9 +213,9 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
     // Force step 1 survival so we advance to step 2.
     s.basePct = 0;
 
-    redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'bail' });
-    redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
-    redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p1', { type: 'pick', round: s.round, step: s.step, choice: 'bail' });
+    redHanded.onAction(s, ctx, 'p2', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p3', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
 
     // First stage: revealBail (1 bailer -> 1000ms + 2000ms hold; p1 gets entire 4 pot)
     expect(s.phase).toBe('revealBail');
@@ -238,26 +238,34 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
     s.basePct = 88;
 
     // p1 spends 1 pt -> +3%, capped at 90% on resolution; bystander view never reveals current %
-    redHanded.onAction(s, ctx, 'p1', { type: 'sabotage' });
+    redHanded.onAction(s, ctx, 'p1', { type: 'sabotage', round: s.round, step: s.step });
     expect(s.scores.p1).toBe(14 - SABOTAGE_COST);
     expect(s.sabotagePct).toBe(SABOTAGE_STEP_PCT);
 
     // Second sabotage attempt by p1 in the same round is ignored
-    redHanded.onAction(s, ctx, 'p1', { type: 'sabotage' });
+    redHanded.onAction(s, ctx, 'p1', { type: 'sabotage', round: s.round, step: s.step });
     expect(s.scores.p1).toBe(14 - SABOTAGE_COST);
     expect(s.sabotagePct).toBe(SABOTAGE_STEP_PCT);
 
     // Stayers' clues must NOT update when bystander sabotages
     expect(JSON.stringify((redHanded.view(s, { kind: 'player', id: 'p2' }) as RHView).you?.clue)).toBe(p2ClueBefore);
 
-    redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
-    redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p2', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p3', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
     // Nobody bailed on step 2 -> skips revealBail straight to revealOutcome
     expect(s.phase).toBe('revealOutcome');
     const last = s.history[s.history.length - 1];
     expect(last.basePct).toBe(88);
     expect(last.sabotagePct).toBe(3);
     expect(last.totalPct).toBe(MAX_DEATH_PCT);
+  });
+
+  it('drops a tap that arrives after its step has passed', () => {
+    const players = ['p1', 'p2', 'p3'].map((id) => ({ id, name: id, color: '#ff0000', isBot: false }));
+    const s = redHanded.setup(makeCtx(), players, { rounds: 3, stepSeconds: 20, ledgerStepSeconds: 4 });
+    redHanded.onAction(s, makeCtx(), 'p1', { type: 'pick', round: s.round, step: s.step + 1, choice: 'bail' });
+    redHanded.onAction(s, makeCtx(), 'p2', { type: 'pick', round: s.round + 1, step: s.step, choice: 'bail' });
+    expect(s.choices).toEqual({});
   });
 
   it('gives +0 points on bust while preserving previously banked points', () => {
@@ -271,9 +279,9 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
     s.scores.p1 = 15;
     s.basePct = 90;
 
-    redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'bail' });
-    redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'bail' });
-    redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p2', { type: 'pick', round: s.round, step: s.step, choice: 'bail' });
+    redHanded.onAction(s, ctx, 'p3', { type: 'pick', round: s.round, step: s.step, choice: 'bail' });
+    redHanded.onAction(s, ctx, 'p1', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
 
     expect(s.phase).toBe('revealBail');
     redHanded.onTimer!(s, ctx, 'phase');
@@ -299,9 +307,9 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
     s.scores.p1 = 5;
     s.basePct = 0;
 
-    redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'bail' });
-    redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
-    redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p1', { type: 'pick', round: s.round, step: s.step, choice: 'bail' });
+    redHanded.onAction(s, ctx, 'p2', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p3', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
     redHanded.onTimer!(s, ctx, 'phase'); // revealBail -> revealOutcome
     redHanded.onTimer!(s, ctx, 'phase'); // revealOutcome -> step 2 decide
 
@@ -309,17 +317,17 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
     expect(s.step).toBe(2);
 
     // Active players lock in; p1 still has not chosen sabotage or pass, so timer clamps to 4s grace.
-    redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
-    redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p2', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
+    redHanded.onAction(s, ctx, 'p3', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
     expect(s.phase).toBe('decide');
     expect(s.phaseTotalMs).toBe(SABOTAGE_GRACE_MS);
 
     // Active players cannot change their locked choice during the 4s window.
-    redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'bail' });
+    redHanded.onAction(s, ctx, 'p2', { type: 'pick', round: s.round, step: s.step, choice: 'bail' });
     expect(s.choices.p2).toBe('stay');
 
     // Bystander taps Hold fire ('pass') -> resolves immediately to revealOutcome with 0 sabotage added.
-    redHanded.onAction(s, ctx, 'p1', { type: 'pass' });
+    redHanded.onAction(s, ctx, 'p1', { type: 'pass', round: s.round, step: s.step });
     expect(s.phase).toBe('revealOutcome');
     expect(s.scores.p1).toBe(9); // 5 + 4 from step 1 bail
     expect(s.outcomeReveal?.sabotaged).toBe(false);
@@ -337,9 +345,9 @@ describe('red-handed sabotage, pot split, and bust rules', () => {
       expect(s.phase).toBe('decide');
       expect(s.step).toBe(step);
       s.basePct = 0; // force survival across 7 steps (> old 5-step cap)
-      redHanded.onAction(s, ctx, 'p1', { type: 'pick', choice: 'stay' });
-      redHanded.onAction(s, ctx, 'p2', { type: 'pick', choice: 'stay' });
-      redHanded.onAction(s, ctx, 'p3', { type: 'pick', choice: 'stay' });
+      redHanded.onAction(s, ctx, 'p1', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
+      redHanded.onAction(s, ctx, 'p2', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
+      redHanded.onAction(s, ctx, 'p3', { type: 'pick', round: s.round, step: s.step, choice: 'stay' });
       expect(s.phase).toBe('revealOutcome');
       redHanded.onTimer!(s, ctx, 'phase');
     }

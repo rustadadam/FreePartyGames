@@ -34,14 +34,17 @@ const DraftLine = z
   .transform((t) => t.trim())
   .pipe(z.string().max(MAX_ANSWER_LEN));
 
+/** The round an action was tapped in: one that arrives in a later round is dropped. */
+const Round = z.number().int().min(1);
+
 export const actionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('submit'), answers: z.array(Answer).min(1).max(2) }).strict(),
+  z.object({ type: z.literal('submit'), round: Round, answers: z.array(Answer).min(1).max(2) }).strict(),
   /** Autosave of the two input lines (see docs/ADDING_A_GAME.md, Drafts). Never locks the player in. */
-  z.object({ type: z.literal('draft'), answers: z.array(DraftLine).min(1).max(2) }).strict(),
+  z.object({ type: z.literal('draft'), round: Round, answers: z.array(DraftLine).min(1).max(2) }).strict(),
   /** "Someone else matched my word `word`" (on), or taking it back (off). */
-  z.object({ type: z.literal('match'), word: z.number().int().min(0).max(1), on: z.boolean() }).strict(),
+  z.object({ type: z.literal('match'), round: Round, word: z.number().int().min(0).max(1), on: z.boolean() }).strict(),
   /** Checks off (or un-checks) Done. */
-  z.object({ type: z.literal('done'), on: z.boolean() }).strict(),
+  z.object({ type: z.literal('done'), round: Round, on: z.boolean() }).strict(),
 ]);
 export type SWAction = z.infer<typeof actionSchema>;
 
@@ -241,7 +244,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
   },
 
   onAction(s, ctx, playerId, a) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId) || a.round !== s.round) return;
     switch (a.type) {
       case 'submit': {
         if (s.phase !== 'write' || s.answers[playerId] !== undefined) return;
@@ -341,13 +344,13 @@ export default defineGame<SWState, SWAction, SWSettings>({
         const fallback = PROMPT_SET_BY_PROMPT_ID.get(v.prompt.id)?.genericAnswers ?? GENERIC_ANSWERS;
         const pool = prompt && prompt.samples.length >= 2 ? prompt.samples : fallback;
         const picks = rng.shuffle(pool).slice(0, rng.chance(0.5) ? 1 : 2);
-        return { type: 'submit', answers: picks.map((t) => t.slice(0, MAX_ANSWER_LEN)) };
+        return { type: 'submit', round: v.round, answers: picks.map((t) => t.slice(0, MAX_ANSWER_LEN)) };
       }
       if (v.phase === 'match' && v.you.answers && !v.you.done) {
         // Sometimes tap a word as matched, then check off Done.
         const open = v.you.matched.map((m, j) => (m ? -1 : j)).filter((j) => j >= 0);
-        if (open.length && rng.chance(0.4)) return { type: 'match', word: rng.pick(open), on: true };
-        if (rng.chance(0.5)) return { type: 'done', on: true };
+        if (open.length && rng.chance(0.4)) return { type: 'match', round: v.round, word: rng.pick(open), on: true };
+        if (rng.chance(0.5)) return { type: 'done', round: v.round, on: true };
       }
       return null;
     },

@@ -5,6 +5,7 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 20;
 /** Default round count is min(players, MAX_ROUNDS); the setting can lower it. */
 export const MAX_ROUNDS = 4;
+/** Lines each player draws in a round, unless the host picks another number. */
 export const LAPS = 2;
 /** Max players shown at once in the TV draw queue before switching to a centered rotating window. */
 export const QUEUE_CAP = 7;
@@ -25,10 +26,11 @@ export function turnQueue(
   turns: readonly string[],
   turn: number,
   strokes: readonly { id: string | null }[],
+  laps: number,
 ): QueueSlot[] {
-  const lapLen = Math.floor(turns.length / LAPS);
+  const lapLen = Math.floor(turns.length / laps);
   if (lapLen <= 0) return [];
-  const curLap = Math.min(LAPS - 1, Math.floor(turn / lapLen));
+  const curLap = Math.min(laps - 1, Math.floor(turn / lapLen));
   const curInLap = turn % lapLen;
   if (lapLen <= QUEUE_CAP) {
     return Array.from({ length: lapLen }, (_, i) => {

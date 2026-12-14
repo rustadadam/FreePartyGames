@@ -18,4 +18,4 @@ Concrete pitfalls hit while building and reviewing this repo, so future changes 
 
 ## iOS Safari
 
-- **A drawing page must not be selectable.** `touch-action: none` is not enough: iOS highlights the whole page on a long press. Set `-webkit-user-select` and `-webkit-touch-callout` to `none` on the page and cancel `touchstart` on the canvas.
+- **Pages are not selectable.** iOS highlights the whole page on a long press, and `touch-action: none` does not stop it. `body` sets `-webkit-user-select` and `-webkit-touch-callout` to `none` (inputs and textareas opt back in), and the drawing canvas also cancels `touchstart`.

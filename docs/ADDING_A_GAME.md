@@ -11,7 +11,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    - `setup(ctx, players, settings)` returns the initial state. State must be plain JSON: it is snapshotted when the room hibernates.
    - `defaultSettings` and `settingsFields`: what the host may change in the lobby (see **Game settings** below).
    - `onAction(state, ctx, playerId, action)` and `onTimer(state, ctx, key)` mutate the state in place.
-   - `onPlayerLeave` / `onPlayerReturn`: the game must never wait on a player who left.
+   - `onPlayerLeave` / `onPlayerReturn`: the game must never wait on a player who left. `onPlayerLeave` can arrive straight after `setup`, for a seated player whose phone is asleep, so anything `setup` hands out (a role, a turn) must cope with its owner being gone and maybe returning.
    - `view(state, viewer)` projects the state for one viewer (`{kind:'player', id}` or `{kind:'screen'}`). **Hide every secret here.** Keep views under 64 KB: reference drawings by asset id.
    - `result(state)` returns `null` until the game is over, then `{scores, summary?}`.
    - `bot.act(view, rng, me)` returns a legal action or `null`. Bots let one person test an 8-player game and let the contract test play your game.

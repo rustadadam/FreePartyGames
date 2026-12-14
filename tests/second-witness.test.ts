@@ -112,7 +112,8 @@ function setup(n: number, seed = 1, rounds = 1): Env {
   return { h, ids: clients.map((c) => c.id), screen, clients, st: () => h.room.snapshot().game!.state as SWState };
 }
 
-const act = (e: Env, i: number, action: unknown) => e.h.room.runAction(e.ids[i], action);
+/** Stamps the current round, as a phone would; an action that carries its own `round` keeps it. */
+const act = (e: Env, i: number, action: object) => e.h.room.runAction(e.ids[i], { round: e.st().round, ...action });
 const submit = (e: Env, i: number, ...answers: string[]) => act(e, i, { type: 'submit', answers });
 const tap = (e: Env, i: number, word: number, on = true) => act(e, i, { type: 'match', word, on });
 const done = (e: Env, i: number, on = true) => act(e, i, { type: 'done', on });
@@ -238,6 +239,19 @@ describe('second-witness phases', () => {
     expect(result(f)!.scores[f.ids[2]]).toBe(0);
   });
 
+  it('drops an answer that arrives after its round has passed', () => {
+    const e = setup(3, 1, 2);
+    e.h.runUntil(() => e.st().phase === 'write' && e.st().round === 1);
+    submit(e, 0, 'river');
+    submit(e, 1, 'stone');
+    submit(e, 2, 'cloud');
+    e.h.runUntil(() => e.st().phase === 'write' && e.st().round === 2);
+    act(e, 0, { type: 'submit', round: 1, answers: ['late'] });
+    act(e, 1, { type: 'draft', round: 1, answers: ['late', ''] });
+    expect(e.st().answers).toEqual({});
+    expect(e.st().drafts).toEqual({});
+  });
+
   it('the backstop timer ends matching when someone never taps Done, keeping the points marked', () => {
     const e = setup(3);
     toMatch(e, [['x'], ['x'], ['y']]);
@@ -340,9 +354,9 @@ describe('second-witness drafts', () => {
   });
 
   it('refuses drafts over the answer limit, like a real submit', () => {
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', answers: ['x'.repeat(MAX_ANSWER_LEN + 1)] }).success).toBe(false);
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', answers: ['a', 'b', 'c'] }).success).toBe(false);
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', answers: ['ok', ''] }).success).toBe(true);
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['x'.repeat(MAX_ANSWER_LEN + 1)] }).success).toBe(false);
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['a', 'b', 'c'] }).success).toBe(false);
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['ok', ''] }).success).toBe(true);
   });
 
   it('keeps a draft in nobody else\'s view', () => {

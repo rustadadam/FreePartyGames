@@ -16,8 +16,10 @@ export interface PlayerInfo {
 export interface LobbyPlayer extends PlayerInfo {
   isHost: boolean;
   connected: boolean;
-  /** Left, or disconnected past the grace period: cannot be seated in a game. Absent counts as present. */
+  /** Left, or disconnected past the grace period. Absent counts as present. */
   away?: boolean;
+  /** Away only because their phone went quiet, and not for long: still gets a seat (planSeats). */
+  dropped?: boolean;
   /** Cumulative across games played in this room. */
   score: number;
 }

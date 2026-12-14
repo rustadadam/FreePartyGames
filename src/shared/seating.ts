@@ -10,8 +10,10 @@ export interface SeatCandidate {
   isHost: boolean;
   /** Has a live socket (bots count as connected). */
   connected: boolean;
-  /** Left, or gone past the disconnect grace: cannot be seated. Treated as present when missing. */
+  /** Left, or gone past the disconnect grace. Treated as present when missing. */
   away?: boolean;
+  /** Away, but only just: their phone went quiet and they are expected back. */
+  dropped?: boolean;
 }
 
 export interface SeatPlan<T> {
@@ -22,13 +24,14 @@ export interface SeatPlan<T> {
 }
 
 /**
- * Seats at most `maxPlayers` of the players who are not away. Priority: the host-player, then
- * connected humans, then bots, then humans still inside the disconnect grace; ties go to seat
- * order. The result keeps seat order, so a game sees players in the order they joined.
+ * Seats at most `maxPlayers` of the players who are present or recently dropped. Priority: the
+ * host-player, then connected humans, then bots, then humans still inside the disconnect grace,
+ * then the recently dropped; ties go to seat order. The result keeps seat order, so a game sees
+ * players in the order they joined. Anyone else who is away is never seated.
  */
 export function planSeats<T extends SeatCandidate>(players: readonly T[], maxPlayers: number): SeatPlan<T> {
-  const rank = (p: T): number => (p.isHost && !p.isBot ? 0 : p.isBot ? 2 : p.connected ? 1 : 3);
-  const present = players.filter((p) => !p.away);
+  const rank = (p: T): number => (p.away ? 4 : p.isHost && !p.isBot ? 0 : p.isBot ? 2 : p.connected ? 1 : 3);
+  const present = players.filter((p) => !p.away || p.dropped);
   const chosen = new Set(
     present
       .map((p, i) => ({ p, i }))

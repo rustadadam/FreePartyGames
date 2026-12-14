@@ -23,11 +23,14 @@ import {
   clueBounds,
 } from './rules';
 
+/** The moment an action was tapped in: one that arrives after it has passed is dropped. */
+const Moment = z.number().int().min(1);
+
 export const actionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('pick'), choice: z.enum(['stay', 'bail']) }).strict(),
-  z.object({ type: z.literal('sabotage') }).strict(),
-  z.object({ type: z.literal('pass') }).strict(),
-  z.object({ type: z.literal('ready') }).strict(),
+  z.object({ type: z.literal('pick'), round: Moment, step: Moment, choice: z.enum(['stay', 'bail']) }).strict(),
+  z.object({ type: z.literal('sabotage'), round: Moment, step: Moment }).strict(),
+  z.object({ type: z.literal('pass'), round: Moment, step: Moment }).strict(),
+  z.object({ type: z.literal('ready'), round: Moment }).strict(),
 ]);
 
 export type RHAction = z.infer<typeof actionSchema>;
@@ -641,6 +644,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
 
   onAction(s, ctx, playerId, action) {
     if (s.gone.includes(playerId)) return;
+    if (action.round !== s.round || (action.type !== 'ready' && action.step !== s.step)) return;
 
     if (action.type === 'pick') {
       if (s.phase !== 'decide' || s.status[playerId] !== 'active' || s.choices[playerId] !== undefined) return;
@@ -801,16 +805,16 @@ export default defineGame<RHState, RHAction, RHSettings>({
           const activeCount = v.players.filter((id) => !v.gone.includes(id) && v.status[id] === 'active').length;
           if (activeCount === 1 && v.pot >= 12) stayProb = Math.min(stayProb, 0.35);
           if (v.step >= 8) stayProb = Math.min(stayProb, 0.2);
-          return { type: 'pick', choice: rng.chance(stayProb) ? 'stay' : 'bail' };
+          return { type: 'pick', round: v.round, step: v.step, choice: rng.chance(stayProb) ? 'stay' : 'bail' };
         }
         if (you.canSabotage) {
-          return rng.chance(0.45) ? { type: 'sabotage' } : { type: 'pass' };
+          return { type: rng.chance(0.45) ? 'sabotage' : 'pass', round: v.round, step: v.step };
         }
         return null;
       }
 
       if (v.phase === 'roundEnd' && !you.ready && rng.chance(0.6)) {
-        return { type: 'ready' };
+        return { type: 'ready', round: v.round };
       }
 
       return null;

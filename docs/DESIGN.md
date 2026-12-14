@@ -408,9 +408,12 @@ with the shared pop motion. Three drivers:
 vector drawing input.
 - Controlled with `strokes` + `onChange(strokes)`, or uncontrolled.
 - `onStroke(stroke, all)` fires when a stroke ends.
+- The toolbar has an eraser beside Undo: it cuts out what the finger rubs over (`eraseStrokes`,
+  `src/shared/strokes.ts`), sized by the brush buttons. Picking a color goes back to drawing, and Undo
+  brings back what was rubbed out. It suits any ink set, including drawings on a transparent ground.
 - `onStrokeProgress(newPoints, strokeSoFar)` fires about every 50 ms while drawing. Send these as
   an action, and have the game rebroadcast them with `ctx.broadcastEphemeral`, for live strokes.
-- `singleStroke`: one continuous stroke, then the canvas locks with no undo (Forgery).
+- `singleStroke`: one continuous stroke, then the canvas locks with no eraser or undo (Forgery).
   `maxStrokes` caps the count.
 - `colors`: the ink set. One color hides the palette (pass the seat color).
 - `widths`: brush sizes in virtual units (default `[6, 14, 32]`).

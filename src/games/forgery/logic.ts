@@ -3,7 +3,7 @@
 //
 // A round opens with a 5 s `role` phase: every phone shows its private role card before anyone can
 // draw. Then: everyone but the forger gets a category and a secret word; the forger gets only the
-// category. Players take turns (LAPS laps, fixed shuffled order), one continuous stroke each on a
+// category. Players take turns (the host picks how many laps, fixed shuffled order), one continuous stroke each on a
 // shared canvas, in their seat color. Then everyone votes for the forger. A forger who is
 // caught gets one typed guess at the word (the UI offers type-ahead from a long word list).
 //
@@ -32,15 +32,18 @@ const Pts = z
   .max(MAX_INK_NUMBERS)
   .refine((p) => p.length % 2 === 0, 'points must be x,y pairs');
 
+/** The round an action was tapped in: one that arrives in a later round is dropped. */
+const Round = z.number().int().min(1);
+
 export const actionSchema = z.discriminatedUnion('type', [
   /** Live points of the stroke being drawn. Relayed, never stored. */
   z.object({ type: z.literal('ink'), pts: Pts }).strict(),
   /** The finished stroke: ends the drawer's turn. */
-  z.object({ type: z.literal('stroke'), stroke: StrokeSchema }).strict(),
-  z.object({ type: z.literal('vote'), target: z.string().min(1).max(MAX_ID_LENGTH) }).strict(),
-  z.object({ type: z.literal('guess'), word: z.string().min(1).max(60) }).strict(),
+  z.object({ type: z.literal('stroke'), round: Round, turn: z.number().int().min(0), stroke: StrokeSchema }).strict(),
+  z.object({ type: z.literal('vote'), round: Round, target: z.string().min(1).max(MAX_ID_LENGTH) }).strict(),
+  z.object({ type: z.literal('guess'), round: Round, word: z.string().min(1).max(60) }).strict(),
   /** The forger's half-typed guess (autosave, same limits as `guess`). Submitted if time runs out. */
-  z.object({ type: z.literal('draft'), word: z.string().min(1).max(60) }).strict(),
+  z.object({ type: z.literal('draft'), round: Round, word: z.string().min(1).max(60) }).strict(),
 ]);
 export type ForgeryAction = z.infer<typeof actionSchema>;
 
@@ -49,11 +52,14 @@ export interface ForgerySettings {
   rounds: number;
   /** Seconds each player gets for their line. */
   turnSeconds: number;
+  /** Lines each player draws in a round: fewer makes a big table harder on the artists. */
+  laps: number;
 }
 
 const settingsFields: SettingField[] = [
   { key: 'rounds', label: 'Rounds', hint: 'One sneaky Forger per round', min: 1, max: 6, step: 1 },
   { key: 'turnSeconds', label: 'Drawing turn', hint: 'For each brushstroke', min: 10, max: 60, step: 5, unit: 's' },
+  { key: 'laps', label: 'Drawing laps', hint: 'Lines each player draws', min: 1, max: 3, step: 1 },
 ];
 
 export type Phase = 'role' | 'draw' | 'vote' | 'guess' | 'reveal' | 'done';
@@ -81,6 +87,7 @@ export interface ForgeryState {
   rounds: number;
   /** Length of one drawing turn, in ms. */
   turnMs: number;
+  laps: number;
   round: number;
   phase: Phase;
   /** Server ms the current phase ends at. */
@@ -115,6 +122,8 @@ export interface ForgeryView {
   rounds: number;
   /** Length of one drawing turn, for the timer ring. */
   turnMs: number;
+  /** Lines each player draws this game. */
+  laps: number;
   deadline: number | null;
   /** Public: everyone, forger included, knows the category. */
   category: string;
@@ -183,7 +192,7 @@ function startRound(s: ForgeryState, ctx: GameCtx): void {
   s.usedCategories.push(s.category);
   s.word = ctx.rng.pick(CATEGORIES[s.category].words);
   const order = ctx.rng.shuffle(here);
-  s.turns = Array.from({ length: LAPS }, () => order).flat();
+  s.turns = Array.from({ length: s.laps }, () => order).flat();
   s.turn = 0;
   s.strokes = [];
   s.votes = {};
@@ -284,7 +293,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
     screen: 'optional',
     estMinutes: 12,
   },
-  defaultSettings: { rounds: MAX_ROUNDS, turnSeconds: TURN_MS / 1000 },
+  defaultSettings: { rounds: MAX_ROUNDS, turnSeconds: TURN_MS / 1000, laps: LAPS },
   settingsFields,
   actionSchema,
 
@@ -297,6 +306,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
       gone: [],
       rounds: Math.max(1, Math.min(settings.rounds, ids.length)),
       turnMs: settings.turnSeconds * 1000,
+      laps: settings.laps,
       round: 0,
       phase: 'draw',
       deadline: null,
@@ -324,6 +334,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
 
   onAction(s, ctx, playerId, action) {
     if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (action.type !== 'ink' && action.round !== s.round) return; // live ink is relayed now or never
     switch (action.type) {
       case 'ink': {
         if (s.phase !== 'draw' || s.turns[s.turn] !== playerId) return;
@@ -332,7 +343,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
         return;
       }
       case 'stroke': {
-        if (s.phase !== 'draw' || s.turns[s.turn] !== playerId) return;
+        if (s.phase !== 'draw' || s.turns[s.turn] !== playerId || action.turn !== s.turn) return;
         const stroke: Stroke = { c: s.colors[playerId], w: STROKE_W, p: clampPts(action.stroke.p) };
         s.strokes.push({ by: playerId, id: ctx.putAsset(makeDrawing([stroke], ASPECT)) });
         s.turn++;
@@ -389,6 +400,13 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
     if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
     s.gone.push(playerId);
     if (s.phase === 'reveal' || s.phase === 'done') return; // the reveal timer moves on, startRound checks who is left
+    // Nothing is drawn yet, so deal the round again rather than throw it away. The leaver goes to
+    // the back of the forger queue, which also covers a forger whose phone was asleep at Start.
+    if (s.phase === 'role' && playerId === s.forger && present(s).length >= MIN_PLAYERS) {
+      s.forgerOrder = [...s.forgerOrder.filter((id) => id !== playerId), playerId];
+      s.round--;
+      return startRound(s, ctx);
+    }
     const inRound = s.phase === 'role' || s.phase === 'draw' || s.phase === 'vote' || s.phase === 'guess';
     if (inRound && (playerId === s.forger || present(s).length < MIN_PLAYERS)) return endRound(s, ctx, s.phase === 'guess' && playerId === s.forger ? 'caught' : 'void');
     if (s.phase === 'draw' && s.turns[s.turn] === playerId) {
@@ -415,6 +433,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
       round: s.round,
       rounds: s.rounds,
       turnMs: s.turnMs,
+      laps: s.laps,
       deadline: s.deadline,
       category: CATEGORIES[s.category].title,
       players: s.playerIds,
@@ -461,13 +480,13 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
           y = Math.max(0, Math.min(MAX_Y, y + rng.int(-60, 60)));
           p.push(x, y);
         }
-        return { type: 'stroke', stroke: { c: '#ffffff', w: STROKE_W, p } };
+        return { type: 'stroke', round: v.round, turn: v.turn, stroke: { c: '#ffffff', w: STROKE_W, p } };
       }
       if (v.phase === 'vote' && !v.myVote) {
         const others = v.players.filter((id) => id !== me && !v.gone.includes(id));
-        return others.length ? { type: 'vote', target: rng.pick(others) } : null;
+        return others.length ? { type: 'vote', round: v.round, target: rng.pick(others) } : null;
       }
-      if (v.phase === 'guess' && v.you?.role === 'forger') return { type: 'guess', word: rng.pick(GUESS_WORDS) };
+      if (v.phase === 'guess' && v.you?.role === 'forger') return { type: 'guess', round: v.round, word: rng.pick(GUESS_WORDS) };
       return null;
     },
   },

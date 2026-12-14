@@ -20,6 +20,8 @@ import { Rng } from './rng';
 export const MAX_PLAYERS = 30;
 /** A disconnected player keeps everything; after this grace they count as gone (host passes, game told). */
 export const LEAVE_GRACE_MS = 30_000;
+/** A player who silently dropped this recently is still seated when the next game starts. */
+export const RECENT_DROP_MS = 10 * 60_000;
 export const BOT_TICK_MS = 600;
 const BOT_JITTER_MS = 600;
 const MAX_TIMER_FIRES_PER_CALL = 1000;
@@ -71,6 +73,8 @@ interface Seat {
   score: number;
   /** Explicitly left, or disconnected past LEAVE_GRACE_MS. */
   away: boolean;
+  /** When the grace period ran out on a silent disconnect. Unset for a player who left or was kicked. */
+  droppedAt?: number;
 }
 
 interface GameRun {
@@ -284,6 +288,7 @@ export class Room {
       connected: seat.isBot || this.isConnected(seat.id),
       isHost: host?.kind === 'player' && host.id === seat.id,
       away: seat.away,
+      dropped: seat.away && seat.droppedAt !== undefined && this.deps.now() - seat.droppedAt < RECENT_DROP_MS,
     }));
     return {
       code: this.code,
@@ -444,6 +449,7 @@ export class Room {
     this.bind(connId, { kind: 'player', id: seat.id }, seat.token, now);
     if (seat.away) {
       seat.away = false;
+      delete seat.droppedAt;
       this.playerReturned(seat.id);
     }
   }
@@ -502,6 +508,7 @@ export class Room {
     const seat = this.seat(id);
     if (!seat) return;
     seat.away = true;
+    delete seat.droppedAt; // they chose to go: never seated as a sleeping phone
     this.playerGone(id); // before removal, so host passes to the next seat in order
     if (!keepSeat) {
       this.s.seats = this.s.seats.filter((p) => p !== seat);
@@ -666,6 +673,8 @@ export class Room {
     if (this.s.game!.endedAt !== undefined) {
       this.deps.gameEnded?.(def.manifest.id, players.length, startedAt, this.s.game!.endedAt);
     }
+    // A seated phone that is still asleep: the game never waits on it, and hello() brings it back in.
+    for (const seat of seats) if (seat.away) this.playerGone(seat.id);
     if (this.s.phase === 'playing' && seats.some((p) => p.isBot)) this.armBots();
     return null;
   }
@@ -706,6 +715,7 @@ export class Room {
         const seat = this.seat(id);
         if (seat && !this.isConnected(id)) {
           seat.away = true;
+          seat.droppedAt = this.deps.now();
           this.playerGone(id);
         }
       }

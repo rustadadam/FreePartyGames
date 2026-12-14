@@ -53,12 +53,13 @@ describe('styling invariants', () => {
     expect(themeColor).toBe(night);
   });
 
-  it('keeps pages with a drawing canvas unselectable on iOS', () => {
-    const kit = stripComments(readFileSync(join(ROOT, 'src', 'client', 'kit', 'kit.css'), 'utf8'));
-    const rule = kit.match(/\.view-phone:has\(\.k-draw\)\s*\{([^}]*)\}/)?.[1] ?? '';
+  it('keeps every page unselectable on iOS, except the fields you type in', () => {
+    const base = stripComments(readFileSync(join(ROOT, 'src', 'client', 'styles', 'base.css'), 'utf8'));
+    const body = base.match(/(?:^|\})\s*body\s*\{([^}]*)\}/)?.[1] ?? '';
     // Safari still needs the prefixed forms.
-    expect(rule).toMatch(/-webkit-user-select:\s*none/);
-    expect(rule).toMatch(/-webkit-touch-callout:\s*none/);
+    expect(body).toMatch(/-webkit-user-select:\s*none/);
+    expect(body).toMatch(/-webkit-touch-callout:\s*none/);
+    expect(base).toMatch(/input,\s*textarea\s*\{[^}]*-webkit-user-select:\s*text/);
   });
 
   it('forbids !important in game stylesheets', () => {

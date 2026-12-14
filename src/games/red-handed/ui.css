@@ -216,8 +216,7 @@
   line-height: 1;
 }
 
-.rh-step-breakdown {
-  margin: 0;
+.rh-ledger-sab {
   font-family: var(--font-mono);
   font-size: var(--t-s);
   color: var(--muted);
@@ -352,6 +351,16 @@
   gap: calc(3 * var(--u));
 }
 
+.rh-screen-call {
+  text-align: center;
+}
+
+.rh-screen-share {
+  display: block;
+  font-size: calc(5 * var(--u));
+  color: var(--text);
+}
+
 .rh-screen-roster {
   display: flex;
   flex-wrap: wrap;
@@ -426,7 +435,7 @@
   font-size: var(--t-xl);
 }
 
-.rh-screen-ledger-col .rh-step-breakdown {
+.rh-screen-ledger-col .rh-ledger-sab {
   font-size: var(--t-s);
 }
 
