@@ -149,6 +149,11 @@
   --accent-ink: #250533;
   --accent-2: #ffd447;
   --stage: #2a1240;
+  /* The matching tiles: four inks that stay apart for colour-blind eyes, each also named. */
+  --rd-red: #ff5a5f;
+  --rd-blue: #4d8dff;
+  --rd-yellow: #ffd447;
+  --rd-white: #f7f4ff;
 }
 
 [data-game='put-it-back'] {

@@ -1,6 +1,6 @@
 // Royal Decree UI. On the holder's phone the whole page is the gesture pad; the TV shows who
 // holds a sceptre, what they are being asked and who is still in.
-import { ArrowDown, ArrowUp, Check, Heart, Megaphone, Snowflake, Vibrate, X } from 'lucide-preact';
+import { ArrowDown, ArrowUp, Check, Hash, Heart, LayoutGrid, Snowflake, Vibrate, X } from 'lucide-preact';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -24,8 +24,9 @@ import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { RDAction, RDView, Turn } from './logic';
 import { ChainRunner } from './gestures';
-import { CURSE_COOLDOWN_MS, DUEL_HOLD_MS, DUEL_STEP_MS, LEAD_MS, MAX_CURSES, MOVE_LABEL, type Move } from './rules';
-import { armSensors, releaseMic, sensorsArmed, watchSensors } from './sensors';
+import type { Puzzle, Tile } from './puzzles';
+import { CURSE_COOLDOWN_MS, DUEL_HOLD_MS, DUEL_STEP_MS, LEAD_MS, MAX_CURSES, MOVE_LABEL, type Move, type Shape } from './rules';
+import { armSensors, motionArmed, watchSensors } from './sensors';
 import { play } from './sfx';
 import './ui.css';
 
@@ -36,12 +37,38 @@ const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someo
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
 const hasTv = (lobby: Lobby) => lobby.mode === 'screen' && lobby.screenConnected;
 const stepKey = (turnId: number, id: string) => `${turnId}:${id}`;
+/** What a move says: a matching move says what to tap. */
+const labelOf = (move: Move, puzzle?: Puzzle | null) => puzzle?.ask ?? MOVE_LABEL[move];
+const tileName = (tile: Tile) => ('n' in tile ? String(tile.n) : `${tile.ink} ${tile.shape}`);
 
 // ---------- pieces ----------
 
+/** A shape: dashed, the line to trace; filled, a tile to tap. */
+function Glyph({ shape, filled }: { shape: Shape; filled?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      stroke-width="6"
+      stroke-linejoin="round"
+      stroke-dasharray={filled ? undefined : '11 10'}
+      aria-hidden="true"
+    >
+      {shape === 'circle' ? (
+        <circle cx="50" cy="50" r="43" />
+      ) : shape === 'square' ? (
+        <rect x="9" y="9" width="82" height="82" />
+      ) : (
+        <path d="M50 9L94 87H6Z" />
+      )}
+    </svg>
+  );
+}
+
 function MoveSymbol({ move }: { move: Move }) {
   const taps = move === 'tap' ? 1 : move === 'double' ? 2 : move === 'triple' ? 3 : 0;
-  const Icon = { up: ArrowUp, down: ArrowDown, shake: Vibrate, shout: Megaphone, freeze: Snowflake }[move as 'up'];
+  const Icon = { up: ArrowUp, down: ArrowDown, pick: LayoutGrid, number: Hash, shake: Vibrate, freeze: Snowflake }[move as 'up'];
   return (
     <span class="rd-symbol" aria-hidden="true">
       {taps > 0 ? (
@@ -52,6 +79,8 @@ function MoveSymbol({ move }: { move: Move }) {
         </span>
       ) : move === 'hold' ? (
         <span class="rd-ring" />
+      ) : move === 'circle' || move === 'triangle' || move === 'square' ? (
+        <Glyph shape={move} />
       ) : (
         <Icon strokeWidth={2.5} />
       )}
@@ -98,6 +127,7 @@ function Steps({ count, at }: { count: number; at: number }) {
 /** The whole gesture surface: shows each move in turn and judges it on this phone's clock. */
 function Pad({
   moves,
+  puzzles,
   windows,
   startAt,
   onStep,
@@ -105,6 +135,7 @@ function Pad({
   children,
 }: {
   moves: readonly Move[];
+  puzzles?: readonly (Puzzle | null)[];
   /** Null is practice: no clock, wrong touches ignored. */
   windows: readonly number[] | null;
   /** Local ms the first move starts. */
@@ -114,7 +145,8 @@ function Pad({
   children?: ComponentChildren;
 }) {
   const ref = useRef<ChainRunner | null>(null);
-  const run = (ref.current ??= new ChainRunner(moves, windows, startAt));
+  const run = (ref.current ??= new ChainRunner(moves, windows, startAt, puzzles));
+  const trail = useRef<SVGPolylineElement>(null);
   const bar = useRef<HTMLSpanElement>(null);
   const seen = useRef('');
   const reported = useRef({ index: 0, done: false });
@@ -128,6 +160,7 @@ function Pad({
     if (run.index !== last.index) calls.current.onStep?.(run.index);
     if (run.done && !last.done) calls.current.onDone(run.times, run.failed);
     reported.current = { index: run.index, done: run.done };
+    trail.current?.setAttribute('points', run.stroke.map((p) => p.join(',')).join(' '));
     const window = run.windows?.[run.index];
     if (bar.current && window) bar.current.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - (now - run.moveAt) / window))})`;
     const state = `${run.index}:${run.done}:${Math.max(0, Math.ceil((run.moveAt - now) / 1000))}:${now >= run.moveAt}`;
@@ -146,7 +179,6 @@ function Pad({
     const stop = watchSensors(
       {
         shake: needs('shake') ? (t) => (run.shake(t), sync()) : undefined,
-        shout: needs('shout') ? (t) => (run.shout(t), sync()) : undefined,
         jolt: needs('freeze') ? (t) => (run.jolt(t), sync()) : undefined,
       },
       windows === null,
@@ -164,6 +196,14 @@ function Pad({
   const down = (x: number, y: number) => (run.down(x, y, localNow()), sync());
   const move = (x: number, y: number) => (run.pointerMove(x, y, localNow()), sync());
   const up = () => (run.up(localNow()), sync());
+  const pick = (i: number) => (run.pick(i, localNow()), sync());
+  const puzzle = live ? run.puzzle : null;
+  /** Where a pointer is on the pad, so the trail is drawn under the finger. */
+  const at = (e: JSX.TargetedPointerEvent<HTMLDivElement>): [number, number] => {
+    const pad = e.currentTarget;
+    const box = pad.getBoundingClientRect();
+    return [Math.round(e.clientX - box.left - pad.clientLeft), Math.round(e.clientY - box.top - pad.clientTop)];
+  };
   // Keyboard stand-ins: space or enter is a touch, arrows are swipes.
   const keyDown = (e: JSX.TargetedKeyboardEvent<HTMLDivElement>) => {
     if (e.repeat) return;
@@ -180,15 +220,15 @@ function Pad({
     <div
       class={`rd-pad${live ? ' is-live' : ''}${live && run.move === 'freeze' ? ' is-freeze' : ''}${run.failed ? ' is-failed' : ''}`}
       role="application"
-      aria-label={run.done ? 'Sceptre passed' : MOVE_LABEL[run.move]}
+      aria-label={run.done ? 'Sceptre passed' : labelOf(run.move, run.puzzle)}
       tabIndex={0}
       onPointerDown={(e) => {
         e.preventDefault();
         if (!e.isPrimary) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        down(e.clientX, e.clientY);
+        down(...at(e));
       }}
-      onPointerMove={(e) => e.isPrimary && move(e.clientX, e.clientY)}
+      onPointerMove={(e) => e.isPrimary && move(...at(e))}
       onPointerUp={(e) => e.isPrimary && up()}
       onPointerCancel={() => run.cancel()}
       onContextMenu={(e) => e.preventDefault()}
@@ -209,6 +249,33 @@ function Pad({
           <span class="rd-symbol">
             <Check strokeWidth={3} />
           </span>
+        ) : puzzle ? (
+          <>
+            <p class="rd-word">{puzzle.ask}</p>
+            <div class={`rd-tiles rd-tiles-${puzzle.tiles.length}`}>
+              {puzzle.tiles.map((tile, i) => (
+                <button
+                  key={`${run.index}:${i}`}
+                  type="button"
+                  class={`rd-tile${'ink' in tile ? ` rd-ink-${tile.ink}` : ''}`}
+                  aria-label={tileName(tile)}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    pick(i);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (!e.repeat) pick(i);
+                  }}
+                >
+                  {'n' in tile ? tile.n : <Glyph shape={tile.shape} filled />}
+                </button>
+              ))}
+            </div>
+          </>
         ) : (
           <>
             <MoveSymbol move={run.move} />
@@ -216,6 +283,9 @@ function Pad({
           </>
         )}
       </div>
+      <svg class="rd-trail" aria-hidden="true">
+        <polyline ref={trail} />
+      </svg>
       {windows && <span class="rd-drain" ref={bar} hidden={!live} />}
     </div>
   );
@@ -223,14 +293,24 @@ function Pad({
 
 // ---------- phone pages ----------
 
-/** Shake and shout first: they need the permissions, so they are never lost to the deadline. */
-const PRACTICE: readonly Move[] = ['shake', 'shout', 'tap', 'double', 'triple', 'up', 'down', 'hold'];
+/** Shake first: it needs the permission, so it is never lost to the deadline. */
+const PRACTICE: readonly Move[] = ['shake', 'tap', 'double', 'triple', 'up', 'down', 'hold', 'circle', 'triangle', 'square', 'pick'];
+const PRACTICE_PUZZLE: Puzzle = {
+  ask: 'Tap the blue square',
+  tiles: [
+    { shape: 'circle', ink: 'blue' },
+    { shape: 'square', ink: 'red' },
+    { shape: 'square', ink: 'blue' },
+    { shape: 'triangle', ink: 'yellow' },
+  ],
+  right: [2],
+};
 
 function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>, 'view' | 'send' | 'lobby' | 'me'>) {
   const clock = useServerClock();
   const [steps, setSteps] = useState<Move[] | null>(null);
   const [step, setStep] = useState(0);
-  const managed = useRef({ shake: false, shout: false });
+  const managed = useRef({ shake: false });
   const ready = view.ready.includes(me);
   const finish = () =>
     send({ type: 'ready', ...managed.current, rtt: Number.isFinite(clock.rtt) ? Math.min(10_000, Math.round(clock.rtt)) : 300 });
@@ -259,17 +339,14 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
         </div>
         <div class="rd-ask">
           <Sceptre />
-          <p class="g-muted">Say yes to motion and microphone.</p>
+          <p class="g-muted">Say yes to motion.</p>
         </div>
         <button
           type="button"
           class="btn btn-primary btn-block"
           onClick={() => {
             sfx.armLocal();
-            void armSensors().then(() => {
-              const armed = sensorsArmed();
-              setSteps(PRACTICE.filter((m) => (m !== 'shake' || armed.motion) && (m !== 'shout' || armed.mic)));
-            });
+            void armSensors().then(() => setSteps(PRACTICE.filter((m) => m !== 'shake' || motionArmed())));
           }}
         >
           Arm your sceptre
@@ -291,14 +368,15 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
       <Pad
         key={move}
         moves={[move]}
+        puzzles={move === 'pick' ? [PRACTICE_PUZZLE] : []}
         windows={null}
         startAt={localNow()}
         onDone={() => {
-          if (move === 'shake' || move === 'shout') managed.current[move] = true;
+          if (move === 'shake') managed.current.shake = true;
           next();
         }}
       />
-      {(move === 'shake' || move === 'shout') && (
+      {move === 'shake' && (
         <button type="button" class="btn btn-ghost btn-s" onClick={next}>
           My phone can’t
         </button>
@@ -317,6 +395,7 @@ function Holding({ turn, view, send, me }: { turn: Turn; view: RDView; send(a: R
     <section class="g-fill rd-turn rd-flash">
       <Pad
         moves={turn.moves}
+        puzzles={turn.puzzles}
         windows={turn.windows}
         startAt={startAt}
         onStep={(n) => n < turn.moves.length && send({ type: 'live', turnId: turn.id, n })}
@@ -330,10 +409,8 @@ function Holding({ turn, view, send, me }: { turn: Turn; view: RDView; send(a: R
 
 function Waiting({ view, lobby, me }: { view: RDView; lobby: Lobby; me: string }) {
   const [, setArmed] = useState(0);
-  const caps = view.you?.caps;
-  const armed = sensorsArmed();
-  // A reloaded page has lost its permissions: ask again before the sceptre comes round.
-  const asleep = !!caps && ((caps.shake && !armed.motion) || (caps.shout && !armed.mic));
+  // A reloaded page has lost its permission: ask again before the sceptre comes round.
+  const asleep = !!view.you?.caps?.shake && !motionArmed();
   return (
     <section class="g-stack g-center rd-center rd-wait">
       <Lives lives={view.lives[me]} of={view.startLives} />
@@ -426,6 +503,7 @@ function Duellist({ duel, view, send, lobby, me }: { duel: Duel; view: RDView; s
       <Pad
         key={duel.id}
         moves={duel.moves}
+        puzzles={duel.puzzles}
         windows={duel.windows}
         startAt={clock.toLocal(duel.goAt)}
         onStep={(n) => n < duel.moves.length && send({ type: 'live', turnId: duel.id, n })}
@@ -487,11 +565,6 @@ function useCues(view: RDView): void {
 function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
   useCues(view);
   const alive = view.lives[me] > 0;
-  useEffect(() => releaseMic, []);
-  useEffect(() => {
-    if (!alive) releaseMic();
-  }, [alive]);
-
   const duel = view.duel;
   switch (view.phase) {
     case 'rehearsal':
@@ -521,19 +594,36 @@ function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
   }
 }
 
-function Spotlight({ id, moves, at, view, lobby, big }: { id: string; moves: readonly Move[]; at: number; view: RDView; lobby: Lobby; big: boolean }) {
+function Spotlight({
+  id,
+  moves,
+  puzzles,
+  at,
+  view,
+  lobby,
+  big,
+}: {
+  id: string;
+  moves: readonly Move[];
+  puzzles: readonly (Puzzle | null)[];
+  at: number;
+  view: RDView;
+  lobby: Lobby;
+  big: boolean;
+}) {
   const crowded = view.turns.length > 3;
-  const move = moves[Math.min(at, moves.length - 1)];
+  const now = Math.min(at, moves.length - 1);
+  const move = moves[now];
   const cursed = view.turns.find((t) => t.holder === id)?.cursed ?? 0;
   return (
-    <div class="rd-spot">
+    <div class={`rd-spot${puzzles[now] ? ' rd-spot-ask' : ''}`}>
       <div class="rd-who">
         <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(big ? 9 : crowded ? 5.5 : 7)} label />
         <Sceptre />
       </div>
       <Lives lives={view.lives[id]} of={view.startLives} />
       <MoveSymbol move={move} />
-      <p class="rd-word">{MOVE_LABEL[move]}</p>
+      <p class="rd-word">{labelOf(move, puzzles[now])}</p>
       <Steps count={moves.length} at={at} />
       {cursed > 0 && <span class="rd-curse">+{cursed}</span>}
     </div>
@@ -570,7 +660,7 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
       <>
         <div class={`rd-spots${big ? ' rd-big' : lots ? ' rd-many rd-lots' : many ? ' rd-many' : ''}`}>
           {view.turns.map((t) => (
-            <Spotlight key={t.id} id={t.holder} moves={t.moves} at={steps[stepKey(t.id, t.holder)] ?? 0} view={view} lobby={lobby} big={big} />
+            <Spotlight key={t.id} id={t.holder} moves={t.moves} puzzles={t.puzzles} at={steps[stepKey(t.id, t.holder)] ?? 0} view={view} lobby={lobby} big={big} />
           ))}
         </div>
         {view.hit?.out && (
@@ -594,7 +684,7 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
     body = (
       <div class="rd-spots rd-big">
         {[duel.a, duel.b].map((id) => (
-          <Spotlight key={id} id={id} moves={duel.moves} at={steps[stepKey(duel.id, id)] ?? 0} view={view} lobby={lobby} big />
+          <Spotlight key={id} id={id} moves={duel.moves} puzzles={duel.puzzles} at={steps[stepKey(duel.id, id)] ?? 0} view={view} lobby={lobby} big />
         ))}
       </div>
     );
@@ -609,13 +699,14 @@ function Rules() {
     <RulesSheet
       story="King Mustard dropped the royal sceptre in the soup, and now it is far too hot to keep. Whoever holds it must obey my decrees, quickly, or give up a life!"
       how={[
-        'Try each move once. Say yes to motion and microphone.',
+        'Try each move once. Say yes to motion.',
         'When the sceptre lands on you, do each move as it appears.',
+        'Trace shapes in one line, and read every “tap” decree closely.',
         'Out of lives? Become a court jester and add moves to others.',
         'The last two meet in the Royal Duel: ten moves each, at once.',
       ]}
       scoring={['One point, plus one for every guest you outlast.']}
-      note="A wrong move or a slow one costs a life. Freeze means touch nothing and hold still."
+      note="A wrong move or a slow one costs a life, but a poor shape can be drawn again while there’s time. Freeze means touch nothing and hold still."
     />
   );
 }

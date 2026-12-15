@@ -14,6 +14,8 @@ import royalDecree, {
   type RDState,
   type Turn,
 } from '../src/games/royal-decree/logic';
+import { drawPuzzle } from '../src/games/royal-decree/puzzles';
+import { isShape, type Point } from '../src/games/royal-decree/shapes';
 import { ChainRunner, GestureReader } from '../src/games/royal-decree/gestures';
 import { CURSE_COOLDOWN_MS, DUEL_HOLD_MS, DUEL_REVEAL_MS, FREEZE_MS, FREEZE_SETTLE_MS, GAP_MS, MAX_CHAIN, TAP_GAP_MS } from '../src/games/royal-decree/rules';
 
@@ -43,7 +45,7 @@ function makeCtx(seed = 1) {
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 
 /** A game past rehearsal and countdown: in `play`, or in the duel intro with two players. */
-function start(n: number, settings: Partial<RDSettings> = {}, caps = { shake: true, shout: true }) {
+function start(n: number, settings: Partial<RDSettings> = {}, caps = { shake: true }) {
   const env = makeCtx();
   const players = ids(n).map((id) => ({ id, name: id, color: '#ffffff', isBot: false }));
   const s = royalDecree.setup(env.ctx, players, { ...royalDecree.defaultSettings, ...settings });
@@ -126,17 +128,16 @@ describe('royal-decree targeting', () => {
     expect(mean(turns.p1) - mean(others)).toBeGreaterThan(1.4);
   });
 
-  it('never asks for a shake or shout a phone cannot do', () => {
+  it('never asks for a shake a phone cannot do', () => {
     const rng = new Rng(5);
-    const moves = drawMoves(rng, 3000, { shake: false, shout: false }, true);
+    const moves = drawMoves(rng, 3000, { shake: false }, true);
     expect(moves).not.toContain('shake');
-    expect(moves).not.toContain('shout');
     expect(moves).toContain('freeze');
     expect(moves.some((m, i) => m === 'freeze' && moves[i - 1] === 'freeze')).toBe(false);
 
-    const { s, obey } = start(4, {}, { shake: false, shout: false });
+    const { s, obey } = start(4, {}, { shake: false });
     for (let i = 0; i < 200; i++) {
-      expect(s.turns[0].moves.filter((m) => m === 'shake' || m === 'shout')).toEqual([]);
+      expect(s.turns[0].moves).not.toContain('shake');
       obey(s.turns[0]);
     }
   });
@@ -263,10 +264,10 @@ describe('royal-decree royal duel', () => {
   it('asks a duel only for moves both phones can do', () => {
     const env = makeCtx();
     const s = royalDecree.setup(env.ctx, ids(2).map((id) => ({ id, name: id, color: '#ffffff', isBot: false })), royalDecree.defaultSettings);
-    royalDecree.onAction(s, env.ctx, 'p1', { type: 'ready', shake: true, shout: true, rtt: 50 });
-    royalDecree.onAction(s, env.ctx, 'p2', { type: 'ready', shake: false, shout: false, rtt: 50 });
+    royalDecree.onAction(s, env.ctx, 'p1', { type: 'ready', shake: true, rtt: 50 });
+    royalDecree.onAction(s, env.ctx, 'p2', { type: 'ready', shake: false, rtt: 50 });
     for (let i = 0; i < 3; i++) {
-      expect(s.duel!.moves.filter((m) => m === 'shake' || m === 'shout')).toEqual([]);
+      expect(s.duel!.moves).not.toContain('shake');
       while (s.phase !== 'duelResult') env.fire(s);
       if (i < 2) env.fire(s);
     }
@@ -339,14 +340,13 @@ describe('royal-decree gestures', () => {
     expect(justInTime).toMatchObject({ done: true, failed: false, times: [990] });
   });
 
-  it('listens to the sensors for shake and shout, not to touches', () => {
-    const run = new ChainRunner(['shake', 'shout'], [1000, 1000], 0);
+  it('listens to the sensors for a shake, not to touches', () => {
+    const run = new ChainRunner(['shake'], [1000], 0);
     tap(run, 10);
-    run.shout(100);
+    run.tick(400);
     expect(run.index).toBe(0);
-    run.shake(200);
-    run.shout(200 + GAP_MS + 100);
-    expect(run).toMatchObject({ done: true, failed: false, times: [200, 100] });
+    run.shake(500);
+    expect(run).toMatchObject({ done: true, failed: false, times: [500] });
   });
 
   it('passes a freeze only if nothing touches or jolts the phone', () => {
@@ -373,5 +373,97 @@ describe('royal-decree gestures', () => {
     run.down(0, 0, 200_000);
     run.tick(200_700);
     expect(run).toMatchObject({ done: true, failed: false });
+  });
+});
+
+// Rough hand-drawn outlines: walked corner to corner with a wobble.
+function draw(corners: [number, number][], wobble = 9, share = 1): Point[] {
+  const rng = new Rng(4);
+  const jitter = () => (rng.next() - 0.5) * 2 * wobble;
+  const points = corners.flatMap(([x, y], i) => {
+    const [nx, ny] = corners[(i + 1) % corners.length];
+    return Array.from({ length: 12 }, (_, k): Point => [x + ((nx - x) * k) / 12 + jitter(), y + ((ny - y) * k) / 12 + jitter()]);
+  });
+  return points.slice(0, Math.round(points.length * share));
+}
+const ring = (rx: number, ry: number): [number, number][] =>
+  Array.from({ length: 24 }, (_, i) => [200 + rx * Math.cos((i * Math.PI) / 12), 200 + ry * Math.sin((i * Math.PI) / 12)]);
+const DRAWN = {
+  circle: draw(ring(90, 75), 5),
+  triangle: draw([[200, 80], [300, 260], [95, 250]]),
+  square: draw([[100, 100], [270, 110], [262, 280], [95, 265]]),
+};
+
+describe('royal-decree traced shapes', () => {
+  it('accepts sloppy shapes and tells the three apart', () => {
+    for (const shape of ['circle', 'triangle', 'square'] as const) {
+      expect(isShape(DRAWN[shape], shape), shape).toBe(true);
+    }
+    expect(isShape(DRAWN.triangle, 'circle')).toBe(false);
+    expect(isShape(DRAWN.triangle, 'square')).toBe(false);
+    expect(isShape(DRAWN.square, 'triangle')).toBe(false);
+    expect(isShape(DRAWN.circle, 'triangle')).toBe(false);
+    expect(isShape(draw([[200, 100], [300, 200], [200, 300], [100, 200]]), 'square')).toBe(true); // turned 45°
+    expect(isShape(draw(ring(90, 85), 4, 0.9), 'circle')).toBe(true); // not quite closed
+  });
+
+  it('rejects a swipe, an open shape, a speck and a scribble', () => {
+    const swipe = draw([[100, 300], [105, 80]]);
+    const open = draw([[100, 100], [270, 100], [270, 270], [100, 270]], 4, 0.7);
+    const speck = draw(ring(12, 12), 1);
+    const scribble = Array.from({ length: 6 }, () => draw([[100, 100], [280, 270], [100, 270], [280, 100]])).flat();
+    for (const shape of ['circle', 'triangle', 'square'] as const) {
+      for (const bad of [swipe, open, speck, scribble]) expect(isShape(bad, shape)).toBe(false);
+    }
+  });
+
+  it('lets a poor shape be drawn again, and fails only when time runs out', () => {
+    const trace = (run: ChainRunner, line: Point[], t: number) => {
+      run.down(line[0][0], line[0][1], t);
+      for (const [x, y] of line) run.pointerMove(x, y, t + 100);
+      run.up(t + 200);
+    };
+    const run = new ChainRunner(['circle'], [3000], 0);
+    trace(run, DRAWN.square.slice(0, 20), 100);
+    expect(run.done).toBe(false);
+    trace(run, DRAWN.circle, 500);
+    expect(run).toMatchObject({ done: true, failed: false, times: [700] });
+
+    const late = new ChainRunner(['circle'], [1000], 0);
+    late.tick(1001);
+    expect(late.failed).toBe(true);
+  });
+});
+
+describe('royal-decree matching decrees', () => {
+  it('always has a right tile, and only the one asked for', () => {
+    const rng = new Rng(11);
+    let turned = 0;
+    for (let i = 0; i < 300; i++) {
+      const pick = drawPuzzle(rng, 'pick')!;
+      const named = pick.tiles.map((t) => ('ink' in t ? `${t.ink} ${t.shape}` : '')).map((name) => pick.ask.endsWith(name));
+      expect(named.filter(Boolean)).toHaveLength(1);
+      const but = pick.ask.includes('anything but');
+      if (but) turned++;
+      expect(pick.right).toEqual([0, 1, 2, 3].filter((k) => named[k] !== but));
+
+      const number = drawPuzzle(rng, 'number')!;
+      const parity = number.ask.includes('odd') ? 1 : 0;
+      const right = number.tiles.flatMap((t, k) => ('n' in t && t.n % 2 === parity ? [k] : []));
+      expect(right).toEqual(number.right);
+      expect(right).toHaveLength(1);
+    }
+    expect(turned).toBeGreaterThan(50);
+    expect(drawPuzzle(rng, 'tap')).toBeNull();
+  });
+
+  it('passes on the right tile and costs a life on the wrong one', () => {
+    const puzzle = { ask: '', tiles: [{ n: 2 }, { n: 3 }], right: [1] };
+    const right = new ChainRunner(['number'], [1000], 0, [puzzle]);
+    right.pick(1, 400);
+    expect(right).toMatchObject({ done: true, failed: false, times: [400] });
+    const wrong = new ChainRunner(['number'], [1000], 0, [puzzle]);
+    wrong.pick(0, 400);
+    expect(wrong.failed).toBe(true);
   });
 });

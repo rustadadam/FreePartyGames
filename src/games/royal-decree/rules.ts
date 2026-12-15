@@ -1,6 +1,8 @@
 // Shared constants for Royal Decree (safe to import from both logic.ts and the UI).
 
-export type Move = 'tap' | 'double' | 'triple' | 'up' | 'down' | 'hold' | 'shake' | 'shout' | 'freeze';
+export type Shape = 'circle' | 'triangle' | 'square';
+
+export type Move = 'tap' | 'double' | 'triple' | 'up' | 'down' | 'hold' | Shape | 'pick' | 'number' | 'shake' | 'freeze';
 
 export const MOVE_LABEL: Record<Move, string> = {
   tap: 'Tap',
@@ -9,8 +11,13 @@ export const MOVE_LABEL: Record<Move, string> = {
   up: 'Swipe up',
   down: 'Swipe down',
   hold: 'Press and hold',
+  circle: 'Trace a circle',
+  triangle: 'Trace a triangle',
+  square: 'Trace a square',
+  // Matching moves say what to tap (their puzzle's `ask`); these are only the fallback.
+  pick: 'Tap the shape',
+  number: 'Tap the number',
   shake: 'Shake',
-  shout: 'Shout',
   freeze: 'Freeze',
 };
 
@@ -22,8 +29,13 @@ export const MOVE_EXTRA_MS: Record<Move, number> = {
   up: 0,
   down: 0,
   hold: 800,
-  shake: 300,
-  shout: 300,
+  circle: 800,
+  triangle: 1000,
+  square: 1200,
+  // Reading comes first.
+  pick: 1000,
+  number: 800,
+  shake: 800,
   freeze: 0,
 };
 
@@ -42,7 +54,7 @@ export const FREEZE_MS = 1500;
 export const FREEZE_SETTLE_MS = 300;
 export const MAX_CHAIN = 10;
 
-export const REHEARSAL_MS = 45_000;
+export const REHEARSAL_MS = 60_000;
 export const COUNTDOWN_MS = 3000;
 /** The duel reveal: "Royal", "Duel", first player, second player. */
 export const DUEL_STEP_MS = 1250;

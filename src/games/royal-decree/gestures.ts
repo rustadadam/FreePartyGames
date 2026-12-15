@@ -1,6 +1,8 @@
 // How a phone reads and judges a chain of moves. Pure (no DOM), so it runs in Node tests:
 // the UI feeds it pointer and sensor events with their local times and calls tick() each frame.
-import { FREEZE_SETTLE_MS, GAP_MS, HOLD_MS, SWIPE_PX, TAP_GAP_MS, type Move } from './rules';
+import type { Puzzle } from './puzzles';
+import { FREEZE_SETTLE_MS, GAP_MS, HOLD_MS, SWIPE_PX, TAP_GAP_MS, type Move, type Shape } from './rules';
+import { isShape, type Point } from './shapes';
 
 export type Gesture = 'tap' | 'double' | 'triple' | 'up' | 'down' | 'hold' | 'other';
 
@@ -76,7 +78,9 @@ export class GestureReader {
   }
 }
 
-const isTouch = (m: Move) => m !== 'shake' && m !== 'shout' && m !== 'freeze';
+/** Taps, swipes and holds: the moves a GestureReader can read. */
+const isTouch = (m: Move) => m === 'tap' || m === 'double' || m === 'triple' || m === 'up' || m === 'down' || m === 'hold';
+const isTrace = (m: Move): m is Shape => m === 'circle' || m === 'triangle' || m === 'square';
 
 /**
  * Runs one chain: each move is timed from the moment it is shown. `windows: null` is practice:
@@ -89,12 +93,17 @@ export class ChainRunner {
   failed = false;
   /** When the current move's clock starts. */
   moveAt: number;
+  /** The line being traced, or the last one that didn't count. */
+  stroke: Point[] = [];
+  private tracing = false;
   private reader = new GestureReader();
 
   constructor(
     readonly moves: readonly Move[],
     readonly windows: readonly number[] | null,
     startAt: number,
+    /** By move index: what a matching move shows. */
+    readonly puzzles: readonly (Puzzle | null)[] = [],
   ) {
     this.moveAt = startAt;
   }
@@ -102,6 +111,11 @@ export class ChainRunner {
   /** The move being asked for. */
   get move(): Move {
     return this.moves[Math.min(this.index, this.moves.length - 1)];
+  }
+
+  /** What the current matching move shows. */
+  get puzzle(): Puzzle | null {
+    return this.puzzles[this.index] ?? null;
   }
 
   private live(t: number): boolean {
@@ -114,27 +128,47 @@ export class ChainRunner {
       if (t >= this.moveAt + FREEZE_SETTLE_MS) this.fail();
       return;
     }
-    this.reader.down(x, y, t);
+    if (isTrace(this.move)) {
+      this.tracing = true;
+      this.stroke = [[x, y]];
+    } else if (isTouch(this.move)) this.reader.down(x, y, t);
   }
 
   pointerMove(x: number, y: number, t: number): void {
-    if (this.live(t)) this.judge(this.reader.move(x, y, t), t);
+    if (!this.live(t)) return;
+    if (this.tracing) this.stroke.push([x, y]);
+    else this.judge(this.reader.move(x, y, t), t);
   }
 
   up(t: number): void {
-    if (this.live(t)) this.judge(this.reader.up(t), t);
+    if (!this.live(t)) return;
+    const move = this.move;
+    if (!this.tracing) this.judge(this.reader.up(t), t);
+    else if (isTrace(move)) {
+      this.tracing = false;
+      // A poor shape costs nothing: draw it again while there is time.
+      const took = t - this.moveAt;
+      if (isShape(this.stroke, move) && (!this.windows || took <= this.windows[this.index])) this.pass(took, t);
+    }
   }
 
   cancel(): void {
+    this.tracing = false;
     this.reader.cancel();
+  }
+
+  /** A tile tapped. The wrong one is a wrong move. */
+  pick(tile: number, t: number): void {
+    const puzzle = this.puzzle;
+    if (!this.live(t) || !puzzle) return;
+    const took = t - this.moveAt;
+    const inTime = !this.windows || took <= this.windows[this.index];
+    if (puzzle.right.includes(tile) && inTime) this.pass(took, t);
+    else if (this.windows) this.fail();
   }
 
   shake(t: number): void {
     if (this.live(t) && this.move === 'shake') this.pass(t - this.moveAt, t);
-  }
-
-  shout(t: number): void {
-    if (this.live(t) && this.move === 'shout') this.pass(t - this.moveAt, t);
   }
 
   /** The phone moved noticeably: only matters while freezing. */
@@ -170,7 +204,7 @@ export class ChainRunner {
   private pass(took: number, now: number): void {
     this.times.push(Math.max(0, Math.round(took)));
     this.index++;
-    this.reader.reset();
+    this.reset();
     if (this.index >= this.moves.length) this.done = true;
     else this.moveAt = now + GAP_MS;
   }
@@ -179,5 +213,12 @@ export class ChainRunner {
     this.done = true;
     this.failed = true;
     this.reader.reset();
+    this.tracing = false;
+  }
+
+  private reset(): void {
+    this.reader.reset();
+    this.tracing = false;
+    this.stroke = [];
   }
 }

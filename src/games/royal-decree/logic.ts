@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
 import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
+import { drawPuzzle, type Puzzle } from './puzzles';
 import {
   COUNTDOWN_MS,
   CROWN_MS,
@@ -28,7 +29,7 @@ const TurnId = z.number().int().min(0).max(1_000_000);
 
 export const actionSchema = z.discriminatedUnion('type', [
   /** End of rehearsal: which sensor moves this phone managed, and its ping. */
-  z.object({ type: z.literal('ready'), shake: z.boolean(), shout: z.boolean(), rtt: z.number().int().min(0).max(10_000) }).strict(),
+  z.object({ type: z.literal('ready'), shake: z.boolean(), rtt: z.number().int().min(0).max(10_000) }).strict(),
   /** A finished (or botched) chain: the phone's own time for each move it completed. */
   z
     .object({
@@ -84,14 +85,14 @@ export function chainLength(rng: Rng, clockMs: number, extra: number): number {
 
 export interface Caps {
   shake: boolean;
-  shout: boolean;
 }
 
-const TOUCH_MOVES: readonly Move[] = ['tap', 'double', 'triple', 'up', 'down', 'hold'];
+/** Every move any phone can do. */
+const SCREEN_MOVES: readonly Move[] = ['tap', 'double', 'triple', 'up', 'down', 'hold', 'circle', 'triangle', 'square', 'pick', 'number'];
 const FREEZE_CHANCE = 1 / 8;
 
 export function drawMoves(rng: Rng, length: number, caps: Caps, freeze: boolean): Move[] {
-  const pool: Move[] = [...TOUCH_MOVES, ...(caps.shake ? (['shake'] as const) : []), ...(caps.shout ? (['shout'] as const) : [])];
+  const pool: Move[] = [...SCREEN_MOVES, ...(caps.shake ? (['shake'] as const) : [])];
   const out: Move[] = [];
   for (let i = 0; i < length; i++) {
     out.push(freeze && out[i - 1] !== 'freeze' && rng.chance(FREEZE_CHANCE) ? 'freeze' : rng.pick(pool));
@@ -154,6 +155,8 @@ export interface Turn {
   id: number;
   holder: string;
   moves: Move[];
+  /** By move index: what a matching move shows. */
+  puzzles: (Puzzle | null)[];
   windows: number[];
   /** Jester curses folded into this chain. */
   cursed: number;
@@ -164,6 +167,7 @@ interface Duel {
   a: string;
   b: string;
   moves: Move[];
+  puzzles: (Puzzle | null)[];
   windows: number[];
   /** Server ms the reveal starts. */
   introAt: number;
@@ -222,7 +226,7 @@ export interface RDView {
 }
 
 const alive = (s: RDState): string[] => s.playerIds.filter((id) => s.lives[id] > 0);
-const capsOf = (s: RDState, id: string): Caps => s.caps[id] ?? { shake: false, shout: false };
+const capsOf = (s: RDState, id: string): Caps => s.caps[id] ?? { shake: false };
 const gameClock = (s: RDState, now: number): number => Math.max(0, now - s.playAt) * PACE_SCALE[s.pace];
 
 function setDeadline(s: RDState, ctx: GameCtx, ms: number): void {
@@ -267,8 +271,9 @@ function handOff(s: RDState, ctx: GameCtx, passer: string | null): boolean {
   delete s.curses[holder];
   const length = chainLength(ctx.rng, clock, Math.min(2, s.lives[holder] - fewest) + cursed);
   const moves = drawMoves(ctx.rng, length, capsOf(s, holder), true);
+  const puzzles = moves.map((m) => drawPuzzle(ctx.rng, m));
   const windows = moves.map((m) => windowFor(m, clock));
-  const turn: Turn = { id: s.nextTurnId++, holder, moves, windows, cursed };
+  const turn: Turn = { id: s.nextTurnId++, holder, moves, puzzles, windows, cursed };
   s.turns.push(turn);
   s.lastHeld[holder] = ++s.handoffs;
   ctx.setTimer(`turn:${turn.id}`, LEAD_MS + chainMs(windows) + graceFor(s.rtt[holder] ?? DEFAULT_RTT));
@@ -286,13 +291,13 @@ function startDuel(s: RDState, ctx: GameCtx): void {
   for (const turn of [...s.turns]) removeTurn(s, ctx, turn);
   const [a, b] = alive(s);
   const clock = gameClock(s, ctx.now());
-  const caps = { shake: capsOf(s, a).shake && capsOf(s, b).shake, shout: capsOf(s, a).shout && capsOf(s, b).shout };
-  const moves = drawMoves(ctx.rng, MAX_CHAIN, caps, false);
+  const moves = drawMoves(ctx.rng, MAX_CHAIN, { shake: capsOf(s, a).shake && capsOf(s, b).shake }, false);
+  const puzzles = moves.map((m) => drawPuzzle(ctx.rng, m));
   const windows = moves.map((m) => windowFor(m, clock));
   const introAt = ctx.now();
   const goAt = introAt + DUEL_REVEAL_MS + DUEL_HOLD_MS;
   const deadline = goAt + chainMs(windows) + graceFor(Math.max(s.rtt[a] ?? DEFAULT_RTT, s.rtt[b] ?? DEFAULT_RTT));
-  s.duel = { id: s.nextTurnId++, a, b, moves, windows, introAt, goAt, deadline, reports: {}, loser: null };
+  s.duel = { id: s.nextTurnId++, a, b, moves, puzzles, windows, introAt, goAt, deadline, reports: {}, loser: null };
   s.phase = 'duelIntro';
   s.curses = {};
   setDeadline(s, ctx, goAt - introAt);
@@ -415,7 +420,7 @@ export default defineGame<RDState, RDAction, RDSettings>({
       case 'ready':
         if (s.phase !== 'rehearsal' || s.ready.includes(playerId)) return;
         s.ready.push(playerId);
-        s.caps[playerId] = { shake: action.shake, shout: action.shout };
+        s.caps[playerId] = { shake: action.shake };
         s.rtt[playerId] = action.rtt;
         if (allReady(s)) endRehearsal(s, ctx);
         return;
@@ -503,6 +508,7 @@ export default defineGame<RDState, RDAction, RDSettings>({
         a: duel.a,
         b: duel.b,
         moves: duel.moves,
+        puzzles: duel.puzzles,
         windows: duel.windows,
         introAt: duel.introAt,
         goAt: duel.goAt,
@@ -530,7 +536,7 @@ export default defineGame<RDState, RDAction, RDSettings>({
     act(view, rng, me) {
       const v = view as RDView;
       if (v.phase === 'rehearsal') {
-        return v.ready.includes(me) ? null : { type: 'ready', shake: true, shout: true, rtt: 80 };
+        return v.ready.includes(me) ? null : { type: 'ready', shake: true, rtt: 80 };
       }
       const duel = v.phase === 'duel' && v.duel && (v.duel.a === me || v.duel.b === me) && !v.duel.reported.includes(me) ? v.duel : null;
       const chain = duel ?? (v.phase === 'play' ? v.turns.find((t) => t.holder === me) : undefined);

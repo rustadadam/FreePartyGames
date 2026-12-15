@@ -104,12 +104,68 @@
 .rd-word {
   font-family: var(--font-display);
   font-size: var(--t-xl);
-  line-height: 1;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 .rd-sceptre {
   width: 2.4em;
   height: 6em;
   color: var(--accent-2);
+}
+
+/* ---- the traced line and the matching tiles ---- */
+.rd-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.rd-tiles {
+  --rd-tile: min(36vw, 17vh);
+  display: grid;
+  grid-template-columns: repeat(2, var(--rd-tile));
+  gap: var(--s3);
+}
+.rd-tiles-3 {
+  --rd-tile: min(25vw, 17vh);
+  grid-template-columns: repeat(3, var(--rd-tile));
+}
+.rd-tile {
+  display: grid;
+  place-items: center;
+  width: var(--rd-tile);
+  height: var(--rd-tile);
+  padding: calc(var(--rd-tile) * 0.16);
+  border: 3px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: calc(var(--rd-tile) * 0.5);
+  line-height: 1;
+  pointer-events: auto;
+}
+.rd-tile svg {
+  width: 100%;
+  height: 100%;
+}
+.rd-ink-red {
+  color: var(--rd-red);
+}
+.rd-ink-blue {
+  color: var(--rd-blue);
+}
+.rd-ink-yellow {
+  color: var(--rd-yellow);
+}
+.rd-ink-white {
+  color: var(--rd-white);
 }
 
 /* ---- lives and chain dots ---- */
@@ -325,6 +381,19 @@
 .rd-lots .rd-symbol {
   --rd-size: calc(7 * var(--u));
 }
+/* A matching decree is a sentence, not a word: smaller type and symbol, so it still fits. */
+.rd-screen .rd-spot-ask .rd-word {
+  font-size: var(--t-m);
+}
+.rd-screen .rd-big .rd-spot-ask .rd-word {
+  font-size: var(--t-l);
+}
+.rd-big .rd-spot-ask .rd-symbol {
+  --rd-size: calc(16 * var(--u));
+}
+.rd-screen .rd-many .rd-spot-ask .rd-word {
+  font-size: var(--t-s);
+}
 .rd-who {
   display: flex;
   align-items: center;
@@ -366,6 +435,14 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .rd-symbol {
     --rd-size: 30vh;
+  }
+  .rd-tiles,
+  .rd-tiles-3 {
+    --rd-tile: 24vh;
+    grid-template-columns: repeat(4, var(--rd-tile));
+  }
+  .rd-tiles-3 {
+    grid-template-columns: repeat(3, var(--rd-tile));
   }
   .rd-turn .rd-pad,
   .rd-turn .rd-ask {
