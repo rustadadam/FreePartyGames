@@ -1,6 +1,6 @@
 // Royal Decree UI. On the holder's phone the whole page is the gesture pad; the TV shows who
 // holds a sceptre, what they are being asked and who is still in.
-import { ArrowDown, ArrowUp, Check, Hash, Heart, LayoutGrid, Snowflake, Vibrate, X } from 'lucide-preact';
+import { ArrowDown, ArrowUp, Check, Hash, Heart, LayoutGrid, Snowflake, Type, Vibrate, X } from 'lucide-preact';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -39,7 +39,7 @@ const hasTv = (lobby: Lobby) => lobby.mode === 'screen' && lobby.screenConnected
 const stepKey = (turnId: number, id: string) => `${turnId}:${id}`;
 /** What a move says: a matching move says what to tap. */
 const labelOf = (move: Move, puzzle?: Puzzle | null) => puzzle?.ask ?? MOVE_LABEL[move];
-const tileName = (tile: Tile) => ('n' in tile ? String(tile.n) : `${tile.ink} ${tile.shape}`);
+const tileName = (tile: Tile) => ('letter' in tile ? tile.letter : 'n' in tile ? String(tile.n) : `${tile.ink} ${tile.shape}`);
 
 // ---------- pieces ----------
 
@@ -68,7 +68,7 @@ function Glyph({ shape, filled }: { shape: Shape; filled?: boolean }) {
 
 function MoveSymbol({ move }: { move: Move }) {
   const taps = move === 'tap' ? 1 : move === 'double' ? 2 : move === 'triple' ? 3 : 0;
-  const Icon = { up: ArrowUp, down: ArrowDown, pick: LayoutGrid, number: Hash, shake: Vibrate, freeze: Snowflake }[move as 'up'];
+  const Icon = { up: ArrowUp, down: ArrowDown, pick: LayoutGrid, number: Hash, spell: Type, shake: Vibrate, freeze: Snowflake }[move as 'up'];
   return (
     <span class="rd-symbol" aria-hidden="true">
       {taps > 0 ? (
@@ -163,7 +163,7 @@ function Pad({
     trail.current?.setAttribute('points', run.stroke.map((p) => p.join(',')).join(' '));
     const window = run.windows?.[run.index];
     if (bar.current && window) bar.current.style.transform = `scaleX(${Math.max(0, Math.min(1, 1 - (now - run.moveAt) / window))})`;
-    const state = `${run.index}:${run.done}:${Math.max(0, Math.ceil((run.moveAt - now) / 1000))}:${now >= run.moveAt}`;
+    const state = `${run.index}:${run.picked.length}:${run.done}:${Math.max(0, Math.ceil((run.moveAt - now) / 1000))}:${now >= run.moveAt}`;
     if (state !== seen.current) redraw((seen.current = state));
   };
 
@@ -257,8 +257,9 @@ function Pad({
                 <button
                   key={`${run.index}:${i}`}
                   type="button"
-                  class={`rd-tile${'ink' in tile ? ` rd-ink-${tile.ink}` : ''}`}
+                  class={`rd-tile${'ink' in tile ? ` rd-ink-${tile.ink}` : ''}${run.picked.includes(i) ? ' is-used' : ''}`}
                   aria-label={tileName(tile)}
+                  aria-disabled={run.picked.includes(i)}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -271,7 +272,7 @@ function Pad({
                     if (!e.repeat) pick(i);
                   }}
                 >
-                  {'n' in tile ? tile.n : <Glyph shape={tile.shape} filled />}
+                  {'letter' in tile ? tile.letter : 'n' in tile ? tile.n : <Glyph shape={tile.shape} filled />}
                 </button>
               ))}
             </div>
@@ -294,7 +295,7 @@ function Pad({
 // ---------- phone pages ----------
 
 /** Shake first: it needs the permission, so it is never lost to the deadline. */
-const PRACTICE: readonly Move[] = ['shake', 'tap', 'double', 'triple', 'up', 'down', 'hold', 'circle', 'triangle', 'square', 'pick'];
+const PRACTICE: readonly Move[] = ['shake', 'tap', 'double', 'triple', 'up', 'down', 'hold', 'circle', 'triangle', 'square', 'pick', 'spell'];
 const PRACTICE_PUZZLE: Puzzle = {
   ask: 'Tap the blue square',
   tiles: [
@@ -304,6 +305,12 @@ const PRACTICE_PUZZLE: Puzzle = {
     { shape: 'triangle', ink: 'yellow' },
   ],
   right: [2],
+};
+const PRACTICE_SPELLING: Puzzle = {
+  ask: 'Spell SON',
+  tiles: [{ letter: 'O' }, { letter: 'N' }, { letter: 'S' }],
+  right: [2, 0, 1],
+  spell: 'word',
 };
 
 function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>, 'view' | 'send' | 'lobby' | 'me'>) {
@@ -368,7 +375,7 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
       <Pad
         key={move}
         moves={[move]}
-        puzzles={move === 'pick' ? [PRACTICE_PUZZLE] : []}
+        puzzles={move === 'pick' ? [PRACTICE_PUZZLE] : move === 'spell' ? [PRACTICE_SPELLING] : []}
         windows={null}
         startAt={localNow()}
         onDone={() => {
@@ -701,7 +708,7 @@ function Rules() {
       how={[
         'Try each move once. Say yes to motion.',
         'When the sceptre lands on you, do each move as it appears.',
-        'Trace shapes in one line, and read every “tap” decree closely.',
+        'Trace shapes in one line, and read every “tap” and “spell” decree closely.',
         'Out of lives? Become a court jester and add moves to others.',
         'The last two meet in the Royal Duel: ten moves each, at once.',
       ]}

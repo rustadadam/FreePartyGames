@@ -88,7 +88,7 @@ export interface Caps {
 }
 
 /** Every move any phone can do. */
-const SCREEN_MOVES: readonly Move[] = ['tap', 'double', 'triple', 'up', 'down', 'hold', 'circle', 'triangle', 'square', 'pick', 'number'];
+const SCREEN_MOVES: readonly Move[] = ['tap', 'double', 'triple', 'up', 'down', 'hold', 'circle', 'triangle', 'square', 'pick', 'number', 'spell'];
 const FREEZE_CHANCE = 1 / 8;
 
 export function drawMoves(rng: Rng, length: number, caps: Caps, freeze: boolean): Move[] {

@@ -14,7 +14,7 @@ import royalDecree, {
   type RDState,
   type Turn,
 } from '../src/games/royal-decree/logic';
-import { drawPuzzle } from '../src/games/royal-decree/puzzles';
+import { drawPuzzle, WORDS } from '../src/games/royal-decree/puzzles';
 import { isShape, type Point } from '../src/games/royal-decree/shapes';
 import { ChainRunner, GestureReader } from '../src/games/royal-decree/gestures';
 import { CURSE_COOLDOWN_MS, DUEL_HOLD_MS, DUEL_REVEAL_MS, FREEZE_MS, FREEZE_SETTLE_MS, GAP_MS, MAX_CHAIN, TAP_GAP_MS } from '../src/games/royal-decree/rules';
@@ -124,7 +124,8 @@ describe('royal-decree targeting', () => {
     }
     const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
     const others = [...turns.p2, ...turns.p3, ...turns.p4];
-    expect(turns.p1.length).toBeGreaterThan((others.length / 3) * 1.2);
+    // About 1.23 times as many on average; no seed of 200 fell below 1.16.
+    expect(turns.p1.length).toBeGreaterThan((others.length / 3) * 1.15);
     expect(mean(turns.p1) - mean(others)).toBeGreaterThan(1.4);
   });
 
@@ -465,5 +466,53 @@ describe('royal-decree matching decrees', () => {
     const wrong = new ChainRunner(['number'], [1000], 0, [puzzle]);
     wrong.pick(0, 400);
     expect(wrong.failed).toBe(true);
+  });
+});
+
+describe('royal-decree spelling decrees', () => {
+  it('has plenty of words, each with one way to spell it', () => {
+    expect(WORDS.length).toBeGreaterThan(150);
+    expect(new Set(WORDS).size).toBe(WORDS.length);
+    for (const word of WORDS) expect(new Set(word.match(/[A-Z]/g)).size === 3 && word.length === 3, word).toBe(true);
+  });
+
+  it('deals the word’s own letters, shuffled', () => {
+    const rng = new Rng(21);
+    let turned = 0;
+    for (let i = 0; i < 300; i++) {
+      const puzzle = drawPuzzle(rng, 'spell')!;
+      const word = puzzle.ask.split(' ').pop()!;
+      const shown = puzzle.tiles.map((t) => ('letter' in t ? t.letter : '')).join('');
+      expect(puzzle.right.map((k) => shown[k]).join('')).toBe(word);
+      if (puzzle.spell === 'word') expect(shown).not.toBe(word);
+      else turned++;
+    }
+    expect(turned).toBeGreaterThan(50);
+  });
+
+  // Tiles read O, N, S: SON is tiles 2, 0, 1.
+  const run = (spell: 'word' | 'anything-but', windows: number[] | null, taps: number[]) => {
+    const tiles = [{ letter: 'O' }, { letter: 'N' }, { letter: 'S' }];
+    const chain = new ChainRunner(['spell'], windows, 0, [{ ask: '', tiles, right: [2, 0, 1], spell }]);
+    taps.forEach((tile, i) => chain.pick(tile, 100 * (i + 1)));
+    return chain;
+  };
+
+  it('takes a life for the first wrong letter', () => {
+    expect(run('word', [2000], [2, 0, 1])).toMatchObject({ done: true, failed: false, times: [300] });
+    expect(run('word', [2000], [0]).failed).toBe(true);
+    expect(run('word', [2000], [2, 1]).failed).toBe(true);
+    // A tile tapped twice is only used once.
+    expect(run('word', [2000], [2, 2])).toMatchObject({ done: false, picked: [2] });
+  });
+
+  it('asks for all three tiles in any order but the word’s', () => {
+    expect(run('anything-but', [2000], [0, 1, 2])).toMatchObject({ done: true, failed: false });
+    expect(run('anything-but', [2000], [2, 0])).toMatchObject({ done: false });
+    expect(run('anything-but', [2000], [2, 0, 1]).failed).toBe(true);
+  });
+
+  it('lets a spoiled word start over in rehearsal', () => {
+    expect(run('word', null, [0, 2, 0, 1])).toMatchObject({ done: true, failed: false });
   });
 });

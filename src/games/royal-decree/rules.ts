@@ -2,7 +2,7 @@
 
 export type Shape = 'circle' | 'triangle' | 'square';
 
-export type Move = 'tap' | 'double' | 'triple' | 'up' | 'down' | 'hold' | Shape | 'pick' | 'number' | 'shake' | 'freeze';
+export type Move = 'tap' | 'double' | 'triple' | 'up' | 'down' | 'hold' | Shape | 'pick' | 'number' | 'spell' | 'shake' | 'freeze';
 
 export const MOVE_LABEL: Record<Move, string> = {
   tap: 'Tap',
@@ -17,6 +17,7 @@ export const MOVE_LABEL: Record<Move, string> = {
   // Matching moves say what to tap (their puzzle's `ask`); these are only the fallback.
   pick: 'Tap the shape',
   number: 'Tap the number',
+  spell: 'Spell the word',
   shake: 'Shake',
   freeze: 'Freeze',
 };
@@ -33,8 +34,9 @@ export const MOVE_EXTRA_MS: Record<Move, number> = {
   triangle: 1000,
   square: 1200,
   // Reading comes first.
-  pick: 1000,
+  pick: 800,
   number: 800,
+  spell: 1000,
   shake: 800,
   freeze: 0,
 };

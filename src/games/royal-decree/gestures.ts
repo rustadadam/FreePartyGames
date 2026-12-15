@@ -95,6 +95,8 @@ export class ChainRunner {
   moveAt: number;
   /** The line being traced, or the last one that didn't count. */
   stroke: Point[] = [];
+  /** Letter tiles already tapped, in order. */
+  picked: number[] = [];
   private tracing = false;
   private reader = new GestureReader();
 
@@ -157,14 +159,28 @@ export class ChainRunner {
     this.reader.cancel();
   }
 
-  /** A tile tapped. The wrong one is a wrong move. */
+  /** A tile tapped. The wrong one is a wrong move; when spelling, so is a wrong letter. */
   pick(tile: number, t: number): void {
     const puzzle = this.puzzle;
     if (!this.live(t) || !puzzle) return;
     const took = t - this.moveAt;
     const inTime = !this.windows || took <= this.windows[this.index];
-    if (puzzle.right.includes(tile) && inTime) this.pass(took, t);
+    let obeyed = puzzle.right.includes(tile);
+    if (puzzle.spell) {
+      if (this.picked.includes(tile)) return;
+      const next = [...this.picked, tile];
+      const spelled = next.every((letter, i) => letter === puzzle.right[i]);
+      const whole = next.length === puzzle.tiles.length;
+      obeyed = puzzle.spell === 'word' ? spelled : !(whole && spelled);
+      if (obeyed && inTime) {
+        this.picked = next;
+        if (!whole) return;
+      }
+    }
+    if (obeyed && inTime) this.pass(took, t);
     else if (this.windows) this.fail();
+    // Practice: a spoiled word starts over.
+    else this.picked = [];
   }
 
   shake(t: number): void {
@@ -220,5 +236,6 @@ export class ChainRunner {
     this.reader.reset();
     this.tracing = false;
     this.stroke = [];
+    this.picked = [];
   }
 }

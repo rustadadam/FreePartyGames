@@ -155,6 +155,11 @@
   width: 100%;
   height: 100%;
 }
+/* A letter already spelled with. */
+.rd-tile.is-used {
+  border-color: var(--accent);
+  opacity: 0.35;
+}
 .rd-ink-red {
   color: var(--rd-red);
 }
