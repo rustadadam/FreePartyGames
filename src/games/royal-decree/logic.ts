@@ -20,6 +20,7 @@ import {
   MAX_CURSES,
   MOVE_EXTRA_MS,
   REHEARSAL_MS,
+  TAP_GAP_MS,
   type Move,
 } from './rules';
 
@@ -60,23 +61,9 @@ const settingsFields: SettingField[] = [
 /** How fast the game clock runs, by pace setting. */
 export const PACE_SCALE = [0.7, 1, 1.4] as const;
 
-/** [game clock ms, time per move ms]. Never resets; the last value is the floor. */
-const TIME_CURVE: ReadonlyArray<readonly [number, number]> = [
-  [0, 3000],
-  [120_000, 2000],
-  [240_000, 1000],
-  [360_000, 400],
-];
-
+/** Time per move: 3 s for the first 15 s, then a quarter less every 15 s, down to 0.4 s. */
 export function timePerMove(clockMs: number): number {
-  for (let i = 1; i < TIME_CURVE.length; i++) {
-    const [t1, v1] = TIME_CURVE[i];
-    if (clockMs < t1) {
-      const [t0, v0] = TIME_CURVE[i - 1];
-      return Math.round(v0 + ((v1 - v0) * (clockMs - t0)) / (t1 - t0));
-    }
-  }
-  return TIME_CURVE[TIME_CURVE.length - 1][1];
+  return Math.max(400, Math.round(3000 * 0.75 ** Math.floor(clockMs / 15_000)));
 }
 
 export function windowFor(move: Move, clockMs: number): number {
@@ -136,7 +123,7 @@ export function graceFor(rtt: number): number {
   return Math.min(3000, Math.max(1000, 2 * rtt + 800));
 }
 
-const chainMs = (windows: readonly number[]) => windows.reduce((sum, w) => sum + w + GAP_MS, 0);
+const chainMs = (windows: readonly number[]) => windows.reduce((sum, w) => sum + w + GAP_MS + TAP_GAP_MS, 0);
 /** Allowed rounding slack on a reported time. */
 const SLACK_MS = 50;
 

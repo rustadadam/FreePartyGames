@@ -17,10 +17,8 @@ import {
   useServerClock,
   useServerNow,
   useSfxCue,
-  useSfxHold,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
-import { duck } from '../../client/audio/engine';
 import { localNow } from '../../client/net/clock';
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
@@ -38,14 +36,6 @@ const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someo
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
 const hasTv = (lobby: Lobby) => lobby.mode === 'screen' && lobby.screenConnected;
 const stepKey = (turnId: number, id: string) => `${turnId}:${id}`;
-
-/** While someone has to shout, the speaker hushes so it can't do the shouting for them. */
-function useHush(on: boolean): void {
-  useSfxHold(on);
-  useEffect(() => {
-    if (on) duck(3.5, 0.05);
-  }, [on]);
-}
 
 // ---------- pieces ----------
 
@@ -170,7 +160,6 @@ function Pad({
   const now = localNow();
   const live = !run.done && now >= run.moveAt;
   const waiting = !run.done && !live;
-  useHush(live && run.move === 'shout');
 
   const down = (x: number, y: number) => (run.down(x, y, localNow()), sync());
   const move = (x: number, y: number) => (run.pointerMove(x, y, localNow()), sync());
@@ -487,13 +476,8 @@ function useProgress(): Progress {
 }
 
 /** Cues for the room's audio device. */
-function useCues(view: RDView, steps: Progress): void {
-  const moveOf = (t: Turn) => t.moves[steps[stepKey(t.id, t.holder)] ?? 0];
-  const duel = view.phase === 'duel' ? view.duel : null;
-  useHush(
-    view.turns.some((t) => moveOf(t) === 'shout') || (!!duel && [duel.a, duel.b].some((id) => duel.moves[steps[stepKey(duel.id, id)] ?? 0] === 'shout')),
-  );
-  useSfxCue(view.hit?.n, () => play('hit', { through: true }));
+function useCues(view: RDView): void {
+  useSfxCue(view.hit?.n, () => play('hit'));
   const newest = view.turns.reduce((max, t) => Math.max(max, t.id), 0);
   useSfxCue(newest || null, () => play('land'));
 }
@@ -501,7 +485,7 @@ function useCues(view: RDView, steps: Progress): void {
 // ---------- views ----------
 
 function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
-  useCues(view, useProgress());
+  useCues(view);
   const alive = view.lives[me] > 0;
   useEffect(() => releaseMic, []);
   useEffect(() => {
@@ -558,7 +542,7 @@ function Spotlight({ id, moves, at, view, lobby, big }: { id: string; moves: rea
 
 function Screen({ view, lobby }: ScreenProps<RDView>) {
   const steps = useProgress();
-  useCues(view, steps);
+  useCues(view);
   const duel = view.duel;
   // One or two sceptres in a small room get the whole screen; a crowd needs the space for its wall.
   const big = view.turns.length <= 2 && view.players.length <= 12;

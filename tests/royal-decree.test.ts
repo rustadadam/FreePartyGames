@@ -75,8 +75,8 @@ describe('royal-decree sceptres and curves', () => {
     expect(s.phase).toBe('duelIntro');
   });
 
-  it('starts at 3 s a move and keeps shrinking', () => {
-    expect([0, 120_000, 240_000, 360_000, 900_000].map(timePerMove)).toEqual([3000, 2000, 1000, 400, 400]);
+  it('holds 3 s a move for 15 s, then takes a quarter off every 15 s', () => {
+    expect([0, 14_999, 15_000, 30_000, 60_000, 900_000].map(timePerMove)).toEqual([3000, 3000, 2250, 1688, 949, 400]);
   });
 
   it('asks for one more move on average every 30 s, never more than ten', () => {

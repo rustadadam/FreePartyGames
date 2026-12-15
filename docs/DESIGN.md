@@ -533,7 +533,7 @@ sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 | Wiki-what | `fooled` (a fake that fooled someone is unmasked), `right` (the real answer is shown) |
 | Second Witness | `witness` (a chime when you tap a word as matched) |
 | Alphabet Soup | `solved` (a spoon on a bowl: your group got its word; on the TV, each group that solves), `miss` (a soft plop on a wrong guess) |
-| Royal Decree | `land` (two bells: the sceptre lands), `hit` (a life lost), `boom` (the duel reveal); music and effects hush while someone has to shout |
+| Royal Decree | `land` (two bells: the sceptre lands), `hit` (a life lost), `boom` (the duel reveal) |
 | Put It Back | `drop` (objects land on the painting), `catch` (a ring catches the true spot at the reveal), `miss` (a marker that missed every ring) |
 
 ### Stroke format (`src/shared/strokes.ts`, `src/shared/strokeSchema.ts`)
