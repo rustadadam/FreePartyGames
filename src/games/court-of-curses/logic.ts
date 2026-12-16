@@ -1,0 +1,1137 @@
+// Court of Curses: pure game logic (no DOM, no Cloudflare, no Math.random / Date.now).
+import { z } from 'zod';
+import { defineGame, type GameCtx } from '../../core/game';
+import type { Rng } from '../../core/rng';
+import type { SettingField } from '../../shared/types';
+import { RELIC_POOL, ROLES, type RelicIcon, type RoleId, type Team } from './relics';
+
+export type Phase = 'role' | 'promenade' | 'offering' | 'audience' | 'veto' | 'veto-reveal' | 'verdict' | 'done';
+export type WinReason = 'pure-target' | 'cursed-target' | 'prince-vetoed' | 'round-limit';
+
+export const ROLE_MS = 6000;
+export const OFFERING_MS = 45_000;
+export const VETO_MS = 30_000;
+export const VETO_REVEAL_MS = 6000;
+export const VERDICT_MS = 8000;
+
+const CODE_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+
+export const actionSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('offerTrade'),
+    round: z.number().int().min(1),
+    toCode: z.string().trim().min(2).max(2),
+    relicIndex: z.union([z.literal(0), z.literal(1)]),
+  }).strict(),
+  z.object({
+    type: z.literal('respondTrade'),
+    round: z.number().int().min(1),
+    offerId: z.number().int().min(1),
+    accept: z.boolean(),
+    relicIndex: z.union([z.literal(0), z.literal(1)]).optional(),
+  }).strict(),
+  z.object({
+    type: z.literal('cancelTrade'),
+    round: z.number().int().min(1),
+  }).strict(),
+  z.object({
+    type: z.literal('promenadeReady'),
+    round: z.number().int().min(1),
+  }).strict(),
+  z.object({
+    type: z.literal('deposit'),
+    round: z.number().int().min(1),
+    choice: z.union([z.literal(0), z.literal(1), z.literal('hold')]),
+  }).strict(),
+  z.object({
+    type: z.literal('audienceReady'),
+    round: z.number().int().min(1),
+  }).strict(),
+  z.object({
+    type: z.literal('vetoVote'),
+    round: z.number().int().min(1),
+    target: z.string().min(1),
+  }).strict(),
+]);
+
+export type CourtAction = z.infer<typeof actionSchema>;
+
+export interface CourtSettings {
+  maxRounds: number;
+  promenadeSeconds: number;
+  audienceSeconds: number;
+}
+
+const settingsFields: SettingField[] = [
+  { key: 'maxRounds', label: 'Max rounds', hint: 'Usurpers win if time runs out', min: 5, max: 10, step: 1 },
+  { key: 'promenadeSeconds', label: 'Promenade time', hint: 'Trading mingle per round', min: 60, max: 180, step: 15, unit: 's' },
+  { key: 'audienceSeconds', label: 'Audience time', hint: 'Debate before the Royal Veto', min: 60, max: 180, step: 15, unit: 's' },
+];
+
+export interface RelicInstance {
+  uid: number;
+  name: string;
+  icon: RelicIcon;
+  pure: boolean;
+  /** True if Loyalist info roles read it as Pure (can differ from `pure` via Illusionist). */
+  readAsPure: boolean;
+}
+
+interface PendingOffer {
+  id: number;
+  fromId: string;
+  toId: string;
+  fromRelicIndex: 0 | 1;
+}
+
+interface RoundTrade {
+  round: number;
+  aId: string;
+  bId: string;
+  aSentUid: number;
+  aSentName: string;
+  aSentReadAsPure: boolean;
+  bSentUid: number;
+  bSentName: string;
+  bSentReadAsPure: boolean;
+}
+
+interface VaultEntry {
+  round: number;
+  playerId: string;
+  uid: number;
+  name: string;
+  icon: RelicIcon;
+  pure: boolean;
+  points: number;
+  destroyedRound: number | null;
+}
+
+interface RoundSummary {
+  round: number;
+  pureAdded: number;
+  cursedAdded: number;
+  tradeCount: number;
+}
+
+interface VetoOutcome {
+  round: number;
+  targetId: string | null;
+  princeCaught: boolean;
+  destroyedPure: number;
+  destroyedCursed: number;
+  votes: Record<string, string>;
+}
+
+export interface RoleClue {
+  kind: 'blesser' | 'wizard' | 'appraiser' | 'medium' | 'spy' | 'hypnotist';
+  text: string;
+  /** Used by bots to make informed offering picks without leaking raw state. */
+  knownPureNames?: string[];
+  knownCursedNames?: string[];
+}
+
+export interface CourtState {
+  playerIds: string[];
+  names: Record<string, string>;
+  gone: string[];
+  codes: Record<string, string>;
+  roles: Record<string, RoleId>;
+  hands: Record<string, [RelicInstance, RelicInstance]>;
+  nextUid: number;
+  nextOfferId: number;
+  deckIndex: number;
+  deckOrder: number[];
+
+  round: number;
+  maxRounds: number;
+  promenadeMs: number;
+  audienceMs: number;
+  phase: Phase;
+  phaseStart: number;
+
+  pureTarget: number;
+  cursedTarget: number;
+  senseTarget: number;
+  vaultPure: number;
+  vaultCursed: number;
+
+  pendingOffers: PendingOffer[];
+  roundTrades: RoundTrade[];
+  allTrades: RoundTrade[];
+  promenadeReady: string[];
+  offerChoices: Record<string, 0 | 1 | 'hold'>;
+  audienceReady: string[];
+  vetoVotes: Record<string, string>;
+
+  shadowSense: Record<string, number | null>;
+  roleClues: Record<string, RoleClue | null>;
+  vaultHistory: VaultEntry[];
+  lastDisgracedId: string | null;
+  lastOffering: RoundSummary | null;
+  lastVeto: VetoOutcome | null;
+
+  winner: Team | null;
+  winReason: WinReason | null;
+  scores: Record<string, number>;
+}
+
+export interface PublicRelic {
+  name: string;
+  icon: RelicIcon;
+}
+
+export interface PlayerView {
+  role: RoleId;
+  team: Team;
+  roleName: string;
+  roleSummary: string;
+  cardDetail: string;
+  code: string;
+  hand: [PublicRelic, PublicRelic];
+  tradesThisRound: number;
+  partnerIdsThisRound: string[];
+  outgoingOffer: { id: number; toId: string; toCode: string; relicIndex: 0 | 1 } | null;
+  incomingOffers: { id: number; fromId: string }[];
+  shadowSense: number | null;
+  roleClue: RoleClue | null;
+  myChoice: 0 | 1 | 'hold' | null;
+  myVote: string | null;
+  tradeLog: { round: number; partnerId: string; sent: string; received: string }[];
+  vaultReceipts: { round: number; name: string; icon: RelicIcon; pure: boolean; points: number; destroyedRound: number | null }[];
+}
+
+export interface CourtView {
+  phase: Phase;
+  round: number;
+  maxRounds: number;
+  deadline: number | null;
+  phaseMs: number;
+  players: string[];
+  gone: string[];
+  pureTarget: number;
+  cursedTarget: number;
+  senseTarget: number;
+  vaultPure: number;
+  vaultCursed: number;
+  tradeCount: number;
+  promenadeReady: string[];
+  submittedPlayers: string[];
+  audienceReady: string[];
+  votedPlayers: string[];
+  lastDisgracedId: string | null;
+  lastOffering: RoundSummary | null;
+  lastVeto: VetoOutcome | null;
+  winner: Team | null;
+  winReason: WinReason | null;
+  revealedRoles: Record<string, RoleId> | null;
+  directory: { id: string; code: string }[];
+  you: PlayerView | null;
+}
+
+export function roleTeam(role: RoleId): Team {
+  return ROLES[role].team;
+}
+
+/** Usurper count scales at ~2/5s (40%, strictly below majority) from 5 to 25 players. */
+export function usurperCountFor(n: number): number {
+  return Math.max(2, Math.floor((n * 2) / 5));
+}
+
+export function senseTargetFor(n: number): number {
+  return n <= 7 ? 2 : 3;
+}
+
+export function vaultTargetsFor(n: number): { pureTarget: number; cursedTarget: number } {
+  return {
+    pureTarget: n * 2,
+    cursedTarget: Math.round(n * 2.2),
+  };
+}
+
+/** Assigns Loyalist and Usurper roles for `n` players (`5..25`). */
+export function assignRoles(playerIds: string[], rng: Rng): Record<string, RoleId> {
+  const n = playerIds.length;
+  const uCount = usurperCountFor(n);
+  const lCount = n - uCount;
+
+  const loyalPool: RoleId[] = ['prince', 'blesser'];
+  const lInfoCycle: RoleId[] = rng.shuffle(['wizard', 'appraiser', 'medium']);
+  for (let i = 0; loyalPool.length < lCount; i++) {
+    if (i < lInfoCycle.length) {
+      loyalPool.push(lInfoCycle[i]);
+    } else {
+      const extraCycle: RoleId[] = ['blesser', 'wizard', 'appraiser', 'medium'];
+      loyalPool.push(extraCycle[(i - lInfoCycle.length) % extraCycle.length]);
+    }
+  }
+
+  const usurperPool: RoleId[] = ['defiler'];
+  const uSupportCycle: RoleId[] = rng.shuffle(['spy', 'illusionist', 'hypnotist']);
+  for (let i = 0; usurperPool.length < uCount; i++) {
+    if (i < uSupportCycle.length) {
+      usurperPool.push(uSupportCycle[i]);
+    } else {
+      const extraU: RoleId[] = ['defiler', 'illusionist', 'spy', 'hypnotist'];
+      usurperPool.push(extraU[(i - uSupportCycle.length) % extraU.length]);
+    }
+  }
+
+  const shuffledRoles = rng.shuffle([...loyalPool, ...usurperPool]);
+  const out: Record<string, RoleId> = {};
+  playerIds.forEach((id, idx) => {
+    out[id] = shuffledRoles[idx];
+  });
+  return out;
+}
+
+function generateCodes(playerIds: string[], names: Record<string, string>, rng: Rng): Record<string, string> {
+  const used = new Set<string>();
+  const out: Record<string, string> = {};
+  const clean = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').replace(/[ILO]/g, '');
+
+  for (const id of playerIds) {
+    const letters = clean(names[id] ?? '');
+    let code = '';
+    if (letters.length >= 2) {
+      const candidate = `${letters[0]}${letters[1]}`;
+      if (!used.has(candidate)) code = candidate;
+    }
+    if (!code && letters.length >= 1) {
+      for (const ch of CODE_ALPHA) {
+        const candidate = `${letters[0]}${ch}`;
+        if (!used.has(candidate)) {
+          code = candidate;
+          break;
+        }
+      }
+    }
+    while (!code) {
+      const a = CODE_ALPHA[rng.int(0, CODE_ALPHA.length - 1)];
+      const b = CODE_ALPHA[rng.int(0, CODE_ALPHA.length - 1)];
+      const candidate = `${a}${b}`;
+      if (!used.has(candidate)) code = candidate;
+    }
+    used.add(code);
+    out[id] = code;
+  }
+  return out;
+}
+
+function drawRelicTemplate(s: CourtState, rng: Rng) {
+  if (s.deckIndex >= s.deckOrder.length) {
+    s.deckOrder = rng.shuffle(RELIC_POOL.map((_, i) => i));
+    s.deckIndex = 0;
+  }
+  return RELIC_POOL[s.deckOrder[s.deckIndex++]];
+}
+
+export function drawReplacementPureChance(s: CourtState): number {
+  const purePct = s.vaultPure / Math.max(1, s.pureTarget);
+  const cursedPct = s.vaultCursed / Math.max(1, s.cursedTarget);
+  const gap = purePct - cursedPct;
+  return Math.max(0.25, Math.min(0.75, 0.5 - gap * 0.45));
+}
+
+function createRelic(s: CourtState, rng: Rng, pure: boolean): RelicInstance {
+  const tpl = drawRelicTemplate(s, rng);
+  return {
+    uid: s.nextUid++,
+    name: tpl.name,
+    icon: tpl.icon,
+    pure,
+    readAsPure: pure,
+  };
+}
+
+function activePlayers(s: CourtState): string[] {
+  return s.playerIds.filter((id) => !s.gone.includes(id));
+}
+
+function readsAsShadow(role: RoleId): boolean {
+  if (role === 'prince') return true;
+  if (role === 'illusionist') return false;
+  return roleTeam(role) === 'usurpers';
+}
+
+function tradesForPlayer(s: CourtState, pid: string): RoundTrade[] {
+  return s.roundTrades.filter((t) => t.aId === pid || t.bId === pid);
+}
+
+function partnerOfTrade(t: RoundTrade, pid: string): string {
+  return t.aId === pid ? t.bId : t.aId;
+}
+
+function receivedOfTrade(t: RoundTrade, pid: string): { uid: number; name: string; readAsPure: boolean } {
+  return t.aId === pid
+    ? { uid: t.bSentUid, name: t.bSentName, readAsPure: t.bSentReadAsPure }
+    : { uid: t.aSentUid, name: t.aSentName, readAsPure: t.aSentReadAsPure };
+}
+
+function sentOfTrade(t: RoundTrade, pid: string): { uid: number; name: string } {
+  return t.aId === pid
+    ? { uid: t.aSentUid, name: t.aSentName }
+    : { uid: t.bSentUid, name: t.bSentName };
+}
+
+function phaseDurationMs(s: CourtState): number {
+  switch (s.phase) {
+    case 'role': return ROLE_MS;
+    case 'promenade': return s.promenadeMs;
+    case 'offering': return OFFERING_MS;
+    case 'audience': return s.audienceMs;
+    case 'veto': return VETO_MS;
+    case 'veto-reveal': return VETO_REVEAL_MS;
+    case 'verdict': return VERDICT_MS;
+    case 'done': return 0;
+  }
+}
+
+function clearAllTimers(ctx: GameCtx): void {
+  ctx.clearTimer('role');
+  ctx.clearTimer('promenade');
+  ctx.clearTimer('offering');
+  ctx.clearTimer('audience');
+  ctx.clearTimer('veto');
+  ctx.clearTimer('veto-reveal');
+  ctx.clearTimer('verdict');
+}
+
+function startPromenade(s: CourtState, ctx: GameCtx): void {
+  clearAllTimers(ctx);
+  s.round++;
+  s.phase = 'promenade';
+  s.phaseStart = ctx.now();
+  s.pendingOffers = [];
+  s.roundTrades = [];
+  s.promenadeReady = [];
+  s.offerChoices = {};
+  s.audienceReady = [];
+  s.vetoVotes = {};
+  s.shadowSense = {};
+  s.roleClues = {};
+  ctx.setTimer('promenade', s.promenadeMs);
+}
+
+function findRelicInHands(s: CourtState, uid: number): RelicInstance | null {
+  for (const pid of s.playerIds) {
+    const hand = s.hands[pid];
+    if (!hand) continue;
+    if (hand[0].uid === uid) return hand[0];
+    if (hand[1].uid === uid) return hand[1];
+  }
+  return null;
+}
+
+function finishPromenade(s: CourtState, ctx: GameCtx): void {
+  clearAllTimers(ctx);
+  s.pendingOffers = [];
+
+  // 1. Resolve Blessers with a full Sense Bar: 1 random Cursed outgoing relic turns Pure.
+  const cleansedUids = new Set<number>();
+  for (const pid of s.playerIds) {
+    if (s.roles[pid] !== 'blesser') continue;
+    const trades = tradesForPlayer(s, pid);
+    if (trades.length < s.senseTarget) continue;
+
+    const cursedOutgoing: { uid: number; relic: RelicInstance }[] = [];
+    for (const t of trades) {
+      const sent = sentOfTrade(t, pid);
+      const relic = findRelicInHands(s, sent.uid);
+      if (relic && !relic.pure) {
+        cursedOutgoing.push({ uid: sent.uid, relic });
+      }
+    }
+    if (cursedOutgoing.length > 0) {
+      const pick = ctx.rng.pick(cursedOutgoing);
+      pick.relic.pure = true;
+      pick.relic.readAsPure = true;
+      cleansedUids.add(pick.uid);
+    }
+  }
+
+  // Update trade read snapshots if a Blesser cleansed that exact relic at the bell.
+  if (cleansedUids.size > 0) {
+    for (const t of s.roundTrades) {
+      if (cleansedUids.has(t.aSentUid)) t.aSentReadAsPure = true;
+      if (cleansedUids.has(t.bSentUid)) t.bSentReadAsPure = true;
+    }
+  }
+
+  // 2. Compute Shadow Sense and Role Readouts for every player who filled their Sense Bar.
+  for (const pid of s.playerIds) {
+    const trades = tradesForPlayer(s, pid);
+    if (trades.length < s.senseTarget) {
+      s.shadowSense[pid] = null;
+      s.roleClues[pid] = null;
+      continue;
+    }
+    const partners = trades.map((t) => partnerOfTrade(t, pid));
+    const shadows = partners.filter((id) => readsAsShadow(s.roles[id])).length;
+    s.shadowSense[pid] = shadows;
+
+    const role = s.roles[pid];
+    const received = trades.map((t) => ({ ...receivedOfTrade(t, pid), fromId: partnerOfTrade(t, pid) }));
+
+    if (role === 'blesser') {
+      const blessedAny = trades.some((t) => cleansedUids.has(sentOfTrade(t, pid).uid));
+      s.roleClues[pid] = {
+        kind: 'blesser',
+        text: blessedAny
+          ? 'Your blessing purified 1 Cursed relic you traded away.'
+          : 'Every relic you traded away was already Pure.',
+      };
+    } else if (role === 'wizard') {
+      const pureCount = received.filter((r) => r.readAsPure).length;
+      const cursedCount = received.length - pureCount;
+      s.roleClues[pid] = {
+        kind: 'wizard',
+        text: `Relics received this round: ${pureCount} Pure, ${cursedCount} Cursed.`,
+        knownPureNames: pureCount === received.length ? received.map((r) => r.name) : undefined,
+        knownCursedNames: cursedCount === received.length ? received.map((r) => r.name) : undefined,
+      };
+    } else if (role === 'appraiser') {
+      const pick = ctx.rng.pick(received);
+      const status = pick.readAsPure ? 'Pure' : 'Cursed';
+      s.roleClues[pid] = {
+        kind: 'appraiser',
+        text: `${pick.name} (from ${s.names[pick.fromId]}) reads ${status}.`,
+        knownPureNames: pick.readAsPure ? [pick.name] : undefined,
+        knownCursedNames: pick.readAsPure ? undefined : [pick.name],
+      };
+    } else if (role === 'medium') {
+      const last = received[received.length - 1];
+      const status = last.readAsPure ? 'Pure' : 'Cursed';
+      s.roleClues[pid] = {
+        kind: 'medium',
+        text: `Final relic received (${last.name} from ${s.names[last.fromId]}) reads ${status}.`,
+        knownPureNames: last.readAsPure ? [last.name] : undefined,
+        knownCursedNames: last.readAsPure ? undefined : [last.name],
+      };
+    } else if (role === 'spy') {
+      const partnerId = ctx.rng.pick(partners);
+      s.roleClues[pid] = {
+        kind: 'spy',
+        text: `${s.names[partnerId]} is ${ROLES[s.roles[partnerId]].name}.`,
+      };
+    } else if (role === 'hypnotist') {
+      const roleNames = ctx.rng.shuffle(partners.map((id) => ROLES[s.roles[id]].name));
+      s.roleClues[pid] = {
+        kind: 'hypnotist',
+        text: `Partners traded with: ${roleNames.join(', ')}.`,
+      };
+    } else {
+      s.roleClues[pid] = null;
+    }
+  }
+
+  s.phase = 'offering';
+  s.phaseStart = ctx.now();
+  ctx.setTimer('offering', OFFERING_MS);
+}
+
+function finalizeScores(s: CourtState): void {
+  const scores: Record<string, number> = {};
+  for (const pid of s.playerIds) {
+    scores[pid] = s.winner && roleTeam(s.roles[pid]) === s.winner ? 10 : 0;
+  }
+  s.scores = scores;
+}
+
+function enterVerdict(s: CourtState, ctx: GameCtx, winner: Team, reason: WinReason): void {
+  clearAllTimers(ctx);
+  s.winner = winner;
+  s.winReason = reason;
+  finalizeScores(s);
+  s.phase = 'verdict';
+  s.phaseStart = ctx.now();
+  ctx.setTimer('verdict', VERDICT_MS);
+}
+
+function finishOffering(s: CourtState, ctx: GameCtx): void {
+  clearAllTimers(ctx);
+  let pureAdded = 0;
+  let cursedAdded = 0;
+
+  const depositors: { pid: string; relicIndex: 0 | 1 }[] = [];
+  for (const pid of s.playerIds) {
+    const choice = s.offerChoices[pid] ?? 'hold';
+    if (choice === 'hold') continue;
+    const hand = s.hands[pid];
+    const relic = hand[choice];
+    const isPrincePure = s.roles[pid] === 'prince' && relic.pure;
+    const points = isPrincePure ? 2 : 1;
+
+    if (relic.pure) {
+      s.vaultPure += points;
+      pureAdded += points;
+    } else {
+      s.vaultCursed += 1;
+      cursedAdded += 1;
+    }
+
+    s.vaultHistory.push({
+      round: s.round,
+      playerId: pid,
+      uid: relic.uid,
+      name: relic.name,
+      icon: relic.icon,
+      pure: relic.pure,
+      points,
+      destroyedRound: null,
+    });
+    depositors.push({ pid, relicIndex: choice });
+  }
+
+  // Draw replacement relics after tallying so rubber-band odds use updated Vault state.
+  const pureChance = drawReplacementPureChance(s);
+  for (const { pid, relicIndex } of depositors) {
+    const nextRelic = createRelic(s, ctx.rng, ctx.rng.chance(pureChance));
+    s.hands[pid][relicIndex] = nextRelic;
+  }
+
+  s.lastOffering = {
+    round: s.round,
+    pureAdded,
+    cursedAdded,
+    tradeCount: s.roundTrades.length,
+  };
+
+  // Check Vault target wins.
+  const pureHit = s.vaultPure >= s.pureTarget;
+  const cursedHit = s.vaultCursed >= s.cursedTarget;
+  if (pureHit && cursedHit) {
+    const purePct = s.vaultPure / s.pureTarget;
+    const cursedPct = s.vaultCursed / s.cursedTarget;
+    enterVerdict(s, ctx, purePct >= cursedPct ? 'loyalists' : 'usurpers', purePct >= cursedPct ? 'pure-target' : 'cursed-target');
+    return;
+  }
+  if (pureHit) {
+    enterVerdict(s, ctx, 'loyalists', 'pure-target');
+    return;
+  }
+  if (cursedHit) {
+    enterVerdict(s, ctx, 'usurpers', 'cursed-target');
+    return;
+  }
+
+  s.phase = 'audience';
+  s.phaseStart = ctx.now();
+  ctx.setTimer('audience', s.audienceMs);
+}
+
+function startVeto(s: CourtState, ctx: GameCtx): void {
+  clearAllTimers(ctx);
+  s.phase = 'veto';
+  s.phaseStart = ctx.now();
+  ctx.setTimer('veto', VETO_MS);
+}
+
+function finishVeto(s: CourtState, ctx: GameCtx): void {
+  clearAllTimers(ctx);
+  const counts: Record<string, number> = {};
+  for (const target of Object.values(s.vetoVotes)) {
+    counts[target] = (counts[target] ?? 0) + 1;
+  }
+
+  const skipVotes = counts['skip'] ?? 0;
+  let topTarget: string | null = null;
+  let topVotes = 0;
+  let tied = false;
+
+  for (const [target, n] of Object.entries(counts)) {
+    if (target === 'skip') continue;
+    if (n > topVotes) {
+      topTarget = target;
+      topVotes = n;
+      tied = false;
+    } else if (n === topVotes) {
+      tied = true;
+    }
+  }
+
+  const vetoedId = !tied && topTarget && topVotes > skipVotes ? topTarget : null;
+  let destroyedPure = 0;
+  let destroyedCursed = 0;
+  let princeCaught = false;
+
+  if (vetoedId) {
+    if (s.roles[vetoedId] === 'prince') {
+      princeCaught = true;
+    } else {
+      s.lastDisgracedId = vetoedId;
+      for (const entry of s.vaultHistory) {
+        if (entry.playerId === vetoedId && entry.destroyedRound === null) {
+          entry.destroyedRound = s.round;
+          if (entry.pure) destroyedPure += entry.points;
+          else destroyedCursed += entry.points;
+        }
+      }
+      s.vaultPure = Math.max(0, s.vaultPure - destroyedPure);
+      s.vaultCursed = Math.max(0, s.vaultCursed - destroyedCursed);
+    }
+  } else {
+    s.lastDisgracedId = null;
+  }
+
+  s.lastVeto = {
+    round: s.round,
+    targetId: vetoedId,
+    princeCaught,
+    destroyedPure,
+    destroyedCursed,
+    votes: { ...s.vetoVotes },
+  };
+
+  s.phase = 'veto-reveal';
+  s.phaseStart = ctx.now();
+  ctx.setTimer('veto-reveal', VETO_REVEAL_MS);
+}
+
+function allActiveIn(s: CourtState, list: string[]): boolean {
+  const act = activePlayers(s);
+  return act.length > 0 && act.every((id) => list.includes(id));
+}
+
+function allActiveKeys(s: CourtState, map: Record<string, unknown>): boolean {
+  const act = activePlayers(s);
+  return act.length > 0 && act.every((id) => id in map);
+}
+
+export default defineGame<CourtState, CourtAction, CourtSettings>({
+  manifest: {
+    id: 'court-of-curses',
+    title: 'Court of Curses',
+    tagline: 'Trade relics in the hall, unmask the Usurpers, and fill the Royal Vault.',
+    minPlayers: 5,
+    maxPlayers: 25,
+    screen: 'optional',
+    estMinutes: 25,
+  },
+  defaultSettings: {
+    maxRounds: 8,
+    promenadeSeconds: 120,
+    audienceSeconds: 120,
+  },
+  settingsFields,
+  actionSchema,
+
+  setup(ctx, players, settings) {
+    const playerIds = players.map((p) => p.id);
+    const names = Object.fromEntries(players.map((p) => [p.id, p.name]));
+    const codes = generateCodes(playerIds, names, ctx.rng);
+    const roles = assignRoles(playerIds, ctx.rng);
+    const { pureTarget, cursedTarget } = vaultTargetsFor(playerIds.length);
+    const senseTarget = senseTargetFor(playerIds.length);
+
+    const s: CourtState = {
+      playerIds,
+      names,
+      gone: [],
+      codes,
+      roles,
+      hands: {},
+      nextUid: 1,
+      nextOfferId: 1,
+      deckIndex: 0,
+      deckOrder: ctx.rng.shuffle(RELIC_POOL.map((_, i) => i)),
+
+      round: 0,
+      maxRounds: settings.maxRounds,
+      promenadeMs: settings.promenadeSeconds * 1000,
+      audienceMs: settings.audienceSeconds * 1000,
+      phase: 'role',
+      phaseStart: ctx.now(),
+
+      pureTarget,
+      cursedTarget,
+      senseTarget,
+      vaultPure: 0,
+      vaultCursed: 0,
+
+      pendingOffers: [],
+      roundTrades: [],
+      allTrades: [],
+      promenadeReady: [],
+      offerChoices: {},
+      audienceReady: [],
+      vetoVotes: {},
+
+      shadowSense: {},
+      roleClues: {},
+      vaultHistory: [],
+      lastDisgracedId: null,
+      lastOffering: null,
+      lastVeto: null,
+
+      winner: null,
+      winReason: null,
+      scores: Object.fromEntries(playerIds.map((id) => [id, 0])),
+    };
+
+    // Every player starts with 1 Pure and 1 Cursed relic in shuffled hand order.
+    for (const pid of playerIds) {
+      const pair = ctx.rng.shuffle([createRelic(s, ctx.rng, true), createRelic(s, ctx.rng, false)]);
+      s.hands[pid] = [pair[0], pair[1]];
+    }
+
+    ctx.setTimer('role', ROLE_MS);
+    return s;
+  },
+
+  onAction(s, ctx, playerId, action) {
+    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (action.round !== s.round && !(s.phase === 'role' && action.round === 0)) return;
+
+    if (s.phase === 'promenade') {
+      if (action.round !== s.round) return;
+
+      if (action.type === 'offerTrade') {
+        const targetCode = action.toCode.toUpperCase();
+        const toId = s.playerIds.find((id) => s.codes[id] === targetCode);
+        if (!toId || toId === playerId || s.gone.includes(toId)) return;
+        const alreadyTraded = s.roundTrades.some(
+          (t) => (t.aId === playerId && t.bId === toId) || (t.aId === toId && t.bId === playerId),
+        );
+        if (alreadyTraded) return;
+
+        // Replace any previous outgoing offer from this player.
+        s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
+        s.pendingOffers.push({
+          id: s.nextOfferId++,
+          fromId: playerId,
+          toId,
+          fromRelicIndex: action.relicIndex,
+        });
+        s.promenadeReady = s.promenadeReady.filter((id) => id !== playerId);
+        return;
+      }
+
+      if (action.type === 'cancelTrade') {
+        s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
+        return;
+      }
+
+      if (action.type === 'respondTrade') {
+        const idx = s.pendingOffers.findIndex((o) => o.id === action.offerId && o.toId === playerId);
+        if (idx === -1) return;
+        const offer = s.pendingOffers[idx];
+        s.pendingOffers.splice(idx, 1);
+        if (!action.accept || action.relicIndex === undefined) return;
+        if (s.gone.includes(offer.fromId)) return;
+
+        const alreadyTraded = s.roundTrades.some(
+          (t) => (t.aId === offer.fromId && t.bId === playerId) || (t.aId === playerId && t.bId === offer.fromId),
+        );
+        if (alreadyTraded) return;
+
+        const handA = s.hands[offer.fromId];
+        const handB = s.hands[playerId];
+        const relicA = handA[offer.fromRelicIndex];
+        const relicB = handB[action.relicIndex];
+
+        // Clear any reciprocal pending offers between these two players.
+        s.pendingOffers = s.pendingOffers.filter(
+          (o) => !((o.fromId === playerId && o.toId === offer.fromId) || (o.fromId === offer.fromId && o.toId === playerId)),
+        );
+
+        // Apply passive trade abilities on outgoing relics.
+        const roleA = s.roles[offer.fromId];
+        const roleB = s.roles[playerId];
+
+        if (roleA === 'defiler') {
+          relicA.pure = false;
+          relicA.readAsPure = false;
+        } else if (roleA === 'illusionist') {
+          relicA.readAsPure = true;
+        }
+
+        if (roleB === 'defiler') {
+          relicB.pure = false;
+          relicB.readAsPure = false;
+        } else if (roleB === 'illusionist') {
+          relicB.readAsPure = true;
+        }
+
+        handA[offer.fromRelicIndex] = relicB;
+        handB[action.relicIndex] = relicA;
+
+        const tradeRecord: RoundTrade = {
+          round: s.round,
+          aId: offer.fromId,
+          bId: playerId,
+          aSentUid: relicA.uid,
+          aSentName: relicA.name,
+          aSentReadAsPure: relicA.readAsPure,
+          bSentUid: relicB.uid,
+          bSentName: relicB.name,
+          bSentReadAsPure: relicB.readAsPure,
+        };
+        s.roundTrades.push(tradeRecord);
+        s.allTrades.push(tradeRecord);
+        s.promenadeReady = s.promenadeReady.filter((id) => id !== offer.fromId && id !== playerId);
+        return;
+      }
+
+      if (action.type === 'promenadeReady') {
+        if (tradesForPlayer(s, playerId).length < s.senseTarget) return;
+        if (!s.promenadeReady.includes(playerId)) s.promenadeReady.push(playerId);
+        // Cancel dangling outgoing offer once player signals they are ready.
+        s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
+        if (allActiveIn(s, s.promenadeReady)) finishPromenade(s, ctx);
+        return;
+      }
+    }
+
+    if (s.phase === 'offering' && action.type === 'deposit' && action.round === s.round) {
+      if (playerId in s.offerChoices) return;
+      s.offerChoices[playerId] = action.choice;
+      if (allActiveKeys(s, s.offerChoices)) finishOffering(s, ctx);
+      return;
+    }
+
+    if (s.phase === 'audience' && action.type === 'audienceReady' && action.round === s.round) {
+      if (!s.audienceReady.includes(playerId)) s.audienceReady.push(playerId);
+      if (allActiveIn(s, s.audienceReady)) startVeto(s, ctx);
+      return;
+    }
+
+    if (s.phase === 'veto' && action.type === 'vetoVote' && action.round === s.round) {
+      if (playerId in s.vetoVotes) return;
+      if (action.target !== 'skip') {
+        if (!s.playerIds.includes(action.target)) return;
+        if (action.target === s.lastDisgracedId) return;
+      }
+      s.vetoVotes[playerId] = action.target;
+      if (allActiveKeys(s, s.vetoVotes)) finishVeto(s, ctx);
+    }
+  },
+
+  onTimer(s, ctx, key) {
+    if (key === 'role' && s.phase === 'role') {
+      startPromenade(s, ctx);
+    } else if (key === 'promenade' && s.phase === 'promenade') {
+      finishPromenade(s, ctx);
+    } else if (key === 'offering' && s.phase === 'offering') {
+      finishOffering(s, ctx);
+    } else if (key === 'audience' && s.phase === 'audience') {
+      startVeto(s, ctx);
+    } else if (key === 'veto' && s.phase === 'veto') {
+      finishVeto(s, ctx);
+    } else if (key === 'veto-reveal' && s.phase === 'veto-reveal') {
+      if (s.lastVeto?.princeCaught) {
+        enterVerdict(s, ctx, 'usurpers', 'prince-vetoed');
+      } else if (s.round >= s.maxRounds) {
+        enterVerdict(s, ctx, 'usurpers', 'round-limit');
+      } else {
+        startPromenade(s, ctx);
+      }
+    } else if (key === 'verdict' && s.phase === 'verdict') {
+      s.phase = 'done';
+      clearAllTimers(ctx);
+    }
+  },
+
+  onPlayerLeave(s, ctx, playerId) {
+    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    s.gone.push(playerId);
+    s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId && o.toId !== playerId);
+
+    if (s.phase === 'promenade' && allActiveIn(s, s.promenadeReady)) {
+      finishPromenade(s, ctx);
+    } else if (s.phase === 'offering' && allActiveKeys(s, s.offerChoices)) {
+      finishOffering(s, ctx);
+    } else if (s.phase === 'audience' && allActiveIn(s, s.audienceReady)) {
+      startVeto(s, ctx);
+    } else if (s.phase === 'veto' && allActiveKeys(s, s.vetoVotes)) {
+      finishVeto(s, ctx);
+    }
+  },
+
+  onPlayerReturn(s, _ctx, playerId) {
+    s.gone = s.gone.filter((id) => id !== playerId);
+  },
+
+  view(s, viewer): CourtView {
+    const phaseMs = phaseDurationMs(s);
+    const deadline = s.phase === 'done' ? null : s.phaseStart + phaseMs;
+    const revealedRoles = s.phase === 'verdict' || s.phase === 'done' ? { ...s.roles } : null;
+    const directory = s.playerIds.map((id) => ({ id, code: s.codes[id] }));
+
+    let you: PlayerView | null = null;
+    if (viewer.kind === 'player' && s.playerIds.includes(viewer.id)) {
+      const pid = viewer.id;
+      const role = s.roles[pid];
+      const meta = ROLES[role];
+      const hand = s.hands[pid];
+      const roundTrades = tradesForPlayer(s, pid);
+      const out = s.pendingOffers.find((o) => o.fromId === pid);
+      const inc = s.pendingOffers.filter((o) => o.toId === pid);
+
+      you = {
+        role,
+        team: meta.team,
+        roleName: meta.name,
+        roleSummary: meta.summary,
+        cardDetail: meta.cardDetail,
+        code: s.codes[pid],
+        hand: [
+          { name: hand[0].name, icon: hand[0].icon },
+          { name: hand[1].name, icon: hand[1].icon },
+        ],
+        tradesThisRound: roundTrades.length,
+        partnerIdsThisRound: roundTrades.map((t) => partnerOfTrade(t, pid)),
+        outgoingOffer: out
+          ? { id: out.id, toId: out.toId, toCode: s.codes[out.toId], relicIndex: out.fromRelicIndex }
+          : null,
+        incomingOffers: inc.map((o) => ({ id: o.id, fromId: o.fromId })),
+        shadowSense: s.phase === 'offering' || s.phase === 'audience' || s.phase === 'veto'
+          ? (s.shadowSense[pid] ?? null)
+          : null,
+        roleClue: s.phase === 'offering' || s.phase === 'audience' || s.phase === 'veto'
+          ? (s.roleClues[pid] ?? null)
+          : null,
+        myChoice: s.offerChoices[pid] ?? null,
+        myVote: s.vetoVotes[pid] ?? null,
+        tradeLog: s.allTrades
+          .filter((t) => t.aId === pid || t.bId === pid)
+          .map((t) => ({
+            round: t.round,
+            partnerId: partnerOfTrade(t, pid),
+            sent: sentOfTrade(t, pid).name,
+            received: receivedOfTrade(t, pid).name,
+          })),
+        vaultReceipts: s.vaultHistory
+          .filter((e) => e.playerId === pid)
+          .map((e) => ({
+            round: e.round,
+            name: e.name,
+            icon: e.icon,
+            pure: e.pure,
+            points: e.points,
+            destroyedRound: e.destroyedRound,
+          })),
+      };
+    }
+
+    return {
+      phase: s.phase,
+      round: s.round,
+      maxRounds: s.maxRounds,
+      deadline,
+      phaseMs,
+      players: s.playerIds,
+      gone: s.gone,
+      pureTarget: s.pureTarget,
+      cursedTarget: s.cursedTarget,
+      senseTarget: s.senseTarget,
+      vaultPure: s.vaultPure,
+      vaultCursed: s.vaultCursed,
+      tradeCount: s.roundTrades.length,
+      promenadeReady: s.promenadeReady,
+      submittedPlayers: Object.keys(s.offerChoices),
+      audienceReady: s.audienceReady,
+      votedPlayers: Object.keys(s.vetoVotes),
+      lastDisgracedId: s.lastDisgracedId,
+      lastOffering: s.lastOffering,
+      lastVeto: s.lastVeto,
+      winner: s.winner,
+      winReason: s.winReason,
+      revealedRoles,
+      directory,
+      you,
+    };
+  },
+
+  result(s) {
+    if (s.phase !== 'done') return null;
+    const reasonText: Record<WinReason, string> = {
+      'pure-target': `Loyalists filled the Royal Vault (${s.vaultPure}/${s.pureTarget} Pure)!`,
+      'cursed-target': `Usurpers corrupted the Royal Vault (${s.vaultCursed}/${s.cursedTarget} Cursed)!`,
+      'prince-vetoed': 'Usurpers trapped the Crowned Prince in a Royal Veto!',
+      'round-limit': 'Time ran out before the Royal Vault could be purified — Usurpers win!',
+    };
+    return {
+      scores: { ...s.scores },
+      summary: s.winReason ? reasonText[s.winReason] : 'Court adjourned.',
+    };
+  },
+
+  bot: {
+    act(view, rng, me) {
+      const v = view as CourtView;
+      const you = v.you;
+      if (!you) return null;
+
+      if (v.phase === 'promenade') {
+        if (you.incomingOffers.length > 0) {
+          const offer = you.incomingOffers[0];
+          const canTrade = !you.partnerIdsThisRound.includes(offer.fromId);
+          return {
+            type: 'respondTrade',
+            round: v.round,
+            offerId: offer.id,
+            accept: canTrade,
+            relicIndex: rng.chance(0.5) ? 0 : 1,
+          };
+        }
+
+        const eligible = v.directory.filter(
+          (d) => d.id !== me && !v.gone.includes(d.id) && !you.partnerIdsThisRound.includes(d.id),
+        );
+
+        if (you.tradesThisRound < v.senseTarget && !you.outgoingOffer && eligible.length > 0) {
+          const target = rng.pick(eligible);
+          return {
+            type: 'offerTrade',
+            round: v.round,
+            toCode: target.code,
+            relicIndex: rng.chance(0.5) ? 0 : 1,
+          };
+        }
+
+        if (you.tradesThisRound >= v.senseTarget && !v.promenadeReady.includes(me)) {
+          if (eligible.length > 0 && !you.outgoingOffer && rng.chance(0.25)) {
+            const target = rng.pick(eligible);
+            return {
+              type: 'offerTrade',
+              round: v.round,
+              toCode: target.code,
+              relicIndex: rng.chance(0.5) ? 0 : 1,
+            };
+          }
+          return { type: 'promenadeReady', round: v.round };
+        }
+        return null;
+      }
+
+      if (v.phase === 'offering' && you.myChoice === null) {
+        const clue = you.roleClue;
+        if (you.team === 'loyalists' && clue?.knownPureNames?.length) {
+          const idx = you.hand.findIndex((r) => clue.knownPureNames!.includes(r.name));
+          if (idx === 0 || idx === 1) return { type: 'deposit', round: v.round, choice: idx };
+        }
+        if (you.team === 'usurpers' && clue?.knownCursedNames?.length) {
+          const idx = you.hand.findIndex((r) => clue.knownCursedNames!.includes(r.name));
+          if (idx === 0 || idx === 1) return { type: 'deposit', round: v.round, choice: idx };
+        }
+        if (rng.chance(0.15)) return { type: 'deposit', round: v.round, choice: 'hold' };
+        return { type: 'deposit', round: v.round, choice: rng.chance(0.5) ? 0 : 1 };
+      }
+
+      if (v.phase === 'audience' && !v.audienceReady.includes(me)) {
+        return { type: 'audienceReady', round: v.round };
+      }
+
+      if (v.phase === 'veto' && you.myVote === null) {
+        const candidates = v.players.filter((id) => id !== me && id !== v.lastDisgracedId && !v.gone.includes(id));
+        if (candidates.length > 0 && rng.chance(0.35)) {
+          return { type: 'vetoVote', round: v.round, target: rng.pick(candidates) };
+        }
+        return { type: 'vetoVote', round: v.round, target: 'skip' };
+      }
+
+      return null;
+    },
+  },
+});

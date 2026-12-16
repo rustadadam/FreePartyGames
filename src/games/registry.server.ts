@@ -11,6 +11,7 @@ import redHanded from './red-handed/logic';
 import royalDecree from './royal-decree/logic';
 import putItBack from './put-it-back/logic';
 import conspiracyBoard from './conspiracy-board/logic';
+import courtOfCurses from './court-of-curses/logic';
 
 export const serverGames: GameRegistry = {
   [tapDuel.manifest.id]: tapDuel,
@@ -24,4 +25,5 @@ export const serverGames: GameRegistry = {
   [royalDecree.manifest.id]: royalDecree,
   [putItBack.manifest.id]: putItBack,
   [conspiracyBoard.manifest.id]: conspiracyBoard,
+  [courtOfCurses.manifest.id]: courtOfCurses,
 };

@@ -1,0 +1,601 @@
+/* Court of Curses: Relic Jade, Curse Rose, and Brass-Tagged Vault Scales. */
+[data-game='court-of-curses'] {
+  --cc-brass: #d4a84f;
+  --cc-pure-bg: color-mix(in srgb, var(--accent) 16%, var(--stage));
+  --cc-cursed-bg: color-mix(in srgb, var(--accent-2) 16%, var(--stage));
+}
+
+.cc-phone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.cc-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.cc-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--t-s);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cc-role-pill.is-open {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+
+.cc-role-drawer {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  background: var(--stage);
+  border: 1px solid var(--cc-brass);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.cc-role-drawer strong {
+  font-size: var(--t-m);
+  color: var(--accent);
+}
+
+.cc-mini-vault {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+
+.cc-mini-meter {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+}
+
+.cc-mini-meter.is-pure strong {
+  color: var(--accent);
+}
+
+.cc-mini-meter.is-cursed strong {
+  color: var(--accent-2);
+}
+
+.cc-instruction {
+  margin: 0;
+  font-size: var(--t-l);
+  font-family: var(--font-display);
+  line-height: 1.15;
+}
+
+.cc-sub {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--t-s);
+}
+
+/* Promenade identity badge + sense dots */
+.cc-sense-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  background: var(--stage);
+  border: 1px solid var(--line);
+}
+
+.cc-code-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-family: var(--font-mono);
+  font-size: var(--t-l);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--crown);
+}
+
+.cc-sense-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc-sense-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: transparent;
+}
+
+.cc-sense-dot.is-filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Brass-tagged relic cards */
+.cc-relics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s3);
+}
+
+.cc-relic {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--s2);
+  min-height: 108px;
+  padding: var(--s3);
+  border-radius: var(--r-m);
+  border: 2px solid color-mix(in srgb, var(--cc-brass) 55%, var(--line));
+  background: var(--stage);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--t-m);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast) var(--ease-out);
+}
+
+.cc-relic::before,
+.cc-relic::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cc-brass);
+  opacity: 0.65;
+}
+
+.cc-relic::before {
+  left: 8px;
+}
+
+.cc-relic::after {
+  right: 8px;
+}
+
+.cc-relic.is-selected {
+  border-color: var(--accent);
+  background: var(--cc-pure-bg);
+  transform: translateY(-2px);
+}
+
+.cc-relic-icon {
+  color: var(--cc-brass);
+}
+
+.cc-relic.is-selected .cc-relic-icon {
+  color: var(--accent);
+}
+
+/* Incoming & outgoing trade cards */
+.cc-offer-card {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  background: color-mix(in srgb, var(--crown) 12%, var(--surface));
+  border: 2px solid var(--crown);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.cc-offer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.cc-offer-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s2);
+}
+
+.cc-code-form {
+  display: flex;
+  gap: var(--s2);
+  align-items: stretch;
+}
+
+.cc-code-input {
+  width: 96px;
+  flex-shrink: 0;
+  text-align: center;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+  font-size: var(--t-l);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.cc-drawer-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: var(--t-s);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cc-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: var(--s2);
+  padding: var(--s2) 0;
+}
+
+.cc-dir-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--t-s);
+  cursor: pointer;
+}
+
+.cc-dir-chip strong {
+  font-family: var(--font-mono);
+  color: var(--crown);
+}
+
+.cc-dir-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Readout & receipts */
+.cc-clue-box {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  background: var(--stage);
+  border: 2px solid var(--accent);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.cc-clue-box.is-empty {
+  border-color: var(--line);
+}
+
+.cc-shadow-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent-2) 18%, var(--surface));
+  color: var(--text);
+}
+
+.cc-shadow-pill.is-clear {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent);
+}
+
+.cc-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cc-log-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  font-size: var(--t-s);
+}
+
+.cc-tag-pure {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.cc-tag-cursed {
+  color: var(--accent-2);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.cc-tag-burned {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.cc-hold-btn {
+  min-height: var(--tap);
+  border-radius: var(--r-m);
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--t-m);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cc-hold-btn.is-selected {
+  border-color: var(--crown);
+  background: color-mix(in srgb, var(--crown) 16%, var(--surface));
+}
+
+.cc-dock {
+  margin-top: auto;
+  padding-top: var(--s2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+/* ---------- TV Screen (strictly --u units, never vh) ---------- */
+.cc-screen {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2.6 * var(--u));
+  width: 100%;
+  height: 100%;
+  padding: calc(1.5 * var(--u)) 0;
+}
+
+.cc-tv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(3 * var(--u));
+}
+
+.cc-tv-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.05;
+}
+
+.cc-scales {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(3 * var(--u));
+}
+
+.cc-scale-card {
+  padding: calc(2.4 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+  background: var(--stage);
+  border: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.4 * var(--u));
+}
+
+.cc-scale-card.is-pure {
+  border-color: var(--accent);
+}
+
+.cc-scale-card.is-cursed {
+  border-color: var(--accent-2);
+}
+
+.cc-scale-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(2 * var(--u));
+}
+
+.cc-scale-label {
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.cc-scale-val {
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+}
+
+.cc-scale-card.is-pure .cc-scale-val {
+  color: var(--accent);
+}
+
+.cc-scale-card.is-cursed .cc-scale-val {
+  color: var(--accent-2);
+}
+
+.cc-scale-track {
+  height: calc(2.2 * var(--u));
+  border-radius: 999px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.cc-scale-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 350ms var(--ease-out);
+}
+
+.cc-scale-card.is-pure .cc-scale-fill {
+  background: var(--accent);
+}
+
+.cc-scale-card.is-cursed .cc-scale-fill {
+  background: var(--accent-2);
+}
+
+.cc-tv-stage {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: calc(3 * var(--u));
+  border-radius: calc(2 * var(--u));
+  background: var(--stage);
+  border: 2px solid color-mix(in srgb, var(--cc-brass) 45%, var(--line));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2.4 * var(--u));
+  text-align: center;
+}
+
+.cc-tv-call {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  color: var(--accent);
+}
+
+.cc-tv-stat-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+  flex-wrap: wrap;
+}
+
+.cc-tv-stat {
+  padding: calc(1.8 * var(--u)) calc(3 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  background: var(--surface);
+  font-size: var(--t-m);
+  font-weight: 700;
+}
+
+.cc-tv-stat strong {
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+}
+
+.cc-tv-votes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+  width: 100%;
+}
+
+.cc-tv-vote-col {
+  padding: calc(1.4 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  min-width: calc(16 * var(--u));
+}
+
+.cc-tv-voters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(0.7 * var(--u));
+}
+
+.cc-verdict-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(24 * var(--u)), 1fr));
+  gap: calc(1.4 * var(--u));
+  width: 100%;
+}
+
+.cc-verdict-card {
+  display: flex;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(1.8 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  background: var(--surface);
+  border: 2px solid var(--line);
+  text-align: left;
+  font-size: var(--t-s);
+}
+
+.cc-verdict-card.is-loyal {
+  border-color: var(--accent);
+}
+
+.cc-verdict-card.is-usurp {
+  border-color: var(--accent-2);
+}
+
+.cc-verdict-role {
+  display: block;
+  font-size: var(--t-s);
+  color: var(--muted);
+}
+
+.cc-phone-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.cc-phone-verdict-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  font-size: var(--t-s);
+}

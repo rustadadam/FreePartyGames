@@ -170,6 +170,13 @@
   --stage: #28181c;
 }
 
+[data-game='court-of-curses'] {
+  --accent: #48d1b5;
+  --accent-ink: #08241e;
+  --accent-2: #ff6b8b;
+  --stage: #181a2e;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --d-fast: 0ms;
