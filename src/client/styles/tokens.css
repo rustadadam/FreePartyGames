@@ -163,6 +163,13 @@
   --stage: #2b1d16;
 }
 
+[data-game='conspiracy-board'] {
+  --accent: #e8be78;
+  --accent-ink: #221408;
+  --accent-2: #ff6370;
+  --stage: #28181c;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --d-fast: 0ms;

@@ -1,0 +1,645 @@
+// Original House Evidence Pack, Official Reports, and fallback/bot tabloid lines for Conspiracy Board.
+// Pure TypeScript (no DOM, no Preact) so logic.ts, ui.tsx, and exportBoard.ts can all share it.
+
+export type CardShape =
+  | { t: 'circle'; cx: number; cy: number; r: number; fill?: string; stroke?: string; sw?: number }
+  | { t: 'ellipse'; cx: number; cy: number; rx: number; ry: number; fill?: string; stroke?: string; sw?: number; rot?: number }
+  | { t: 'rect'; x: number; y: number; w: number; h: number; rx?: number; fill?: string; stroke?: string; sw?: number; rot?: number }
+  | { t: 'line'; x1: number; y1: number; x2: number; y2: number; stroke: string; sw: number }
+  | { t: 'polygon'; pts: number[]; fill?: string; stroke?: string; sw?: number }
+  | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number };
+
+export interface HouseCard {
+  id: string;
+  label: string;
+  bg: string;
+  shapes: CardShape[];
+}
+
+const INK = '#221408';
+const CREAM = '#faf6ed';
+const GOLD = '#e8be78';
+const MUSTARD = '#d99a1e';
+const RED = '#c81e32';
+const TEAL = '#3a8b86';
+const SLATE = '#5c6473';
+const BROWN = '#7b4b2a';
+const GREEN = '#4c8c4a';
+const PURPLE = '#6c4b8e';
+const BLUE = '#3d6ea8';
+const PINK = '#d66b85';
+const ORANGE = '#d96b27';
+
+export const HOUSE_CARDS: readonly HouseCard[] = [
+  {
+    id: 'duck',
+    label: 'Suspicious Duck',
+    bg: '#f2e3bc',
+    shapes: [
+      { t: 'ellipse', cx: 52, cy: 62, rx: 24, ry: 17, fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 36, cy: 38, r: 14, fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'polygon', pts: [16, 40, 26, 35, 26, 44], fill: ORANGE, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 33, cy: 35, r: 2.5, fill: INK },
+      { t: 'line', x1: 28, y1: 31, x2: 38, y2: 33, stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 26, y: 20, w: 20, h: 6, rx: 2, fill: INK },
+      { t: 'rect', x: 22, y: 25, w: 28, h: 3, rx: 1, fill: INK },
+    ],
+  },
+  {
+    id: 'soup',
+    label: 'Royal Soup Pot',
+    bg: '#e8d7c5',
+    shapes: [
+      { t: 'ellipse', cx: 50, cy: 40, rx: 26, ry: 8, fill: TEAL, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M24 40 L28 74 Q50 82 72 74 L76 40 Z', fill: SLATE, stroke: INK, sw: 3 },
+      { t: 'ellipse', cx: 50, cy: 40, rx: 21, ry: 5, fill: MUSTARD },
+      { t: 'circle', cx: 43, cy: 39, r: 3, fill: CREAM },
+      { t: 'circle', cx: 56, cy: 41, r: 2.5, fill: CREAM },
+      { t: 'path', d: 'M36 28 Q32 20 38 14', fill: 'none', stroke: INK, sw: 2.5 },
+      { t: 'path', d: 'M52 26 Q56 18 50 12', fill: 'none', stroke: INK, sw: 2.5 },
+      { t: 'path', d: 'M64 28 Q60 20 66 15', fill: 'none', stroke: INK, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'boot',
+    label: 'Muddy Boot',
+    bg: '#d9ccb8',
+    shapes: [
+      { t: 'rect', x: 34, y: 20, w: 24, h: 40, rx: 4, fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M34 55 L74 58 Q82 62 80 72 L30 72 Z', fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'rect', x: 30, y: 72, w: 50, h: 7, rx: 2, fill: INK },
+      { t: 'ellipse', cx: 55, cy: 79, rx: 16, ry: 4, fill: '#57361f' },
+      { t: 'circle', cx: 46, cy: 65, r: 3, fill: '#57361f' },
+      { t: 'circle', cx: 64, cy: 67, r: 2.5, fill: '#57361f' },
+    ],
+  },
+  {
+    id: 'toaster',
+    label: 'Midnight Toaster',
+    bg: '#dce4ec',
+    shapes: [
+      { t: 'rect', x: 32, y: 18, w: 16, h: 20, rx: 3, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 52, y: 22, w: 16, h: 18, rx: 3, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 22, y: 34, w: 56, h: 40, rx: 10, fill: SLATE, stroke: INK, sw: 3 },
+      { t: 'rect', x: 30, y: 42, w: 40, h: 18, rx: 4, fill: CREAM, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 70, cy: 64, r: 4, fill: RED, stroke: INK, sw: 2 },
+      { t: 'rect', x: 16, y: 50, w: 6, h: 8, rx: 2, fill: INK },
+    ],
+  },
+  {
+    id: 'crown',
+    label: 'Missing Crown',
+    bg: '#f1dfbe',
+    shapes: [
+      { t: 'polygon', pts: [20, 68, 22, 30, 36, 48, 50, 24, 64, 48, 78, 30, 80, 68], fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'rect', x: 20, y: 64, w: 60, h: 12, rx: 3, fill: GOLD, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 50, cy: 23, r: 4, fill: RED, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 22, cy: 29, r: 3.5, fill: BLUE, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 78, cy: 29, r: 3.5, fill: BLUE, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 50, cy: 70, r: 3.5, fill: RED, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'pigeon',
+    label: 'Velvet Pigeon',
+    bg: '#e4d6e8',
+    shapes: [
+      { t: 'ellipse', cx: 54, cy: 58, rx: 22, ry: 15, fill: PURPLE, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 36, cy: 36, r: 12, fill: PURPLE, stroke: INK, sw: 3 },
+      { t: 'polygon', pts: [18, 36, 25, 33, 25, 39], fill: GOLD, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 33, cy: 34, r: 2.5, fill: RED },
+      { t: 'line', x1: 48, y1: 72, x2: 46, y2: 84, stroke: RED, sw: 3 },
+      { t: 'line', x1: 58, y1: 72, x2: 60, y2: 84, stroke: RED, sw: 3 },
+      { t: 'ellipse', cx: 56, cy: 56, rx: 12, ry: 8, fill: '#9474b8', stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'spoon',
+    label: 'Whispering Spoon',
+    bg: '#e5ead8',
+    shapes: [
+      { t: 'ellipse', cx: 36, cy: 34, rx: 14, ry: 19, fill: SLATE, stroke: INK, sw: 3, rot: -35 },
+      { t: 'line', x1: 46, y1: 46, x2: 76, y2: 78, stroke: INK, sw: 8 },
+      { t: 'line', x1: 46, y1: 46, x2: 76, y2: 78, stroke: SLATE, sw: 4 },
+      { t: 'ellipse', cx: 33, cy: 31, rx: 5, ry: 8, fill: CREAM },
+      { t: 'path', d: 'M62 24 Q70 28 64 36', fill: 'none', stroke: RED, sw: 2.5 },
+      { t: 'path', d: 'M69 19 Q79 27 71 41', fill: 'none', stroke: RED, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'cheese',
+    label: 'Forbidden Cheese',
+    bg: '#f5e8c2',
+    shapes: [
+      { t: 'polygon', pts: [18, 66, 54, 24, 82, 46, 82, 74, 18, 74], fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'line', x1: 18, y1: 66, x2: 82, y2: 46, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 38, cy: 64, r: 5, fill: BROWN },
+      { t: 'circle', cx: 58, cy: 62, r: 4, fill: BROWN },
+      { t: 'circle', cx: 70, cy: 56, r: 3.5, fill: BROWN },
+      { t: 'circle', cx: 53, cy: 40, r: 3, fill: BROWN },
+    ],
+  },
+  {
+    id: 'cat',
+    label: 'Tuxedo Cat',
+    bg: '#d9e5dc',
+    shapes: [
+      { t: 'polygon', pts: [28, 36, 30, 16, 44, 28], fill: INK },
+      { t: 'polygon', pts: [72, 36, 70, 16, 56, 28], fill: INK },
+      { t: 'circle', cx: 50, cy: 46, r: 22, fill: INK },
+      { t: 'ellipse', cx: 50, cy: 68, rx: 18, ry: 16, fill: INK },
+      { t: 'polygon', pts: [41, 58, 59, 58, 50, 80], fill: CREAM },
+      { t: 'circle', cx: 42, cy: 42, r: 3.5, fill: GOLD },
+      { t: 'circle', cx: 58, cy: 42, r: 3.5, fill: GOLD },
+      { t: 'polygon', pts: [45, 62, 55, 62, 50, 67], fill: RED },
+    ],
+  },
+  {
+    id: 'turnip',
+    label: 'Golden Turnip',
+    bg: '#e2ead4',
+    shapes: [
+      { t: 'path', d: 'M50 34 Q40 16 32 22', fill: 'none', stroke: GREEN, sw: 4 },
+      { t: 'path', d: 'M50 34 Q50 12 52 16', fill: 'none', stroke: GREEN, sw: 4 },
+      { t: 'path', d: 'M50 34 Q60 16 68 22', fill: 'none', stroke: GREEN, sw: 4 },
+      { t: 'path', d: 'M30 48 Q50 28 70 48 Q72 70 50 84 Q28 70 30 48 Z', fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M42 54 Q50 58 58 54', fill: 'none', stroke: INK, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'teapot',
+    label: 'Cursed Teapot',
+    bg: '#ebd9dd',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 56, r: 22, fill: TEAL, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M28 52 L14 40 L18 35 L31 44', fill: TEAL, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M71 46 Q86 46 84 60 Q82 68 70 66', fill: 'none', stroke: INK, sw: 4 },
+      { t: 'ellipse', cx: 50, cy: 34, rx: 13, ry: 4, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 50, cy: 27, r: 4, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 43, cy: 54, r: 2.5, fill: RED },
+      { t: 'circle', cx: 57, cy: 54, r: 2.5, fill: RED },
+    ],
+  },
+  {
+    id: 'map',
+    label: 'Secret Map',
+    bg: '#dfd2bc',
+    shapes: [
+      { t: 'rect', x: 18, y: 22, w: 64, h: 56, rx: 3, fill: CREAM, stroke: INK, sw: 3 },
+      { t: 'line', x1: 39, y1: 22, x2: 39, y2: 78, stroke: GOLD, sw: 2 },
+      { t: 'line', x1: 61, y1: 22, x2: 61, y2: 78, stroke: GOLD, sw: 2 },
+      { t: 'path', d: 'M26 64 Q42 48 52 54 T70 36', fill: 'none', stroke: INK, sw: 2.5 },
+      { t: 'line', x1: 64, y1: 30, x2: 76, y2: 42, stroke: RED, sw: 4 },
+      { t: 'line', x1: 76, y1: 30, x2: 64, y2: 42, stroke: RED, sw: 4 },
+    ],
+  },
+  {
+    id: 'monocle',
+    label: 'Broken Monocle',
+    bg: '#e8e0cf',
+    shapes: [
+      { t: 'circle', cx: 46, cy: 42, r: 22, fill: '#b7d4e8', stroke: GOLD, sw: 5 },
+      { t: 'circle', cx: 46, cy: 42, r: 22, fill: 'none', stroke: INK, sw: 2 },
+      { t: 'path', d: 'M34 30 L48 44 L40 58', fill: 'none', stroke: CREAM, sw: 2.5 },
+      { t: 'path', d: 'M48 44 L64 46', fill: 'none', stroke: CREAM, sw: 2 },
+      { t: 'path', d: 'M66 48 Q74 68 62 84', fill: 'none', stroke: GOLD, sw: 3 },
+    ],
+  },
+  {
+    id: 'frog',
+    label: 'Glittery Frog',
+    bg: '#d7ead9',
+    shapes: [
+      { t: 'ellipse', cx: 50, cy: 60, rx: 24, ry: 18, fill: GREEN, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 36, cy: 38, r: 9, fill: GREEN, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 64, cy: 38, r: 9, fill: GREEN, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 36, cy: 38, r: 4, fill: CREAM },
+      { t: 'circle', cx: 64, cy: 38, r: 4, fill: CREAM },
+      { t: 'circle', cx: 36, cy: 38, r: 2, fill: INK },
+      { t: 'circle', cx: 64, cy: 38, r: 2, fill: INK },
+      { t: 'path', d: 'M36 56 Q50 66 64 56', fill: 'none', stroke: INK, sw: 3 },
+      { t: 'polygon', pts: [24, 24, 26, 20, 28, 24, 32, 26, 28, 28, 26, 32, 24, 28, 20, 26], fill: GOLD },
+      { t: 'polygon', pts: [74, 22, 76, 18, 78, 22, 82, 24, 78, 26, 76, 30, 74, 26, 70, 24], fill: GOLD },
+    ],
+  },
+  {
+    id: 'pie',
+    label: 'Half-Eaten Pie',
+    bg: '#f0dec4',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 52, r: 28, fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M50 52 L50 24 A28 28 0 1 1 24 62 Z', fill: MUSTARD, stroke: INK, sw: 2.5 },
+      { t: 'path', d: 'M50 52 L24 62 A28 28 0 0 1 50 24 Z', fill: RED, stroke: INK, sw: 2 },
+      { t: 'line', x1: 58, y1: 36, x2: 64, y2: 42, stroke: INK, sw: 2 },
+      { t: 'line', x1: 60, y1: 60, x2: 68, y2: 56, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'diary',
+    label: 'Locked Diary',
+    bg: '#e5d4db',
+    shapes: [
+      { t: 'rect', x: 24, y: 18, w: 50, h: 64, rx: 4, fill: RED, stroke: INK, sw: 3 },
+      { t: 'rect', x: 24, y: 18, w: 10, h: 64, rx: 2, fill: '#8a1220', stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 64, y: 42, w: 14, h: 16, rx: 3, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'path', d: 'M67 42 Q71 32 75 42', fill: 'none', stroke: INK, sw: 3 },
+      { t: 'circle', cx: 71, cy: 50, r: 2.5, fill: INK },
+    ],
+  },
+  {
+    id: 'scroll',
+    label: 'Soggy Scroll',
+    bg: '#d9e3e6',
+    shapes: [
+      { t: 'rect', x: 24, y: 26, w: 52, h: 48, rx: 3, fill: CREAM, stroke: INK, sw: 3 },
+      { t: 'ellipse', cx: 50, cy: 26, rx: 28, ry: 6, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'ellipse', cx: 50, cy: 74, rx: 28, ry: 6, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'line', x1: 32, y1: 42, x2: 68, y2: 42, stroke: INK, sw: 2.5 },
+      { t: 'line', x1: 32, y1: 52, x2: 62, y2: 52, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 66, cy: 62, r: 5, fill: BLUE },
+    ],
+  },
+  {
+    id: 'candle',
+    label: 'Haunted Candle',
+    bg: '#dcd6e8',
+    shapes: [
+      { t: 'rect', x: 38, y: 40, w: 24, h: 40, rx: 3, fill: CREAM, stroke: INK, sw: 3 },
+      { t: 'rect', x: 30, y: 76, w: 40, h: 7, rx: 3, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'line', x1: 50, y1: 34, x2: 50, y2: 40, stroke: INK, sw: 2.5 },
+      { t: 'path', d: 'M50 14 Q60 26 50 35 Q40 26 50 14 Z', fill: TEAL, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 50, cy: 27, r: 3, fill: CREAM },
+    ],
+  },
+  {
+    id: 'violin',
+    label: 'Tiny Violin',
+    bg: '#ecd8c6',
+    shapes: [
+      { t: 'circle', cx: 42, cy: 62, r: 15, fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 56, cy: 48, r: 11, fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'line', x1: 56, y1: 48, x2: 78, y2: 26, stroke: INK, sw: 6 },
+      { t: 'line', x1: 36, y1: 68, x2: 76, y2: 28, stroke: GOLD, sw: 1.5 },
+      { t: 'circle', cx: 79, cy: 25, r: 4, fill: BROWN, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'telescope',
+    label: 'Brass Telescope',
+    bg: '#d7e0eb',
+    shapes: [
+      { t: 'polygon', pts: [20, 62, 66, 30, 74, 42, 26, 70], fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'rect', x: 64, y: 28, w: 16, h: 16, rx: 3, fill: GOLD, stroke: INK, sw: 2.5, rot: -35 },
+      { t: 'line', x1: 48, y1: 54, x2: 34, y2: 82, stroke: BROWN, sw: 4 },
+      { t: 'line', x1: 48, y1: 54, x2: 64, y2: 82, stroke: BROWN, sw: 4 },
+    ],
+  },
+  {
+    id: 'seal',
+    label: 'Royal Wax Seal',
+    bg: '#f1dcd9',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 50, r: 28, fill: RED, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 50, cy: 50, r: 19, fill: '#a41626', stroke: CREAM, sw: 2 },
+      { t: 'polygon', pts: [40, 56, 42, 42, 47, 48, 50, 38, 53, 48, 58, 42, 60, 56], fill: GOLD },
+    ],
+  },
+  {
+    id: 'waffle',
+    label: 'Leftover Waffle',
+    bg: '#f2e3c8',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 50, r: 28, fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'line', x1: 32, y1: 38, x2: 68, y2: 38, stroke: BROWN, sw: 3 },
+      { t: 'line', x1: 26, y1: 50, x2: 74, y2: 50, stroke: BROWN, sw: 3 },
+      { t: 'line', x1: 32, y1: 62, x2: 68, y2: 62, stroke: BROWN, sw: 3 },
+      { t: 'line', x1: 38, y1: 28, x2: 38, y2: 72, stroke: BROWN, sw: 3 },
+      { t: 'line', x1: 50, y1: 24, x2: 50, y2: 76, stroke: BROWN, sw: 3 },
+      { t: 'line', x1: 62, y1: 28, x2: 62, y2: 72, stroke: BROWN, sw: 3 },
+      { t: 'rect', x: 43, y: 43, w: 14, h: 14, rx: 2, fill: CREAM, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'flamingo',
+    label: 'Pocket Flamingo',
+    bg: '#f0dce3',
+    shapes: [
+      { t: 'ellipse', cx: 54, cy: 54, rx: 18, ry: 12, fill: PINK, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M42 50 Q28 36 36 22 Q44 16 48 24', fill: 'none', stroke: PINK, sw: 6 },
+      { t: 'path', d: 'M42 50 Q28 36 36 22 Q44 16 48 24', fill: 'none', stroke: INK, sw: 2 },
+      { t: 'polygon', pts: [48, 22, 56, 26, 48, 30], fill: INK },
+      { t: 'line', x1: 54, y1: 66, x2: 54, y2: 86, stroke: INK, sw: 3 },
+      { t: 'line', x1: 54, y1: 74, x2: 66, y2: 74, stroke: INK, sw: 3 },
+    ],
+  },
+  {
+    id: 'yarn',
+    label: 'Tangled Red Yarn',
+    bg: '#ede2d8',
+    shapes: [
+      { t: 'circle', cx: 48, cy: 48, r: 24, fill: RED, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M30 40 Q48 28 66 44', fill: 'none', stroke: CREAM, sw: 2 },
+      { t: 'path', d: 'M28 54 Q50 64 68 48', fill: 'none', stroke: CREAM, sw: 2 },
+      { t: 'path', d: 'M40 28 Q52 48 38 68', fill: 'none', stroke: INK, sw: 2 },
+      { t: 'path', d: 'M68 58 Q84 68 78 82', fill: 'none', stroke: RED, sw: 4 },
+    ],
+  },
+  {
+    id: 'beetle',
+    label: 'Clockwork Beetle',
+    bg: '#dfded3',
+    shapes: [
+      { t: 'ellipse', cx: 50, cy: 54, rx: 18, ry: 22, fill: TEAL, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 50, cy: 30, r: 10, fill: GOLD, stroke: INK, sw: 3 },
+      { t: 'line', x1: 50, y1: 38, x2: 50, y2: 76, stroke: INK, sw: 2.5 },
+      { t: 'line', x1: 32, y1: 46, x2: 18, y2: 38, stroke: INK, sw: 3 },
+      { t: 'line', x1: 32, y1: 58, x2: 18, y2: 60, stroke: INK, sw: 3 },
+      { t: 'line', x1: 68, y1: 46, x2: 82, y2: 38, stroke: INK, sw: 3 },
+      { t: 'line', x1: 68, y1: 58, x2: 82, y2: 60, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 50, cy: 54, r: 5, fill: GOLD, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'slipper',
+    label: 'Royal Slipper',
+    bg: '#e8dff0',
+    shapes: [
+      { t: 'path', d: 'M20 62 Q40 62 56 46 Q68 38 78 52 Q84 64 72 70 L20 70 Z', fill: PURPLE, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 68, cy: 48, r: 6, fill: GOLD, stroke: INK, sw: 2 },
+      { t: 'rect', x: 20, y: 68, w: 56, h: 5, rx: 2, fill: GOLD, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'pretzel',
+    label: 'Giant Pretzel',
+    bg: '#f2e0ca',
+    shapes: [
+      { t: 'path', d: 'M50 76 C22 76 18 42 36 30 C50 22 64 38 50 52 C36 66 24 44 40 32', fill: 'none', stroke: BROWN, sw: 9 },
+      { t: 'path', d: 'M50 76 C78 76 82 42 64 30 C50 22 36 38 50 52 C64 66 76 44 60 32', fill: 'none', stroke: BROWN, sw: 9 },
+      { t: 'circle', cx: 36, cy: 42, r: 2, fill: CREAM },
+      { t: 'circle', cx: 64, cy: 44, r: 2, fill: CREAM },
+      { t: 'circle', cx: 50, cy: 64, r: 2, fill: CREAM },
+    ],
+  },
+  {
+    id: 'muffin',
+    label: 'Suspicious Muffin',
+    bg: '#efe2ce',
+    shapes: [
+      { t: 'polygon', pts: [28, 52, 72, 52, 65, 80, 35, 80], fill: TEAL, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M22 52 Q24 26 50 26 Q76 26 78 52 Z', fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 40, cy: 40, r: 3.5, fill: INK },
+      { t: 'circle', cx: 60, cy: 40, r: 3.5, fill: INK },
+      { t: 'line', x1: 35, y1: 34, x2: 45, y2: 37, stroke: INK, sw: 2.5 },
+      { t: 'line', x1: 65, y1: 34, x2: 55, y2: 37, stroke: INK, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'trumpet',
+    label: 'Squeaky Trumpet',
+    bg: '#f2e6c8',
+    shapes: [
+      { t: 'rect', x: 20, y: 46, w: 36, h: 8, rx: 2, fill: MUSTARD, stroke: INK, sw: 2.5 },
+      { t: 'polygon', pts: [56, 46, 80, 30, 80, 70, 56, 54], fill: GOLD, stroke: INK, sw: 3 },
+      { t: 'rect', x: 34, y: 36, w: 5, h: 10, fill: GOLD, stroke: INK, sw: 2 },
+      { t: 'rect', x: 42, y: 36, w: 5, h: 10, fill: GOLD, stroke: INK, sw: 2 },
+      { t: 'rect', x: 28, y: 54, w: 22, h: 8, rx: 4, fill: 'none', stroke: INK, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'painting',
+    label: 'Crooked Painting',
+    bg: '#e5ddd5',
+    shapes: [
+      { t: 'rect', x: 22, y: 24, w: 56, h: 52, rx: 3, fill: GOLD, stroke: INK, sw: 3, rot: -7 },
+      { t: 'rect', x: 30, y: 32, w: 40, h: 36, rx: 2, fill: BLUE, stroke: INK, sw: 2, rot: -7 },
+      { t: 'circle', cx: 50, cy: 46, r: 9, fill: MUSTARD },
+      { t: 'polygon', pts: [32, 66, 48, 48, 66, 62], fill: GREEN },
+    ],
+  },
+  {
+    id: 'pickles',
+    label: 'Jar of Pickles',
+    bg: '#dce9d5',
+    shapes: [
+      { t: 'rect', x: 32, y: 20, w: 36, h: 10, rx: 3, fill: GOLD, stroke: INK, sw: 3 },
+      { t: 'rect', x: 28, y: 30, w: 44, h: 52, rx: 8, fill: '#b8dcb6', stroke: INK, sw: 3 },
+      { t: 'ellipse', cx: 42, cy: 56, rx: 6, ry: 16, fill: GREEN, stroke: INK, sw: 2 },
+      { t: 'ellipse', cx: 56, cy: 52, rx: 6, ry: 16, fill: GREEN, stroke: INK, sw: 2 },
+      { t: 'rect', x: 34, y: 46, w: 32, h: 14, rx: 2, fill: CREAM, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'chicken',
+    label: 'Rubber Chicken',
+    bg: '#f2e5cb',
+    shapes: [
+      { t: 'ellipse', cx: 54, cy: 62, rx: 14, ry: 20, fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'rect', x: 46, y: 30, w: 12, h: 20, rx: 4, fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 48, cy: 26, r: 10, fill: MUSTARD, stroke: INK, sw: 3 },
+      { t: 'ellipse', cx: 36, cy: 26, rx: 6, ry: 4, fill: RED, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 46, cy: 23, r: 2.5, fill: INK },
+    ],
+  },
+  {
+    id: 'glove',
+    label: 'Velvet Glove',
+    bg: '#e9dce4',
+    shapes: [
+      { t: 'rect', x: 34, y: 42, w: 30, h: 36, rx: 6, fill: RED, stroke: INK, sw: 3 },
+      { t: 'rect', x: 24, y: 48, w: 12, h: 16, rx: 5, fill: RED, stroke: INK, sw: 3, rot: -25 },
+      { t: 'rect', x: 34, y: 22, w: 7, h: 24, rx: 3.5, fill: RED, stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 42, y: 18, w: 7, h: 28, rx: 3.5, fill: RED, stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 50, y: 20, w: 7, h: 26, rx: 3.5, fill: RED, stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 58, y: 26, w: 7, h: 20, rx: 3.5, fill: RED, stroke: INK, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'mustache',
+    label: 'Disguise Mustache',
+    bg: '#e5dfd6',
+    shapes: [
+      { t: 'path', d: 'M50 48 Q38 34 20 46 Q28 62 50 54 Z', fill: INK },
+      { t: 'path', d: 'M50 48 Q62 34 80 46 Q72 62 50 54 Z', fill: INK },
+      { t: 'circle', cx: 20, cy: 48, r: 4, fill: INK },
+      { t: 'circle', cx: 80, cy: 48, r: 4, fill: INK },
+    ],
+  },
+  {
+    id: 'key',
+    label: 'Mysterious Key',
+    bg: '#e6dfd0',
+    shapes: [
+      { t: 'circle', cx: 32, cy: 50, r: 14, fill: GOLD, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 32, cy: 50, r: 5, fill: CREAM, stroke: INK, sw: 2 },
+      { t: 'rect', x: 46, y: 46, w: 36, h: 8, rx: 2, fill: GOLD, stroke: INK, sw: 3 },
+      { t: 'rect', x: 64, y: 54, w: 6, h: 12, fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'rect', x: 74, y: 54, w: 6, h: 9, fill: GOLD, stroke: INK, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'cactus',
+    label: 'Potted Cactus',
+    bg: '#e8e4d4',
+    shapes: [
+      { t: 'polygon', pts: [34, 60, 66, 60, 60, 82, 40, 82], fill: ORANGE, stroke: INK, sw: 3 },
+      { t: 'rect', x: 42, y: 22, w: 16, h: 38, rx: 8, fill: GREEN, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M42 42 L28 42 L28 30', fill: 'none', stroke: GREEN, sw: 9 },
+      { t: 'path', d: 'M58 46 L72 46 L72 34', fill: 'none', stroke: GREEN, sw: 9 },
+      { t: 'circle', cx: 50, cy: 20, r: 4, fill: PINK, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'tinfoil',
+    label: 'Tin Foil Crown',
+    bg: '#dce2e8',
+    shapes: [
+      { t: 'polygon', pts: [22, 72, 32, 24, 50, 44, 68, 24, 78, 72], fill: '#b8c3ce', stroke: INK, sw: 3 },
+      { t: 'line', x1: 50, y1: 12, x2: 50, y2: 38, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 50, cy: 12, r: 4, fill: RED, stroke: INK, sw: 2 },
+      { t: 'path', d: 'M32 54 L46 48 L58 60 L70 50', fill: 'none', stroke: CREAM, sw: 2.5 },
+    ],
+  },
+  {
+    id: 'pudding',
+    label: 'Bowl of Pudding',
+    bg: '#f2e4da',
+    shapes: [
+      { t: 'path', d: 'M20 50 L80 50 Q76 76 50 76 Q24 76 20 50 Z', fill: BLUE, stroke: INK, sw: 3 },
+      { t: 'path', d: 'M24 50 Q50 28 76 50 Z', fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 50, cy: 36, r: 5, fill: RED, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'receipt',
+    label: 'Alibi Receipt',
+    bg: '#e5e0d5',
+    shapes: [
+      { t: 'rect', x: 28, y: 18, w: 44, h: 64, rx: 2, fill: CREAM, stroke: INK, sw: 3 },
+      { t: 'line', x1: 35, y1: 30, x2: 65, y2: 30, stroke: INK, sw: 3 },
+      { t: 'line', x1: 35, y1: 42, x2: 58, y2: 42, stroke: SLATE, sw: 2.5 },
+      { t: 'line', x1: 35, y1: 52, x2: 62, y2: 52, stroke: SLATE, sw: 2.5 },
+      { t: 'line', x1: 35, y1: 66, x2: 65, y2: 66, stroke: RED, sw: 3 },
+    ],
+  },
+  {
+    id: 'pigeonpost',
+    label: 'Pigeon Post',
+    bg: '#dde4ed',
+    shapes: [
+      { t: 'rect', x: 22, y: 32, w: 56, h: 38, rx: 3, fill: CREAM, stroke: INK, sw: 3 },
+      { t: 'polygon', pts: [22, 32, 50, 54, 78, 32], fill: GOLD, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 50, cy: 52, r: 6, fill: RED, stroke: INK, sw: 2 },
+    ],
+  },
+];
+
+export const HOUSE_CARD_MAP: Record<string, HouseCard> = Object.fromEntries(HOUSE_CARDS.map((c) => [c.id, c]));
+
+export const OFFICIAL_REPORTS: readonly string[] = [
+  'Witness claims the suspect was merely looking for snacks.',
+  "Found beneath King Mustard's throne at 3:14 a.m.",
+  'Guards insist nothing unusual happened near the royal pantry.',
+  'Palace inventory lists this item as "definitely not haunted."',
+  'Left behind after an emergency banquet meeting.',
+  'Seen fleeing the ballroom in a suspiciously tiny carriage.',
+  'Court astrologer refuses to explain the timing of this photo.',
+  'Discovered inside the royal laundry hamper with three alibis.',
+  'Royal pigeons were reportedly bribed with croutons.',
+  'Security log simply reads: "Do not ask about Tuesday."',
+  'Delivered to the treasury without a return address.',
+  'Witnesses heard loud tiptoeing and a muffled giggle.',
+  'Appeared on the balcony seconds before the soup vanished.',
+  'Confiscated by the night watch after a suspicious wink.',
+  'Found taped beneath the grand piano during rehearsals.',
+  'Courier swore under oath that "a goose told me to drop it."',
+  'Listed as Exhibit B in the Great Croissant Incident.',
+  'Recovered from the moat, still faintly warm.',
+  'King Mustard denied owning it twice before breakfast.',
+  'Spotted near the vault wearing a questionable disguise.',
+  'Left on the Prince’s desk with a note reading "Soon."',
+  'Dropped by someone claiming to be the Duke of Turnips.',
+  'Photographed minutes before all the palace clocks struck thirteen.',
+  'Guards noticed the shadow did not match the suspect.',
+  'Smelled strongly of cinnamon, guilt, and mild treason.',
+  'Placed gently beside the royal gong at midnight.',
+  'Reported missing from the Duke’s parlor since last harvest.',
+  'Caught on the courtyard lantern cam blinking twice.',
+  'Suspect insists it was "an emotional support decoy."',
+  'Tagged by palace scribes as Top Secret (and slightly sticky).',
+  'Found balanced on a candlestick with zero explanation.',
+  'Appeared right after someone whispered the secret password.',
+];
+
+export const BOT_LEAK_HEADLINES: readonly string[] = [
+  'Royal chef caught trading crown jewels for midnight waffles!',
+  'Palace duck named chief witness in soup disappearance!',
+  'Secret tunnel beneath banquet hall leads straight to cheese vault!',
+  'Prince’s missing boot spotted leading a pigeon uprising!',
+  'King Mustard denies secret alliance with haunted toaster!',
+  'Midnight waltz canceled after mysterious frog demands ransom!',
+  'Treasury audit uncovers 400 spoons and zero explanations!',
+  'Disguised turnip wins royal baking contest by landslide!',
+  'Court wizard admits the missing monocle was inside the pie!',
+  'Escaped rubber chicken spotted boarding the royal barge!',
+  'Palace pigeons demand back pay in toasted brioche!',
+  'Guards baffled as crooked painting winks at the night watch!',
+  'Secret society of teacup collectors holds emergency summit!',
+  'Royal cat caught forging signatures with a stolen quill!',
+  'Mysterious key opens every pantry door except the right one!',
+  'Late-night pretzel smuggling ring exposed in the stables!',
+  'Candlelight vigil held for vanished royal pudding bowl!',
+  'Tiny violin concert interrupts top-secret treaty signing!',
+  'Pocket flamingo spotted snooping near the crown vault!',
+  'Alibi receipt proves suspect was buying pickles at 2 a.m.!',
+  'Velvet glove found pointing directly at the royal waffle iron!',
+  'Clockwork beetle caught recording private throne-room gossip!',
+  'Soggy scroll reveals the King’s secret gravy recipe!',
+  'Cactus named acting Minister of Suspicious Plants!',
+];
+
+export const BOT_OP_NAMES: readonly string[] = [
+  'OPERATION BUTTERKNIFE',
+  'PROJECT MIDNIGHT SNACK',
+  'THE GREAT TURNIP HEIST',
+  'PROTOCOL VELVET DUCK',
+  'CASE FILE PICKLE JAR',
+  'OPERATION SOGGY CROWN',
+  'THE WAFFLE COVER-UP',
+  'PROJECT GOOSE WHISPER',
+  'CODE NAME MONOCLE',
+  'THE PUDDING CONSPIRACY',
+  'OPERATION NOODLE ARM',
+  'THE ROYAL TOASTER PLOT',
+  'PROJECT POCKET FLAMINGO',
+  'OPERATION TIN FOIL',
+  'THE CROISSANT CAPER',
+  'SECRET FILE SOUP POT',
+  'PROTOCOL SQUEAKY BOOT',
+  'THE MUSTARD MANEUVER',
+  'OPERATION LOST SPOON',
+  'THE MIDNIGHT PRETZEL',
+  'PROJECT CLOCKWORK FROG',
+  'THE VELVET ALIBI',
+  'OPERATION ROYAL WINK',
+  'CASE ZERO GLITTER',
+];
+
+export const BOT_MASTER_THEORIES: readonly string[] = [
+  'King Mustard staged the whole thing to get extra dessert after midnight!',
+  'The pigeons ran the treasury all along and paid the duck in crumbs.',
+  'It was an inside job by the royal chef to hide the burnt soup!',
+  'Everyone was framed by a very polite cat wearing a fake mustache.',
+  'The missing crown was traded for a lifetime supply of warm waffles.',
+  'The Prince’s night watch fell asleep and blamed a haunted toaster.',
+  'All clues point to a secret underground pretzel cartel beneath the moat.',
+  'The royal astrologer faked the scandal to cancel morning chores.',
+  'Every witness was actually three frogs stacked in a velvet cape.',
+  'The whole conspiracy was a decoy so nobody checked the cheese cellar.',
+  'A rogue clockwork beetle rewrote the palace schedule for chaos.',
+  'The Duke of Turnips bribed the guards with pickles to swap the paintings.',
+  'The secret vault only held King Mustard’s backup recipe for gravy.',
+  'Someone left the pantry unlocked and panicked when a flamingo walked in.',
+  'The entire court was distracted while the royal cat claimed the throne.',
+  'It wasn’t treason—just the wildest surprise birthday setup in history.',
+];

@@ -10,6 +10,7 @@ import alphabetSoup from './alphabet-soup/logic';
 import redHanded from './red-handed/logic';
 import royalDecree from './royal-decree/logic';
 import putItBack from './put-it-back/logic';
+import conspiracyBoard from './conspiracy-board/logic';
 
 export const serverGames: GameRegistry = {
   [tapDuel.manifest.id]: tapDuel,
@@ -22,4 +23,5 @@ export const serverGames: GameRegistry = {
   [redHanded.manifest.id]: redHanded,
   [royalDecree.manifest.id]: royalDecree,
   [putItBack.manifest.id]: putItBack,
+  [conspiracyBoard.manifest.id]: conspiracyBoard,
 };
