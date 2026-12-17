@@ -3,7 +3,7 @@
 // (src/client/kit) and the sub-palette; names and colors come from `lobby`, views carry ids.
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
-import { MoveDiagonal2, Palette, X } from 'lucide-preact';
+import { Check, MoveDiagonal2, Palette, Pencil, X } from 'lucide-preact';
 import {
   Avatar,
   DEFAULT_COLORS,
@@ -372,21 +372,30 @@ function Grip({ st, plate, onChange }: { st: Placed; plate: { current: HTMLEleme
   );
 }
 
-/** Props only: the cook places other players' drawings on the plate and names the dish. */
+/** Props only: the cook titles the dish inline, places other players' drawings on the plate, and serves. */
 function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): void; assets: AssetMap }) {
   const you = view.you!;
   const hand = you.hand;
   const meal = you.meal ?? 'Dish';
   const [placed, setPlaced] = useState<Placed[]>([]);
   const [title, setTitle] = useState('');
-  const [naming, setNaming] = useState(false);
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleHint, setTitleHint] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const next = useRef(1);
   const top = useRef(1);
   const plate = useRef<HTMLDivElement>(null);
   const picked = placed.find((p) => p.uid === sel) ?? null;
 
-  const submit = () => send({ type: 'dish', stickers: toStickers(placed), title: title.trim() || meal });
+  const serve = () => {
+    if (!placed.length) return;
+    const clean = title.trim();
+    if (!clean) {
+      setTitleHint(true);
+      return;
+    }
+    send({ type: 'dish', stickers: toStickers(placed), title: clean });
+  };
   // Half a dish is still a dish: it is saved when the page hides and just before time is up.
   useDraft(
     { stickers: toStickers(placed), title },
@@ -412,29 +421,59 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
     setSel(null);
   };
 
-  // Naming is its own step, so the field is never mistaken for a pre-filled one. The in-progress
-  // title is part of the draft above, so running out of time while naming still saves the dish.
-  if (naming) {
-    return (
-      <NameStep
-        ask={<Ask eyebrow="Your royal order" text={meal} deadline={view.deadline} total={view.cookMs} />}
-        heading="Name your dish"
-        value={title}
-        placeholder={meal}
-        max={TITLE_MAX}
-        onInput={setTitle}
-        onSubmit={submit}
-        submitLabel={`Serve “${title.trim() || meal}”`}
-        onBack={() => setNaming(false)}
-        backLabel="Back to plating"
-      />
-    );
-  }
-
-  // Four things: the order line, the plate, the scrollable ingredient bar, the Serve button.
+  // Four things: order + editable title, plate, scrollable ingredient bar, Serve button.
   return (
     <section class="cc-phone cc-compose g-fill">
-      <Ask class="cc-ask" eyebrow="Your royal order" text={meal} deadline={view.deadline} total={view.cookMs} />
+      <div class="cc-order-line cc-ask">
+        <div class="cc-order-text">
+          <span class="eyebrow">Order · {meal}</span>
+          {editingTitle ? (
+            <form
+              class="cc-title-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                setEditingTitle(false);
+              }}
+            >
+              <input
+                class="input cc-title-input"
+                autoFocus
+                value={title}
+                placeholder="Title your dish"
+                maxLength={TITLE_MAX}
+                enterKeyHint="done"
+                aria-label="Dish title"
+                onInput={(e) => {
+                  const v = (e.target as HTMLInputElement).value;
+                  setTitle(v);
+                  if (v.trim()) setTitleHint(false);
+                }}
+                onBlur={() => setEditingTitle(false)}
+              />
+              <button
+                type="submit"
+                class="btn btn-s cc-title-done"
+                aria-label="Save dish title"
+                onPointerDown={(e) => e.preventDefault()}
+              >
+                <Check size={18} strokeWidth={3} aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              class={`cc-title-btn${title.trim() ? ' is-titled' : ''}${titleHint ? ' is-hint' : ''}`}
+              onClick={() => setEditingTitle(true)}
+              aria-label={title.trim() ? `Edit dish title: ${title.trim()}` : 'Title your dish'}
+            >
+              <span class="cc-title-text">{title.trim() || 'Title your dish'}</span>
+              <Pencil size={16} strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <Timer deadline={view.deadline} total={view.cookMs} />
+      </div>
+
       <div class="cc-plate-slot">
         <div class="cc-stagebox">
           <div ref={plate} class="cc-plate cc-canvas" role="group" aria-label={`Plate for ${meal}`} onPointerDown={() => setSel(null)}>
@@ -478,7 +517,12 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
       )}
 
       <div class="cc-dock cc-dock-cook">
-        <button type="button" class="btn btn-primary btn-block" disabled={!placed.length} data-must-see onClick={() => setNaming(true)}>
+        {titleHint && !title.trim() && (
+          <p class="cc-title-hint" role="alert">
+            Tap “Title your dish” above to name it before serving!
+          </p>
+        )}
+        <button type="button" class="btn btn-primary btn-block" disabled={!placed.length} data-must-see onClick={serve}>
           Serve it up
         </button>
       </div>
@@ -889,7 +933,7 @@ function Rules() {
       story="The banquet hall is packed with hungry royals, and King Mustard has just announced that the pantry is empty. (I have my suspicions about where it all went.) First, everyone stocks the shelves with their own drawings. Then you'll plate a mystery dish using whatever strange odds and ends your friends left behind!"
       how={[
         'Stock the pantry: draw an ingredient, then a scene prop, and give each one a name.',
-        'Dinner service! You get a secret meal order and a handful of props drawn by other guests. Arrange them on your plate, then serve it up and name your dish.',
+        'Dinner service! You get a secret meal order and a handful of props drawn by other guests. Title your dish, arrange them on your plate, and serve it up.',
         'Everyone ranks their favourite dishes, best first. Naturally, you can’t vote for your own.',
       ]}
       scoring={[
