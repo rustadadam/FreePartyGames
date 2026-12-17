@@ -1,26 +1,22 @@
 // Conspiracy Board UI. Motif: pinned Polaroids on toasted cork connected by crimson string,
-// red-marker circles over evidence, and tilted crimson Operation Stamps.
-import { useRef, useState } from 'preact/hooks';
+// red-marker circles/arrows over evidence, and tilted crimson Operation Stamps.
+import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   Check,
   Download,
   Lock,
+  Plus,
   Shuffle,
   Upload,
 } from 'lucide-preact';
 import {
-  Avatar,
   DoneWall,
-  DrawingCanvas,
   LookUp,
   PlayerChip,
   PointsNote,
-  RevealStage,
   RoundDots,
   RulesSheet,
-  StrokeView,
   Timer,
-  Vote,
   playerOf,
   u,
   useAssets,
@@ -28,28 +24,36 @@ import {
   useServerNow,
   useSfxCount,
   useSfxCue,
-  type Drawing,
   type Stroke,
 } from '../../client/kit';
 import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
+import {
+  CaseBoardStage,
+  ConnectBoardEditor,
+  EvidenceMedia,
+  EvidencePhoto,
+  ZoomMarkBoard,
+  type LiveClue,
+} from './board';
 import type {
   CaseBoardView,
   CbAction,
   CbView,
   EvidenceRef,
+  PlacedClue,
 } from './logic';
-import { HOUSE_CARD_MAP, type CardShape } from './content';
 import { exportBoardPng } from './exportBoard';
 import { compressEvidencePhoto } from './photo';
 import {
   CASE_VOTE_MS,
+  DEFAULT_CLUE_SPOTS,
   FINALE_MS,
   GRAND_VOTE_MS,
   MARKER_COLOR,
-  MAX_GRAND_CHARS,
-  MAX_HEADLINE_CHARS,
+  MAX_LABEL_CHARS,
   MAX_MARK_STROKES,
+  MAX_STORY_CHARS,
 } from './rules';
 import { play } from './sfx';
 import './ui.css';
@@ -59,9 +63,8 @@ import './ui.css';
 function useCbCues(view: CbView) {
   useSfxCount(view.done.length);
   useSfxCue(`${view.phase}:${view.sub ?? ''}`, (key) => {
-    if (key === 'case-vote:show') play('string');
+    if (key === 'case-vote:show' || key === 'grand-vote:show') play('string');
     else if (key === 'case-vote:tally') play('stamp');
-    else if (key === 'grand-vote:') play('string');
     else if (key === 'finale:') play('caseClosed');
   });
 }
@@ -72,184 +75,31 @@ function assetIds(view: CbView): string[] {
     if (r?.kind === 'upload') ids.add(r.assetId);
   };
   addRef(view.you?.clue);
-  view.you?.markTask?.photos.forEach(addRef);
-  view.you?.headlineTask?.photos.forEach(addRef);
-  if (view.you?.headlineTask?.markAsset) ids.add(view.you.headlineTask.markAsset);
+  const addTask = (t: { lead: { photo: EvidenceRef }; hand: Array<{ photo: EvidenceRef }>; markAsset?: string | null } | null | undefined) => {
+    if (!t) return;
+    addRef(t.lead.photo);
+    t.hand.forEach((h) => addRef(h.photo));
+    if (t.markAsset) ids.add(t.markAsset);
+  };
+  addTask(view.you?.connectTask);
+  addTask(view.you?.markTask);
+  addTask(view.you?.writeTask);
 
-  view.caseVote?.cases.forEach((c) => {
-    c.photos.forEach(addRef);
+  const addBoard = (c: CaseBoardView) => {
+    addRef(c.lead.photo);
+    c.hand.forEach((h) => addRef(h.photo));
     if (c.markAsset) ids.add(c.markAsset);
-  });
-
-  view.topCases.forEach((c) => {
-    c.photos.forEach(addRef);
-    if (c.markAsset) ids.add(c.markAsset);
-  });
-
+  };
+  view.caseVote?.cases.forEach(addBoard);
+  view.topCases.forEach(addBoard);
   view.grand?.theories?.forEach((t) => addRef(t.photo));
   return [...ids];
 }
 
-function HouseSvgShape({ s }: { s: CardShape }) {
-  if (s.t === 'circle') {
-    return <circle cx={s.cx} cy={s.cy} r={s.r} fill={s.fill ?? 'none'} stroke={s.stroke} stroke-width={s.sw} />;
-  }
-  if (s.t === 'ellipse') {
-    const tf = s.rot ? `rotate(${s.rot} ${s.cx} ${s.cy})` : undefined;
-    return (
-      <ellipse
-        cx={s.cx}
-        cy={s.cy}
-        rx={s.rx}
-        ry={s.ry}
-        fill={s.fill ?? 'none'}
-        stroke={s.stroke}
-        stroke-width={s.sw}
-        transform={tf}
-      />
-    );
-  }
-  if (s.t === 'rect') {
-    const tf = s.rot ? `rotate(${s.rot} ${s.x + s.w / 2} ${s.y + s.h / 2})` : undefined;
-    return (
-      <rect
-        x={s.x}
-        y={s.y}
-        width={s.w}
-        height={s.h}
-        rx={s.rx}
-        fill={s.fill ?? 'none'}
-        stroke={s.stroke}
-        stroke-width={s.sw}
-        transform={tf}
-      />
-    );
-  }
-  if (s.t === 'line') {
-    return (
-      <line x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={s.stroke} stroke-width={s.sw} stroke-linecap="round" />
-    );
-  }
-  if (s.t === 'polygon') {
-    const pts: string[] = [];
-    for (let i = 0; i < s.pts.length; i += 2) pts.push(`${s.pts[i]},${s.pts[i + 1]}`);
-    return (
-      <polygon
-        points={pts.join(' ')}
-        fill={s.fill ?? 'none'}
-        stroke={s.stroke}
-        stroke-width={s.sw}
-        stroke-linejoin="round"
-      />
-    );
-  }
+function RedStringBridge() {
   return (
-    <path
-      d={s.d}
-      fill={s.fill ?? 'none'}
-      stroke={s.stroke}
-      stroke-width={s.sw}
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-  );
-}
-
-function EvidencePhoto({
-  evidence,
-  assets,
-  markAsset,
-  animateStrokes,
-}: {
-  evidence: EvidenceRef;
-  assets: AssetMap;
-  markAsset?: string | null;
-  animateStrokes?: number | boolean;
-}) {
-  const drawing = markAsset ? (assets[markAsset] as Drawing | undefined) : undefined;
-  let inner;
-  if (evidence.kind === 'upload') {
-    const src = assets[evidence.assetId];
-    inner =
-      typeof src === 'string' ? (
-        <img class="cb-photo-img" src={src} alt="Uploaded evidence" />
-      ) : (
-        <div class="cb-photo-loading" aria-label="Loading evidence" />
-      );
-  } else {
-    const card = HOUSE_CARD_MAP[evidence.cardId];
-    inner = card ? (
-      <svg class="cb-house-svg" viewBox="0 0 100 100" role="img" aria-label={card.label} style={{ background: card.bg }}>
-        {card.shapes.map((sh, i) => (
-          <HouseSvgShape key={i} s={sh} />
-        ))}
-      </svg>
-    ) : (
-      <div class="cb-photo-loading" />
-    );
-  }
-
-  return (
-    <div class="cb-photo-well">
-      {inner}
-      {drawing && <StrokeView drawing={drawing} aspect={1} paper="transparent" animate={animateStrokes} class="cb-mark-strokes" />}
-    </div>
-  );
-}
-
-/** Polaroid frame motif: warm white border, thicker bottom chin, top pin or tape, optional stamp. */
-function EvidenceMedia({
-  evidence,
-  assets,
-  markAsset,
-  animateStrokes,
-  caption,
-  stamp,
-  pin = 'pin',
-  tilt = 0,
-  class: cls,
-}: {
-  evidence: EvidenceRef;
-  assets: AssetMap;
-  markAsset?: string | null;
-  animateStrokes?: number | boolean;
-  caption?: string;
-  stamp?: string;
-  pin?: 'pin' | 'tape';
-  tilt?: number;
-  class?: string;
-}) {
-  const fallbackLabel = evidence.kind === 'house' ? HOUSE_CARD_MAP[evidence.cardId]?.label : undefined;
-  const shownCaption = caption ?? fallbackLabel;
-  return (
-    <figure class={`cb-polaroid${cls ? ` ${cls}` : ''}`} style={tilt ? { '--cb-tilt': `${tilt}deg` } : undefined}>
-      <span class={pin === 'tape' ? 'cb-tape' : 'cb-pin'} aria-hidden="true" />
-      <EvidencePhoto evidence={evidence} assets={assets} markAsset={markAsset} animateStrokes={animateStrokes} />
-      {stamp && (
-        <span class="cb-stamp" aria-label={stamp}>
-          {stamp}
-        </span>
-      )}
-      {shownCaption && <figcaption class="cb-chin">{shownCaption}</figcaption>}
-    </figure>
-  );
-}
-
-function RedStringBridge({ vertical }: { vertical?: boolean }) {
-  return (
-    <svg
-      class={`cb-string-bridge${vertical ? ' is-vert' : ''}`}
-      viewBox={vertical ? '0 0 40 60' : '0 0 120 36'}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <path
-        d={vertical ? 'M20 4 Q28 30 20 56' : 'M4 10 Q60 32 116 10'}
-        fill="none"
-        stroke="var(--cb-string)"
-        stroke-width="3.5"
-        stroke-linecap="round"
-      />
+    <svg class="cb-string-bridge" viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M4 10 Q60 32 116 10" fill="none" stroke="var(--cb-string)" stroke-width="3.5" stroke-linecap="round" />
     </svg>
   );
 }
@@ -268,9 +118,10 @@ function DoneMark() {
 }
 
 function phaseTotalMs(view: CbView): number {
-  if (view.phase === 'drop' || view.phase === 'grand-photo') return view.dropMs;
+  if (view.phase === 'drop-person' || view.phase === 'drop-item' || view.phase === 'grand-photo') return view.dropMs;
+  if (view.phase === 'connect') return view.connectMs;
   if (view.phase === 'mark') return view.markMs;
-  if (view.phase === 'headline' || view.phase === 'grand-write') return view.writeMs;
+  if (view.phase === 'write' || view.phase === 'grand-write') return view.writeMs;
   if (view.phase === 'case-vote') return CASE_VOTE_MS;
   if (view.phase === 'grand-vote') return GRAND_VOTE_MS;
   return FINALE_MS;
@@ -283,34 +134,56 @@ function TopCaseStrip({ topCases }: { topCases: CaseBoardView[] }) {
       {topCases.map((c, idx) => (
         <div key={c.id} class="cb-top-pill">
           <span class="cb-top-rank">#{idx + 1}</span>
-          <span class="cb-top-text">{c.headline}</span>
+          <span class="cb-top-text">{c.story}</span>
         </div>
       ))}
     </div>
   );
 }
 
-// ---------- Phone steps (one job per screen) ----------
+function useShowIndex(revealAt: number | null, stepMs: number, count: number): number {
+  const now = useServerNow(200);
+  if (revealAt === null || count <= 0) return 0;
+  const elapsed = now - revealAt;
+  if (elapsed < 0) return -1;
+  return Math.min(count - 1, Math.floor(elapsed / stepMs));
+}
+
+// ---------- Phone steps ----------
 
 function ClueDropStep({
   view,
   send,
   assets,
   lobby,
-  grand,
+  step,
 }: {
   view: CbView;
   send(a: CbAction): void;
   assets: AssetMap;
   lobby: Lobby;
-  grand: boolean;
+  step: 'person' | 'item' | 'grand';
 }) {
   const clue = view.you?.clue ?? null;
   const locked = !!view.you?.locked;
-  const roundNum = grand ? 2 : 0;
+  const roundNum = step === 'grand' ? 2 : 0;
+  const [label, setLabel] = useState('');
+  const [touchedLabel, setTouchedLabel] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setLabel('');
+    setTouchedLabel(false);
+    setError(null);
+  }, [step]);
+
+  useEffect(() => {
+    if (!touchedLabel && view.you?.suggestedLabel) {
+      setLabel(view.you.suggestedLabel);
+    }
+  }, [view.you?.suggestedLabel, touchedLabel]);
 
   const handleFile = async (file: File | undefined) => {
     if (!file || locked) return;
@@ -319,7 +192,8 @@ function ClueDropStep({
     try {
       const dataUrl = await compressEvidencePhoto(file);
       play('shutter');
-      send({ type: 'upload', round: roundNum, dataUrl });
+      if (!touchedLabel) setLabel('');
+      send({ type: 'upload', round: roundNum, step, dataUrl });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not use that photo.');
     } finally {
@@ -327,31 +201,43 @@ function ClueDropStep({
     }
   };
 
+  const isGrand = step === 'grand';
+  const instruct =
+    step === 'person'
+      ? 'Upload a person photo (or deal a suspect) and name them.'
+      : step === 'item'
+        ? 'Upload an evidence photo (or deal an item) and title it.'
+        : 'Upload a new Mastermind photo (or deal a card) behind all 3.';
+
+  const dealText = step === 'person' ? 'Deal Suspect' : step === 'item' ? 'Deal Item' : 'Deal Card';
+  const placeholder = step === 'person' ? 'Suspect name…' : 'Evidence title…';
+  const lockLabel = step === 'person' ? 'Lock In Suspect' : step === 'item' ? 'Lock In Clue' : 'Pin Mastermind';
+
   return (
-    <section class={`cb-page cb-drop${grand ? ' is-grand' : ''}`}>
+    <section class={`cb-page cb-drop${isGrand ? ' is-grand' : ''}`}>
       <div class="cb-head">
-        {grand ? <RoundDots round={2} rounds={2} noun="Round" /> : <span class="eyebrow">Setup · Pin Clue</span>}
+        {isGrand ? (
+          <RoundDots round={2} rounds={2} noun="Round" />
+        ) : (
+          <span class="eyebrow">{step === 'person' ? 'Step 1 · Suspect' : 'Step 2 · Evidence'}</span>
+        )}
         <Timer deadline={view.deadline} total={view.dropMs} />
       </div>
-      <p class="cb-instruct">
-        {grand
-          ? 'Upload a new Mastermind photo (or deal a card) behind all 3.'
-          : 'Pin 1 clue to start the board.'}
-      </p>
-      {grand && <TopCaseStrip topCases={view.topCases} />}
+      <p class="cb-instruct">{instruct}</p>
+      {isGrand && <TopCaseStrip topCases={view.topCases} />}
       {error && <p class="cb-err">{error}</p>}
       <div class="cb-single-slot">
         {clue ? (
           <EvidenceMedia
             evidence={clue}
             assets={assets}
-            caption={grand && clue.kind === 'upload' ? 'THE MASTERMIND' : undefined}
-            pin="pin"
+            caption={isGrand ? (clue.kind === 'upload' ? 'THE MASTERMIND' : undefined) : label.trim() || undefined}
+            pin={step === 'item' ? 'tape' : 'pin'}
             tilt={-1.5}
           />
         ) : (
           <div class="cb-slot-empty">
-            <span>{busy ? 'Shrinking…' : grand ? 'New Mastermind Photo' : 'Your Clue'}</span>
+            <span>{busy ? 'Shrinking…' : step === 'person' ? 'Suspect Photo' : step === 'item' ? 'Evidence Photo' : 'Mastermind Photo'}</span>
           </div>
         )}
         {!locked && (
@@ -375,25 +261,40 @@ function ClueDropStep({
               disabled={busy}
               onClick={() => fileRef.current?.click()}
             >
-              <Upload aria-hidden="true" size={20} />
+              <Upload aria-hidden="true" size={18} />
               <span>Upload</span>
             </button>
             <button
               type="button"
               class="btn btn-s cb-slot-btn"
-              aria-label="Deal House Card"
+              aria-label={dealText}
               disabled={busy}
               onClick={() => {
                 play('pin');
-                send({ type: 'house', round: roundNum });
+                setTouchedLabel(false);
+                send({ type: 'house', round: roundNum, step });
               }}
             >
-              <Shuffle aria-hidden="true" size={20} />
-              <span>Deal Card</span>
+              <Shuffle aria-hidden="true" size={18} />
+              <span>{dealText}</span>
             </button>
           </div>
         )}
       </div>
+      {!isGrand && !locked && (
+        <input
+          type="text"
+          class="input cb-label-input"
+          maxLength={MAX_LABEL_CHARS}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          value={label}
+          onInput={(e) => {
+            setTouchedLabel(true);
+            setLabel((e.target as HTMLInputElement).value);
+          }}
+        />
+      )}
       <div class="cb-dock">
         {locked ? (
           <>
@@ -407,11 +308,110 @@ function ClueDropStep({
             disabled={!clue || busy}
             onClick={() => {
               play('pin');
-              send({ type: 'lockClue', round: roundNum });
+              send({
+                type: 'lockClue',
+                round: roundNum,
+                step,
+                ...(isGrand ? {} : { label: label.trim() }),
+              });
             }}
           >
             <Lock aria-hidden="true" size={20} />
-            <span>{grand ? 'Pin Mastermind' : 'Lock In Clue'}</span>
+            <span>{lockLabel}</span>
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function toPlacedClues(live: LiveClue[]): PlacedClue[] {
+  return live.map(({ idx, x, y, s, r }) => ({
+    idx,
+    x: Math.round(x),
+    y: Math.round(y),
+    s: Math.round(s * 100) / 100,
+    r: Math.round(r),
+  }));
+}
+
+function ConnectStep({ view, send, assets, lobby }: { view: CbView; send(a: CbAction): void; assets: AssetMap; lobby: Lobby }) {
+  const task = view.you?.connectTask;
+  const sent = !!view.you?.submitted;
+  const [placed, setPlaced] = useState<LiveClue[]>([]);
+  const nextZ = useRef(1);
+
+  const cleanPlaced = toPlacedClues(placed);
+  useDraft(cleanPlaced, (p) => p.length > 0 && send({ type: 'draft', round: 1, phase: 'connect', placed: p }), {
+    deadline: view.deadline,
+    enabled: !sent && cleanPlaced.length > 0,
+  });
+
+  const addFromTray = (idx: number) => {
+    if (sent || placed.some((p) => p.idx === idx)) return;
+    const spot = DEFAULT_CLUE_SPOTS[placed.length % DEFAULT_CLUE_SPOTS.length];
+    play('pin');
+    setPlaced([...placed, { idx, x: spot.x, y: spot.y, s: spot.s, r: spot.r, z: ++nextZ.current }]);
+  };
+
+  return (
+    <section class="cb-page cb-connect-page">
+      <div class="cb-head">
+        <RoundDots round={1} rounds={2} noun="Round" />
+        <Timer deadline={view.deadline} total={view.connectMs} />
+      </div>
+      <p class="cb-instruct">Tap clues below to pin & arrange them around {task?.lead.label ?? 'the suspect'}.</p>
+      {task && (
+        <ConnectBoardEditor
+          lead={task.lead}
+          hand={task.hand}
+          placed={placed}
+          onChange={setPlaced}
+          assets={assets}
+          disabled={sent}
+        />
+      )}
+      {!sent && task && (
+        <div class="cb-tray" role="group" aria-label="Available people and clues">
+          {task.hand.map((card, idx) => {
+            const used = placed.some((p) => p.idx === idx);
+            return (
+              <button
+                key={idx}
+                type="button"
+                class={`cb-tray-item${used ? ' is-used' : ''}`}
+                disabled={used}
+                onClick={() => addFromTray(idx)}
+              >
+                <div class="cb-tray-thumb">
+                  <EvidencePhoto evidence={card.photo} assets={assets} />
+                </div>
+                <span class="cb-tray-label">{card.label}</span>
+                {!used && <Plus size={14} class="cb-tray-plus" aria-hidden="true" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div class="cb-dock">
+        {sent ? (
+          <>
+            <DoneMark />
+            {!lobby.screenConnected && <Done view={view} lobby={lobby} size="32px" />}
+          </>
+        ) : (
+          <button
+            type="button"
+            class="btn btn-primary btn-block"
+            disabled={placed.length === 0 || !task}
+            onClick={() => {
+              if (placed.length > 0) {
+                play('pin');
+                send({ type: 'connectBoard', round: 1, placed: cleanPlaced });
+              }
+            }}
+          >
+            Lock In Board
           </button>
         )}
       </div>
@@ -435,54 +435,34 @@ function MarkStep({ view, send, assets, lobby }: { view: CbView; send(a: CbActio
 
   useDraft(strokes, (st) => send({ type: 'draft', round: 1, phase: 'mark', strokes: st }), {
     deadline: view.deadline,
-    enabled: !sent,
+    enabled: !sent && strokes.length > 0,
   });
 
   const left = Math.max(0, MAX_MARK_STROKES - strokes.length);
 
   return (
-    <section class={`cb-page cb-mark-draw${sent ? ' is-sent' : ''}`}>
+    <section class={`cb-page cb-mark-page${sent ? ' is-sent' : ''}`}>
       <div class="cb-head">
         <RoundDots round={1} rounds={2} noun="Round" />
-        <span class="cb-stroke-dots" role="img" aria-label={`${left} of ${MAX_MARK_STROKES} strokes left`}>
+        <span class="cb-stroke-dots" role="img" aria-label={`${left} of ${MAX_MARK_STROKES} marks left`}>
           {Array.from({ length: MAX_MARK_STROKES }, (_, i) => (
             <span key={i} class={`cb-stroke-dot${i < left ? ' is-on' : ''}`} />
           ))}
         </span>
         <Timer deadline={view.deadline} total={view.markMs} onExpire={submit} />
       </div>
-      <p class="cb-instruct">Circle what links this clue to the paired photo.</p>
+      <p class="cb-instruct">Zoom in & draw red circles, arrows, or lines to prove the link.</p>
       {task && (
-        <div class="cb-link-banner">
-          <span class="cb-link-label">Connected to</span>
-          <div class="cb-link-thumb">
-            <EvidencePhoto evidence={task.photos[1]} assets={assets} />
-          </div>
-          {task.photos[1].kind === 'house' && (
-            <span class="cb-link-name">{HOUSE_CARD_MAP[task.photos[1].cardId]?.label}</span>
-          )}
-          <RedStringBridge />
-        </div>
-      )}
-      <div class="cb-draw-stage">
-        {task && (
-          <div class="cb-draw-underlay" aria-hidden="true">
-            <EvidencePhoto evidence={task.photos[0]} assets={assets} />
-          </div>
-        )}
-        <DrawingCanvas
-          aspect={1}
-          paper="transparent"
-          colors={[MARKER_COLOR]}
-          maxStrokes={MAX_MARK_STROKES}
-          widths={[10, 18]}
+        <ZoomMarkBoard
+          lead={task.lead}
+          hand={task.hand}
+          placed={task.placed}
+          assets={assets}
           strokes={strokes}
           onChange={setStrokes}
           disabled={sent}
-          tools={!sent}
-          label="Mark up the evidence photo"
         />
-      </div>
+      )}
       <div class="cb-dock">
         {sent ? (
           <>
@@ -503,37 +483,41 @@ function MarkStep({ view, send, assets, lobby }: { view: CbView; send(a: CbActio
   );
 }
 
-function HeadlineStep({ view, send, assets, lobby }: { view: CbView; send(a: CbAction): void; assets: AssetMap; lobby: Lobby }) {
+function WriteStep({ view, send, assets, lobby }: { view: CbView; send(a: CbAction): void; assets: AssetMap; lobby: Lobby }) {
   const [text, setText] = useState('');
   const sent = !!view.you?.submitted;
-  const task = view.you?.headlineTask;
+  const task = view.you?.writeTask;
   const clean = text.trim();
 
-  useDraft(clean, (t) => send({ type: 'draft', round: 1, phase: 'headline', text: t }), {
+  useDraft(clean, (t) => send({ type: 'draft', round: 1, phase: 'write', text: t }), {
     deadline: view.deadline,
     enabled: !sent && !!task,
   });
 
   return (
-    <section class="cb-page cb-leak-write">
+    <section class="cb-page cb-write-page">
       <div class="cb-head">
         <RoundDots round={1} rounds={2} noun="Round" />
         <Timer deadline={view.deadline} total={view.writeMs} />
       </div>
-      <p class="cb-instruct">Write the conspiracy headline linking these clues.</p>
+      <p class="cb-instruct">Write a 1–2 sentence conspiracy explaining this board.</p>
       {task && (
-        <div class="cb-pair">
-          <EvidenceMedia evidence={task.photos[0]} assets={assets} markAsset={task.markAsset} pin="pin" tilt={-2} />
-          <RedStringBridge />
-          <EvidenceMedia evidence={task.photos[1]} assets={assets} pin="tape" tilt={2} />
+        <div class="cb-write-preview">
+          <CaseBoardStage
+            lead={task.lead}
+            hand={task.hand}
+            placed={task.placed}
+            assets={assets}
+            markAsset={task.markAsset}
+          />
         </div>
       )}
       <div class="cb-field">
         <textarea
           class="input cb-textarea"
-          maxLength={MAX_HEADLINE_CHARS}
-          placeholder="Headline connecting these clues..."
-          aria-label="Conspiracy headline"
+          maxLength={MAX_STORY_CHARS}
+          placeholder="What is really going on here?"
+          aria-label="Conspiracy story"
           value={text}
           disabled={sent}
           onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
@@ -553,7 +537,7 @@ function HeadlineStep({ view, send, assets, lobby }: { view: CbView; send(a: CbA
             onClick={() => {
               if (clean && task) {
                 play('stamp');
-                send({ type: 'writeHeadline', round: 1, text: clean });
+                send({ type: 'writeStory', round: 1, text: clean });
               }
             }}
           >
@@ -565,18 +549,9 @@ function HeadlineStep({ view, send, assets, lobby }: { view: CbView; send(a: CbA
   );
 }
 
-function useCaseShowIndex(view: CbView): number {
-  const now = useServerNow(200);
-  const cv = view.caseVote;
-  if (!cv || view.revealAt === null) return 0;
-  const elapsed = now - view.revealAt;
-  if (elapsed < 0) return -1;
-  return Math.min(cv.cases.length - 1, Math.floor(elapsed / cv.showMs));
-}
-
 function CaseVotePhone({ view, send, assets, lobby }: { view: CbView; send(a: CbAction): void; assets: AssetMap; lobby: Lobby }) {
   const cv = view.caseVote!;
-  const showIdx = useCaseShowIndex(view);
+  const showIdx = useShowIndex(view.revealAt, cv.showMs, cv.cases.length);
   const [ranking, setRanking] = useState<string[]>([]);
 
   if (view.sub === 'show') {
@@ -596,13 +571,16 @@ function CaseVotePhone({ view, send, assets, lobby }: { view: CbView; send(a: Cb
         </div>
         {board && (
           <div class="cb-show-case" key={board.id}>
-            <div class="cb-pair">
-              <EvidenceMedia evidence={board.photos[0]} assets={assets} markAsset={board.markAsset} animateStrokes={1100} pin="pin" tilt={-2} />
-              <RedStringBridge />
-              <EvidenceMedia evidence={board.photos[1]} assets={assets} pin="tape" tilt={2} />
-            </div>
+            <CaseBoardStage
+              lead={board.lead}
+              hand={board.hand}
+              placed={board.placed}
+              assets={assets}
+              markAsset={board.markAsset}
+              animateStrokes={1100}
+            />
             <div class="cb-headline-card k-pop">
-              <p class="cb-headline-text">{board.headline}</p>
+              <p class="cb-headline-text">{board.story}</p>
             </div>
           </div>
         )}
@@ -632,10 +610,10 @@ function CaseVotePhone({ view, send, assets, lobby }: { view: CbView; send(a: Cb
                 <span class="cb-rank-tag">{c.topRank ? `#${c.topRank} Advancing` : 'Archived'}</span>
                 <span class="cb-vote-badge">{c.rankScore ?? 0}</span>
               </div>
-              <p class="cb-tally-headline">{c.headline}</p>
+              <p class="cb-tally-headline">{c.story}</p>
               <div class="cb-tally-authors">
-                {c.marker && <PlayerChip lobby={lobby} id={c.marker} size="24px" />}
-                {c.writer && <PlayerChip lobby={lobby} id={c.writer} size="24px" />}
+                {c.builder && <PlayerChip lobby={lobby} id={c.builder} size="24px" />}
+                {c.annotator && <PlayerChip lobby={lobby} id={c.annotator} size="24px" />}
               </div>
             </li>
           ))}
@@ -686,15 +664,10 @@ function CaseVotePhone({ view, send, assets, lobby }: { view: CbView; send(a: Cb
               aria-pressed={rank !== null}
               onClick={() => togglePick(c.id)}
             >
-              <div class="cb-rank-thumbs">
-                <div class="cb-rank-thumb">
-                  <EvidencePhoto evidence={c.photos[0]} assets={assets} markAsset={c.markAsset} />
-                </div>
-                <div class="cb-rank-thumb">
-                  <EvidencePhoto evidence={c.photos[1]} assets={assets} />
-                </div>
+              <div class="cb-rank-mini-board">
+                <CaseBoardStage lead={c.lead} hand={c.hand} placed={c.placed} assets={assets} markAsset={c.markAsset} />
               </div>
-              <span class="cb-rank-headline">{c.headline}</span>
+              <span class="cb-rank-headline">{c.story}</span>
               {rank !== null ? (
                 <span class="cb-rank-badge">#{rank}</span>
               ) : isBanned ? (
@@ -766,7 +739,7 @@ function GrandWriteStep({ view, send, assets, lobby }: { view: CbView; send(a: C
       <div class="cb-field">
         <textarea
           class="input cb-textarea"
-          maxLength={MAX_GRAND_CHARS}
+          maxLength={MAX_STORY_CHARS}
           placeholder="How does your photo explain all 3 conspiracies?"
           aria-label="Grand Conspiracy story"
           value={text}
@@ -795,38 +768,88 @@ function GrandWriteStep({ view, send, assets, lobby }: { view: CbView; send(a: C
   );
 }
 
-function GrandVoteStep({ view, send, assets }: { view: CbView; send(a: CbAction): void; assets: AssetMap }) {
-  const theories = view.grand?.theories ?? [];
+function GrandVotePhone({ view, send, assets, lobby }: { view: CbView; send(a: CbAction): void; assets: AssetMap; lobby: Lobby }) {
+  const grand = view.grand!;
+  const theories = grand.theories ?? [];
+  const showIdx = useShowIndex(view.revealAt, grand.showMs, theories.length);
+
+  if (view.sub === 'show') {
+    if (lobby.screenConnected) {
+      return (
+        <section class="cb-page cb-center-body">
+          <LookUp lobby={lobby} words="Watch the Grandmasters" />
+        </section>
+      );
+    }
+    const cur = showIdx >= 0 ? theories[showIdx] : theories[0];
+    return (
+      <section class="cb-page">
+        <div class="cb-head">
+          <RoundDots round={Math.max(1, showIdx + 1)} rounds={theories.length} noun="Theory" />
+          <span class="eyebrow">Grandmaster #{cur?.num ?? 1}</span>
+        </div>
+        {cur && (
+          <div class="cb-show-case" key={cur.id}>
+            <div class="cb-master-preview">
+              <EvidenceMedia evidence={cur.photo} assets={assets} stamp={`#${cur.num}`} pin="pin" />
+            </div>
+            <TopCaseStrip topCases={view.topCases} />
+            <div class="cb-headline-card k-pop">
+              <p class="cb-headline-text">“{cur.text}”</p>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
   const ownId = view.you?.ownTheoryId;
-  const options = theories.map((t) => {
-    const own = t.id === ownId;
-    return {
-      id: t.id,
-      disabled: own,
-      label: (
-        <span class="cb-grand-opt">
-          <span class="cb-grand-thumb">
-            <EvidencePhoto evidence={t.photo} assets={assets} />
-          </span>
-          <span class="cb-grand-copy">{t.text}</span>
-          {own && <Lock size={18} class="cb-own-lock" aria-label="Yours" />}
-        </span>
-      ),
-    };
-  });
+  const picked = view.you?.grandVote ?? null;
+  const cols = theories.length > 4 ? 3 : 2;
+
   return (
     <section class="cb-page">
       <div class="cb-head">
         <RoundDots round={2} rounds={2} noun="Round" />
         <Timer deadline={view.deadline} total={GRAND_VOTE_MS} />
       </div>
-      <p class="cb-instruct">Vote for the Grand Conspiracy (Double Points).</p>
-      <Vote
-        options={options}
-        value={view.you?.grandVote}
-        onVote={(choice) => send({ type: 'grandVote', round: 2, choice })}
-        label="Grand Conspiracy"
-      />
+      <p class="cb-instruct">Tap the winning Grandmaster photo (Double Points).</p>
+      <div
+        class={`cb-photo-vote-grid${cols === 3 ? ' is-three' : ''}`}
+        role="radiogroup"
+        aria-label="Vote for Grandmaster"
+      >
+        {theories.map((t) => {
+          const own = t.id === ownId;
+          const chosen = picked === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              aria-label={`Grandmaster #${t.num}`}
+              class={`cb-photo-vote-tile${chosen ? ' is-chosen' : ''}`}
+              disabled={own || (picked !== null && !chosen)}
+              onClick={() => {
+                if (!own && picked === null) {
+                  play('pin');
+                  send({ type: 'grandVote', round: 2, choice: t.id });
+                }
+              }}
+            >
+              <EvidencePhoto evidence={t.photo} assets={assets} />
+              <span class="cb-photo-vote-num">#{t.num}</span>
+              {own && (
+                <span class="cb-photo-vote-lock">
+                  <Lock size={16} aria-label="Yours" />
+                </span>
+              )}
+              {chosen && <span class="cb-photo-vote-pick">Your pick</span>}
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -936,7 +959,6 @@ function GrandBoardWeb({
   assets: AssetMap;
   stamp?: string;
 }) {
-  // 3 Top Conspiracies across the top row connected down to the center Mastermind.
   const cols = Math.max(1, topCases.length);
   const xs = cols === 1 ? [50] : cols === 2 ? [25, 75] : [16.67, 50, 83.33];
   return (
@@ -949,15 +971,12 @@ function GrandBoardWeb({
       <div class="cb-web-top-row" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {topCases.map((c, i) => (
           <div key={c.id} class="cb-web-pin">
-            <EvidenceMedia
-              evidence={c.photos[0]}
-              assets={assets}
-              markAsset={c.markAsset}
-              caption={c.headline}
-              stamp={`#${i + 1}`}
-              pin="tape"
-              tilt={i === 0 ? -3 : i === 2 ? 3 : 0}
-            />
+            <div class="cb-web-card">
+              <span class="cb-tape" aria-hidden="true" />
+              <span class="cb-stamp">#{i + 1}</span>
+              <CaseBoardStage lead={c.lead} hand={c.hand} placed={c.placed} assets={assets} markAsset={c.markAsset} />
+              <p class="cb-chin">{c.story}</p>
+            </div>
           </div>
         ))}
       </div>
@@ -983,7 +1002,7 @@ function GrandBoardWeb({
 
 function ScreenCaseVote({ view, assets, lobby }: { view: CbView; assets: AssetMap; lobby: Lobby }) {
   const cv = view.caseVote!;
-  const showIdx = useCaseShowIndex(view);
+  const showIdx = useShowIndex(view.revealAt, cv.showMs, cv.cases.length);
   useSfxCue(view.sub === 'show' ? showIdx : -1, (idx) => idx >= 0 && play('stamp', { delay: 950 }));
 
   if (view.sub === 'show') {
@@ -997,13 +1016,18 @@ function ScreenCaseVote({ view, assets, lobby }: { view: CbView; assets: AssetMa
         </div>
         {c && (
           <div class="cb-show-case-screen" key={c.id}>
-            <div class="cb-screen-pair">
-              <EvidenceMedia evidence={c.photos[0]} assets={assets} markAsset={c.markAsset} animateStrokes={1100} pin="pin" tilt={-3} />
-              <RedStringBridge />
-              <EvidenceMedia evidence={c.photos[1]} assets={assets} pin="tape" tilt={3} />
+            <div class="cb-show-board-hero">
+              <CaseBoardStage
+                lead={c.lead}
+                hand={c.hand}
+                placed={c.placed}
+                assets={assets}
+                markAsset={c.markAsset}
+                animateStrokes={1100}
+              />
             </div>
             <div class="cb-headline-card k-pop">
-              <p class="cb-headline-text">{c.headline}</p>
+              <p class="cb-headline-text">{c.story}</p>
             </div>
           </div>
         )}
@@ -1017,7 +1041,9 @@ function ScreenCaseVote({ view, assets, lobby }: { view: CbView; assets: AssetMa
     <section class="cb-screen cb-mark-grid-screen">
       <div class="cb-screen-top">
         <RoundDots round={1} rounds={2} noun="Round" size={u(2.2)} />
-        <p class="g-title cb-screen-title">{isTally ? 'Top 3 Advance to Grand Conspiracy' : 'Vote 1: Rank Your Top 3 Conspiracies'}</p>
+        <p class="g-title cb-screen-title">
+          {isTally ? 'Top 3 Advance to Grandmaster' : 'Vote 1: Rank Your Top 3 Conspiracies'}
+        </p>
         {!isTally && <Timer deadline={view.deadline} total={CASE_VOTE_MS} size="m" />}
       </div>
       <div class={`cb-board-grid${count > 3 ? ' is-two-rows' : ''}${count > 6 ? ' is-dense' : ''}`}>
@@ -1026,19 +1052,16 @@ function ScreenCaseVote({ view, assets, lobby }: { view: CbView; assets: AssetMa
             key={c.id}
             class={`cb-board-tile${isTally && c.topRank ? ' is-win' : ''}${isTally && !c.topRank ? ' is-archived' : ''}`}
           >
-            <EvidenceMedia
-              evidence={c.photos[0]}
-              assets={assets}
-              markAsset={c.markAsset}
-              caption={c.headline}
-              stamp={isTally && c.topRank ? `#${c.topRank}` : undefined}
-              pin="pin"
-            />
+            <div class="cb-tile-frame">
+              {isTally && c.topRank && <span class="cb-stamp">#{c.topRank}</span>}
+              <CaseBoardStage lead={c.lead} hand={c.hand} placed={c.placed} assets={assets} markAsset={c.markAsset} />
+              <p class="cb-chin">{c.story}</p>
+            </div>
             {isTally && (
               <div class="cb-tile-credit">
                 <span class="cb-tile-authors">
-                  {c.marker && <PlayerChip lobby={lobby} id={c.marker} size={u(3.2)} />}
-                  {c.writer && <PlayerChip lobby={lobby} id={c.writer} size={u(3.2)} />}
+                  {c.builder && <PlayerChip lobby={lobby} id={c.builder} size={u(3.2)} />}
+                  {c.annotator && <PlayerChip lobby={lobby} id={c.annotator} size={u(3.2)} />}
                 </span>
                 <span class="cb-vote-badge">{c.rankScore ?? 0}</span>
               </div>
@@ -1051,6 +1074,63 @@ function ScreenCaseVote({ view, assets, lobby }: { view: CbView; assets: AssetMa
   );
 }
 
+function ScreenGrandVote({ view, assets, lobby }: { view: CbView; assets: AssetMap; lobby: Lobby }) {
+  const grand = view.grand!;
+  const theories = grand.theories ?? [];
+  const showIdx = useShowIndex(view.revealAt, grand.showMs, theories.length);
+  useSfxCue(view.sub === 'show' ? showIdx : -1, (idx) => idx >= 0 && play('stamp', { delay: 650 }));
+
+  if (view.sub === 'show') {
+    const cur = theories[Math.max(0, showIdx)];
+    return (
+      <section class="cb-screen cb-finale-screen">
+        <div class="cb-screen-top">
+          <RoundDots round={Math.max(1, showIdx + 1)} rounds={theories.length} noun="Theory" size={u(2.2)} />
+          <p class="g-title cb-screen-title">Grandmaster #{cur?.num ?? 1}</p>
+          <Timer deadline={view.deadline} total={theories.length * grand.showMs} size="m" quiet />
+        </div>
+        {cur && (
+          <div class="cb-grand-showcase" key={cur.id}>
+            <GrandBoardWeb
+              topCases={view.topCases}
+              centerPhoto={cur.photo}
+              assets={assets}
+              stamp={`#${cur.num}`}
+            />
+          </div>
+        )}
+        {cur && (
+          <div class="cb-canon-banner k-pop">
+            <p class="cb-canon-quote">“{cur.text}”</p>
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section class="cb-screen cb-mark-grid-screen">
+      <div class="cb-screen-top">
+        <RoundDots round={2} rounds={2} noun="Round" size={u(2.2)} />
+        <p class="g-title cb-screen-title">Vote 2: Tap the Winning Photo on Your Phone</p>
+        <Timer deadline={view.deadline} total={GRAND_VOTE_MS} size="m" />
+      </div>
+      <div class={`cb-grand-grid${theories.length > 4 ? ' is-many' : ''}${theories.length > 8 ? ' is-dense' : ''}`}>
+        {theories.map((t) => (
+          <div key={t.id} class="cb-grand-tile">
+            <div class="cb-grand-tile-photo">
+              <EvidencePhoto evidence={t.photo} assets={assets} />
+              <span class="cb-photo-vote-num">#{t.num}</span>
+            </div>
+            <p class="cb-grand-tile-text">“{t.text}”</p>
+          </div>
+        ))}
+      </div>
+      <Done view={view} lobby={lobby} size={u(5.5)} />
+    </section>
+  );
+}
+
 // ---------- Root exports ----------
 
 function Player({ view, send, assets: _a, lobby }: PlayerProps<CbView, CbAction>) {
@@ -1059,20 +1139,24 @@ function Player({ view, send, assets: _a, lobby }: PlayerProps<CbView, CbAction>
 
   const body = (() => {
     switch (view.phase) {
-      case 'drop':
-        return <ClueDropStep view={view} send={send} assets={assets} lobby={lobby} grand={false} />;
+      case 'drop-person':
+        return <ClueDropStep view={view} send={send} assets={assets} lobby={lobby} step="person" />;
+      case 'drop-item':
+        return <ClueDropStep view={view} send={send} assets={assets} lobby={lobby} step="item" />;
+      case 'connect':
+        return <ConnectStep view={view} send={send} assets={assets} lobby={lobby} />;
       case 'mark':
         return <MarkStep view={view} send={send} assets={assets} lobby={lobby} />;
-      case 'headline':
-        return <HeadlineStep view={view} send={send} assets={assets} lobby={lobby} />;
+      case 'write':
+        return <WriteStep view={view} send={send} assets={assets} lobby={lobby} />;
       case 'case-vote':
         return <CaseVotePhone view={view} send={send} assets={assets} lobby={lobby} />;
       case 'grand-photo':
-        return <ClueDropStep view={view} send={send} assets={assets} lobby={lobby} grand />;
+        return <ClueDropStep view={view} send={send} assets={assets} lobby={lobby} step="grand" />;
       case 'grand-write':
         return <GrandWriteStep view={view} send={send} assets={assets} lobby={lobby} />;
       case 'grand-vote':
-        return <GrandVoteStep view={view} send={send} assets={assets} />;
+        return <GrandVotePhone view={view} send={send} assets={assets} lobby={lobby} />;
       case 'finale':
       case 'done':
       default:
@@ -1089,15 +1173,21 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CbView>) {
   const active = view.players.length - view.gone.length;
 
   switch (view.phase) {
-    case 'drop':
+    case 'drop-person':
+    case 'drop-item':
+    case 'connect':
     case 'mark':
-    case 'headline': {
+    case 'write': {
       const title =
-        view.phase === 'drop'
-          ? 'Pin 1 clue on your phone'
-          : view.phase === 'mark'
-            ? 'Circle what links the two clues'
-            : 'Write the headline connecting the clues';
+        view.phase === 'drop-person'
+          ? 'Upload a suspect and name them'
+          : view.phase === 'drop-item'
+            ? 'Upload an evidence item and title it'
+            : view.phase === 'connect'
+              ? 'Arrange clues around your suspect'
+              : view.phase === 'mark'
+                ? 'Draw red circles & arrows on the board'
+                : 'Write the 1–2 sentence conspiracy';
       return (
         <section class="cb-screen cb-center-screen">
           {view.round > 0 && <RoundDots round={view.round} rounds={2} noun="Round" size={u(2.4)} />}
@@ -1113,7 +1203,7 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CbView>) {
     case 'grand-write': {
       const title =
         view.phase === 'grand-photo'
-          ? 'Upload a new photo behind all 3 conspiracies'
+          ? 'Upload a new Mastermind photo behind all 3'
           : 'Write the Grand Story tying all 3 together';
       return (
         <section class="cb-screen cb-master-screen">
@@ -1128,39 +1218,7 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CbView>) {
       );
     }
     case 'grand-vote':
-      return (
-        <section class="cb-screen cb-master-vote-screen">
-          <div class="cb-screen-top">
-            <RoundDots round={2} rounds={2} noun="Round" size={u(2.2)} />
-            <p class="g-title cb-screen-title">Vote 2: The Grand Conspiracy (Double Points)</p>
-            <Timer deadline={view.deadline} total={GRAND_VOTE_MS} size="m" />
-          </div>
-          <div class="cb-master-split">
-            <div class="cb-top-sidebar">
-              {view.topCases.map((c, i) => (
-                <div key={c.id} class="cb-side-case">
-                  <span class="cb-rank-tag">#{i + 1}</span>
-                  <p class="cb-side-headline">{c.headline}</p>
-                </div>
-              ))}
-            </div>
-            <RevealStage
-              class={`cb-master-theories${(view.grand?.theories?.length ?? 0) > 4 ? ' is-many' : ''}${(view.grand?.theories?.length ?? 0) > 8 ? ' is-crowded' : ''}`}
-              startAt={view.revealAt ?? undefined}
-              interval={900}
-              items={(view.grand?.theories ?? []).map((t) => (
-                <div key={t.id} class="cb-grand-card">
-                  <div class="cb-grand-card-photo">
-                    <EvidencePhoto evidence={t.photo} assets={assets} />
-                  </div>
-                  <p class="cb-headline-text">{t.text}</p>
-                </div>
-              ))}
-            />
-          </div>
-          <Done view={view} lobby={lobby} size={u(5.5)} />
-        </section>
-      );
+      return <ScreenGrandVote view={view} assets={assets} lobby={lobby} />;
     case 'finale':
     case 'done':
     default:
@@ -1171,17 +1229,17 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CbView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="Step softly into King Mustard's secret rumor chamber! Every royal scandal begins with one innocent snapshot and a spool of red yarn. Build wild conspiracies together, promote the top three leads, and reveal the mastermind tying them all into one Grand Conspiracy."
+      story="Step softly into King Mustard's secret rumor chamber! Cast your friends or suspicious creatures as suspects, gather bizarre clues, pin them onto the corkboard, and prove who is secretly pulling every red string."
       how={[
-        'Setup — Pin a Clue: Upload 1 photo or deal a House Card, then lock in.',
-        'Round 1 — Build & Rank: Circle what links two clues with red marker, pass it down to write the conspiracy headline, then rank your top 3 conspiracies. Only the top 3 advance!',
-        'Round 2 — The Grand Conspiracy: Upload a brand-new Mastermind photo (or deal a card), write the Grand Story tying all 3 surviving conspiracies to it, and vote once for the Canon Conspiracy.',
+        'Cast & Clues: Upload a Suspect photo and name them, then upload an Evidence photo and title it (or deal House Cards).',
+        'Round 1 — Build, Mark & Rank: Arrange another suspect and two clues around your lead suspect, pass the board down to draw red marks and write a 1–2 sentence conspiracy, then rank your top 3. Only the top 3 advance!',
+        'Round 2 — The Grandmaster: Upload a brand-new Mastermind photo, write the Grand Story tying all 3 conspiracies together, watch each Grandmaster on the big screen, and vote on the winning photo.',
       ]}
       scoring={[
-        'Round 1 (Ranked Vote): +150 for 1st, +100 for 2nd, and +50 for 3rd choice—awarded to both the marker and the writer.',
-        'Round 2 (Grand Conspiracy): +200 double points for each vote your Grand Conspiracy wins.',
+        'Round 1 (Ranked Vote): +150 for 1st, +100 for 2nd, and +50 for 3rd choice—awarded to both the board builder and the writer.',
+        'Round 2 (Grandmaster): +200 double points for each vote your Grandmaster wins.',
       ]}
-      note="Uploaded photos stay strictly inside your room and vanish when it closes. Non-advancing Round 1 photos are cleared before Round 2 so you have fresh space for your Mastermind photo."
+      note="Uploaded photos stay strictly inside your room and vanish when it closes. Non-advancing Round 1 boards are cleared before Round 2 to make room for your Mastermind photo."
     />
   );
 }

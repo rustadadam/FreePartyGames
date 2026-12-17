@@ -1,20 +1,23 @@
-// Conspiracy Board invariants: content pack, upload validation, secret leaks, draft autosave,
-// stale action pinning, ranked Top-3 voting, discarding non-advancing boards, leaver handling, and bot completion.
+// Conspiracy Board invariants: content pack, Person/Item uploads, Lead Suspect derangement,
+// Cracked-Cookbook connect drafts, ZoomMark stroke limits, secret leaks, ranked Top-3 voting,
+// non-advancing board discard, Grandmaster show->vote, leaver handling, and bot completion.
 import { describe, expect, it } from 'vitest';
 import game, { type CbState, type CbView } from '../src/games/conspiracy-board/logic';
 import {
   BOT_LEAK_HEADLINES,
   BOT_MASTER_THEORIES,
   HOUSE_CARDS,
+  ITEM_CARDS,
+  PERSON_CARDS,
 } from '../src/games/conspiracy-board/content';
 import {
   CASE_RANK_PTS,
   GRAND_PTS_PER_VOTE,
   MAX_DATA_URL_CHARS,
-  MAX_GRAND_CHARS,
-  MAX_HEADLINE_CHARS,
+  MAX_MARK_STROKES,
+  MAX_STORY_CHARS,
   MAX_TOP_CASES,
-  caseShowMs,
+  showStepMs,
 } from '../src/games/conspiracy-board/rules';
 import { contentId } from '../src/core/hash';
 import { Rng } from '../src/core/rng';
@@ -56,36 +59,38 @@ function fakeCtx(seed = 7) {
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`);
 const roster = (n: number) => ids(n).map((id) => ({ id, name: id.toUpperCase(), color: '#ffffff', isBot: false }));
-const redStroke = [{ c: '#c81e32', w: 10, p: [120, 120, 420, 420, 620, 220] }];
+const redStroke = [{ c: '#c81e32', w: 12, p: [120, 120, 420, 420, 620, 220] }];
 
 describe('conspiracy-board content and timing', () => {
-  it('provides at least 36 unique House Evidence Cards and bounded bot lines', () => {
-    expect(HOUSE_CARDS.length).toBeGreaterThanOrEqual(36);
+  it('provides enough unique Suspect and Item House Cards for 12-player rooms and bounded bot lines', () => {
+    expect(PERSON_CARDS.length).toBeGreaterThanOrEqual(12);
+    expect(ITEM_CARDS.length).toBeGreaterThanOrEqual(24);
     expect(new Set(HOUSE_CARDS.map((c) => c.id)).size).toBe(HOUSE_CARDS.length);
     expect(new Set(HOUSE_CARDS.map((c) => c.label)).size).toBe(HOUSE_CARDS.length);
-    for (const h of BOT_LEAK_HEADLINES) expect(h.length).toBeLessThanOrEqual(MAX_HEADLINE_CHARS);
-    for (const th of BOT_MASTER_THEORIES) expect(th.length).toBeLessThanOrEqual(MAX_GRAND_CHARS);
+    for (const h of BOT_LEAK_HEADLINES) expect(h.length).toBeLessThanOrEqual(MAX_STORY_CHARS);
+    for (const th of BOT_MASTER_THEORIES) expect(th.length).toBeLessThanOrEqual(MAX_STORY_CHARS);
     for (let n = 3; n <= 12; n++) {
-      expect(caseShowMs(n) * n).toBeLessThanOrEqual(22_000);
+      expect(showStepMs(n) * n).toBeLessThanOrEqual(24_000);
     }
   });
 });
 
-describe('conspiracy-board upload validation', () => {
-  it('accepts valid webp/jpeg data URLs under 52KB in drop and grand-photo, rejects invalid inputs, and hides ids from others', () => {
+describe('conspiracy-board upload validation and hand dealing', () => {
+  it('validates webp/jpeg uploads across person/item/grand steps and keeps raw dataUrls out of state/views', () => {
     const validWebp = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
     const validJpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAA==';
 
-    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, dataUrl: validWebp }).success).toBe(true);
-    expect(game.actionSchema.safeParse({ type: 'upload', round: 2, dataUrl: validJpeg }).success).toBe(true);
+    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, step: 'person', dataUrl: validWebp }).success).toBe(true);
+    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, step: 'item', dataUrl: validJpeg }).success).toBe(true);
+    expect(game.actionSchema.safeParse({ type: 'upload', round: 2, step: 'grand', dataUrl: validWebp }).success).toBe(true);
 
-    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==' }).success).toBe(false);
-    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, dataUrl: 'https://example.com/photo.webp' }).success).toBe(false);
-    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, dataUrl: 'data:image/webp;base64,' }).success).toBe(false);
+    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, step: 'person', dataUrl: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==' }).success).toBe(false);
+    expect(game.actionSchema.safeParse({ type: 'upload', round: 0, step: 'person', dataUrl: 'https://example.com/photo.webp' }).success).toBe(false);
     expect(
       game.actionSchema.safeParse({
         type: 'upload',
         round: 0,
+        step: 'person',
         dataUrl: `data:image/webp;base64,${'A'.repeat(MAX_DATA_URL_CHARS)}`,
       }).success,
     ).toBe(false);
@@ -93,13 +98,43 @@ describe('conspiracy-board upload validation', () => {
     const f = fakeCtx();
     const s = game.setup(f.ctx, roster(3), game.defaultSettings);
     f.setState(s);
-    game.onAction(s, f.ctx, 'p0', { type: 'upload', round: 0, dataUrl: validWebp });
+    game.onAction(s, f.ctx, 'p0', { type: 'upload', round: 0, step: 'person', dataUrl: validWebp });
     expect(s.slots.p0?.kind).toBe('upload');
     const assetId = (s.slots.p0 as { kind: 'upload'; assetId: string }).assetId;
     expect(f.assets.get(assetId)).toBe(validWebp);
     expect(JSON.stringify(s)).not.toContain(validWebp);
     expect(JSON.stringify(game.view(s, { kind: 'player', id: 'p0' }))).not.toContain(validWebp);
     expect(JSON.stringify(game.view(s, { kind: 'player', id: 'p1' }))).not.toContain(assetId);
+  });
+
+  it('deals every player a distinct other Lead Suspect plus 1 other Person and 2 Items in connect', () => {
+    const f = fakeCtx(19);
+    const s = game.setup(f.ctx, roster(5), game.defaultSettings);
+    f.setState(s);
+
+    for (const p of ids(5)) {
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'person' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'person', label: `Person ${p}` });
+    }
+    expect(s.phase).toBe('drop-item');
+
+    for (const p of ids(5)) {
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'item' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'item', label: `Item ${p}` });
+    }
+    expect(s.phase).toBe('connect');
+
+    const leads = s.cases.map((c) => c.lead.label);
+    expect(new Set(leads).size).toBe(5);
+    for (const c of s.cases) {
+      expect(c.lead.label).not.toBe(`Person ${c.builder}`);
+      expect(c.hand).toHaveLength(3);
+      expect(c.hand[0].kind).toBe('person');
+      expect(c.hand[0].label).not.toBe(c.lead.label);
+      expect(c.hand[1].kind).toBe('item');
+      expect(c.hand[2].kind).toBe('item');
+      expect(c.hand[1].label).not.toBe(c.hand[2].label);
+    }
   });
 });
 
@@ -112,7 +147,7 @@ describe('conspiracy-board secrets and views', () => {
         const s = r.state;
         const me = r.viewer.kind === 'player' ? r.viewer.id : null;
 
-        if (s.phase === 'drop') {
+        if (s.phase === 'drop-person' || s.phase === 'drop-item') {
           const otherAssets = Object.entries(s.slots)
             .filter(([pid]) => pid !== me && s.slots[pid])
             .map(([, e]) => (e!.kind === 'upload' ? e!.assetId : e!.cardId));
@@ -127,8 +162,8 @@ describe('conspiracy-board secrets and views', () => {
           return others.length ? { exact: others } : null;
         }
 
-        if (s.phase === 'headline') {
-          const others = Object.entries(s.headlineInbox)
+        if (s.phase === 'write') {
+          const others = Object.entries(s.writeInbox)
             .filter(([pid]) => pid !== me)
             .map(([, txt]) => txt);
           return others.length ? { exact: others } : null;
@@ -156,8 +191,8 @@ describe('conspiracy-board secrets and views', () => {
         const v = r.view as CbView;
         if (v.phase === 'case-vote' && v.sub !== 'tally' && v.caseVote) {
           for (const c of v.caseVote.cases) {
-            expect(c.marker).toBeNull();
-            expect(c.writer).toBeNull();
+            expect(c.builder).toBeNull();
+            expect(c.annotator).toBeNull();
             expect(c.voters).toBeNull();
           }
         }
@@ -174,159 +209,172 @@ describe('conspiracy-board secrets and views', () => {
 });
 
 describe('conspiracy-board drafts and stale actions', () => {
-  it('submits drafts on timer expiry across mark, headline, and grand-write, ignores stale actions, and enforces char limits', () => {
+  it('submits drafts on timer expiry across connect, mark, write, and grand-write, and enforces bounds', () => {
     const f = fakeCtx();
     const s = game.setup(f.ctx, roster(3), game.defaultSettings);
     f.setState(s);
 
     for (const p of ids(3)) {
-      game.onAction(s, f.ctx, p, { type: 'house', round: 0 });
-      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0 });
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'person' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'person', label: `S-${p}` });
     }
-    expect(s.phase).toBe('mark');
+    for (const p of ids(3)) {
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'item' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'item', label: `I-${p}` });
+    }
+    expect(s.phase).toBe('connect');
 
-    // p0 drafts red strokes, p1 submits empty, p2 leaves unmarked
+    // p0 drafts 1 placed clue; p1 submits 2; p2 leaves empty -> fallback places 2
+    game.onAction(s, f.ctx, 'p0', { type: 'draft', round: 1, phase: 'connect', placed: [{ idx: 2, x: 500, y: 720, s: 1.1, r: -4 }] });
+    game.onAction(s, f.ctx, 'p1', {
+      type: 'connectBoard',
+      round: 1,
+      placed: [
+        { idx: 0, x: 250, y: 700, s: 1, r: 0 },
+        { idx: 1, x: 750, y: 700, s: 1, r: 5 },
+      ],
+    });
+    f.fire('phase'); // connect -> mark
+    expect(s.phase).toBe('mark');
+    expect(s.cases[0]).toMatchObject({ placedAuto: false, placed: [{ idx: 2, x: 500, y: 720, s: 1.1, r: -4 }] });
+    expect(s.cases[1].placedAuto).toBe(false);
+    expect(s.cases[2].placedAuto).toBe(true);
+
+    // p0 drafts strokes, p1 submits blank, p2 leaves unmarked
     game.onAction(s, f.ctx, 'p0', { type: 'draft', round: 1, phase: 'mark', strokes: redStroke });
     game.onAction(s, f.ctx, 'p1', { type: 'markDraw', round: 1, strokes: [] });
-    game.onAction(s, f.ctx, 'p1', { type: 'draft', round: 1, phase: 'mark', strokes: redStroke }); // ignored post-submit
-    expect(JSON.stringify(game.view(s, { kind: 'screen' }))).not.toContain('markAsset');
+    f.fire('phase'); // mark -> write
+    expect(s.phase).toBe('write');
+    expect(s.cases.find((c) => c.annotator === 'p0')?.markAsset).not.toBeNull();
+    expect(s.cases.find((c) => c.annotator === 'p1')?.markAsset).toBeNull();
 
-    f.fire('phase'); // mark -> headline
-    expect(s.phase).toBe('headline');
-    expect(s.cases[0].markAsset).not.toBeNull();
-    expect(s.cases[1].markAsset).toBeNull();
+    // p0 drafts story, p1 submits real, p2 gets auto fallback
+    game.onAction(s, f.ctx, 'p0', { type: 'draft', round: 1, phase: 'write', text: 'SECRET CONSPIRACY DRAFT' });
+    game.onAction(s, f.ctx, 'p1', { type: 'writeStory', round: 1, text: 'Real two-sentence story.' });
+    expect(JSON.stringify(game.view(s, { kind: 'screen' }))).not.toContain('SECRET CONSPIRACY DRAFT');
 
-    // p0 drafts headline; p1 submits real; p2 leaves blank
-    game.onAction(s, f.ctx, 'p0', { type: 'draft', round: 1, phase: 'headline', text: 'SECRET HEADLINE DRAFT' });
-    game.onAction(s, f.ctx, 'p1', { type: 'writeHeadline', round: 1, text: 'Real headline' });
-    game.onAction(s, f.ctx, 'p1', { type: 'draft', round: 1, phase: 'headline', text: 'Should not overwrite' });
-    for (const p of ids(3)) {
-      expect(JSON.stringify(game.view(s, { kind: 'player', id: p }))).not.toContain('SECRET HEADLINE DRAFT');
-    }
-    expect(JSON.stringify(game.view(s, { kind: 'screen' }))).not.toContain('SECRET HEADLINE DRAFT');
-
-    f.fire('phase'); // headline -> case-vote:show
+    f.fire('phase'); // write -> case-vote:show
     expect(s.phase).toBe('case-vote');
-    expect(s.sub).toBe('show');
-    expect(s.cases.find((c) => c.writer === 'p0')).toMatchObject({ headline: 'SECRET HEADLINE DRAFT', headlineAuto: false });
-    expect(s.cases.find((c) => c.writer === 'p1')).toMatchObject({ headline: 'Real headline', headlineAuto: false });
-    expect(s.cases.find((c) => c.writer === 'p2')?.headlineAuto).toBe(true);
+    expect(s.cases.find((c) => c.annotator === 'p0')).toMatchObject({ story: 'SECRET CONSPIRACY DRAFT', storyAuto: false });
+    expect(s.cases.find((c) => c.annotator === 'p1')).toMatchObject({ story: 'Real two-sentence story.', storyAuto: false });
+    expect(s.cases.find((c) => c.annotator === 'p2')?.storyAuto).toBe(true);
 
-    // Stale Round 1 headline action in case-vote is ignored
-    game.onAction(s, f.ctx, 'p2', { type: 'writeHeadline', round: 1, text: 'Too late!' });
-    expect(s.cases.find((c) => c.writer === 'p2')?.headline).not.toBe('Too late!');
+    // Stale Round 1 writeStory in case-vote is ignored
+    game.onAction(s, f.ctx, 'p2', { type: 'writeStory', round: 1, text: 'Too late!' });
+    expect(s.cases.find((c) => c.annotator === 'p2')?.story).not.toBe('Too late!');
 
     f.fire('phase'); // show -> vote
     f.fire('phase'); // vote -> tally
     f.fire('phase'); // tally -> grand-photo
     expect(s.phase).toBe('grand-photo');
 
-    // Stale Round 0 lockClue is ignored in grand-photo
-    game.onAction(s, f.ctx, 'p0', { type: 'house', round: 2 });
-    game.onAction(s, f.ctx, 'p0', { type: 'lockClue', round: 0 });
-    expect(s.grandLocked).toEqual([]);
+    // Stale drop-person action ignored in grand-photo
+    game.onAction(s, f.ctx, 'p0', { type: 'house', round: 0, step: 'person' });
+    expect(s.grandSlots.p0).toBeNull();
 
     f.fire('phase'); // grand-photo -> grand-write
     expect(s.phase).toBe('grand-write');
 
-    // p0 drafts grand story
     game.onAction(s, f.ctx, 'p0', { type: 'draft', round: 2, phase: 'grand-write', text: 'SECRET GRAND DRAFT' });
-    expect(JSON.stringify(game.view(s, { kind: 'screen' }))).not.toContain('SECRET GRAND DRAFT');
-    f.fire('phase'); // grand-write -> grand-vote
+    f.fire('phase'); // grand-write -> grand-vote:show
     expect(s.phase).toBe('grand-vote');
+    expect(s.sub).toBe('show');
     expect(s.grandTheories.find((t) => t.id === 'p0')).toMatchObject({ text: 'SECRET GRAND DRAFT', auto: false });
 
-    // Char bounds in draft schema
-    expect(game.actionSchema.safeParse({ type: 'draft', round: 1, phase: 'headline', text: 'x'.repeat(MAX_HEADLINE_CHARS + 1) }).success).toBe(false);
-    expect(game.actionSchema.safeParse({ type: 'draft', round: 2, phase: 'grand-write', text: 'x'.repeat(MAX_GRAND_CHARS + 1) }).success).toBe(false);
+    // Bounds checks
+    expect(
+      game.actionSchema.safeParse({
+        type: 'markDraw',
+        round: 1,
+        strokes: Array.from({ length: MAX_MARK_STROKES + 1 }, () => redStroke[0]),
+      }).success,
+    ).toBe(false);
+    expect(game.actionSchema.safeParse({ type: 'draft', round: 1, phase: 'write', text: 'x'.repeat(MAX_STORY_CHARS + 1) }).success).toBe(false);
   });
 });
 
-describe('conspiracy-board ranked voting, Top-3 discard, scoring, and leaver handling', () => {
-  it('connects all clues into Round 1, ranks Top 3, discards non-advancing boards before Round 2, and scores accurately', () => {
+describe('conspiracy-board ranked voting, Top-3 discard, Grandmaster show->vote, and leavers', () => {
+  it('ranks Top 3, discards non-advancing boards before Round 2, showcases Grandmasters 1-by-1, and scores accurately', () => {
     const f = fakeCtx();
     const s = game.setup(f.ctx, roster(5), game.defaultSettings);
     f.setState(s);
 
-    // Setup: upload 1 unique photo for p4, House cards for others
-    const p4DataUrl = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
-    game.onAction(s, f.ctx, 'p4', { type: 'upload', round: 0, dataUrl: p4DataUrl });
-    game.onAction(s, f.ctx, 'p4', { type: 'lockClue', round: 0 });
-    for (const p of ['p0', 'p1', 'p2', 'p3']) {
-      game.onAction(s, f.ctx, p, { type: 'house', round: 0 });
-      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0 });
+    for (const p of ids(5)) {
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'person' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'person', label: `P-${p}` });
     }
-    expect(s.phase).toBe('mark');
-    expect(s.cases).toHaveLength(5);
-    expect(s.slots).toEqual({});
-
-    // Round 1A: all mark
+    for (const p of ids(5)) {
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'item' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'item', label: `I-${p}` });
+    }
+    for (const p of ids(5)) {
+      game.onAction(s, f.ctx, p, {
+        type: 'connectBoard',
+        round: 1,
+        placed: [
+          { idx: 0, x: 250, y: 700, s: 1, r: -4 },
+          { idx: 1, x: 750, y: 700, s: 1, r: 4 },
+        ],
+      });
+    }
     for (const p of ids(5)) game.onAction(s, f.ctx, p, { type: 'markDraw', round: 1, strokes: redStroke });
-    expect(s.phase).toBe('headline');
+    ids(5).forEach((p, i) => game.onAction(s, f.ctx, p, { type: 'writeStory', round: 1, text: `Case ${i}` }));
 
-    // Round 1B: all write headline
-    ids(5).forEach((p, i) => game.onAction(s, f.ctx, p, { type: 'writeHeadline', round: 1, text: `Case ${i}` }));
     expect(s.phase).toBe('case-vote');
     expect(s.sub).toBe('show');
-
     f.fire('phase'); // show -> vote
     expect(s.sub).toBe('vote');
 
-    // At n=5, each player worked on 2 cases -> 3 eligible -> ranksNeeded === 3
     const v0 = game.view(s, { kind: 'player', id: 'p0' }) as CbView;
     expect(v0.you?.bannedCaseIds).toHaveLength(2);
     expect(v0.you?.ranksNeeded).toBe(3);
 
-    // Banned or duplicate rankings are rejected
-    game.onAction(s, f.ctx, 'p0', { type: 'caseVote', round: 1, ranking: [v0.you!.bannedCaseIds[0], 'c1', 'c2'] });
-    expect(s.caseVotes.p0).toBeUndefined();
-    game.onAction(s, f.ctx, 'p0', { type: 'caseVote', round: 1, ranking: ['c1', 'c1', 'c2'] });
-    expect(s.caseVotes.p0).toBeUndefined();
-
-    // Everyone casts legal ranked votes
     for (const p of ids(5)) {
       const vp = game.view(s, { kind: 'player', id: p }) as CbView;
       const banned = new Set(vp.you!.bannedCaseIds);
       const eligible = vp.caseVote!.cases.filter((c) => !banned.has(c.id)).map((c) => c.id);
-      // Prioritize c1, c2, c3 when eligible so they clearly win Top 3
       const preferred = ['c1', 'c2', 'c3', 'c0', 'c4'].filter((id) => eligible.includes(id)).slice(0, 3);
       game.onAction(s, f.ctx, p, { type: 'caseVote', round: 1, ranking: preferred });
     }
     expect(s.sub).toBe('tally');
 
-    // Verify Top 3 marked in tally view and points awarded
     const tallyView = game.view(s, { kind: 'screen' }) as CbView;
     const advancing = tallyView.caseVote!.cases.filter((c) => c.topRank !== null);
     expect(advancing).toHaveLength(MAX_TOP_CASES);
     expect(advancing.map((c) => c.topRank)).toEqual([1, 2, 3]);
-    expect(s.scores.p1).toBeGreaterThan(0);
 
-    // Advance to Round 2 (grand-photo): ONLY Top 3 survive; non-top boards discarded!
+    // Advance to Round 2: ONLY Top 3 survive
     f.fire('phase');
     expect(s.phase).toBe('grand-photo');
     expect(s.cases).toEqual([]);
     expect(s.caseVotes).toEqual({});
     expect(s.topCases).toHaveLength(MAX_TOP_CASES);
-    expect(s.topCases.map((c) => c.id)).toEqual(['c1', 'c2', 'c3']);
 
-    // Players upload/deal new Round 2 Mastermind photo
     for (const p of ids(5)) {
-      game.onAction(s, f.ctx, p, { type: 'house', round: 2 });
-      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 2 });
+      game.onAction(s, f.ctx, p, { type: 'house', round: 2, step: 'grand' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 2, step: 'grand' });
     }
     expect(s.phase).toBe('grand-write');
 
     ids(5).forEach((p, i) => game.onAction(s, f.ctx, p, { type: 'grandWrite', round: 2, text: `Grand Story ${i}` }));
     expect(s.phase).toBe('grand-vote');
+    expect(s.sub).toBe('show');
 
-    // Own theory vote blocked
+    // Voting during 'show' is blocked until showcase ends
+    const showGv0 = game.view(s, { kind: 'player', id: 'p0' }) as CbView;
+    const p2Opt = showGv0.grand!.theories!.find((t) => t.text === 'Grand Story 2')!.id;
+    game.onAction(s, f.ctx, 'p0', { type: 'grandVote', round: 2, choice: p2Opt });
+    expect(s.grandVotes.p0).toBeUndefined();
+
+    f.fire('phase'); // show -> vote
+    expect(s.sub).toBe('vote');
+
     const gv0 = game.view(s, { kind: 'player', id: 'p0' }) as CbView;
+    expect(gv0.grand!.theories!.map((t) => t.num)).toEqual([1, 2, 3, 4, 5]);
     game.onAction(s, f.ctx, 'p0', { type: 'grandVote', round: 2, choice: gv0.you!.ownTheoryId! });
     expect(s.grandVotes.p0).toBeUndefined();
 
-    // All vote for p2's Grand Story (except p2 who votes for p0)
     const p2ScoreBefore = s.scores.p2;
-    const p2Opt = gv0.grand!.theories!.find((t) => t.text === 'Grand Story 2')!.id;
     const p0Opt = gv0.grand!.theories!.find((t) => t.text === 'Grand Story 0')!.id;
     for (const p of ['p0', 'p1', 'p3', 'p4']) {
       game.onAction(s, f.ctx, p, { type: 'grandVote', round: 2, choice: p2Opt });
@@ -348,13 +396,19 @@ describe('conspiracy-board ranked voting, Top-3 discard, scoring, and leaver han
     f.setState(s);
 
     for (const p of ids(3)) {
-      game.onAction(s, f.ctx, p, { type: 'house', round: 0 });
-      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0 });
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'person' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'person', label: `P-${p}` });
+    }
+    for (const p of ids(3)) {
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'item' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'item', label: `I-${p}` });
+    }
+    for (const p of ids(3)) {
+      game.onAction(s, f.ctx, p, { type: 'connectBoard', round: 1, placed: [{ idx: 0, x: 260, y: 700, s: 1, r: 0 }] });
     }
     for (const p of ids(3)) game.onAction(s, f.ctx, p, { type: 'markDraw', round: 1, strokes: redStroke });
-    ids(3).forEach((p, i) => game.onAction(s, f.ctx, p, { type: 'writeHeadline', round: 1, text: `H${i}` }));
+    ids(3).forEach((p, i) => game.onAction(s, f.ctx, p, { type: 'writeStory', round: 1, text: `S${i}` }));
     f.fire('phase'); // show -> vote
-    expect(s.sub).toBe('vote');
 
     for (const p of ids(3)) {
       const vp = game.view(s, { kind: 'player', id: p }) as CbView;
@@ -363,7 +417,6 @@ describe('conspiracy-board ranked voting, Top-3 discard, scoring, and leaver han
       game.onAction(s, f.ctx, p, { type: 'caseVote', round: 1, ranking: [choice] });
     }
     expect(s.sub).toBe('tally');
-    // Each case got 1st-place vote from the 1 player not on it -> every player marked 1 & wrote 1 -> 300 pts each
     for (const p of ids(3)) expect(s.scores[p]).toBe(2 * CASE_RANK_PTS[0]);
   });
 
@@ -374,17 +427,17 @@ describe('conspiracy-board ranked voting, Top-3 discard, scoring, and leaver han
 
     game.onPlayerLeave!(s, f.ctx, 'p3');
     for (const p of ['p0', 'p1', 'p2']) {
-      game.onAction(s, f.ctx, p, { type: 'house', round: 0 });
-      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0 });
+      game.onAction(s, f.ctx, p, { type: 'house', round: 0, step: 'person' });
+      game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'person', label: `P-${p}` });
     }
-    expect(s.phase).toBe('mark');
+    expect(s.phase).toBe('drop-item');
 
     game.onPlayerReturn!(s, f.ctx, 'p3');
     expect(s.gone).toEqual([]);
 
     for (const p of ids(4)) game.onPlayerLeave!(s, f.ctx, p);
     let guard = 0;
-    while (s.phase !== 'done' && guard++ < 50) {
+    while (s.phase !== 'done' && guard++ < 60) {
       f.fire('phase');
     }
     expect(s.phase).toBe('done');

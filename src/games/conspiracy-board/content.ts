@@ -9,8 +9,11 @@ export type CardShape =
   | { t: 'polygon'; pts: number[]; fill?: string; stroke?: string; sw?: number }
   | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number };
 
+export type CardKind = 'person' | 'item';
+
 export interface HouseCard {
   id: string;
+  kind: CardKind;
   label: string;
   bg: string;
   shapes: CardShape[];
@@ -33,6 +36,7 @@ const ORANGE = '#d96b27';
 export const HOUSE_CARDS: readonly HouseCard[] = [
   {
     id: 'duck',
+    kind: 'person',
     label: 'Suspicious Duck',
     bg: '#f2e3bc',
     shapes: [
@@ -47,6 +51,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'soup',
+    kind: 'item',
     label: 'Royal Soup Pot',
     bg: '#e8d7c5',
     shapes: [
@@ -62,6 +67,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'boot',
+    kind: 'item',
     label: 'Muddy Boot',
     bg: '#d9ccb8',
     shapes: [
@@ -75,6 +81,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'toaster',
+    kind: 'item',
     label: 'Midnight Toaster',
     bg: '#dce4ec',
     shapes: [
@@ -88,6 +95,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'crown',
+    kind: 'item',
     label: 'Missing Crown',
     bg: '#f1dfbe',
     shapes: [
@@ -101,6 +109,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'pigeon',
+    kind: 'person',
     label: 'Velvet Pigeon',
     bg: '#e4d6e8',
     shapes: [
@@ -115,6 +124,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'spoon',
+    kind: 'item',
     label: 'Whispering Spoon',
     bg: '#e5ead8',
     shapes: [
@@ -128,6 +138,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'cheese',
+    kind: 'item',
     label: 'Forbidden Cheese',
     bg: '#f5e8c2',
     shapes: [
@@ -141,6 +152,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'cat',
+    kind: 'person',
     label: 'Tuxedo Cat',
     bg: '#d9e5dc',
     shapes: [
@@ -156,6 +168,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'turnip',
+    kind: 'item',
     label: 'Golden Turnip',
     bg: '#e2ead4',
     shapes: [
@@ -168,6 +181,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'teapot',
+    kind: 'item',
     label: 'Cursed Teapot',
     bg: '#ebd9dd',
     shapes: [
@@ -182,6 +196,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'map',
+    kind: 'item',
     label: 'Secret Map',
     bg: '#dfd2bc',
     shapes: [
@@ -195,6 +210,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'monocle',
+    kind: 'item',
     label: 'Broken Monocle',
     bg: '#e8e0cf',
     shapes: [
@@ -207,6 +223,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'frog',
+    kind: 'person',
     label: 'Glittery Frog',
     bg: '#d7ead9',
     shapes: [
@@ -224,6 +241,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'pie',
+    kind: 'item',
     label: 'Half-Eaten Pie',
     bg: '#f0dec4',
     shapes: [
@@ -236,6 +254,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'diary',
+    kind: 'item',
     label: 'Locked Diary',
     bg: '#e5d4db',
     shapes: [
@@ -248,6 +267,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'scroll',
+    kind: 'item',
     label: 'Soggy Scroll',
     bg: '#d9e3e6',
     shapes: [
@@ -261,6 +281,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'candle',
+    kind: 'item',
     label: 'Haunted Candle',
     bg: '#dcd6e8',
     shapes: [
@@ -273,6 +294,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'violin',
+    kind: 'item',
     label: 'Tiny Violin',
     bg: '#ecd8c6',
     shapes: [
@@ -285,6 +307,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'telescope',
+    kind: 'item',
     label: 'Brass Telescope',
     bg: '#d7e0eb',
     shapes: [
@@ -296,6 +319,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'seal',
+    kind: 'item',
     label: 'Royal Wax Seal',
     bg: '#f1dcd9',
     shapes: [
@@ -306,6 +330,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'waffle',
+    kind: 'item',
     label: 'Leftover Waffle',
     bg: '#f2e3c8',
     shapes: [
@@ -321,6 +346,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'flamingo',
+    kind: 'person',
     label: 'Pocket Flamingo',
     bg: '#f0dce3',
     shapes: [
@@ -334,6 +360,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'yarn',
+    kind: 'item',
     label: 'Tangled Red Yarn',
     bg: '#ede2d8',
     shapes: [
@@ -346,6 +373,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'beetle',
+    kind: 'person',
     label: 'Clockwork Beetle',
     bg: '#dfded3',
     shapes: [
@@ -361,6 +389,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'slipper',
+    kind: 'item',
     label: 'Royal Slipper',
     bg: '#e8dff0',
     shapes: [
@@ -371,6 +400,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'pretzel',
+    kind: 'item',
     label: 'Giant Pretzel',
     bg: '#f2e0ca',
     shapes: [
@@ -383,6 +413,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'muffin',
+    kind: 'person',
     label: 'Suspicious Muffin',
     bg: '#efe2ce',
     shapes: [
@@ -396,6 +427,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'trumpet',
+    kind: 'item',
     label: 'Squeaky Trumpet',
     bg: '#f2e6c8',
     shapes: [
@@ -408,6 +440,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'painting',
+    kind: 'item',
     label: 'Crooked Painting',
     bg: '#e5ddd5',
     shapes: [
@@ -419,6 +452,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'pickles',
+    kind: 'item',
     label: 'Jar of Pickles',
     bg: '#dce9d5',
     shapes: [
@@ -431,6 +465,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'chicken',
+    kind: 'person',
     label: 'Rubber Chicken',
     bg: '#f2e5cb',
     shapes: [
@@ -443,6 +478,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'glove',
+    kind: 'item',
     label: 'Velvet Glove',
     bg: '#e9dce4',
     shapes: [
@@ -456,6 +492,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'mustache',
+    kind: 'item',
     label: 'Disguise Mustache',
     bg: '#e5dfd6',
     shapes: [
@@ -467,6 +504,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'key',
+    kind: 'item',
     label: 'Mysterious Key',
     bg: '#e6dfd0',
     shapes: [
@@ -479,6 +517,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'cactus',
+    kind: 'item',
     label: 'Potted Cactus',
     bg: '#e8e4d4',
     shapes: [
@@ -491,6 +530,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'tinfoil',
+    kind: 'item',
     label: 'Tin Foil Crown',
     bg: '#dce2e8',
     shapes: [
@@ -502,6 +542,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'pudding',
+    kind: 'item',
     label: 'Bowl of Pudding',
     bg: '#f2e4da',
     shapes: [
@@ -512,6 +553,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'receipt',
+    kind: 'item',
     label: 'Alibi Receipt',
     bg: '#e5e0d5',
     shapes: [
@@ -524,6 +566,7 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
   },
   {
     id: 'pigeonpost',
+    kind: 'item',
     label: 'Pigeon Post',
     bg: '#dde4ed',
     shapes: [
@@ -532,9 +575,102 @@ export const HOUSE_CARDS: readonly HouseCard[] = [
       { t: 'circle', cx: 50, cy: 52, r: 6, fill: RED, stroke: INK, sw: 2 },
     ],
   },
+  {
+    id: 'chef',
+    kind: 'person',
+    label: 'Royal Chef',
+    bg: '#f2e1d5',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 58, r: 18, fill: '#f3c6a5', stroke: INK, sw: 3 },
+      { t: 'rect', x: 34, y: 28, w: 32, h: 16, rx: 2, fill: CREAM, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 38, cy: 26, r: 10, fill: CREAM, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 50, cy: 22, r: 12, fill: CREAM, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 62, cy: 26, r: 10, fill: CREAM, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 43, cy: 55, r: 2.5, fill: INK },
+      { t: 'circle', cx: 57, cy: 55, r: 2.5, fill: INK },
+      { t: 'path', d: 'M50 64 Q40 58 34 64', fill: 'none', stroke: BROWN, sw: 4 },
+      { t: 'path', d: 'M50 64 Q60 58 66 64', fill: 'none', stroke: BROWN, sw: 4 },
+    ],
+  },
+  {
+    id: 'astrologer',
+    kind: 'person',
+    label: 'Court Astrologer',
+    bg: '#dcd8ee',
+    shapes: [
+      { t: 'polygon', pts: [26, 46, 50, 12, 74, 46], fill: PURPLE, stroke: INK, sw: 3 },
+      { t: 'ellipse', cx: 50, cy: 46, rx: 30, ry: 6, fill: PURPLE, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 50, cy: 62, r: 16, fill: '#ecc5a8', stroke: INK, sw: 3 },
+      { t: 'circle', cx: 44, cy: 59, r: 4, fill: 'none', stroke: GOLD, sw: 2.5 },
+      { t: 'circle', cx: 56, cy: 59, r: 4, fill: 'none', stroke: GOLD, sw: 2.5 },
+      { t: 'line', x1: 48, y1: 59, x2: 52, y2: 59, stroke: GOLD, sw: 2 },
+      { t: 'polygon', pts: [50, 22, 52, 27, 57, 28, 53, 31, 54, 36, 50, 33, 46, 36, 47, 31, 43, 28, 48, 27], fill: GOLD },
+    ],
+  },
+  {
+    id: 'butler',
+    kind: 'person',
+    label: 'Masked Butler',
+    bg: '#dce2e8',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 50, r: 20, fill: '#f2cbb0', stroke: INK, sw: 3 },
+      { t: 'rect', x: 30, y: 40, w: 40, h: 12, rx: 6, fill: INK },
+      { t: 'circle', cx: 42, cy: 46, r: 3.5, fill: CREAM },
+      { t: 'circle', cx: 58, cy: 46, r: 3.5, fill: CREAM },
+      { t: 'polygon', pts: [36, 74, 50, 68, 36, 84], fill: RED, stroke: INK, sw: 2 },
+      { t: 'polygon', pts: [64, 74, 50, 68, 64, 84], fill: RED, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 50, cy: 76, r: 4, fill: RED, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'owl',
+    kind: 'person',
+    label: 'Skeptical Owl',
+    bg: '#e5dfd0',
+    shapes: [
+      { t: 'ellipse', cx: 50, cy: 56, rx: 24, ry: 26, fill: BROWN, stroke: INK, sw: 3 },
+      { t: 'circle', cx: 40, cy: 44, r: 10, fill: CREAM, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 60, cy: 44, r: 10, fill: CREAM, stroke: INK, sw: 2.5 },
+      { t: 'circle', cx: 40, cy: 45, r: 4, fill: INK },
+      { t: 'circle', cx: 60, cy: 45, r: 4, fill: INK },
+      { t: 'line', x1: 30, y1: 36, x2: 47, y2: 39, stroke: INK, sw: 3 },
+      { t: 'line', x1: 70, y1: 36, x2: 53, y2: 39, stroke: INK, sw: 3 },
+      { t: 'polygon', pts: [46, 52, 54, 52, 50, 60], fill: ORANGE, stroke: INK, sw: 2 },
+    ],
+  },
+  {
+    id: 'guard',
+    kind: 'person',
+    label: 'Night Watch',
+    bg: '#d9dee6',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 56, r: 19, fill: '#ecc3a4', stroke: INK, sw: 3 },
+      { t: 'path', d: 'M28 50 Q28 22 50 22 Q72 22 72 50 Z', fill: SLATE, stroke: INK, sw: 3 },
+      { t: 'rect', x: 46, y: 22, w: 8, h: 24, fill: GOLD, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 43, cy: 56, r: 2.5, fill: INK },
+      { t: 'circle', cx: 57, cy: 56, r: 2.5, fill: INK },
+      { t: 'line', x1: 42, y1: 66, x2: 58, y2: 65, stroke: INK, sw: 3 },
+    ],
+  },
+  {
+    id: 'duchess',
+    kind: 'person',
+    label: 'Duchess of Jam',
+    bg: '#f1dde6',
+    shapes: [
+      { t: 'circle', cx: 50, cy: 58, r: 19, fill: '#f4ccb4', stroke: INK, sw: 3 },
+      { t: 'ellipse', cx: 50, cy: 36, rx: 18, ry: 12, fill: PURPLE, stroke: INK, sw: 3 },
+      { t: 'polygon', pts: [36, 30, 42, 18, 50, 26, 58, 18, 64, 30], fill: GOLD, stroke: INK, sw: 2 },
+      { t: 'circle', cx: 43, cy: 56, r: 2.5, fill: INK },
+      { t: 'circle', cx: 57, cy: 56, r: 2.5, fill: INK },
+      { t: 'path', d: 'M43 66 Q50 71 57 66', fill: 'none', stroke: RED, sw: 2.5 },
+    ],
+  },
 ];
 
 export const HOUSE_CARD_MAP: Record<string, HouseCard> = Object.fromEntries(HOUSE_CARDS.map((c) => [c.id, c]));
+export const PERSON_CARDS: readonly HouseCard[] = HOUSE_CARDS.filter((c) => c.kind === 'person');
+export const ITEM_CARDS: readonly HouseCard[] = HOUSE_CARDS.filter((c) => c.kind === 'item');
 
 export const OFFICIAL_REPORTS: readonly string[] = [
   'Witness claims the suspect was merely looking for snacks.',

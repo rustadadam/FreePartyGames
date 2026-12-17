@@ -1,11 +1,12 @@
-// Browser-only PNG exporter for the final Mastermind Conspiracy Board.
-// Renders Polaroids, House SVG shapes, uploaded photos, red marker strokes, red strings,
-// and the winning Canon Theory onto an offscreen canvas and downloads a PNG.
+// Browser-only PNG exporter for the final Grand Conspiracy Board.
+// Renders mini corkboards for the Top 3 conspiracies, the central Mastermind Polaroid,
+// red ribbons, red marker strokes, and the winning Grand Story.
 import type { AssetMap } from '../../client/gameModule';
 import type { Drawing } from '../../client/kit';
 import { STROKE_UNITS, type Stroke } from '../../client/kit';
 import { HOUSE_CARD_MAP, type CardShape } from './content';
 import type { CaseBoardView, EvidenceRef } from './logic';
+import { BOARD_UNITS, LEAD_SPOT } from './rules';
 
 export interface ExportBoardInput {
   masterPhoto: EvidenceRef;
@@ -168,6 +169,34 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
   return lines;
 }
 
+async function drawEvidenceBox(
+  ctx: CanvasRenderingContext2D,
+  evidence: EvidenceRef,
+  x: number,
+  y: number,
+  size: number,
+  assets: AssetMap,
+): Promise<void> {
+  if (evidence.kind === 'upload') {
+    const dataUrl = assets[evidence.assetId];
+    if (typeof dataUrl === 'string') {
+      const img = await loadImg(dataUrl);
+      if (img) {
+        ctx.drawImage(img, x, y, size, size);
+        return;
+      }
+    }
+  } else {
+    const card = HOUSE_CARD_MAP[evidence.cardId];
+    if (card) {
+      drawHouseShapes(ctx, card.shapes, x, y, size, card.bg);
+      return;
+    }
+  }
+  ctx.fillStyle = '#e8be78';
+  ctx.fillRect(x, y, size, size);
+}
+
 async function drawPolaroid(
   ctx: CanvasRenderingContext2D,
   opts: {
@@ -176,29 +205,21 @@ async function drawPolaroid(
     photoSize: number;
     tiltDeg: number;
     evidence: EvidenceRef;
-    markAsset?: string | null;
     caption: string;
     pinColor?: string;
     assets: AssetMap;
   },
 ): Promise<{ pinX: number; pinY: number }> {
-  const { cx, cy, photoSize, tiltDeg, evidence, markAsset, caption, pinColor = '#d92638', assets } = opts;
+  const { cx, cy, photoSize, tiltDeg, evidence, caption, pinColor = '#d92638', assets } = opts;
   const pad = Math.round(photoSize * 0.08);
   const chin = Math.round(photoSize * 0.34);
   const w = photoSize + pad * 2;
   const h = photoSize + pad + chin;
 
-  let img: HTMLImageElement | null = null;
-  if (evidence.kind === 'upload') {
-    const dataUrl = assets[evidence.assetId];
-    if (typeof dataUrl === 'string') img = await loadImg(dataUrl);
-  }
-
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate((tiltDeg * Math.PI) / 180);
 
-  // Drop shadow + Polaroid paper
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 8;
@@ -206,48 +227,121 @@ async function drawPolaroid(
   ctx.fillRect(-w / 2, -h / 2, w, h);
   ctx.shadowColor = 'transparent';
 
-  // Subtle frame outline
   ctx.strokeStyle = 'rgba(34, 20, 8, 0.16)';
   ctx.lineWidth = 2;
   ctx.strokeRect(-w / 2, -h / 2, w, h);
 
-  // Photo well
   const px = -photoSize / 2;
   const py = -h / 2 + pad;
-  if (evidence.kind === 'upload' && img) {
-    ctx.drawImage(img, px, py, photoSize, photoSize);
-  } else if (evidence.kind === 'house') {
-    const card = HOUSE_CARD_MAP[evidence.cardId];
-    if (card) {
-      drawHouseShapes(ctx, card.shapes, px, py, photoSize, card.bg);
-    }
-  } else {
-    ctx.fillStyle = '#e8be78';
-    ctx.fillRect(px, py, photoSize, photoSize);
-  }
+  await drawEvidenceBox(ctx, evidence, px, py, photoSize, assets);
 
-  // Optional red marker overlay
-  if (markAsset) {
-    const drawing = assets[markAsset] as Drawing | undefined;
-    if (drawing?.strokes) drawStrokesOnBox(ctx, drawing.strokes, px, py, photoSize);
-  }
-
-  // Caption on chin
   ctx.fillStyle = '#221408';
-  const fontSize = Math.max(13, Math.round(photoSize * 0.095));
+  const fontSize = Math.max(11, Math.round(photoSize * 0.11));
   ctx.font = `700 ${fontSize}px system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   const lines = wrapLines(ctx, caption, photoSize, 2);
   lines.forEach((ln, i) => {
-    ctx.fillText(ln, 0, py + photoSize + Math.round(pad * 0.65) + i * (fontSize + 3));
+    ctx.fillText(ln, 0, py + photoSize + Math.round(pad * 0.65) + i * (fontSize + 2));
   });
 
-  // Pushpin at top center
+  const pinYLocal = -h / 2 + 6;
+  ctx.beginPath();
+  ctx.arc(0, pinYLocal, 8, 0, Math.PI * 2);
+  ctx.fillStyle = pinColor;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#221408';
+  ctx.stroke();
+  ctx.restore();
+
+  const rad = (tiltDeg * Math.PI) / 180;
+  return {
+    pinX: cx - pinYLocal * Math.sin(rad),
+    pinY: cy + pinYLocal * Math.cos(rad),
+  };
+}
+
+async function drawCaseCard(
+  ctx: CanvasRenderingContext2D,
+  c: CaseBoardView,
+  cx: number,
+  cy: number,
+  tiltDeg: number,
+  assets: AssetMap,
+): Promise<{ pinX: number; pinY: number }> {
+  const boardSize = 186;
+  const pad = 12;
+  const chin = 58;
+  const w = boardSize + pad * 2;
+  const h = boardSize + pad + chin;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate((tiltDeg * Math.PI) / 180);
+
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 8;
+  ctx.fillStyle = '#faf6ed';
+  ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.shadowColor = 'transparent';
+
+  const bx = -boardSize / 2;
+  const by = -h / 2 + pad;
+  ctx.fillStyle = '#2c1a11';
+  ctx.fillRect(bx, by, boardSize, boardSize);
+
+  const scale = boardSize / BOARD_UNITS;
+  ctx.strokeStyle = '#d92638';
+  ctx.lineWidth = 2;
+  for (const p of c.placed) {
+    ctx.beginPath();
+    ctx.moveTo(bx + LEAD_SPOT.x * scale, by + (LEAD_SPOT.y - 40) * scale);
+    ctx.lineTo(bx + p.x * scale, by + (p.y - 25) * scale);
+    ctx.stroke();
+  }
+
+  await drawPolaroid(ctx, {
+    cx: bx + LEAD_SPOT.x * scale,
+    cy: by + LEAD_SPOT.y * scale,
+    photoSize: 42,
+    tiltDeg: -2,
+    evidence: c.lead.photo,
+    caption: c.lead.label,
+    assets,
+  });
+
+  for (const p of c.placed) {
+    const card = c.hand[p.idx];
+    if (!card) continue;
+    await drawPolaroid(ctx, {
+      cx: bx + p.x * scale,
+      cy: by + p.y * scale,
+      photoSize: Math.round(36 * p.s),
+      tiltDeg: p.r,
+      evidence: card.photo,
+      caption: card.label,
+      assets,
+    });
+  }
+
+  if (c.markAsset) {
+    const drawing = assets[c.markAsset] as Drawing | undefined;
+    if (drawing?.strokes) drawStrokesOnBox(ctx, drawing.strokes, bx, by, boardSize);
+  }
+
+  ctx.fillStyle = '#221408';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const lines = wrapLines(ctx, c.story, boardSize, 3);
+  lines.forEach((ln, i) => ctx.fillText(ln, 0, by + boardSize + 6 + i * 16));
+
   const pinYLocal = -h / 2 + 8;
   ctx.beginPath();
-  ctx.arc(0, pinYLocal, 10, 0, Math.PI * 2);
-  ctx.fillStyle = pinColor;
+  ctx.arc(0, pinYLocal, 9, 0, Math.PI * 2);
+  ctx.fillStyle = '#d92638';
   ctx.fill();
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = '#221408';
@@ -270,11 +364,9 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Cork background
   ctx.fillStyle = '#3b2519';
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle cork grain dots
   ctx.fillStyle = 'rgba(255, 232, 194, 0.05)';
   for (let y = 12; y < H; y += 22) {
     for (let x = 12; x < W; x += 24) {
@@ -282,46 +374,30 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
     }
   }
 
-  // Corkboard wooden frame
   ctx.strokeStyle = '#221408';
   ctx.lineWidth = 24;
   ctx.strokeRect(12, 12, W - 24, H - 24);
 
-  // Header label
   ctx.fillStyle = '#e8be78';
   ctx.font = '700 22px monospace';
   ctx.textAlign = 'left';
-  ctx.fillText('CONSPIRACY BOARD · ROYAL EVIDENCE ARCHIVE', 48, 56);
+  ctx.fillText('CONSPIRACY BOARD · GRAND CONSPIRACY ARCHIVE', 48, 56);
 
-  // Compute pin positions: 3 Top Conspiracies arced above the central Mastermind
-  const center = { x: 700, y: 475 };
+  const center = { x: 700, y: 515 };
   const spots = [
-    { x: 255, y: 235, tilt: -5 },
-    { x: 700, y: 180, tilt: 2 },
-    { x: 1145, y: 235, tilt: 5 },
+    { x: 260, y: 220, tilt: -4 },
+    { x: 700, y: 195, tilt: 1.5 },
+    { x: 1140, y: 220, tilt: 4 },
   ];
 
-  // Pre-compute pin anchors for red strings
   const pinAnchors: Array<{ x: number; y: number }> = [];
   for (let i = 0; i < input.topCases.length && i < spots.length; i++) {
-    const c = input.topCases[i];
-    const spot = spots[i];
-    const anchor = await drawPolaroid(ctx, {
-      cx: spot.x,
-      cy: spot.y,
-      photoSize: 162,
-      tiltDeg: spot.tilt,
-      evidence: c.photos[0],
-      markAsset: c.markAsset,
-      caption: c.headline,
-      assets: input.assets,
-    });
+    const anchor = await drawCaseCard(ctx, input.topCases[i], spots[i].x, spots[i].y, spots[i].tilt, input.assets);
     pinAnchors.push({ x: anchor.pinX, y: anchor.pinY });
   }
 
-  // Draw red strings from center top pin to each of the Top 3 Conspiracies
   const centerPinX = center.x;
-  const centerPinY = center.y - 125;
+  const centerPinY = center.y - 120;
   ctx.save();
   ctx.strokeStyle = '#d92638';
   ctx.lineWidth = 4;
@@ -337,7 +413,6 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   }
   ctx.restore();
 
-  // Draw central Mastermind Polaroid on top of string origin
   const masterLabel =
     input.masterPhoto.kind === 'house'
       ? HOUSE_CARD_MAP[input.masterPhoto.cardId]?.label ?? 'THE MASTERMIND'
@@ -345,16 +420,15 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   await drawPolaroid(ctx, {
     cx: center.x,
     cy: center.y,
-    photoSize: 210,
+    photoSize: 195,
     tiltDeg: -1.5,
     evidence: input.masterPhoto,
     caption: masterLabel,
     assets: input.assets,
   });
 
-  // Tilted CASE CLOSED stamp
   ctx.save();
-  ctx.translate(1065, 96);
+  ctx.translate(1155, 86);
   ctx.rotate(-0.14);
   ctx.strokeStyle = '#c81e32';
   ctx.lineWidth = 6;
@@ -366,24 +440,23 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   ctx.fillText('CASE CLOSED', 0, 2);
   ctx.restore();
 
-  // Winning Grand Conspiracy Story banner at bottom
   ctx.save();
   ctx.fillStyle = '#fdfaf2';
   ctx.strokeStyle = '#221408';
   ctx.lineWidth = 4;
-  ctx.fillRect(110, 710, W - 220, 175);
-  ctx.strokeRect(110, 710, W - 220, 175);
+  ctx.fillRect(110, 715, W - 220, 170);
+  ctx.strokeRect(110, 715, W - 220, 170);
 
   ctx.fillStyle = '#c81e32';
   ctx.font = '700 18px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(`GRAND CONSPIRACY · FILED BY ${input.canonAuthor.toUpperCase()}`, W / 2, 742);
+  ctx.fillText(`GRAND CONSPIRACY · FILED BY ${input.canonAuthor.toUpperCase()}`, W / 2, 747);
 
   ctx.fillStyle = '#221408';
-  ctx.font = '700 26px Georgia, serif';
+  ctx.font = '700 25px Georgia, serif';
   const theoryLines = wrapLines(ctx, `"${input.canonTheory}"`, W - 280, 3);
   theoryLines.forEach((ln, idx) => {
-    ctx.fillText(ln, W / 2, 780 + idx * 34);
+    ctx.fillText(ln, W / 2, 785 + idx * 34);
   });
   ctx.restore();
 
