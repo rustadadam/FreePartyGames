@@ -31,6 +31,22 @@
   align-items: center;
 }
 
+/* A page whose list scrolls on its own, so the docked button never leaves the screen. */
+.cb-page.is-scroll {
+  height: var(--fill-h);
+  min-height: 0;
+}
+
+.is-scroll.cb-rank-list,
+.is-scroll.cb-pick-grid,
+.is-scroll.cb-gv-list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .cb-head {
   display: flex;
   align-items: center;
@@ -233,10 +249,6 @@
   border: 2px solid var(--line);
 }
 
-.cb-drop.is-grand .cb-single-slot {
-  width: min(62vw, 225px);
-}
-
 .cb-slot-empty {
   aspect-ratio: 1;
   display: grid;
@@ -326,6 +338,7 @@
   border: 2px solid var(--line);
   box-shadow: inset 0 0 24px rgb(0 0 0 / 0.45);
   user-select: none;
+  container-type: inline-size;
 }
 
 .cb-board-canvas.is-unboxed {
@@ -387,6 +400,69 @@
   border-width: 2px;
 }
 
+/* A paper tag at each string's midpoint, sized from the board so it reads on a phone and the TV. */
+.cb-edge-tag {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.cb-edge-tag.is-live {
+  min-width: 44px;
+  min-height: 40px;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cb-edge-paper {
+  width: max-content;
+  max-width: 19cqw;
+  padding: 0.7cqw 1.3cqw;
+  background: var(--cb-paper);
+  color: var(--cb-ink);
+  border: 1px solid color-mix(in srgb, var(--cb-ink) 35%, transparent);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  font-family: var(--font-display);
+  font-size: max(9px, 3cqw);
+  font-weight: 700;
+  line-height: 1.05;
+  text-align: center;
+  overflow-wrap: normal;
+  word-break: normal;
+  transform: rotate(-2deg);
+}
+
+.cb-edge-tag.is-live .cb-edge-paper {
+  outline: 2px dashed color-mix(in srgb, var(--cb-marker) 70%, transparent);
+  outline-offset: 1px;
+}
+
+/* Tiny thumbnails (the phone's vote cards, small TV boards) would only show smudges. */
+@container (max-width: 219px) {
+  .cb-edge-tag {
+    display: none;
+  }
+}
+
+/* The editor on a small board keeps only the string just tapped and the selected card's strings. */
+@container (max-width: 299px) {
+  .cb-edge-tag.is-live:not(.is-focus) {
+    display: none;
+  }
+
+  .cb-edge-tag.is-live.is-focus {
+    z-index: 6;
+  }
+}
+
 /* ---- Step 3: Cracked Cookbook Connect Board ---- */
 .cb-connect-wrap {
   width: min(100%, max(220px, calc(var(--fill-h, 640px) - 275px)));
@@ -440,8 +516,8 @@
 .cb-grip {
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   display: grid;
   place-items: center;
   border-radius: 50%;
@@ -523,6 +599,29 @@
 }
 
 /* ---- Step 4A: Put It Back-style ZoomMarkBoard ---- */
+.cb-story-note {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  background: var(--cb-paper);
+  color: var(--cb-ink);
+  border: 2px solid color-mix(in srgb, var(--cb-ink) 28%, transparent);
+  font-family: var(--font-display);
+  font-size: var(--t-s);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.cb-mark-page .cb-zoom-wrap {
+  width: 100%;
+}
+
+.cb-mark-page .cb-zoom {
+  width: min(100%, max(200px, calc(var(--fill-h) - 300px)));
+  margin-inline: auto;
+}
+
 .cb-zoom-wrap {
   display: grid;
   gap: var(--s2);
@@ -688,6 +787,8 @@
 .cb-rank-list {
   display: grid;
   gap: var(--s2);
+  align-content: start;
+  grid-auto-rows: max-content;
 }
 
 .cb-rank-card {
@@ -758,42 +859,7 @@
   flex: none;
 }
 
-/* ---- Vote 2: Phone Photo-Only Grid ---- */
-.cb-photo-vote-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s2);
-}
-
-.cb-photo-vote-grid.is-three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.cb-photo-vote-tile {
-  position: relative;
-  padding: 5px;
-  border-radius: var(--r-s);
-  border: 3px solid var(--line);
-  background: var(--cb-frame);
-  touch-action: manipulation;
-  transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast);
-}
-
-.cb-photo-vote-tile:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.cb-photo-vote-tile:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.cb-photo-vote-tile.is-chosen {
-  opacity: 1;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
-}
-
+/* ---- Vote 2 and the Mastermind pick (phone) ---- */
 .cb-photo-vote-num {
   position: absolute;
   top: 8px;
@@ -807,34 +873,131 @@
   font-weight: 700;
 }
 
-.cb-photo-vote-lock {
+
+.cb-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s2);
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+
+.cb-pick-grid.is-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cb-pick-tile {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 5px 5px 6px;
+  border-radius: var(--r-s);
+  border: 3px solid var(--line);
+  background: var(--cb-frame);
+  color: var(--cb-ink);
+  touch-action: manipulation;
+  transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast);
+}
+
+.cb-pick-tile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.cb-pick-tile:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cb-pick-tile.is-chosen {
+  opacity: 1;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.cb-pick-name {
+  font-family: var(--font-display);
+  font-size: var(--t-s);
+  font-weight: 700;
+  line-height: 1.12;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.cb-pick-check {
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--cb-ink);
-  color: var(--accent);
-}
-
-.cb-photo-vote-pick {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2px 8px;
-  border-radius: 999px;
   background: var(--accent);
   color: var(--accent-ink);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
+.cb-gv-list {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+
+.cb-gv-card {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s2);
+  border-radius: var(--r-m);
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  touch-action: manipulation;
+}
+
+.cb-gv-card:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cb-gv-card.is-chosen {
+  opacity: 1;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.cb-gv-photo {
+  display: block;
+  padding: 3px;
+  background: var(--cb-frame);
+  border-radius: 2px;
+}
+
+.cb-gv-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cb-gv-name {
+  font-family: var(--font-mono);
+  font-size: calc(var(--t-s) * 0.86);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.cb-gv-story {
+  font-size: var(--t-s);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
 /* ---- Tallies & Finale Phone ---- */
 .cb-tally-list {
   list-style: none;
@@ -989,6 +1152,24 @@
     grid-column: 2;
     grid-row: 4;
     width: 100%;
+  }
+
+  .cb-mark-page {
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+
+  .cb-mark-page .cb-story-note {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  .cb-mark-page .cb-mark-tools {
+    grid-row: 4;
+  }
+
+  .cb-mark-page .cb-dock {
+    grid-row: 5;
+    align-self: end;
   }
 
   .cb-drop,
@@ -1155,17 +1336,35 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
+/* The board is the punchline (strings, tags, red marks): it takes the stage's full height on the
+   left; the story is a narrower column on the right. Portrait/square frames stack instead. */
 .cb-show-case-screen {
   display: grid;
-  gap: calc(2 * var(--u));
-  align-content: center;
-  justify-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(3 * var(--u));
+  align-items: center;
   min-height: 0;
   animation: k-pop var(--d-pop) var(--ease-pop) both;
 }
 
 .cb-show-board-hero {
-  width: min(calc(48 * var(--u)), 100%);
+  width: calc(66 * var(--u));
+}
+
+.cb-show-case-screen .cb-headline-text {
+  font-size: var(--t-m);
+  line-height: 1.25;
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .cb-show-case-screen {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .cb-show-board-hero {
+    width: min(calc(62 * var(--u)), 100%);
+  }
 }
 
 .cb-headline-card {
@@ -1180,6 +1379,11 @@
   max-width: calc(110 * var(--u));
 }
 
+.cb-headline-card.is-hidden,
+.cb-canon-banner.is-hidden {
+  visibility: hidden;
+}
+
 .cb-headline-text {
   margin: 0;
   font-family: var(--font-display);
@@ -1187,42 +1391,29 @@
   line-height: 1.15;
 }
 
-.cb-board-grid {
+.cb-fit-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(2 * var(--u));
-  align-content: center;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: calc(1.6 * var(--u));
+  height: 100%;
+  min-height: 0;
 }
 
-.cb-board-grid.is-two-rows {
-  gap: calc(1.4 * var(--u)) calc(1.8 * var(--u));
-}
-
-.cb-board-grid.is-dense {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: calc(1.2 * var(--u));
-}
-
-.cb-board-tile {
+/* Each cell is its own size container, so a tile is the largest square that fits it. */
+.cb-fit-cell {
+  container-type: size;
   display: grid;
-  gap: calc(0.6 * var(--u));
-  max-width: calc(27 * var(--u));
-  width: 100%;
-  justify-self: center;
-}
-
-.cb-board-grid.is-two-rows .cb-board-tile {
-  max-width: calc(21 * var(--u));
-}
-
-.cb-board-grid.is-dense .cb-board-tile {
-  max-width: calc(16.5 * var(--u));
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
 }
 
 .cb-tile-frame {
   position: relative;
   display: grid;
   gap: calc(0.6 * var(--u));
+  align-content: start;
   padding: calc(0.8 * var(--u));
   background: var(--cb-frame);
   color: var(--cb-ink);
@@ -1230,12 +1421,22 @@
   box-shadow: 0 calc(0.6 * var(--u)) calc(1.4 * var(--u)) rgb(0 0 0 / 0.4);
 }
 
-.cb-board-tile.is-win .cb-tile-frame {
-  box-shadow: 0 0 0 calc(0.45 * var(--u)) var(--accent), 0 calc(0.8 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 0.45);
+.cb-tile-frame.is-square {
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
 }
 
-.cb-board-tile.is-archived {
-  opacity: 0.42;
+.cb-tile-frame.is-photo {
+  width: min(100cqw, calc(100cqh * 0.88));
+  aspect-ratio: 0.88;
+}
+
+.cb-tile-frame.is-photo .cb-chin {
+  margin: 0;
+  font-size: calc(1.8 * var(--u));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cb-tile-credit {
@@ -1246,12 +1447,84 @@
   padding: calc(0.5 * var(--u)) calc(0.9 * var(--u));
   border-radius: calc(1 * var(--u));
   background: var(--surface);
+  color: var(--text);
 }
 
 .cb-tile-authors {
   display: flex;
   flex-wrap: wrap;
   gap: calc(0.5 * var(--u));
+}
+
+/* Vote 1 tally on the TV: the top 3 large with their stories, the rest small and dimmed. */
+.cb-tally-screen {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.cb-tally-tv {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: calc(2 * var(--u));
+  min-height: 0;
+}
+
+.cb-tally-top {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(2 * var(--u));
+  min-height: 0;
+}
+
+.cb-tally-win {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: calc(1 * var(--u));
+  min-height: 0;
+  padding: calc(1.4 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  background: var(--cb-paper);
+  color: var(--cb-ink);
+  border: calc(0.35 * var(--u)) solid var(--accent);
+}
+
+.cb-tally-win-board {
+  position: relative;
+  width: calc(25 * var(--u));
+}
+
+.cb-tally-story {
+  align-self: center;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-m);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.cb-tally-win .cb-tile-credit {
+  width: 100%;
+}
+
+.cb-tally-rest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(1.2 * var(--u));
+  opacity: 0.45;
+}
+
+.cb-tally-small {
+  width: calc(9 * var(--u));
+  padding: calc(0.4 * var(--u));
+  background: var(--cb-frame);
+  border-radius: calc(0.3 * var(--u));
+}
+
+.cb-tally-small .cb-chin,
+.cb-tally-small .cb-stamp {
+  display: none;
 }
 
 /* Round 2 Grand Conspiracy TV Police Board */
@@ -1278,7 +1551,7 @@
   position: relative;
   display: grid;
   grid-template-rows: auto auto;
-  gap: calc(3.2 * var(--u));
+  gap: calc(1.6 * var(--u));
   align-content: center;
   justify-items: center;
   min-height: 0;
@@ -1314,11 +1587,12 @@
   display: grid;
   gap: calc(0.8 * var(--u));
   justify-items: center;
-  width: calc(25 * var(--u));
+  width: 100%;
+  max-width: calc(54 * var(--u));
 }
 
 .cb-web-cluster-board {
-  width: calc(20 * var(--u));
+  width: calc(12 * var(--u));
 }
 
 .cb-web-cluster-board .cb-chin,
@@ -1331,7 +1605,7 @@
 .cb-note-card {
   position: relative;
   width: 100%;
-  padding: calc(0.9 * var(--u)) calc(1.1 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.4 * var(--u));
   background: var(--cb-paper);
   color: var(--cb-ink);
   border: calc(0.2 * var(--u)) solid color-mix(in srgb, var(--cb-ink) 28%, transparent);
@@ -1339,7 +1613,7 @@
   box-shadow: 0 calc(0.45 * var(--u)) calc(1.2 * var(--u)) rgb(0 0 0 / 0.4);
   display: flex;
   align-items: baseline;
-  gap: calc(0.7 * var(--u));
+  gap: calc(0.8 * var(--u));
 }
 
 .cb-note-rank {
@@ -1350,26 +1624,26 @@
   flex: none;
 }
 
+/* The whole story, never clamped: a 160-character line is at most about five lines here. */
 .cb-note-text {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--t-s);
+  font-size: calc(2.4 * var(--u));
   font-weight: 700;
   line-height: 1.12;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 
 .cb-web-center {
   z-index: 3;
-  width: calc(16 * var(--u));
+  width: calc(10 * var(--u));
 }
 
 .cb-web-center .cb-stamp {
   top: calc(0.4 * var(--u));
   right: calc(-3 * var(--u));
+  max-width: none;
+  white-space: nowrap;
 }
 
 .cb-center-placeholder {
@@ -1388,45 +1662,11 @@
   text-align: center;
 }
 
-/* Grandmaster Showcase & Overview Grid */
+/* Mastermind showcase and vote grid */
 .cb-grand-showcase {
   min-height: 0;
   display: grid;
   animation: k-pop var(--d-pop) var(--ease-pop) both;
-}
-
-.cb-grand-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: calc(1.6 * var(--u));
-  align-content: center;
-}
-
-.cb-grand-grid.is-many {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.cb-grand-grid.is-dense {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: calc(1.1 * var(--u));
-}
-
-.cb-grand-tile {
-  display: grid;
-  grid-template-columns: calc(11 * var(--u)) minmax(0, 1fr);
-  align-items: center;
-  gap: calc(1.4 * var(--u));
-  padding: calc(1.1 * var(--u));
-  border-radius: calc(1 * var(--u));
-  background: var(--cb-paper);
-  color: var(--cb-ink);
-  border: calc(0.25 * var(--u)) solid var(--cb-ink);
-}
-
-.cb-grand-grid.is-dense .cb-grand-tile {
-  grid-template-columns: calc(8 * var(--u)) minmax(0, 1fr);
-  gap: calc(1 * var(--u));
-  padding: calc(0.8 * var(--u));
 }
 
 .cb-grand-tile-photo {
@@ -1443,25 +1683,11 @@
   font-size: var(--t-s);
 }
 
-.cb-grand-tile-text {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--t-s);
-  line-height: 1.2;
-}
-
 /* Finale TV */
 .cb-finale-screen {
   grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
-.cb-finale-screen .cb-web-center {
-  width: calc(15.5 * var(--u));
-}
-
-.cb-finale-screen .cb-web-cluster {
-  width: calc(24 * var(--u));
-}
 
 .cb-canon-banner {
   display: flex;
@@ -1476,7 +1702,7 @@
 }
 
 .cb-finale-screen .cb-canon-quote {
-  font-size: var(--t-m);
+  font-size: calc(2.6 * var(--u));
   text-align: left;
 }
 

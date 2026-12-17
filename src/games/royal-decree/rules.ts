@@ -64,5 +64,25 @@ export const DUEL_REVEAL_MS = 4 * DUEL_STEP_MS;
 export const DUEL_HOLD_MS = 3000;
 export const DUEL_RESULT_MS = 3500;
 export const CROWN_MS = 3500;
-export const CURSE_COOLDOWN_MS = 20_000;
-export const MAX_CURSES = 2;
+/**
+ * A duel keeps its own clock, whatever the time in the game: its first move is as slow as half a
+ * minute into play, and each move after it is as fast as five seconds later. A late duel used to
+ * run at the game's top speed, where both phones missed the first move and it ended in a dead tie.
+ */
+export const DUEL_CLOCK_START_MS = 30_000;
+export const DUEL_CLOCK_STEP_MS = 5_000;
+/** How long a finished turn stays up (obeyed, missed, out) before the sceptre moves on. */
+export const RESULT_MS = 1400;
+/** A knocked-out guest's one chance to win a life back: a chain this long, all obeyed. */
+export const GOLDEN_CHAIN = 5;
+/** How long after a guest is out (or after the last golden sceptre) the next one can land. */
+export const GOLDEN_DELAY_MS = 5000;
+/** The golden sceptre's longer catch beat: the room hears the drumroll before the first move. */
+export const GOLDEN_LEAD_MS = 2000;
+/** Touch points a phone sends in one burst, for the TV's echo of the holder's finger. */
+export const MAX_TOUCH_POINTS = 24;
+/**
+ * How often a phone sends a burst of touch points while a finger moves. The room re-projects every
+ * view on each action, so this stays near Forgery's live ink rather than every frame.
+ */
+export const TOUCH_SEND_MS = 120;

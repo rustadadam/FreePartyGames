@@ -10,17 +10,22 @@ import { drawPuzzle, type Puzzle } from './puzzles';
 import {
   COUNTDOWN_MS,
   CROWN_MS,
-  CURSE_COOLDOWN_MS,
+  DUEL_CLOCK_START_MS,
+  DUEL_CLOCK_STEP_MS,
   DUEL_HOLD_MS,
   DUEL_RESULT_MS,
   DUEL_REVEAL_MS,
   FREEZE_MS,
   GAP_MS,
+  GOLDEN_CHAIN,
+  GOLDEN_DELAY_MS,
+  GOLDEN_LEAD_MS,
   LEAD_MS,
   MAX_CHAIN,
-  MAX_CURSES,
+  MAX_TOUCH_POINTS,
   MOVE_EXTRA_MS,
   REHEARSAL_MS,
+  RESULT_MS,
   TAP_GAP_MS,
   type Move,
 } from './rules';
@@ -39,10 +44,23 @@ export const actionSchema = z.discriminatedUnion('type', [
       failed: z.boolean(),
     })
     .strict(),
-  /** Progress for the TV only: fire-and-forget (the client sends `live` outside the outbox). */
-  z.object({ type: z.literal('live'), turnId: TurnId, n: z.number().int().min(0).max(MAX_CHAIN) }).strict(),
-  /** A court jester adds a move to someone's next turn. */
-  z.object({ type: z.literal('curse'), target: z.string().min(1).max(64) }).strict(),
+  /**
+   * Progress for the TV only: fire-and-forget (the client sends `live` outside the outbox). `n` is
+   * the move being worked on. A touch adds where the finger is on the pad (`pts`, flat x,y pairs
+   * on a 0..1000 grid of the pad, `aspect` its width / height * 1000, `start` for a new touch) or
+   * which tile it tapped.
+   */
+  z
+    .object({
+      type: z.literal('live'),
+      turnId: TurnId,
+      n: z.number().int().min(0).max(MAX_CHAIN),
+      start: z.boolean().optional(),
+      pts: z.array(z.number().int().min(0).max(1000)).max(2 * MAX_TOUCH_POINTS).optional(),
+      aspect: z.number().int().min(100).max(10_000).optional(),
+      tile: z.number().int().min(0).max(8).optional(),
+    })
+    .strict(),
 ]);
 export type RDAction = z.infer<typeof actionSchema>;
 
@@ -158,8 +176,10 @@ export interface Turn {
   /** By move index: what a matching move shows. */
   puzzles: (Puzzle | null)[];
   windows: number[];
-  /** Jester curses folded into this chain. */
-  cursed: number;
+  /** A knocked-out guest's chance to win a life back. */
+  golden: boolean;
+  /** Set when the turn is over: it stays up for RESULT_MS so the room sees how it went. */
+  result: { ok: boolean } | null;
 }
 
 interface Duel {
@@ -197,8 +217,8 @@ export interface RDState {
   nextTurnId: number;
   handoffs: number;
   lastHeld: Record<string, number>;
-  curses: Record<string, number>;
-  curseReadyAt: Record<string, number>;
+  /** Knocked-out guests who have had their golden sceptre. */
+  goldenUsed: string[];
   /** Server ms the game clock started. */
   playAt: number;
   /** Server ms the rehearsal or countdown ends. */
@@ -218,16 +238,20 @@ export interface RDView {
   ready: string[];
   deadline: number | null;
   turns: Turn[];
-  duel: (Omit<Duel, 'reports' | 'deadline'> & { reported: string[] }) | null;
-  curses: Record<string, number>;
+  /** `finished`: how far each duellist got, once they have reported. */
+  duel: (Omit<Duel, 'reports' | 'deadline'> & { finished: Record<string, { done: number; ok: boolean }> }) | null;
   hit: RDState['hit'];
   winners: string[];
-  you: { caps: Caps | null; curseReadyAt: number } | null;
+  /** `golden`: knocked out, and the golden sceptre may still come your way. */
+  you: { caps: Caps | null; golden: boolean } | null;
 }
 
 const alive = (s: RDState): string[] => s.playerIds.filter((id) => s.lives[id] > 0);
 const capsOf = (s: RDState, id: string): Caps => s.caps[id] ?? { shake: false };
 const gameClock = (s: RDState, now: number): number => Math.max(0, now - s.playAt) * PACE_SCALE[s.pace];
+
+/** The sceptres that keep the game going: every turn but the golden one. */
+const regular = (s: RDState): Turn[] => s.turns.filter((t) => !t.golden);
 
 function setDeadline(s: RDState, ctx: GameCtx, ms: number): void {
   ctx.setTimer('phase', ms);
@@ -245,6 +269,19 @@ function loseLife(s: RDState, id: string): void {
   const out = s.lives[id] === 0;
   if (out) s.outOrder.push(id);
   s.hit = { n: (s.hit?.n ?? 0) + 1, id, out };
+}
+
+/** A turn is over: judge it now, and let it stand for RESULT_MS before the sceptre moves on. */
+function finishTurn(s: RDState, ctx: GameCtx, turn: Turn, ok: boolean): void {
+  turn.result = { ok };
+  if (turn.golden) {
+    // Back in the game with one life, and off the list of the knocked out.
+    if (ok) {
+      s.lives[turn.holder] = 1;
+      s.outOrder = s.outOrder.filter((id) => id !== turn.holder);
+    }
+  } else if (!ok) loseLife(s, turn.holder);
+  ctx.setTimer(`turn:${turn.id}`, RESULT_MS);
 }
 
 /** Lottery over the players without a sceptre, skipping `passer` when anyone else can take it. */
@@ -265,41 +302,67 @@ export function pickHolder(s: RDState, rng: Rng, passer: string | null): string 
 function handOff(s: RDState, ctx: GameCtx, passer: string | null): boolean {
   const holder = pickHolder(s, ctx.rng, passer);
   if (!holder) return false;
-  const clock = gameClock(s, ctx.now());
   const fewest = Math.min(...alive(s).map((id) => s.lives[id]));
-  const cursed = s.curses[holder] ?? 0;
-  delete s.curses[holder];
-  const length = chainLength(ctx.rng, clock, Math.min(2, s.lives[holder] - fewest) + cursed);
+  const length = chainLength(ctx.rng, gameClock(s, ctx.now()), Math.min(2, s.lives[holder] - fewest));
+  dealTurn(s, ctx, holder, length, false);
+  s.lastHeld[holder] = ++s.handoffs;
+  return true;
+}
+
+function dealTurn(s: RDState, ctx: GameCtx, holder: string, length: number, golden: boolean): void {
+  const clock = gameClock(s, ctx.now());
   const moves = drawMoves(ctx.rng, length, capsOf(s, holder), true);
   const puzzles = moves.map((m) => drawPuzzle(ctx.rng, m));
   const windows = moves.map((m) => windowFor(m, clock));
-  const turn: Turn = { id: s.nextTurnId++, holder, moves, puzzles, windows, cursed };
+  const turn: Turn = { id: s.nextTurnId++, holder, moves, puzzles, windows, golden, result: null };
   s.turns.push(turn);
-  s.lastHeld[holder] = ++s.handoffs;
-  ctx.setTimer(`turn:${turn.id}`, LEAD_MS + chainMs(windows) + graceFor(s.rtt[holder] ?? DEFAULT_RTT));
-  return true;
+  const lead = golden ? GOLDEN_LEAD_MS : LEAD_MS;
+  ctx.setTimer(`turn:${turn.id}`, lead + chainMs(windows) + graceFor(s.rtt[holder] ?? DEFAULT_RTT));
+}
+
+/** The next knocked-out guest owed a golden sceptre: first out, first served, once each. */
+function goldenNext(s: RDState): string | undefined {
+  return s.outOrder.find((id) => s.lives[id] === 0 && !s.gone.includes(id) && !s.goldenUsed.includes(id));
+}
+
+/** One golden sceptre at a time, a few seconds after a guest is out or the last one ended. */
+function armGolden(s: RDState, ctx: GameCtx): void {
+  if (s.phase !== 'play' || s.turns.some((t) => t.golden) || ctx.timerAt('golden') !== null || !goldenNext(s)) return;
+  ctx.setTimer('golden', GOLDEN_DELAY_MS);
+}
+
+function landGolden(s: RDState, ctx: GameCtx): void {
+  const holder = goldenNext(s);
+  if (s.phase !== 'play' || !holder || s.turns.some((t) => t.golden) || alive(s).length < 3) return;
+  s.goldenUsed.push(holder);
+  dealTurn(s, ctx, holder, GOLDEN_CHAIN, true);
 }
 
 function crown(s: RDState, ctx: GameCtx): void {
   for (const turn of [...s.turns]) removeTurn(s, ctx, turn);
+  ctx.clearTimer('golden');
   s.phase = 'crown';
   s.winners = alive(s);
   setDeadline(s, ctx, CROWN_MS);
 }
 
+/** The duel's windows: on its own clock, slow at first and faster with every move (scaled by pace). */
+export function duelWindows(moves: readonly Move[], pace: number): number[] {
+  return moves.map((m, i) => windowFor(m, (DUEL_CLOCK_START_MS + DUEL_CLOCK_STEP_MS * i) * PACE_SCALE[pace]));
+}
+
 function startDuel(s: RDState, ctx: GameCtx): void {
   for (const turn of [...s.turns]) removeTurn(s, ctx, turn);
+  ctx.clearTimer('golden');
   const [a, b] = alive(s);
-  const clock = gameClock(s, ctx.now());
   const moves = drawMoves(ctx.rng, MAX_CHAIN, { shake: capsOf(s, a).shake && capsOf(s, b).shake }, false);
   const puzzles = moves.map((m) => drawPuzzle(ctx.rng, m));
-  const windows = moves.map((m) => windowFor(m, clock));
+  const windows = duelWindows(moves, s.pace);
   const introAt = ctx.now();
   const goAt = introAt + DUEL_REVEAL_MS + DUEL_HOLD_MS;
   const deadline = goAt + chainMs(windows) + graceFor(Math.max(s.rtt[a] ?? DEFAULT_RTT, s.rtt[b] ?? DEFAULT_RTT));
   s.duel = { id: s.nextTurnId++, a, b, moves, puzzles, windows, introAt, goAt, deadline, reports: {}, loser: null };
   s.phase = 'duelIntro';
-  s.curses = {};
   setDeadline(s, ctx, goAt - introAt);
 }
 
@@ -309,10 +372,11 @@ function settle(s: RDState, ctx: GameCtx, passer: string | null): void {
   if (left <= 1) return crown(s, ctx);
   if (left === 2) return startDuel(s, ctx);
   const want = Math.min(s.maxSceptres, left - 1);
-  while (s.turns.length > want) removeTurn(s, ctx, s.turns[s.turns.length - 1]);
-  while (s.turns.length < want && handOff(s, ctx, passer)) {
+  for (let turns = regular(s); turns.length > want; turns = regular(s)) removeTurn(s, ctx, turns[turns.length - 1]);
+  while (regular(s).length < want && handOff(s, ctx, passer)) {
     /* one sceptre per pass */
   }
+  armGolden(s, ctx);
 }
 
 function startPlay(s: RDState, ctx: GameCtx): void {
@@ -363,11 +427,8 @@ function reportTurn(s: RDState, ctx: GameCtx, playerId: string, action: Extract<
     return;
   }
   const turn = s.turns.find((t) => t.id === action.turnId);
-  if (s.phase !== 'play' || !turn || turn.holder !== playerId) return;
-  const ok = !action.failed && action.times.length === turn.moves.length && clean(turn.windows);
-  removeTurn(s, ctx, turn);
-  if (!ok) loseLife(s, playerId);
-  settle(s, ctx, playerId);
+  if (s.phase !== 'play' || !turn || turn.holder !== playerId || turn.result) return;
+  finishTurn(s, ctx, turn, !action.failed && action.times.length === turn.moves.length && clean(turn.windows));
 }
 
 export default defineGame<RDState, RDAction, RDSettings>({
@@ -402,8 +463,7 @@ export default defineGame<RDState, RDAction, RDSettings>({
       nextTurnId: 1,
       handoffs: 0,
       lastHeld: {},
-      curses: {},
-      curseReadyAt: {},
+      goldenUsed: [],
       playAt: ctx.now(),
       deadline: null,
       duel: null,
@@ -427,18 +487,13 @@ export default defineGame<RDState, RDAction, RDSettings>({
       case 'turn':
         return reportTurn(s, ctx, playerId, action);
       case 'live': {
+        const duel = s.duel;
         const mine =
-          s.turns.some((t) => t.id === action.turnId && t.holder === playerId) ||
-          (!!s.duel && s.duel.id === action.turnId && (s.duel.a === playerId || s.duel.b === playerId));
-        if (mine) ctx.broadcastEphemeral({ kind: 'rd-step', turnId: action.turnId, id: playerId, n: action.n }, { except: playerId });
-        return;
-      }
-      case 'curse': {
-        const { target } = action;
-        if (s.phase !== 'play' || s.lives[playerId] !== 0 || !(s.lives[target] > 0)) return;
-        if (ctx.now() < (s.curseReadyAt[playerId] ?? 0) || (s.curses[target] ?? 0) >= MAX_CURSES) return;
-        s.curses[target] = (s.curses[target] ?? 0) + 1;
-        s.curseReadyAt[playerId] = ctx.now() + CURSE_COOLDOWN_MS;
+          s.turns.some((t) => t.id === action.turnId && t.holder === playerId && !t.result) ||
+          (!!duel && duel.id === action.turnId && (duel.a === playerId || duel.b === playerId) && !duel.reports[playerId]);
+        // Only the TV and the other phones need it. Nothing is stored, so no view changes.
+        const { type: _type, ...live } = action;
+        if (mine) ctx.broadcastEphemeral({ kind: 'rd-step', ...live, id: playerId }, { except: playerId });
         return;
       }
     }
@@ -448,11 +503,13 @@ export default defineGame<RDState, RDAction, RDSettings>({
     if (key.startsWith('turn:')) {
       const turn = s.turns.find((t) => `turn:${t.id}` === key);
       if (s.phase !== 'play' || !turn) return;
+      // A silent holder runs out of time; a finished turn has stood long enough.
+      if (!turn.result) return finishTurn(s, ctx, turn, false);
       removeTurn(s, ctx, turn);
-      loseLife(s, turn.holder);
-      settle(s, ctx, turn.holder);
+      settle(s, ctx, turn.golden ? null : turn.holder);
       return;
     }
+    if (key === 'golden') return landGolden(s, ctx);
     if (key !== 'phase') return;
     if (s.phase === 'rehearsal') endRehearsal(s, ctx);
     else if (s.phase === 'countdown') startPlay(s, ctx);
@@ -471,7 +528,17 @@ export default defineGame<RDState, RDAction, RDSettings>({
 
   // Leaving knocks you out, so the game never waits on a phone that is gone.
   onPlayerLeave(s, ctx, playerId) {
-    if (!(s.lives[playerId] > 0)) return;
+    if (s.gone.includes(playerId)) return;
+    if (!(s.lives[playerId] > 0)) {
+      // Already knocked out: no golden sceptre for a phone that is gone.
+      s.gone.push(playerId);
+      const golden = s.turns.find((t) => t.golden && t.holder === playerId);
+      if (golden && s.phase === 'play') {
+        removeTurn(s, ctx, golden);
+        settle(s, ctx, null);
+      }
+      return;
+    }
     s.gone.push(playerId);
     s.lives[playerId] = 0;
     s.outOrder.push(playerId);
@@ -513,12 +580,14 @@ export default defineGame<RDState, RDAction, RDSettings>({
         introAt: duel.introAt,
         goAt: duel.goAt,
         loser: duel.loser,
-        reported: Object.keys(duel.reports),
+        finished: Object.fromEntries(Object.entries(duel.reports).map(([id, r]) => [id, { done: r.done, ok: r.ok }])),
       },
-      curses: s.curses,
       hit: s.hit,
       winners: s.winners,
-      you: viewer.kind === 'player' ? { caps: s.caps[viewer.id] ?? null, curseReadyAt: s.curseReadyAt[viewer.id] ?? 0 } : null,
+      you:
+        viewer.kind === 'player'
+          ? { caps: s.caps[viewer.id] ?? null, golden: s.lives[viewer.id] === 0 && !s.goldenUsed.includes(viewer.id) }
+          : null,
     };
   },
 
@@ -538,8 +607,8 @@ export default defineGame<RDState, RDAction, RDSettings>({
       if (v.phase === 'rehearsal') {
         return v.ready.includes(me) ? null : { type: 'ready', shake: true, rtt: 80 };
       }
-      const duel = v.phase === 'duel' && v.duel && (v.duel.a === me || v.duel.b === me) && !v.duel.reported.includes(me) ? v.duel : null;
-      const chain = duel ?? (v.phase === 'play' ? v.turns.find((t) => t.holder === me) : undefined);
+      const duel = v.phase === 'duel' && v.duel && (v.duel.a === me || v.duel.b === me) && !v.duel.finished[me] ? v.duel : null;
+      const chain = duel ?? (v.phase === 'play' ? v.turns.find((t) => t.holder === me && !t.result) : undefined);
       if (chain) {
         // Act on a later tick some of the time, so a turn lasts a moment on the TV.
         if (!rng.chance(0.5)) return null;
@@ -550,10 +619,6 @@ export default defineGame<RDState, RDAction, RDSettings>({
           times.push(t);
         }
         return { type: 'turn', turnId: chain.id, times, failed: false };
-      }
-      if (v.phase === 'play' && v.lives[me] === 0 && rng.chance(0.05)) {
-        const targets = v.players.filter((id) => v.lives[id] > 0);
-        if (targets.length) return { type: 'curse', target: rng.pick(targets) };
       }
       return null;
     },

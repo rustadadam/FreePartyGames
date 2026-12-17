@@ -20,6 +20,7 @@ import { HOUSE_CARD_MAP, type CardShape } from './content';
 import {
   BOARD_UNITS,
   CLUE_BASE_PCT,
+  EDGE_LABEL_COUNT,
   LEAD_SPOT,
   MARKER_COLOR,
   MAX_EDGES,
@@ -27,7 +28,9 @@ import {
   SUSPECT_NODE,
   type BoardEdge,
   controlSpots,
+  edgeLabelText,
   normalizeEdge,
+  placeEdgeTags,
   reachableClueIndices,
 } from './rules';
 
@@ -183,6 +186,57 @@ function nodeAnchor(node: number, placed: readonly PlacedClue[]): { x: number; y
   return c ? { x: c.x, y: c.y - 35 } : null;
 }
 
+/** A new string starts with a random phrase. (Client only: the server uses its own seeded rng.) */
+export const randomEdgeLabel = (): number => Math.floor(Math.random() * EDGE_LABEL_COUNT);
+
+/**
+ * The paper tag on every string, reading "A <phrase> B", set beneath the Polaroids so it never hides a
+ * photo or caption. With `onCycle` each tag is a button (40px tap area) that moves its string to the
+ * next phrase. `focus` marks the tags still shown on a board too small to read them all (see ui.css).
+ */
+export function EdgeTags({
+  edges,
+  placed,
+  onCycle,
+  focus,
+}: {
+  edges: readonly BoardEdge[];
+  placed: readonly PlacedClue[];
+  onCycle?: (a: number, b: number) => void;
+  focus?: ReadonlySet<string>;
+}) {
+  const spots = placeEdgeTags(edges, (n) => nodeAnchor(n, placed));
+  return (
+    <>
+      {edges.map(([a, b, label], i) => {
+        const at = spots[i];
+        if (!at) return null;
+        const style = { left: `${at.x / 10}%`, top: `${at.y / 10}%` };
+        const text = edgeLabelText(label);
+        const key = `${a}:${b}`;
+        const cls = `cb-edge-tag${focus?.has(key) ? ' is-focus' : ''}`;
+        return onCycle ? (
+          <button
+            key={key}
+            type="button"
+            class={`${cls} is-live`}
+            style={style}
+            aria-label={`String: ${text}. Tap for another phrase.`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => onCycle(a, b)}
+          >
+            <span class="cb-edge-paper">{text}</span>
+          </button>
+        ) : (
+          <span key={key} class={cls} style={style}>
+            <span class="cb-edge-paper">{text}</span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 /** Read-only corkboard snapshot showing the Lead Suspect, placed clues, custom red strings, and optional red ink marks. */
 export function CaseBoardStage({
   lead,
@@ -247,6 +301,7 @@ export function CaseBoardStage({
           </div>
         );
       })}
+      <EdgeTags edges={edges} placed={placed} />
       {(drawing || (strokes && strokes.length > 0)) && (
         <StrokeView
           drawing={drawing}
@@ -336,10 +391,12 @@ function DragClue({
 
 function Grip({
   st,
+  at,
   board,
   onChange,
 }: {
   st: LiveClue;
+  at: { left: number; top: number };
   board: { current: HTMLElement | null };
   onChange(c: Partial<LiveClue>): void;
 }) {
@@ -377,11 +434,11 @@ function Grip({
     <button
       type="button"
       class="cb-grip"
-      style={spot(controlSpots(st).grip)}
+      style={spot(at)}
       aria-label="Resize and rotate clue"
       onPointerDown={down}
     >
-      <MoveDiagonal2 aria-hidden="true" size={18} strokeWidth={3} />
+      <MoveDiagonal2 aria-hidden="true" size={20} strokeWidth={3} />
     </button>
   );
 }
@@ -405,9 +462,11 @@ export function ConnectBoardEditor({
 }) {
   const [selIdx, setSelIdx] = useState<number | null>(null);
   const [linkFrom, setLinkFrom] = useState<number | null>(null);
+  const [tapped, setTapped] = useState<string | null>(null);
   const topZ = useRef(10);
   const boardRef = useRef<HTMLDivElement>(null);
   const picked = placed.find((p) => p.idx === selIdx) ?? null;
+  const spots = picked ? controlSpots(picked) : null;
   const reached = reachableClueIndices(
     placed.map((p) => p.idx),
     edges,
@@ -429,9 +488,20 @@ export function ConnectBoardEditor({
         edges.filter(([ea, eb]) => !(ea === na && eb === nb)),
       );
     } else if (edges.length < MAX_EDGES) {
-      onChange(placed, [...edges, [na, nb]]);
+      onChange(placed, [...edges, [na, nb, randomEdgeLabel()]]);
     }
   };
+
+  const cycleEdge = (a: number, b: number) => {
+    setTapped(`${a}:${b}`);
+    onChange(
+      placed,
+      edges.map((e) => (e[0] === a && e[1] === b ? ([a, b, (e[2] + 1) % EDGE_LABEL_COUNT] as BoardEdge) : e)),
+    );
+  };
+  // On a board too small to read every tag, only these stay: the last tapped string and the selected card's.
+  const focus = new Set(edges.filter(([a, b]) => selIdx !== null && (a === selIdx || b === selIdx)).map(([a, b]) => `${a}:${b}`));
+  if (tapped) focus.add(tapped);
 
   const selectNode = (node: number) => {
     if (disabled) return;
@@ -497,7 +567,7 @@ export function ConnectBoardEditor({
                     class="cb-edge-hit"
                     onPointerDown={(e) => {
                       e.stopPropagation();
-                      toggleEdge(a, b);
+                      cycleEdge(a, b);
                     }}
                   />
                 )}
@@ -536,30 +606,31 @@ export function ConnectBoardEditor({
             />
           );
         })}
-        {!disabled && picked && (
+        <EdgeTags edges={edges} placed={placed} onCycle={disabled ? undefined : cycleEdge} focus={focus} />
+        {!disabled && picked && spots && (
           <div class="cb-clue-controls">
             <button
               type="button"
               class="cb-clue-x"
-              style={spot(controlSpots(picked).remove)}
+              style={spot(spots.remove)}
               aria-label={`Remove ${hand[picked.idx]?.label ?? 'clue'}`}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={remove}
             >
-              <X aria-hidden="true" size={16} strokeWidth={3.5} />
+              <X aria-hidden="true" size={20} strokeWidth={3.5} />
             </button>
             <button
               type="button"
               class={`cb-clue-link${linkFrom === picked.idx ? ' is-active' : ''}`}
-              style={{ left: `${picked.x / 10}%`, top: `${Math.max(6, picked.y / 10 - 12)}%` }}
+              style={spot(spots.link)}
               aria-label="Connect red string to another card"
               aria-pressed={linkFrom === picked.idx}
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setLinkFrom((cur) => (cur === picked.idx ? null : picked.idx))}
             >
-              <Link2 aria-hidden="true" size={16} strokeWidth={2.5} />
+              <Link2 aria-hidden="true" size={20} strokeWidth={2.5} />
             </button>
-            <Grip key={picked.idx} st={picked} board={boardRef} onChange={(c) => patch(picked.idx, c)} />
+            <Grip key={picked.idx} st={picked} at={spots.grip} board={boardRef} onChange={(c) => patch(picked.idx, c)} />
           </div>
         )}
       </div>

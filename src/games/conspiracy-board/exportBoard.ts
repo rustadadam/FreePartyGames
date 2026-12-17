@@ -1,15 +1,16 @@
 // Browser-only PNG exporter for the final Grand Conspiracy Board.
 // Renders mini corkboards for the Top 3 conspiracies, the central Mastermind Polaroid,
-// red ribbons, red marker strokes, and the winning Grand Story.
+// labelled red strings, red marker strokes, and the winning Grand Conspiracy.
 import type { AssetMap } from '../../client/gameModule';
 import type { Drawing } from '../../client/kit';
 import { STROKE_UNITS, type Stroke } from '../../client/kit';
 import { HOUSE_CARD_MAP, type CardShape } from './content';
 import type { CaseBoardView, EvidenceRef } from './logic';
-import { BOARD_UNITS, LEAD_SPOT, SUSPECT_NODE } from './rules';
+import { BOARD_UNITS, LEAD_SPOT, SUSPECT_NODE, edgeLabelText, placeEdgeTags } from './rules';
 
 export interface ExportBoardInput {
   masterPhoto: EvidenceRef;
+  masterLabel: string;
   topCases: CaseBoardView[];
   canonTheory: string;
   canonAuthor: string;
@@ -295,6 +296,32 @@ async function drawCaseCluster(
   }
   ctx.restore();
 
+  // Paper tags on the strings, drawn before the Polaroids so they sit beneath the photos.
+  ctx.save();
+  ctx.font = '700 10px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const spots = placeEdgeTags(c.edges, (n) => {
+    const pt = nodePt(n);
+    return pt ? { x: (pt.x - bx) / scale, y: (pt.y - by) / scale } : null;
+  }, 42);
+  c.edges.forEach(([, , label], k) => {
+    const at = spots[k];
+    if (!at) return;
+    const text = edgeLabelText(label);
+    const mx = bx + at.x * scale;
+    const my = by + at.y * scale;
+    const w = ctx.measureText(text).width + 10;
+    ctx.fillStyle = '#fdfaf2';
+    ctx.strokeStyle = 'rgba(34, 20, 8, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.fillRect(mx - w / 2, my - 8, w, 16);
+    ctx.strokeRect(mx - w / 2, my - 8, w, 16);
+    ctx.fillStyle = '#221408';
+    ctx.fillText(text, mx, my + 0.5);
+  });
+  ctx.restore();
+
   const leadPin = await drawPolaroid(ctx, {
     cx: bx + LEAD_SPOT.x * scale,
     cy: by + LEAD_SPOT.y * scale,
@@ -413,10 +440,7 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   }
   ctx.restore();
 
-  const masterLabel =
-    input.masterPhoto.kind === 'house'
-      ? HOUSE_CARD_MAP[input.masterPhoto.cardId]?.label ?? 'THE MASTERMIND'
-      : 'THE MASTERMIND';
+  const masterLabel = input.masterLabel || (input.masterPhoto.kind === 'house' ? HOUSE_CARD_MAP[input.masterPhoto.cardId]?.label : '') || 'The Mastermind';
   await drawPolaroid(ctx, {
     cx: center.x,
     cy: center.y,

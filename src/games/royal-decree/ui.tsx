@@ -25,13 +25,36 @@ import type { Lobby } from '../../shared/types';
 import type { RDAction, RDView, Turn } from './logic';
 import { ChainRunner } from './gestures';
 import type { Puzzle, Tile } from './puzzles';
-import { CURSE_COOLDOWN_MS, DUEL_HOLD_MS, DUEL_STEP_MS, LEAD_MS, MAX_CURSES, MOVE_LABEL, type Move, type Shape } from './rules';
+import {
+  DUEL_HOLD_MS,
+  DUEL_STEP_MS,
+  GAP_MS,
+  GOLDEN_LEAD_MS,
+  LEAD_MS,
+  MAX_TOUCH_POINTS,
+  MOVE_LABEL,
+  TOUCH_SEND_MS,
+  type Move,
+  type Shape,
+} from './rules';
 import { armSensors, motionArmed, watchSensors } from './sensors';
 import { play } from './sfx';
 import './ui.css';
 
 type Duel = NonNullable<RDView['duel']>;
-type Progress = Record<string, number>;
+/** A touch on the holder's pad, sent for the TV's echo (the `live` action without its ids). */
+type Touch = { n: number; start?: boolean; pts?: number[]; aspect?: number; tile?: number };
+/** What the TV knows of one chain in progress, from the holder's `live` messages. */
+interface Live {
+  /** The move being worked on. */
+  n: number;
+  /** Local ms that move began, for its time bar (move 0 starts from when the turn appeared). */
+  since: number | null;
+  /** The latest touch: its points so far (0..1000 on the pad), and a count that ticks per touch. */
+  touch: { seq: number; n: number; pts: number[]; aspect: number } | null;
+  /** Tiles tapped during move `n`. */
+  tiles: { n: number; hits: number[] } | null;
+}
 
 const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someone';
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
@@ -40,6 +63,10 @@ const stepKey = (turnId: number, id: string) => `${turnId}:${id}`;
 /** What a move says: a matching move says what to tap. */
 const labelOf = (move: Move, puzzle?: Puzzle | null) => puzzle?.ask ?? MOVE_LABEL[move];
 const tileName = (tile: Tile) => ('letter' in tile ? tile.letter : 'n' in tile ? String(tile.n) : `${tile.ink} ${tile.shape}`);
+const tileClass = (tile: Tile) => `rd-tile${'ink' in tile ? ` rd-ink-${tile.ink}` : ''}`;
+const isTrace = (m: Move): m is Shape => m === 'circle' || m === 'triangle' || m === 'square';
+/** Flat x,y pairs as SVG points. */
+const pairs = (pts: readonly number[]) => pts.reduce((out, v, i) => (i % 2 ? `${out},${v}` : `${out} ${v}`), '').trim();
 
 // ---------- pieces ----------
 
@@ -66,7 +93,26 @@ function Glyph({ shape, filled }: { shape: Shape; filled?: boolean }) {
   );
 }
 
-function MoveSymbol({ move }: { move: Move }) {
+function TileFace({ tile }: { tile: Tile }) {
+  return <>{'letter' in tile ? tile.letter : 'n' in tile ? tile.n : <Glyph shape={tile.shape} filled />}</>;
+}
+
+/** The TV's copy of a matching move's tiles, with the holder's taps lit. */
+function TileBoard({ puzzle, hits }: { puzzle: Puzzle; hits: readonly number[] }) {
+  return (
+    <span class="rd-symbol" aria-hidden="true">
+      <span class={`rd-tiles rd-tiles-${puzzle.tiles.length}`}>
+        {puzzle.tiles.map((tile, i) => (
+          <span key={i} class={`${tileClass(tile)}${hits.includes(i) ? ' is-hit' : ''}`}>
+            <TileFace tile={tile} />
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+}
+
+function MoveSymbol({ move, children }: { move: Move; children?: ComponentChildren }) {
   const taps = move === 'tap' ? 1 : move === 'double' ? 2 : move === 'triple' ? 3 : 0;
   const Icon = { up: ArrowUp, down: ArrowDown, pick: LayoutGrid, number: Hash, spell: Type, shake: Vibrate, freeze: Snowflake }[move as 'up'];
   return (
@@ -84,6 +130,7 @@ function MoveSymbol({ move }: { move: Move }) {
       ) : (
         <Icon strokeWidth={2.5} />
       )}
+      {children}
     </span>
   );
 }
@@ -103,11 +150,22 @@ function Sceptre() {
 function Lives({ lives, of, compact }: { lives: number; of: number; compact?: boolean }) {
   // Four or five hearts don't fit under a punch in a crowd: one heart and a number does.
   const counted = compact && of > 3;
+  // The heart that just broke (or came back) plays its moment.
+  const prev = useRef(lives);
+  const [change, setChange] = useState<{ i: number; lost: boolean; n: number } | null>(null);
+  useEffect(() => {
+    const was = prev.current;
+    prev.current = lives;
+    if (lives === was) return;
+    const lost = lives < was;
+    setChange((c) => ({ i: counted ? 0 : lost ? lives : lives - 1, lost, n: (c?.n ?? 0) + 1 }));
+  }, [lives]);
   return (
     <span class="rd-lives" role="img" aria-label={`${lives} of ${of} lives`}>
-      {Array.from({ length: counted ? 1 : of }, (_, i) => (
-        <Heart key={i} class={i < lives ? 'is-full' : ''} aria-hidden="true" />
-      ))}
+      {Array.from({ length: counted ? 1 : of }, (_, i) => {
+        const moment = change?.i === i ? (change.lost ? ' is-breaking' : ' is-gaining') : '';
+        return <Heart key={moment ? `${i}:${change!.n}` : i} class={`${i < lives ? 'is-full' : ''}${moment}`} aria-hidden="true" />;
+      })}
       {counted && <span aria-hidden="true">{lives}</span>}
     </span>
   );
@@ -132,6 +190,9 @@ function Pad({
   startAt,
   onStep,
   onDone,
+  onTouch,
+  ready,
+  obeyed,
   children,
 }: {
   moves: readonly Move[];
@@ -142,6 +203,12 @@ function Pad({
   startAt: number;
   onStep?(n: number): void;
   onDone(times: number[], failed: boolean): void;
+  /** Where the finger is, for the TV's echo (played turns only). */
+  onTouch?(touch: Touch): void;
+  /** Shown before the first move instead of the countdown. */
+  ready?: string;
+  /** Shown when the chain is obeyed. */
+  obeyed?: string;
   children?: ComponentChildren;
 }) {
   const ref = useRef<ChainRunner | null>(null);
@@ -150,8 +217,10 @@ function Pad({
   const bar = useRef<HTMLSpanElement>(null);
   const seen = useRef('');
   const reported = useRef({ index: 0, done: false });
-  const calls = useRef({ onStep, onDone });
-  calls.current = { onStep, onDone };
+  const calls = useRef({ onStep, onDone, onTouch });
+  calls.current = { onStep, onDone, onTouch };
+  /** The finger on the pad: points not yet sent, and when the last burst went. */
+  const finger = useRef<{ pts: number[]; sentAt: number } | null>(null);
   const [, redraw] = useState('');
 
   const sync = () => {
@@ -207,6 +276,33 @@ function Pad({
     const box = pad.getBoundingClientRect();
     return [Math.round(e.clientX - box.left - pad.clientLeft), Math.round(e.clientY - box.top - pad.clientTop)];
   };
+  // The TV's echo. Sent before the move is judged, so `n` is the move the touch was for.
+  const touch = (t: Touch) => {
+    if (!run.done && run.windows) calls.current.onTouch?.(t);
+  };
+  const onGrid = (v: number, size: number) => Math.max(0, Math.min(1000, Math.round((v / (size || 1)) * 1000)));
+  const fingerDown = (pad: HTMLElement, x: number, y: number) => {
+    finger.current = { pts: [], sentAt: performance.now() };
+    const aspect = Math.max(100, Math.min(10_000, Math.round((pad.clientWidth / (pad.clientHeight || 1)) * 1000)));
+    touch({ n: run.index, start: true, pts: [onGrid(x, pad.clientWidth), onGrid(y, pad.clientHeight)], aspect });
+  };
+  const fingerMove = (pad: HTMLElement, x: number, y: number) => {
+    const f = finger.current;
+    if (!f) return;
+    f.pts.push(onGrid(x, pad.clientWidth), onGrid(y, pad.clientHeight));
+    if (performance.now() - f.sentAt >= TOUCH_SEND_MS || f.pts.length >= 2 * MAX_TOUCH_POINTS) fingerSend();
+  };
+  const fingerSend = () => {
+    const f = finger.current;
+    if (!f?.pts.length) return;
+    touch({ n: run.index, pts: f.pts });
+    f.pts = [];
+    f.sentAt = performance.now();
+  };
+  const fingerUp = () => {
+    fingerSend();
+    finger.current = null;
+  };
   // Keyboard stand-ins: space or enter is a touch, arrows are swipes.
   const keyDown = (e: JSX.TargetedKeyboardEvent<HTMLDivElement>) => {
     if (e.repeat) return;
@@ -221,7 +317,7 @@ function Pad({
 
   return (
     <div
-      class={`rd-pad${live ? ' is-live' : ''}${live && run.move === 'freeze' ? ' is-freeze' : ''}${run.failed ? ' is-failed' : ''}`}
+      class={`rd-pad${live ? ' is-live' : ''}${live && run.move === 'freeze' ? ' is-freeze' : ''}${run.done ? (run.failed ? ' is-failed' : ' is-obeyed') : ''}`}
       role="application"
       aria-label={run.done ? 'Sceptre passed' : labelOf(run.move, run.puzzle)}
       tabIndex={0}
@@ -229,11 +325,25 @@ function Pad({
         e.preventDefault();
         if (!e.isPrimary) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
-        down(...at(e));
+        const [x, y] = at(e);
+        fingerDown(e.currentTarget, x, y);
+        down(x, y);
       }}
-      onPointerMove={(e) => e.isPrimary && move(...at(e))}
-      onPointerUp={(e) => e.isPrimary && up()}
-      onPointerCancel={() => run.cancel()}
+      onPointerMove={(e) => {
+        if (!e.isPrimary) return;
+        const [x, y] = at(e);
+        fingerMove(e.currentTarget, x, y);
+        move(x, y);
+      }}
+      onPointerUp={(e) => {
+        if (!e.isPrimary) return;
+        fingerUp();
+        up();
+      }}
+      onPointerCancel={() => {
+        fingerUp();
+        run.cancel();
+      }}
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={keyDown}
       onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && up()}
@@ -244,10 +354,10 @@ function Pad({
         {run.done ? (
           <>
             <span class="rd-symbol">{run.failed ? <X strokeWidth={3} /> : <Check strokeWidth={3} />}</span>
-            <p class="rd-word">{run.failed ? 'Missed!' : 'Obeyed!'}</p>
+            <p class="rd-word">{run.failed ? 'Missed!' : (obeyed ?? 'Obeyed!')}</p>
           </>
         ) : waiting && run.index === 0 ? (
-          <p class="rd-word">{run.moveAt - now > LEAD_MS ? Math.ceil((run.moveAt - now) / 1000) : 'Get ready'}</p>
+          <p class="rd-word">{ready ?? (run.moveAt - now > LEAD_MS ? Math.ceil((run.moveAt - now) / 1000) : 'Get ready')}</p>
         ) : waiting ? (
           <span class="rd-symbol">
             <Check strokeWidth={3} />
@@ -260,12 +370,13 @@ function Pad({
                 <button
                   key={`${run.index}:${i}`}
                   type="button"
-                  class={`rd-tile${'ink' in tile ? ` rd-ink-${tile.ink}` : ''}${run.picked.includes(i) ? ' is-used' : ''}`}
+                  class={`${tileClass(tile)}${run.picked.includes(i) ? ' is-used' : ''}`}
                   aria-label={tileName(tile)}
                   aria-disabled={run.picked.includes(i)}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
+                    touch({ n: run.index, tile: i });
                     pick(i);
                   }}
                   onKeyDown={(e) => {
@@ -275,7 +386,7 @@ function Pad({
                     if (!e.repeat) pick(i);
                   }}
                 >
-                  {'letter' in tile ? tile.letter : 'n' in tile ? tile.n : <Glyph shape={tile.shape} filled />}
+                  <TileFace tile={tile} />
                 </button>
               ))}
             </div>
@@ -396,19 +507,22 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
 }
 
 function Holding({ turn, view, send, me }: { turn: Turn; view: RDView; send(a: RDAction): void; me: string }) {
-  const [startAt] = useState(() => localNow() + LEAD_MS);
+  const [startAt] = useState(() => localNow() + (turn.golden ? GOLDEN_LEAD_MS : LEAD_MS));
   useEffect(() => {
     play('land', { local: true });
-    navigator.vibrate?.([80, 60, 80]);
+    navigator.vibrate?.(turn.golden ? [80, 60, 80, 60, 240] : [80, 60, 80]);
   }, []);
   return (
-    <section class="g-fill rd-turn rd-flash">
+    <section class={`g-fill rd-turn rd-flash${turn.golden ? ' rd-golden' : ''}`}>
       <Pad
         moves={turn.moves}
         puzzles={turn.puzzles}
         windows={turn.windows}
         startAt={startAt}
+        ready={turn.golden ? 'Golden sceptre!' : undefined}
+        obeyed={turn.golden ? 'Back in!' : undefined}
         onStep={(n) => n < turn.moves.length && send({ type: 'live', turnId: turn.id, n })}
+        onTouch={(t) => send({ type: 'live', turnId: turn.id, ...t })}
         onDone={(times, failed) => send({ type: 'turn', turnId: turn.id, times, failed })}
       >
         <Lives lives={view.lives[me]} of={view.startLives} />
@@ -421,17 +535,28 @@ function Waiting({ view, lobby, me }: { view: RDView; lobby: Lobby; me: string }
   const [, setArmed] = useState(0);
   // A reloaded page has lost its permission: ask again before the sceptre comes round.
   const asleep = !!view.you?.caps?.shake && !motionArmed();
+  // Knocked out, with a golden sceptre still to come.
+  const owed = !(view.lives[me] > 0) && !!view.you?.golden;
   return (
     <section class="g-stack g-center rd-center rd-wait">
       <Lives lives={view.lives[me]} of={view.startLives} />
-      {hasTv(lobby) ? (
+      {owed ? (
+        <div class="g-stack g-center rd-owed">
+          <Sceptre />
+          <p class="g-muted">A golden sceptre may bring you back.</p>
+        </div>
+      ) : hasTv(lobby) ? (
         <LookUp lobby={lobby} words="Watch the sceptre" />
       ) : (
         <ul class="g-list rd-holders">
           {view.turns.map((t) => (
-            <li key={t.id}>
+            <li key={t.id} class={t.golden ? 'rd-golden' : ''}>
               <Avatar name={nameOf(lobby, t.holder)} color={colorOf(lobby, t.holder)} size="56px" label />
-              <Sceptre />
+              {t.result ? (
+                <span class={`rd-mark ${t.result.ok ? 'is-ok' : 'is-miss'}`}>{t.result.ok ? <Check strokeWidth={3} /> : <X strokeWidth={3} />}</span>
+              ) : (
+                <Sceptre />
+              )}
             </li>
           ))}
         </ul>
@@ -441,34 +566,6 @@ function Waiting({ view, lobby, me }: { view: RDView; lobby: Lobby; me: string }
           Wake your sceptre
         </button>
       )}
-    </section>
-  );
-}
-
-function Jester({ view, send, lobby }: { view: RDView; send(a: RDAction): void; lobby: Lobby }) {
-  const now = useServerNow(500);
-  const readyAt = view.you?.curseReadyAt ?? 0;
-  const cooling = now < readyAt;
-  return (
-    <section class="g-stack">
-      <div class="g-spread">
-        <p class="g-title">Court jester</p>
-        <Timer deadline={cooling ? readyAt : null} total={CURSE_COOLDOWN_MS} quiet />
-      </div>
-      <p class="g-muted">Tap a guest to add a move.</p>
-      <div class="rd-targets">
-        {view.players
-          .filter((id) => view.lives[id] > 0)
-          .map((id) => {
-            const curses = view.curses[id] ?? 0;
-            return (
-              <button key={id} type="button" class="rd-target" disabled={cooling || curses >= MAX_CURSES} onClick={() => send({ type: 'curse', target: id })}>
-                <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} label />
-                {curses > 0 && <span class="rd-curse">+{curses}</span>}
-              </button>
-            );
-          })}
-      </div>
     </section>
   );
 }
@@ -505,7 +602,9 @@ function DuelReveal({ duel, view, lobby, size }: { duel: Duel; view: RDView; lob
 function Duellist({ duel, view, send, lobby, me }: { duel: Duel; view: RDView; send(a: RDAction): void; lobby: Lobby; me: string }) {
   const clock = useServerClock();
   const now = useServerNow(200);
-  if (duel.reported.includes(me)) return <LookUp lobby={lobby} words="Wait your rival" />;
+  // This phone's own Obeyed / Missed stays up until the verdict; a reloaded phone just waits.
+  const [played, setPlayed] = useState(false);
+  if (duel.finished[me] && !played) return <LookUp lobby={lobby} words="Wait for rival" />;
   if (now < duel.goAt - DUEL_HOLD_MS)
     return hasTv(lobby) ? <LookUp lobby={lobby} words="Royal duel" /> : <DuelReveal duel={duel} view={view} lobby={lobby} size="64px" />;
   return (
@@ -517,7 +616,11 @@ function Duellist({ duel, view, send, lobby, me }: { duel: Duel; view: RDView; s
         windows={duel.windows}
         startAt={clock.toLocal(duel.goAt)}
         onStep={(n) => n < duel.moves.length && send({ type: 'live', turnId: duel.id, n })}
-        onDone={(times, failed) => send({ type: 'turn', turnId: duel.id, times, failed })}
+        onTouch={(t) => send({ type: 'live', turnId: duel.id, ...t })}
+        onDone={(times, failed) => {
+          setPlayed(true);
+          send({ type: 'turn', turnId: duel.id, times, failed });
+        }}
       />
     </section>
   );
@@ -551,30 +654,79 @@ function Crown({ view, lobby, size }: { view: RDView; lobby: Lobby; size: string
   );
 }
 
-// ---------- sound ----------
+// ---------- live progress and sound ----------
 
-/** Moves completed per chain, from the holders' progress messages (TV and spectators). */
-function useProgress(): Progress {
-  const [steps, setSteps] = useState<Progress>({});
+const NO_LIVE: Live = { n: 0, since: null, touch: null, tiles: null };
+/** Points kept per touch for the TV's line (a long trace keeps its newest). */
+const MAX_TRAIL = 600;
+
+/** Each chain's progress and touches, from the holders' `live` messages (TV and other phones). */
+function useLive(): Record<string, Live> {
+  const [live, setLive] = useState<Record<string, Live>>({});
   useEphemeral((p) => {
-    const m = p as { kind?: string; turnId?: number; id?: string; n?: number };
-    if (m?.kind === 'rd-step') setSteps((s) => ({ ...s, [stepKey(m.turnId!, m.id!)]: m.n! }));
+    const m = p as Partial<Touch> & { kind?: string; turnId?: number; id?: string };
+    if (m?.kind !== 'rd-step' || typeof m.turnId !== 'number' || typeof m.id !== 'string' || typeof m.n !== 'number') return;
+    const key = stepKey(m.turnId, m.id);
+    const n = m.n;
+    const at = localNow();
+    setLive((all) => {
+      const was = all[key] ?? NO_LIVE;
+      const next: Live = { ...was };
+      // The next move shows GAP_MS after the last one was obeyed.
+      if (n > was.n) Object.assign(next, { n, since: at + GAP_MS });
+      if (Array.isArray(m.pts)) {
+        const t = was.touch;
+        next.touch =
+          m.start || !t
+            ? { seq: (t?.seq ?? 0) + 1, n, pts: m.pts, aspect: m.aspect ?? t?.aspect ?? 1000 }
+            : { ...t, pts: [...t.pts, ...m.pts].slice(-MAX_TRAIL) };
+      }
+      if (typeof m.tile === 'number') next.tiles = { n, hits: was.tiles?.n === n ? [...was.tiles.hits, m.tile] : [m.tile] };
+      return { ...all, [key]: next };
+    });
   });
-  return steps;
+  return live;
 }
+
+/** Local ms each turn was first seen here: its first move starts one catch beat later. */
+function useFirstSeen(ids: readonly number[]): ReadonlyMap<number, number> {
+  const seen = useRef(new Map<number, number>());
+  const now = localNow();
+  for (const id of ids) if (!seen.current.has(id)) seen.current.set(id, now);
+  return seen.current;
+}
+
+/** Plays `cue` each time `n` climbs past the highest it has been (never on mount). */
+function useRise(n: number, cue: () => void): void {
+  const top = useRef(n);
+  useEffect(() => {
+    if (n <= top.current) return;
+    top.current = n;
+    cue();
+  }, [n]);
+}
+
+/** The newest turn id that passes `test`, or 0. */
+const newest = (turns: readonly Turn[], test: (t: Turn) => boolean) => turns.reduce((max, t) => (test(t) ? Math.max(max, t.id) : max), 0);
 
 /** Cues for the room's audio device. */
 function useCues(view: RDView): void {
-  useSfxCue(view.hit?.n, () => play('hit'));
-  const newest = view.turns.reduce((max, t) => Math.max(max, t.id), 0);
-  useSfxCue(newest || null, () => play('land'));
+  useSfxCue(view.hit?.n, () => play(view.hit?.out ? 'out' : 'hit'));
+  useRise(newest(view.turns, (t) => !t.golden), () => play('land'));
+  useRise(newest(view.turns, (t) => t.golden), () => play('golden'));
+  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), () => play('obey'));
+  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), () => play('revive'));
+  // The duel: a chime for each duellist who obeys all ten.
+  const duel = view.duel;
+  useRise(duel ? duel.id * 4 + Object.values(duel.finished).filter((f) => f.ok).length : 0, () => {
+    if (duel && Object.values(duel.finished).some((f) => f.ok)) play('obey');
+  });
 }
 
 // ---------- views ----------
 
 function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
   useCues(view);
-  const alive = view.lives[me] > 0;
   const duel = view.duel;
   switch (view.phase) {
     case 'rehearsal':
@@ -589,7 +741,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
     case 'play': {
       const turn = view.turns.find((t) => t.holder === me);
       if (turn) return <Holding key={turn.id} turn={turn} view={view} send={send} me={me} />;
-      return alive ? <Waiting view={view} lobby={lobby} me={me} /> : <Jester view={view} send={send} lobby={lobby} />;
+      return <Waiting view={view} lobby={lobby} me={me} />;
     }
     case 'duelIntro':
     case 'duel':
@@ -604,44 +756,119 @@ function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
   }
 }
 
+/** A traced line, scaled into the move's 100 x 100 symbol so it sits over the dashed shape. */
+function TraceEcho({ pts, aspect }: { pts: readonly number[]; aspect: number }) {
+  if (pts.length < 4) return null;
+  // On the pad's own proportions: its height is 1000, its width `aspect`.
+  const xs = pts.filter((_, i) => i % 2 === 0).map((x) => (x * aspect) / 1000);
+  const ys = pts.filter((_, i) => i % 2 === 1);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = 86 / Math.max(x1 - x0, y1 - y0, 1);
+  const dx = 50 - ((x0 + x1) / 2) * scale;
+  const dy = 50 - ((y0 + y1) / 2) * scale;
+  const points = xs.map((x, i) => `${Math.round(x * scale + dx)},${Math.round(ys[i] * scale + dy)}`).join(' ');
+  return (
+    <svg class="rd-trace" viewBox="0 0 100 100" aria-hidden="true">
+      <polyline points={points} />
+    </svg>
+  );
+}
+
+/** Where the holder's finger went down (a ripple), and a swipe's streak, over the card. */
+function TouchEcho({ touch, line }: { touch: NonNullable<Live['touch']>; line: boolean }) {
+  return (
+    <span key={touch.seq} class="rd-echo" aria-hidden="true">
+      <i class="rd-ripple" style={{ left: `${touch.pts[0] / 10}%`, top: `${touch.pts[1] / 10}%` }} />
+      {line && touch.pts.length > 2 && (
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none">
+          <polyline points={pairs(touch.pts)} />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/** The time left for this move, drawn by CSS from the moment it began on the holder's phone. */
+function Drain({ since, ms }: { since: number; ms: number }) {
+  const [delay] = useState(() => Math.round(since - localNow()));
+  return <span class="rd-drain rd-drain-tv" style={{ animationDuration: `${ms}ms`, animationDelay: `${delay}ms` }} />;
+}
+
+interface Chain {
+  moves: readonly Move[];
+  puzzles: readonly (Puzzle | null)[];
+  windows: readonly number[];
+}
+
 function Spotlight({
   id,
-  moves,
-  puzzles,
-  at,
+  chain,
+  golden,
+  result,
+  live,
+  firstAt,
   view,
   lobby,
   big,
 }: {
   id: string;
-  moves: readonly Move[];
-  puzzles: readonly (Puzzle | null)[];
-  at: number;
+  chain: Chain;
+  golden: boolean;
+  /** Set once the chain is over: it stands for a moment before the sceptre moves on. */
+  result: { ok: boolean } | null;
+  live: Live;
+  /** Local ms the first move began. */
+  firstAt: number;
   view: RDView;
   lobby: Lobby;
   big: boolean;
 }) {
   const crowded = view.turns.length > 3;
-  const now = Math.min(at, moves.length - 1);
-  const move = moves[now];
-  const cursed = view.turns.find((t) => t.holder === id)?.cursed ?? 0;
+  const at = live.n;
+  const now = Math.min(at, chain.moves.length - 1);
+  const move = chain.moves[now];
+  const puzzle = chain.puzzles[now];
+  const since = at === 0 ? firstAt : live.since;
+  const touch = live.touch;
+  const verdict = !result
+    ? null
+    : result.ok
+      ? golden
+        ? 'Back in!'
+        : 'Obeyed!'
+      : !golden && !(view.lives[id] > 0)
+        ? 'Out!'
+        : 'Missed!';
+  const state = result ? (result.ok ? ' is-obeyed' : ' is-missed') : '';
   return (
-    <div class={`rd-spot${puzzles[now] ? ' rd-spot-ask' : ''}`}>
+    <div class={`rd-spot${puzzle && !result ? ' rd-spot-ask' : ''}${golden ? ' rd-golden' : ''}${state}`}>
+      {golden && <span class="eyebrow rd-golden-tag">Golden sceptre</span>}
       <div class="rd-who">
         <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(big ? 9 : crowded ? 5.5 : 7)} label />
         <Sceptre />
       </div>
       <Lives lives={view.lives[id]} of={view.startLives} />
-      <MoveSymbol move={move} />
-      <p class="rd-word">{labelOf(move, puzzles[now])}</p>
-      <Steps count={moves.length} at={at} />
-      {cursed > 0 && <span class="rd-curse">+{cursed}</span>}
+      {result ? (
+        <span class="rd-symbol" aria-hidden="true">
+          {result.ok ? <Check strokeWidth={3} /> : <X strokeWidth={3} />}
+        </span>
+      ) : puzzle ? (
+        <TileBoard puzzle={puzzle} hits={live.tiles?.n === now ? live.tiles.hits : []} />
+      ) : (
+        <MoveSymbol move={move}>{touch && touch.n === now && isTrace(move) && <TraceEcho pts={touch.pts} aspect={touch.aspect} />}</MoveSymbol>
+      )}
+      <p class="rd-word">{verdict ?? labelOf(move, puzzle)}</p>
+      <Steps count={chain.moves.length} at={at} />
+      {!result && touch && !puzzle && <TouchEcho touch={touch} line={!isTrace(move)} />}
+      {!result && since !== null && <Drain key={now} since={since} ms={chain.windows[now]} />}
     </div>
   );
 }
 
 function Screen({ view, lobby }: ScreenProps<RDView>) {
-  const steps = useProgress();
+  const live = useLive();
+  const clock = useServerClock();
+  const firstSeen = useFirstSeen(view.turns.map((t) => t.id));
   useCues(view);
   const duel = view.duel;
   // One or two sceptres in a small room get the whole screen; a crowd needs the space for its wall.
@@ -670,22 +897,31 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
       <>
         <div class={`rd-spots${big ? ' rd-big' : lots ? ' rd-many rd-lots' : many ? ' rd-many' : ''}`}>
           {view.turns.map((t) => (
-            <Spotlight key={t.id} id={t.holder} moves={t.moves} puzzles={t.puzzles} at={steps[stepKey(t.id, t.holder)] ?? 0} view={view} lobby={lobby} big={big} />
+            <Spotlight
+              key={t.id}
+              id={t.holder}
+              chain={t}
+              golden={t.golden}
+              result={t.result}
+              live={live[stepKey(t.id, t.holder)] ?? NO_LIVE}
+              firstAt={(firstSeen.get(t.id) ?? localNow()) + (t.golden ? GOLDEN_LEAD_MS : LEAD_MS)}
+              view={view}
+              lobby={lobby}
+              big={big}
+            />
           ))}
         </div>
-        {view.hit?.out && (
-          <p key={view.hit.n} class="rd-banner">
-            {nameOf(lobby, view.hit.id)} is out!
-          </p>
-        )}
         <ul class="rd-wall">
-          {view.players.map((id) => (
-            <li key={id} class={view.lives[id] > 0 ? (view.turns.some((t) => t.holder === id) ? 'is-holding' : '') : 'is-out'}>
-              <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(5)} label />
-              <Lives lives={view.lives[id]} of={view.startLives} compact />
-              {(view.curses[id] ?? 0) > 0 && <span class="rd-curse">+{view.curses[id]}</span>}
-            </li>
-          ))}
+          {view.players.map((id) => {
+            const turn = view.turns.find((t) => t.holder === id);
+            const state = turn ? `is-holding${turn.golden ? ' is-golden' : ''}` : view.lives[id] > 0 ? '' : 'is-out';
+            return (
+              <li key={id} class={state}>
+                <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(5)} label />
+                <Lives lives={view.lives[id]} of={view.startLives} compact />
+              </li>
+            );
+          })}
         </ul>
       </>
     );
@@ -694,7 +930,18 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
     body = (
       <div class="rd-spots rd-big">
         {[duel.a, duel.b].map((id) => (
-          <Spotlight key={id} id={id} moves={duel.moves} puzzles={duel.puzzles} at={steps[stepKey(duel.id, id)] ?? 0} view={view} lobby={lobby} big />
+          <Spotlight
+            key={id}
+            id={id}
+            chain={duel}
+            golden={false}
+            result={duel.finished[id] ? { ok: duel.finished[id].ok } : null}
+            live={live[stepKey(duel.id, id)] ?? NO_LIVE}
+            firstAt={clock.toLocal(duel.goAt)}
+            view={view}
+            lobby={lobby}
+            big
+          />
         ))}
       </div>
     );
@@ -712,11 +959,11 @@ function Rules() {
         'Try each move once. Say yes to motion.',
         'When the sceptre lands on you, do each move as it appears.',
         'Trace shapes in one line, and read every “tap” and “spell” decree closely.',
-        'Out of lives? Become a court jester and add moves to others.',
-        'The last two meet in the Royal Duel: ten moves each, at once.',
+        'Out of lives? Wait for the golden sceptre: obey all five moves to come back with one life.',
+        'The last two meet in the Royal Duel: ten moves each, at once, faster and faster.',
       ]}
       scoring={['One point, plus one for every guest you outlast.']}
-      note="A wrong move or a slow one costs a life, but a poor shape can be drawn again while there’s time. Freeze means touch nothing and hold still."
+      note="A wrong move or a slow one costs a life, but a poor shape can be drawn again while there’s time. Freeze means touch nothing and hold still. The golden sceptre comes once to each guest who is out, first out first."
     />
   );
 }

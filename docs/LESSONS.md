@@ -11,6 +11,7 @@ Concrete pitfalls hit while building and reviewing this repo, so future changes 
 - **One landscape-phone breakpoint: `520px`.** Every short-landscape phone rule across `shell.css`, `kit.css`, and game `ui.css` files uses `@media (orientation: landscape) and (max-height: 520px)`. Do not introduce `500px` or other one-off heights.
 - **Don't duplicate selector blocks.** Keep consecutive rules for the same selector (such as `.is-reconnecting > .view-phone` in `src/client/styles/shell.css`) merged in one block.
 - **Automated guardrail:** `tests/styles.test.ts` checks `theme-color`, `!important`, stray hexes outside `[data-game='...']`, `vh` inside `*-screen` rules, and the `520px` landscape breakpoint on every `npm test`.
+- **Check TV grids with maximum-length player text at the largest room size.** Let the sim bots write limit-length lines, then look at the 12-player shots for clipped or overlapping tiles.
 
 ## Game logic & networking
 

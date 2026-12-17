@@ -7,9 +7,12 @@ import royalDecree, {
   chainLength,
   drawMoves,
   duelLoser,
+  duelWindows,
   pickHolder,
   sceptreCount,
   timePerMove,
+  windowFor,
+  type RDAction,
   type RDSettings,
   type RDState,
   type Turn,
@@ -17,7 +20,18 @@ import royalDecree, {
 import { drawPuzzle, WORDS } from '../src/games/royal-decree/puzzles';
 import { isShape, type Point } from '../src/games/royal-decree/shapes';
 import { ChainRunner, GestureReader } from '../src/games/royal-decree/gestures';
-import { CURSE_COOLDOWN_MS, DUEL_HOLD_MS, DUEL_REVEAL_MS, FREEZE_MS, FREEZE_SETTLE_MS, GAP_MS, MAX_CHAIN, TAP_GAP_MS } from '../src/games/royal-decree/rules';
+import {
+  DUEL_HOLD_MS,
+  DUEL_REVEAL_MS,
+  FREEZE_MS,
+  FREEZE_SETTLE_MS,
+  GAP_MS,
+  GOLDEN_CHAIN,
+  GOLDEN_DELAY_MS,
+  MAX_CHAIN,
+  RESULT_MS,
+  TAP_GAP_MS,
+} from '../src/games/royal-decree/rules';
 
 function makeCtx(seed = 1) {
   const clock = { now: 1_000_000 };
@@ -53,8 +67,13 @@ function start(n: number, settings: Partial<RDSettings> = {}, caps = { shake: tr
   if (s.phase === 'countdown') env.fire(s);
   const report = (playerId: string, turnId: number, times: number[], failed = false) =>
     royalDecree.onAction(s, env.ctx, playerId, { type: 'turn', turnId, times, failed });
-  const obey = (turn: Turn) => report(turn.holder, turn.id, turn.moves.map(() => 100));
-  return { ...env, s, report, obey };
+  /** Lets a finished turn's result stand its time, so the sceptre moves on. */
+  const release = (turn: Turn) => env.fire(s, `turn:${turn.id}`);
+  const obey = (turn: Turn) => {
+    report(turn.holder, turn.id, turn.moves.map(() => 100));
+    release(turn);
+  };
+  return { ...env, s, report, release, obey };
 }
 
 describe('royal-decree sceptres and curves', () => {
@@ -121,13 +140,15 @@ describe('royal-decree targeting', () => {
   });
 
   it('gives players with more lives more turns and longer chains', () => {
-    const { s, obey } = start(4, { lives: 3 });
+    const { s, clock, obey } = start(4, { lives: 3 });
     s.lives = { p1: 3, p2: 1, p3: 1, p4: 1 };
     const turns: Record<string, number[]> = { p1: [], p2: [], p3: [], p4: [] };
+    const at = clock.now;
     for (let i = 0; i < 1500; i++) {
       const turn = s.turns[0];
       turns[turn.holder].push(turn.moves.length);
       obey(turn);
+      clock.now = at; // the lottery, not the clock: chains stay at the opening length
     }
     const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
     const others = [...turns.p2, ...turns.p3, ...turns.p4];
@@ -168,7 +189,7 @@ describe('royal-decree targeting', () => {
 
 describe('royal-decree turns', () => {
   it('keeps your life when you obey, takes one when you miss or are too slow', () => {
-    const { s, report, obey } = start(4);
+    const { s, report, release, obey } = start(4);
     const first = s.turns[0];
     obey(first);
     expect(s.lives[first.holder]).toBe(2);
@@ -177,6 +198,7 @@ describe('royal-decree turns', () => {
     const missed = s.turns[0];
     report(missed.holder, missed.id, [], true);
     expect(s.lives[missed.holder]).toBe(1);
+    release(missed);
 
     const slow = s.turns[0];
     const before = s.lives[slow.holder];
@@ -186,6 +208,21 @@ describe('royal-decree turns', () => {
       slow.windows.map((w) => w + 200),
     );
     expect(s.lives[slow.holder]).toBe(before - 1);
+  });
+
+  it('lets the result stand for a moment, then passes the sceptre on', () => {
+    const { s, report, timers, clock, fire } = start(4);
+    const turn = s.turns[0];
+    report(turn.holder, turn.id, [], true);
+    // Judged at once, but still up, so the room sees it: a second report changes nothing.
+    expect(s.turns).toEqual([expect.objectContaining({ id: turn.id, result: { ok: false } })]);
+    report(turn.holder, turn.id, turn.moves.map(() => 100));
+    expect(s.lives[turn.holder]).toBe(1);
+    expect(timers.get(`turn:${turn.id}`)).toBe(clock.now + RESULT_MS);
+    fire(s, `turn:${turn.id}`);
+    expect(s.turns).toHaveLength(1);
+    expect(s.turns[0]).toMatchObject({ result: null });
+    expect(s.turns[0].holder).not.toBe(turn.holder);
   });
 
   it('ignores stale reports and other people’s, and times out a silent holder', () => {
@@ -202,30 +239,76 @@ describe('royal-decree turns', () => {
     expect(timers.has(`turn:${turn.id}`)).toBe(true);
     fire(s, `turn:${turn.id}`);
     expect(s.lives[turn.holder]).toBe(lives[turn.holder] - 1);
+    expect(s.turns[0].result).toEqual({ ok: false });
+    fire(s, `turn:${turn.id}`);
     expect(s.turns[0].holder).not.toBe(turn.holder);
   });
 
-  it('lets only jesters curse, on a cooldown, at most twice per guest', () => {
-    const { s, ctx, clock, obey } = start(6, { lives: 1, playersPerSceptre: 15 });
-    for (const id of ['p5', 'p6']) royalDecree.onPlayerLeave!(s, ctx, id);
-    s.gone = []; // treat them as knocked out rather than gone
-    const curse = (by: string, target: string) => royalDecree.onAction(s, ctx, by, { type: 'curse', target });
-    const target = ['p1', 'p2', 'p3', 'p4'].find((id) => id !== s.turns[0].holder)!;
+  it('relays the holder’s touches to the room, and nobody else’s', () => {
+    const { s, ctx, report } = start(4);
+    const sent: unknown[] = [];
+    ctx.broadcastEphemeral = (payload) => void sent.push(payload);
+    const turn = s.turns[0];
+    const other = ['p1', 'p2', 'p3', 'p4'].find((id) => id !== turn.holder)!;
+    const touch: RDAction = { type: 'live', turnId: turn.id, n: 0, start: true, pts: [500, 250], aspect: 600 };
+    royalDecree.onAction(s, ctx, other, touch);
+    royalDecree.onAction(s, ctx, turn.holder, touch);
+    royalDecree.onAction(s, ctx, turn.holder, { type: 'live', turnId: turn.id, n: 0, tile: 2 });
+    expect(sent).toEqual([
+      { kind: 'rd-step', turnId: turn.id, n: 0, start: true, pts: [500, 250], aspect: 600, id: turn.holder },
+      { kind: 'rd-step', turnId: turn.id, n: 0, tile: 2, id: turn.holder },
+    ]);
+    report(turn.holder, turn.id, [], true);
+    royalDecree.onAction(s, ctx, turn.holder, touch); // the turn is over
+    expect(sent).toHaveLength(2);
+  });
 
-    curse('p1', target); // still playing
-    expect(s.curses[target]).toBeUndefined();
-    curse('p5', target);
-    curse('p5', target); // cooling down
-    expect(s.curses[target]).toBe(1);
-    curse('p6', target);
-    clock.now += CURSE_COOLDOWN_MS;
-    curse('p5', target); // already cursed twice
-    expect(s.curses[target]).toBe(2);
+  it('hands a knocked-out guest one golden sceptre: obey it to come back with one life', () => {
+    const { s, report, release, obey, fire, timers } = start(4, { lives: 1 });
+    obey(s.turns[0]);
+    expect(timers.has('golden')).toBe(false); // nobody is out: no golden sceptre for the living
+    const first = s.turns[0];
+    report(first.holder, first.id, [], true);
+    expect(s.lives[first.holder]).toBe(0);
+    release(first);
 
-    for (let i = 0; i < 50 && s.turns[0].holder !== target; i++) obey(s.turns[0]);
-    expect(s.turns[0]).toMatchObject({ holder: target, cursed: 2 });
-    expect(s.turns[0].moves.length).toBeGreaterThanOrEqual(3);
-    expect(s.curses[target]).toBeUndefined();
+    expect(timers.has('golden')).toBe(true);
+    fire(s, 'golden');
+    const golden = s.turns.find((t) => t.golden)!;
+    expect(golden).toMatchObject({ holder: first.holder, result: null });
+    expect(golden.moves).toHaveLength(GOLDEN_CHAIN);
+    expect(s.turns.filter((t) => !t.golden)).toHaveLength(1); // the game's own sceptre keeps going
+
+    obey(golden);
+    expect(s.lives[first.holder]).toBe(1);
+    expect(s.outOrder).not.toContain(first.holder);
+    expect(s.turns.some((t) => t.golden)).toBe(false);
+    expect(timers.has('golden')).toBe(false);
+  });
+
+  it('leaves a guest out after a missed golden sceptre, never sends it twice, and skips the gone', () => {
+    const { s, ctx, report, release, fire, timers } = start(6, { lives: 1, playersPerSceptre: 15 });
+    const out = s.turns[0].holder;
+    const [a, b] = s.playerIds.filter((id) => id !== out);
+    s.lives[a] = 0;
+    s.lives[b] = 0;
+    s.outOrder.push(a, b);
+    release(s.turns[0]); // no result yet: this times the holder out
+    release(s.turns[0]);
+    expect(s.lives[out]).toBe(0);
+
+    fire(s, 'golden');
+    const golden = s.turns.find((t) => t.golden)!;
+    expect(golden.holder).toBe(a); // first out, first served
+    royalDecree.onPlayerLeave!(s, ctx, b); // b will never get one
+    report(a, golden.id, [100], true);
+    expect(s.lives[a]).toBe(0);
+    release(golden);
+
+    expect(timers.get('golden')).toBe(ctx.now() + GOLDEN_DELAY_MS);
+    fire(s, 'golden');
+    expect(s.turns.find((t) => t.golden)?.holder).toBe(out);
+    expect(s.goldenUsed).toEqual([a, out]);
   });
 });
 
@@ -271,6 +354,23 @@ describe('royal-decree royal duel', () => {
     fire(s);
     expect(royalDecree.result(s)!.scores).toEqual({ p1: 2, p2: 1 });
     expect(ctx.timerAt('phase')).toBeNull();
+  });
+
+  it('runs on its own clock, slow at first and faster each move, however late it starts', () => {
+    const { s, ctx, clock, fire } = start(3);
+    clock.now += 10 * 60_000; // a long game: play's own clock is at its fastest
+    royalDecree.onPlayerLeave!(s, ctx, 'p3');
+    const duel = s.duel!;
+    expect(s.phase).toBe('duelIntro');
+    expect(duel.windows).toEqual(duelWindows(duel.moves, 1));
+    expect(duel.windows[0]).toBe(windowFor(duel.moves[0], 30_000));
+    expect(duel.windows[MAX_CHAIN - 1]).toBe(windowFor(duel.moves[MAX_CHAIN - 1], 75_000));
+    // The pace steps down every 15 s of its clock, so every third move or so is faster.
+    expect(duelWindows(Array(MAX_CHAIN).fill('tap'), 1)).toEqual([1819, 1819, 1819, 1439, 1439, 1439, 1154, 1154, 1154, 941]);
+    // Frantic pace starts further along the same curve.
+    expect(duelWindows(['tap'], 2)[0]).toBe(windowFor('tap', 42_000));
+    fire(s);
+    expect(s.phase).toBe('duel');
   });
 
   it('crowns both after three dead ties', () => {

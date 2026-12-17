@@ -1,7 +1,8 @@
 // npm run sim / npm run sim:quick: the browser party simulator. Starts `wrangler dev` (shared
 // lifecycle with smoke) and a Vite dev server in front of it, then plays rooms in headless
 // Chromium: one TV page (screen mode, the host) plus N phone pages, each in its own context.
-// Phones run their game's bot.act() (?autopilot=1); the TV skips once each phase is captured.
+// Phones run their game's bot.act() (?autopilot=1&hold=1: each pauses on a new phase or `sub` step until
+// it is captured); the TV skips once each phase is captured.
 // At every new phase it resizes the TV and phone 1 through the viewports, checks the layout and
 // takes screenshots; it checks console errors, the "hit a snag" boundary and lobby sync all along,
 // and runs the chaos checks once. Output: sim-out/index.html + per-game contact sheets.
@@ -146,7 +147,7 @@ async function capture(game: string, phase: string, party: Party, rep: GameRepor
 
 async function phaseKey(party: Party): Promise<{ key: string; phase: string | null }> {
   const s = await party.tv.state();
-  return { key: `${s.phase ?? '?'}${s.viewPhase ? `/${s.viewPhase}` : ''}`, phase: s.phase };
+  return { key: `${s.phase ?? '?'}${s.viewPhase ? `/${s.viewPhase}` : ''}${s.viewSub ? `/${s.viewSub}` : ''}`, phase: s.phase };
 }
 
 /**
@@ -242,7 +243,8 @@ async function playItem(browser: Browser, measure: Page, app: string, api: strin
             seen.add(key);
             console.log(`  phase ${key}`);
             await capture(item, key, party, rep, shots);
-          }
+            since = Date.now(); // the bots get their full dwell after the captures, not what is left of it
+          } else await party.autopilot(true); // phones pause themselves on each new step (hold=1)
           if (phase === 'results') break;
           if (phase === 'playing' && chaosHere.length && !chaosDone) {
             await doChaos();
@@ -251,6 +253,7 @@ async function playItem(browser: Browser, measure: Page, app: string, api: strin
           continue;
         }
         if (phase === 'playing' && Date.now() - since > DWELL_MS) {
+          await party.autopilot(true);
           await party.host({ type: 'skip' });
           since = Date.now();
         }
