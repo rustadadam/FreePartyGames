@@ -37,7 +37,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Crowned Prince',
     team: 'loyalists',
     readsAs: 'Shadow',
-    cardDetail: 'You are a Loyalist. Pure deposits count ×2, you read as Shadow, and if Vetoed Usurpers win.',
+    cardDetail: 'Pure deposits count ×2. Sense reads you as Shadow. If Vetoed, Usurpers win.',
     summary: 'Pure relics you deposit count as 2. You read as Shadow. If Vetoed, Usurpers win.',
   },
   blesser: {
@@ -45,7 +45,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Blesser',
     team: 'loyalists',
     readsAs: 'Clear',
-    cardDetail: 'You are a Loyalist. When your Sense Bar fills, 1 Cursed relic you traded away turns Pure.',
+    cardDetail: 'Fill your Sense Bar to turn 1 Cursed relic you traded away Pure.',
     summary: 'When your Sense Bar fills, 1 random Cursed relic you traded away turns Pure.',
   },
   wizard: {
@@ -53,7 +53,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Court Wizard',
     team: 'loyalists',
     readsAs: 'Clear',
-    cardDetail: 'You are a Loyalist. When your Sense Bar fills, see how many Pure and Cursed relics you got.',
+    cardDetail: 'Fill your Sense Bar to count the Pure and Cursed relics you got.',
     summary: 'When your Sense Bar fills, learn how many Pure and Cursed relics you received.',
   },
   appraiser: {
@@ -61,7 +61,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Royal Appraiser',
     team: 'loyalists',
     readsAs: 'Clear',
-    cardDetail: 'You are a Loyalist. When your Sense Bar fills, inspect whether 1 received relic is Pure or Cursed.',
+    cardDetail: 'Fill your Sense Bar to check whether 1 received relic is Pure or Cursed.',
     summary: 'When your Sense Bar fills, learn the status of 1 random named relic you received.',
   },
   medium: {
@@ -69,7 +69,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Relic Medium',
     team: 'loyalists',
     readsAs: 'Clear',
-    cardDetail: 'You are a Loyalist. When your Sense Bar fills, learn if the final relic you got is Pure or Cursed.',
+    cardDetail: 'Fill your Sense Bar to learn if your final received relic is Pure or Cursed.',
     summary: 'When your Sense Bar fills, learn the status of the final relic you received.',
   },
   defiler: {
@@ -77,7 +77,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Defiler',
     team: 'usurpers',
     readsAs: 'Shadow',
-    cardDetail: 'You are a Usurper. Every relic you trade away turns Cursed, and you read as Shadow.',
+    cardDetail: 'Every relic you trade away turns Cursed. Sense reads you as Shadow.',
     summary: 'Every relic you trade away turns Cursed. You read as Shadow.',
   },
   illusionist: {
@@ -85,7 +85,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Illusionist',
     team: 'usurpers',
     readsAs: 'Clear',
-    cardDetail: 'You are a Usurper. You read as Clear, and relics you trade away look Pure to Loyalist info.',
+    cardDetail: 'Sense reads you as Clear, and relics you trade away read Pure to Loyalists.',
     summary: 'You read as Clear. Any relic you trade away reads as Pure to Loyalist info roles.',
   },
   spy: {
@@ -93,7 +93,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Spy',
     team: 'usurpers',
     readsAs: 'Shadow',
-    cardDetail: 'You are a Usurper. When your Sense Bar fills, learn the exact role of 1 trade partner.',
+    cardDetail: 'Fill your Sense Bar to learn the exact role of 1 trade partner.',
     summary: 'When your Sense Bar fills, learn the exact role of 1 random trade partner.',
   },
   hypnotist: {
@@ -101,7 +101,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     name: 'The Hypnotist',
     team: 'usurpers',
     readsAs: 'Shadow',
-    cardDetail: 'You are a Usurper. When your Sense Bar fills, learn all your partners’ roles (shuffled).',
+    cardDetail: 'Fill your Sense Bar to learn the shuffled roles of all your trade partners.',
     summary: 'When your Sense Bar fills, learn the shuffled roles of all your trade partners.',
   },
 };

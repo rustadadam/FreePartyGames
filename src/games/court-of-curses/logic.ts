@@ -7,7 +7,6 @@ import { RELIC_POOL, ROLES, type RelicIcon, type RoleId, type Team } from './rel
 
 export type Phase =
   | 'role'
-  | 'round-intro'
   | 'promenade'
   | 'offering'
   | 'audience'
@@ -18,8 +17,6 @@ export type Phase =
 export type WinReason = 'pure-target' | 'cursed-target' | 'prince-vetoed' | 'round-limit';
 
 export const ROLE_MS = 8000;
-export const ROUND_INTRO_FIRST_MS = 7000;
-export const ROUND_INTRO_MS = 5000;
 export const OFFERING_MS = 45_000;
 export const VETO_MS = 30_000;
 export const VETO_REVEAL_MS = 6000;
@@ -199,6 +196,7 @@ export interface CourtState {
   activeTrades: ActiveTrade[];
   roundTrades: RoundTrade[];
   allTrades: RoundTrade[];
+  offerErrors: Record<string, { seq: number; text: string }>;
   promenadeReady: string[];
   offerChoices: Record<string, 0 | 1 | 'hold'>;
   audienceReady: string[];
@@ -236,6 +234,7 @@ export interface PlayerView {
   outgoingOffer: { id: number; toId: string } | null;
   incomingOffers: { id: number; fromId: string }[];
   activeTrade: { id: number; partnerId: string; myPicked: 0 | 1 | null; partnerPicked: boolean } | null;
+  offerError: { seq: number; text: string } | null;
   shadowSense: number | null;
   roleClue: RoleClue | null;
   myChoice: 0 | 1 | 'hold' | null;
@@ -425,14 +424,9 @@ function sentOfTrade(t: RoundTrade, pid: string): { uid: number; name: string; i
     : { uid: t.bSentUid, name: t.bSentName, icon: t.bSentIcon };
 }
 
-function roundIntroDurationMs(round: number): number {
-  return round <= 1 ? ROUND_INTRO_FIRST_MS : ROUND_INTRO_MS;
-}
-
 function phaseDurationMs(s: CourtState): number {
   switch (s.phase) {
     case 'role': return ROLE_MS;
-    case 'round-intro': return roundIntroDurationMs(s.round);
     case 'promenade': return s.promenadeMs;
     case 'offering': return OFFERING_MS;
     case 'audience': return s.audienceMs;
@@ -445,7 +439,6 @@ function phaseDurationMs(s: CourtState): number {
 
 function clearAllTimers(ctx: GameCtx): void {
   ctx.clearTimer('role');
-  ctx.clearTimer('round-intro');
   ctx.clearTimer('promenade');
   ctx.clearTimer('offering');
   ctx.clearTimer('audience');
@@ -454,27 +447,21 @@ function clearAllTimers(ctx: GameCtx): void {
   ctx.clearTimer('verdict');
 }
 
-function startRoundIntro(s: CourtState, ctx: GameCtx): void {
+function startRoundPromenade(s: CourtState, ctx: GameCtx): void {
   clearAllTimers(ctx);
   s.round++;
-  s.phase = 'round-intro';
+  s.phase = 'promenade';
   s.phaseStart = ctx.now();
   s.pendingOffers = [];
   s.activeTrades = [];
   s.roundTrades = [];
+  s.offerErrors = {};
   s.promenadeReady = [];
   s.offerChoices = {};
   s.audienceReady = [];
   s.vetoVotes = {};
   s.shadowSense = {};
   s.roleClues = {};
-  ctx.setTimer('round-intro', roundIntroDurationMs(s.round));
-}
-
-function startPromenade(s: CourtState, ctx: GameCtx): void {
-  clearAllTimers(ctx);
-  s.phase = 'promenade';
-  s.phaseStart = ctx.now();
   ctx.setTimer('promenade', s.promenadeMs);
 }
 
@@ -850,6 +837,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       activeTrades: [],
       roundTrades: [],
       allTrades: [],
+      offerErrors: {},
       promenadeReady: [],
       offerChoices: {},
       audienceReady: [],
@@ -895,12 +883,30 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         } else if (action.toId) {
           toId = s.playerIds.includes(action.toId) ? action.toId : undefined;
         }
-        if (!toId || toId === playerId || s.gone.includes(toId)) return;
+        if (!toId) {
+          s.offerErrors[playerId] = { seq: s.nextOfferId++, text: 'No guest has that code.' };
+          return;
+        }
+        if (toId === playerId) {
+          s.offerErrors[playerId] = { seq: s.nextOfferId++, text: 'That is your own code.' };
+          return;
+        }
+        if (s.gone.includes(toId)) {
+          s.offerErrors[playerId] = { seq: s.nextOfferId++, text: `${s.names[toId]} stepped out.` };
+          return;
+        }
         const alreadyTraded = s.roundTrades.some(
           (t) => (t.aId === playerId && t.bId === toId) || (t.aId === toId && t.bId === playerId),
         );
-        if (alreadyTraded) return;
+        if (alreadyTraded) {
+          s.offerErrors[playerId] = {
+            seq: s.nextOfferId++,
+            text: `Already traded with ${s.names[toId]} this round.`,
+          };
+          return;
+        }
 
+        delete s.offerErrors[playerId];
         // Replace any previous outgoing offer from this player.
         s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
         s.pendingOffers.push({
@@ -913,24 +919,35 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       }
 
       if (action.type === 'cancelTrade') {
+        delete s.offerErrors[playerId];
         s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
         s.activeTrades = s.activeTrades.filter((t) => t.aId !== playerId && t.bId !== playerId);
         return;
       }
 
       if (action.type === 'respondTrade') {
+        delete s.offerErrors[playerId];
         const idx = s.pendingOffers.findIndex((o) => o.id === action.offerId && o.toId === playerId);
         if (idx === -1) return;
         const offer = s.pendingOffers[idx];
         s.pendingOffers.splice(idx, 1);
         if (!action.accept) return;
-        if (s.gone.includes(offer.fromId)) return;
+        if (s.gone.includes(offer.fromId)) {
+          s.offerErrors[playerId] = { seq: s.nextOfferId++, text: `${s.names[offer.fromId]} stepped out.` };
+          return;
+        }
         if (isInActiveTrade(s, playerId) || isInActiveTrade(s, offer.fromId)) return;
 
         const alreadyTraded = s.roundTrades.some(
           (t) => (t.aId === offer.fromId && t.bId === playerId) || (t.aId === playerId && t.bId === offer.fromId),
         );
-        if (alreadyTraded) return;
+        if (alreadyTraded) {
+          s.offerErrors[playerId] = {
+            seq: s.nextOfferId++,
+            text: `Already traded with ${s.names[offer.fromId]} this round.`,
+          };
+          return;
+        }
 
         // Clear any other pending offers involving either participant while they pick relics.
         s.pendingOffers = s.pendingOffers.filter(
@@ -989,6 +1006,8 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         };
         s.roundTrades.push(tradeRecord);
         s.allTrades.push(tradeRecord);
+        delete s.offerErrors[trade.aId];
+        delete s.offerErrors[trade.bId];
         s.promenadeReady = s.promenadeReady.filter((id) => id !== trade.aId && id !== trade.bId);
         return;
       }
@@ -996,6 +1015,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       if (action.type === 'promenadeReady') {
         if (isInActiveTrade(s, playerId)) return;
         if (tradesForPlayer(s, playerId).length < s.senseTarget) return;
+        delete s.offerErrors[playerId];
         if (!s.promenadeReady.includes(playerId)) s.promenadeReady.push(playerId);
         // Cancel dangling outgoing offer once player signals they are ready.
         s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
@@ -1030,9 +1050,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
 
   onTimer(s, ctx, key) {
     if (key === 'role' && s.phase === 'role') {
-      startRoundIntro(s, ctx);
-    } else if (key === 'round-intro' && s.phase === 'round-intro') {
-      startPromenade(s, ctx);
+      startRoundPromenade(s, ctx);
     } else if (key === 'promenade' && s.phase === 'promenade') {
       finishPromenade(s, ctx);
     } else if (key === 'offering' && s.phase === 'offering') {
@@ -1047,7 +1065,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       } else if (s.round >= s.maxRounds) {
         enterVerdict(s, ctx, 'usurpers', 'round-limit');
       } else {
-        startRoundIntro(s, ctx);
+        startRoundPromenade(s, ctx);
       }
     } else if (key === 'verdict' && s.phase === 'verdict') {
       s.phase = 'done';
@@ -1119,6 +1137,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
               partnerPicked: active.aId === pid ? active.bRelicIndex !== null : active.aRelicIndex !== null,
             }
           : null,
+        offerError: s.phase === 'promenade' ? (s.offerErrors[pid] ?? null) : null,
         shadowSense: s.phase === 'offering' || s.phase === 'audience' || s.phase === 'veto'
           ? (s.shadowSense[pid] ?? null)
           : null,

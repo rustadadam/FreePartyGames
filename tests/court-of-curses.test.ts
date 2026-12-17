@@ -23,9 +23,8 @@ function startGame(n: number, seed = 1) {
 }
 
 function advancePastRole(h: ReturnType<typeof createHarness>, st: () => CourtState) {
-  h.runUntil(() => st().phase === 'round-intro');
-  expect(st().round).toBe(1);
   h.runUntil(() => st().phase === 'promenade');
+  expect(st().round).toBe(1);
 }
 
 function doSwap(
@@ -105,6 +104,12 @@ describe('court-of-curses setup & scaling', () => {
 
     act(p0, { type: 'offerTrade', round: st().round, toCode: s.codes[p1] });
     expect(st().pendingOffers).toHaveLength(0);
+    const repeatView = courtOfCurses.view(st(), { kind: 'player', id: p0 }) as CourtView;
+    expect(repeatView.you?.offerError?.text).toContain('Already traded with P2');
+
+    act(p0, { type: 'offerTrade', round: st().round, toCode: 'ZZZ' });
+    const badCodeView = courtOfCurses.view(st(), { kind: 'player', id: p0 }) as CourtView;
+    expect(badCodeView.you?.offerError?.text).toContain('No guest has that code');
   });
 
   it('supports cancelling an accepted trade before both players pick', () => {

@@ -41,7 +41,6 @@ import {
   Vote,
   playerOf,
   u,
-  useServerNow,
   useSfxCount,
   useSfxCue,
 } from '../../client/kit';
@@ -68,10 +67,10 @@ const ROLE_ORDER: RoleId[] = [
 ];
 
 const ROUND_STEPS = [
-  { key: 'promenade', num: 1, title: 'Promenade', desc: 'Walk around, ask for codes & swap relics' },
-  { key: 'offering', num: 2, title: 'Offering', desc: 'Read your Sense clue & deposit 1 relic or Hold' },
-  { key: 'audience', num: 3, title: 'Audience', desc: 'Check what hit the Vault & debate suspects' },
-  { key: 'veto', num: 4, title: 'Royal Veto', desc: 'Vote to Disgrace a suspect — spare the Prince' },
+  { key: 'promenade', num: 1, title: 'Promenade' },
+  { key: 'offering', num: 2, title: 'Offering' },
+  { key: 'audience', num: 3, title: 'Audience' },
+  { key: 'veto', num: 4, title: 'Royal Veto' },
 ] as const;
 
 const nameOf = (lobby: Lobby, id: string | null | undefined): string => playerOf(lobby, id)?.name ?? 'Guest';
@@ -127,15 +126,25 @@ function useCourtCues(view: V) {
   });
 }
 
-function PhaseProgressBar({ deadline, total }: { deadline: number | null; total: number }) {
-  const now = useServerNow(200);
-  if (!deadline || !total) return null;
-  const frac = Math.max(0, Math.min(1, (deadline - now) / total));
-  return (
-    <div class="cc-progress-bar" role="progressbar" aria-label="Time until next step" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac * 100)}>
-      <span style={{ transform: `scaleX(${frac})` }} />
-    </div>
-  );
+function activeStepFor(phase: Phase) {
+  switch (phase) {
+    case 'promenade': return ROUND_STEPS[0];
+    case 'offering': return ROUND_STEPS[1];
+    case 'audience': return ROUND_STEPS[2];
+    case 'veto':
+    case 'veto-reveal': return ROUND_STEPS[3];
+    default: return null;
+  }
+}
+
+function phaseDoneInfo(view: V): { label: string; done: string[] } | null {
+  switch (view.phase) {
+    case 'promenade': return { label: 'Ready for Vault', done: view.promenadeReady };
+    case 'offering': return { label: 'Offerings sealed', done: view.submittedPlayers };
+    case 'audience': return { label: 'Ready to Vote', done: view.audienceReady };
+    case 'veto': return { label: 'Votes in', done: view.votedPlayers };
+    default: return null;
+  }
 }
 
 function RolesListContent({ loyalistCount, usurperCount }: { loyalistCount?: number; usurperCount?: number }) {
@@ -438,24 +447,201 @@ function HistoryModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose
   );
 }
 
+function CourtModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose: () => void }) {
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const purePct = Math.min(100, Math.round((view.vaultPure / Math.max(1, view.pureTarget)) * 100));
+  const cursedPct = Math.min(100, Math.round((view.vaultCursed / Math.max(1, view.cursedTarget)) * 100));
+  const step = activeStepFor(view.phase);
+  const doneInfo = phaseDoneInfo(view);
+  const ids = activeIds(view);
+  const sum = view.lastOffering;
+  const veto = view.lastVeto;
+
+  return (
+    <div class="cc-modal-backdrop" onClick={onClose}>
+      <div
+        class="cc-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Court Overview"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div class="cc-modal-head">
+          <span class="cc-icon-label">
+            <Scale size={20} style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <strong>Court Overview</strong>
+          </span>
+          <button
+            type="button"
+            class="btn btn-ghost btn-s"
+            aria-label="Close court overview"
+            onClick={onClose}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div class="cc-modal-meta-row">
+          <span class="cc-step-pill">
+            {step ? (
+              <>
+                <StepIcon stepKey={step.key} size={14} />
+                <span>Round {view.round}/{view.maxRounds} · {step.num}. {step.title}</span>
+              </>
+            ) : (
+              <span>Round {view.round} of {view.maxRounds}</span>
+            )}
+          </span>
+          <span class="cc-team-counts">
+            <span class="cc-tag-pure">{view.loyalistCount} Loyal</span>
+            {' · '}
+            <span class="cc-tag-cursed">{view.usurperCount} Usurpers</span>
+          </span>
+        </div>
+
+        <div class="cc-modal-scales">
+          <div class="cc-modal-scale is-pure">
+            <div class="cc-modal-scale-top">
+              <span class="cc-icon-label"><Sparkles size={14} aria-hidden="true" /> Pure Vault</span>
+              <strong>{view.vaultPure}/{view.pureTarget}</strong>
+            </div>
+            <div class="cc-modal-track">
+              <div class="cc-modal-fill" style={{ width: `${purePct}%` }} />
+            </div>
+          </div>
+          <div class="cc-modal-scale is-cursed">
+            <div class="cc-modal-scale-top">
+              <span class="cc-icon-label"><Skull size={14} aria-hidden="true" /> Cursed Vault</span>
+              <strong>{view.vaultCursed}/{view.cursedTarget}</strong>
+            </div>
+            <div class="cc-modal-track">
+              <div class="cc-modal-fill" style={{ width: `${cursedPct}%` }} />
+            </div>
+          </div>
+        </div>
+
+        {view.lastDisgracedId && (
+          <div class="cc-notice-pill">
+            <ShieldAlert size={16} aria-hidden="true" />
+            <span>{nameOf(lobby, view.lastDisgracedId)} is immune from Veto this round.</span>
+          </div>
+        )}
+
+        {sum && (
+          <div class="cc-modal-section">
+            <span class="eyebrow">Round {sum.round} Vault Tally</span>
+            <div class="cc-recap-pills" style={{ marginTop: 0 }}>
+              <span class="cc-recap-pill is-pure">
+                <Sparkles size={14} aria-hidden="true" /> +{sum.pureAdded} Pure
+              </span>
+              <span class="cc-recap-pill is-cursed">
+                <Skull size={14} aria-hidden="true" /> +{sum.cursedAdded} Cursed
+              </span>
+              <span class="cc-recap-pill">
+                <Archive size={14} aria-hidden="true" /> {sum.depositedCount} Deposited
+              </span>
+              <span class="cc-recap-pill">
+                <Lock size={14} aria-hidden="true" /> {sum.heldCount} Held
+              </span>
+            </div>
+          </div>
+        )}
+
+        {veto && (
+          <div class="cc-modal-section">
+            <span class="eyebrow">Round {veto.round} Veto</span>
+            <p class="cc-sub" style={{ color: 'var(--text)' }}>
+              {!veto.targetId
+                ? 'No Veto — the Court stayed its hand.'
+                : veto.princeCaught
+                  ? `${nameOf(lobby, veto.targetId)} was The Crowned Prince!`
+                  : `${nameOf(lobby, veto.targetId)} was Disgraced (-${veto.destroyedPure} Pure, -${veto.destroyedCursed} Cursed).`}
+            </p>
+          </div>
+        )}
+
+        {doneInfo && (
+          <div class="cc-modal-section">
+            <span class="eyebrow">{doneInfo.label}</span>
+            <DoneWall lobby={lobby} ids={ids} done={doneInfo.done} named={ids.length <= 8} />
+          </div>
+        )}
+
+        <div>
+          <button
+            type="button"
+            class="cc-drawer-btn"
+            aria-expanded={rolesOpen}
+            onClick={() => setRolesOpen((x) => !x)}
+          >
+            <span class="cc-icon-label">
+              <BookOpen size={16} aria-hidden="true" />
+              <span>All 9 Court Roles</span>
+            </span>
+            {rolesOpen ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
+          </button>
+          {rolesOpen && (
+            <div style={{ marginTop: 'var(--s2)' }}>
+              <RolesListContent loyalistCount={view.loyalistCount} usurperCount={view.usurperCount} />
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SenseLedger({
+  shadowSense,
+  roleClue,
+}: {
+  shadowSense: number;
+  roleClue: RoleClue | null;
+}) {
+  return (
+    <div class={`cc-sense-ledger${shadowSense === 0 ? ' is-clear' : ''}`}>
+      <div class="cc-sense-ledger-head">
+        <span class="eyebrow">Shadow Sense</span>
+        <span class={`cc-shadow-pill${shadowSense === 0 ? ' is-clear' : ''}`}>
+          {shadowSense === 0 ? <ShieldCheck size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
+          <span>
+            {shadowSense === 0
+              ? '0 Shadows · All Clear'
+              : `${shadowSense} Shadow${shadowSense > 1 ? 's' : ''} among traders`}
+          </span>
+        </span>
+      </div>
+      {roleClue && (
+        <p class="cc-clue-line">
+          <RoleClueGlyph kind={roleClue.kind} />
+          <span>{roleClue.text}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ---------- Phone (Player) ----------
 
 function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   useCourtCues(view);
   const you = view.you;
   const [roleOpen, setRoleOpen] = useState(false);
-  const [rolesGuideOpen, setRolesGuideOpen] = useState(false);
+  const [courtOpen, setCourtOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [pickedRelic, setPickedRelic] = useState<0 | 1 | null>(null);
   const [partnerCode, setPartnerCode] = useState('');
+  const [dismissedErrorSeq, setDismissedErrorSeq] = useState(0);
   const [offeringPick, setOfferingPick] = useState<0 | 1 | 'hold' | null>(null);
 
   useEffect(() => {
     setOfferingPick(null);
     setPartnerCode('');
+    setDismissedErrorSeq(0);
     setPickedRelic(null);
     if (view.phase === 'role' || view.phase === 'verdict' || view.phase === 'done') {
       setHistoryOpen(false);
+      setCourtOpen(false);
     }
   }, [view.round, view.phase]);
 
@@ -470,7 +656,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   if (view.phase === 'role') {
     return (
       <RoleCard
-        eyebrow={you.team === 'loyalists' ? 'Team: Loyalists · Secret Role' : 'Team: Usurpers · Secret Role'}
+        eyebrow={you.team === 'loyalists' ? 'Loyalists · Secret Role' : 'Usurpers · Secret Role'}
         role={you.roleName}
         detail={you.cardDetail}
         deadline={view.deadline}
@@ -493,26 +679,25 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
         <div class="cc-bar-actions">
           <button
             type="button"
-            class={`cc-role-pill${roleOpen ? ' is-open' : ''}`}
-            onClick={() => setRoleOpen((x) => !x)}
-            aria-expanded={roleOpen}
+            class={`cc-icon-btn${courtOpen ? ' is-open' : ''}`}
+            onClick={() => setCourtOpen(true)}
+            aria-label="Court Vault & status"
           >
-            {roleOpen ? <EyeOff size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-            <span>{roleOpen ? 'Hide' : 'Role'}</span>
+            <Scale size={18} aria-hidden="true" />
           </button>
           <button
             type="button"
-            class="cc-role-pill"
-            onClick={() => setRolesGuideOpen(true)}
-            aria-label="View all roles"
+            class={`cc-icon-btn${roleOpen ? ' is-open' : ''}`}
+            onClick={() => setRoleOpen((x) => !x)}
+            aria-expanded={roleOpen}
+            aria-label={roleOpen ? 'Hide your secret role' : 'Show your secret role'}
           >
-            <BookOpen size={14} aria-hidden="true" />
-            <span>Roles</span>
+            {roleOpen ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
           </button>
+          {showClock && (
+            <Timer deadline={view.deadline} total={view.phaseMs} quiet={view.phase === 'audience'} />
+          )}
         </div>
-        {showClock && (
-          <Timer deadline={view.deadline} total={view.phaseMs} quiet={view.phase === 'audience'} />
-        )}
       </div>
       {roleOpen && (
         <div class="cc-role-drawer" role="region" aria-label="Your secret role">
@@ -526,29 +711,8 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
           <span>{you.roleSummary}</span>
         </div>
       )}
-      {rolesGuideOpen && (
-        <div class="cc-modal-backdrop" onClick={() => setRolesGuideOpen(false)}>
-          <div
-            class="cc-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="All Court of Curses roles"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div class="cc-modal-head">
-              <strong>Court Roles</strong>
-              <button
-                type="button"
-                class="btn btn-ghost btn-s"
-                aria-label="Close roles list"
-                onClick={() => setRolesGuideOpen(false)}
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
-            </div>
-            <RolesListContent loyalistCount={view.loyalistCount} usurperCount={view.usurperCount} />
-          </div>
-        </div>
+      {courtOpen && (
+        <CourtModal view={view} lobby={lobby} onClose={() => setCourtOpen(false)} />
       )}
       {historyOpen && (
         <HistoryModal view={view} lobby={lobby} onClose={() => setHistoryOpen(false)} />
@@ -556,39 +720,6 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
       {showMiniVault && <MiniVault view={view} />}
     </>
   );
-
-  // 0. ROUND TRANSITION
-  if (view.phase === 'round-intro') {
-    return (
-      <div class="cc-phone">
-        {header}
-        <div>
-          <p class="cc-instruction">Round {view.round} of {view.maxRounds}</p>
-          <p class="cc-sub">Here is what to do this round:</p>
-        </div>
-        {view.lastDisgracedId && (
-          <div class="cc-notice-pill">
-            <ShieldAlert size={16} aria-hidden="true" />
-            <span>{nameOf(lobby, view.lastDisgracedId)} is immune from Veto this round.</span>
-          </div>
-        )}
-        <ol class="cc-roadmap">
-          {ROUND_STEPS.map((s, idx) => (
-            <li key={s.key} class={`cc-roadmap-step${idx === 0 ? ' is-next' : ''}`}>
-              <span class="cc-roadmap-icon">
-                <StepIcon stepKey={s.key} size={18} />
-              </span>
-              <div>
-                <strong>{s.num}. {s.title}</strong>
-                <span>{s.desc}</span>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <PhaseProgressBar deadline={view.deadline} total={view.phaseMs} />
-      </div>
-    );
-  }
 
   // 1. PROMENADE
   if (view.phase === 'promenade') {
@@ -599,7 +730,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
       const locked = trade.myPicked !== null;
 
       return (
-        <div class="cc-phone">
+        <div class="cc-phone g-fill">
           {header}
           <div>
             <p class="cc-instruction cc-icon-label">
@@ -667,29 +798,42 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
       );
     }
 
-    // 1b. Normal Promenade: show your code + Sense Bar, incoming request, hand strip, code entry
+    // 1b. Normal Promenade: clear top instruction, code + Sense pips, incoming request, hand strip, code entry
     const senseDone = you.tradesThisRound >= view.senseTarget;
     const isReady = view.promenadeReady.includes(me);
     const cleanCode = partnerCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
     const incoming = you.incomingOffers[0] ?? null;
+    const inlineError =
+      cleanCode === you.code
+        ? 'That is your own code.'
+        : you.offerError && you.offerError.seq !== dismissedErrorSeq
+          ? you.offerError.text
+          : null;
+    const promptLine = you.outgoingOffer
+      ? `Waiting for ${nameOf(lobby, you.outgoingOffer.toId)}`
+      : senseDone
+        ? 'Sense full — keep trading or lock in'
+        : 'Ask a guest for their code';
 
     return (
-      <div class="cc-phone">
+      <div class="cc-phone g-fill">
         {header}
+        <p class="cc-instruction">{promptLine}</p>
 
         <div class="cc-sense-row">
           <div>
             <span class="eyebrow" style={{ display: 'block' }}>Your code</span>
             <span class="cc-code-badge">{you.code}</span>
           </div>
-          <div style={{ textAlign: 'right' }}>
-            <span class="eyebrow" style={{ display: 'block', marginBottom: '4px' }}>
-              Sense {Math.min(you.tradesThisRound, view.senseTarget)}/{view.senseTarget}
-            </span>
-            <div class="cc-sense-dots" aria-label={`${you.tradesThisRound} of ${view.senseTarget} Sense Bar trades`}>
+          <div
+            class="cc-sense-meter"
+            aria-label={`Sense Bar: ${Math.min(you.tradesThisRound, view.senseTarget)} of ${view.senseTarget} trades`}
+          >
+            <Eye size={16} class={senseDone ? 'cc-sense-eye is-ready' : 'cc-sense-eye'} aria-hidden="true" />
+            <div class="cc-sense-dots">
               {Array.from({ length: view.senseTarget }, (_, i) => (
                 <span key={i} class={`cc-sense-dot${i < you.tradesThisRound ? ' is-filled' : ''}`}>
-                  {i < you.tradesThisRound && <Eye size={11} aria-hidden="true" />}
+                  {i < you.tradesThisRound && <Check size={12} strokeWidth={3} aria-hidden="true" />}
                 </span>
               ))}
             </div>
@@ -747,11 +891,6 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
           </div>
         ) : (
           <div class="cc-offer-box">
-            <p class="cc-sub">
-              {senseDone
-                ? 'Sense Bar full! Keep trading or mark Ready.'
-                : 'Walk around and ask someone for their 2-letter code.'}
-            </p>
             <div class="cc-code-form">
               <input
                 class="input cc-code-input"
@@ -761,7 +900,10 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                 placeholder="AB"
                 aria-label="Partner trade code"
                 value={partnerCode}
-                onInput={(e) => setPartnerCode((e.target as HTMLInputElement).value.toUpperCase())}
+                onInput={(e) => {
+                  setPartnerCode((e.target as HTMLInputElement).value.toUpperCase());
+                  if (you.offerError) setDismissedErrorSeq(you.offerError.seq);
+                }}
               />
               <button
                 type="button"
@@ -770,6 +912,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                 disabled={cleanCode.length < 2 || cleanCode === you.code}
                 onClick={() => {
                   if (cleanCode.length >= 2 && cleanCode !== you.code) {
+                    setDismissedErrorSeq(0);
                     send({ type: 'offerTrade', round: view.round, toCode: cleanCode });
                     setPartnerCode('');
                   }
@@ -779,6 +922,12 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                 <span>Offer Trade</span>
               </button>
             </div>
+            {inlineError && (
+              <p class="cc-offer-error" role="alert">
+                <ShieldAlert size={15} aria-hidden="true" />
+                <span>{inlineError}</span>
+              </p>
+            )}
           </div>
         )}
 
@@ -806,55 +955,61 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     );
   }
 
-  // 2. OFFERING (Combined Private Readout + Vault Deposit)
+  // 2. OFFERING (Private Readout + Vault Deposit)
   if (view.phase === 'offering') {
     const submitted = you.myChoice !== null;
-    const shadowIcon =
-      you.shadowSense === null
-        ? <EyeOff size={16} aria-hidden="true" />
-        : you.shadowSense === 0
-          ? <ShieldCheck size={16} aria-hidden="true" />
-          : <Eye size={16} aria-hidden="true" />;
-    const shadowText =
-      you.shadowSense === null
-        ? `Sense unfilled (${you.tradesThisRound}/${view.senseTarget})`
-        : you.shadowSense === 0
-          ? '0 Shadows · All Clear'
-          : `${you.shadowSense} Shadow${you.shadowSense > 1 ? 's' : ''} among partners`;
+    const offeredRelic =
+      submitted && you.myChoice !== 'hold' && you.myChoice !== null
+        ? you.hand[you.myChoice]
+        : null;
 
     return (
-      <div class="cc-phone">
+      <div class="cc-phone g-fill">
         {header}
-        <div class={`cc-clue-box${you.shadowSense === null ? ' is-empty' : ''}`}>
-          <span class={`cc-shadow-pill${you.shadowSense === 0 ? ' is-clear' : ''}`}>
-            {shadowIcon}
-            <span>{shadowText}</span>
-          </span>
-          {you.roleClue && (
-            <p class="cc-clue-line">
-              <RoleClueGlyph kind={you.roleClue.kind} />
-              <span>{you.roleClue.text}</span>
-            </p>
-          )}
-        </div>
 
         {submitted ? (
-          <div class="g-stack">
-            <p class="cc-instruction">Offering sealed</p>
-            <p class="cc-sub">
-              {you.myChoice === 'hold' || you.myChoice === null
-                ? 'You held both relics.'
-                : `You offered ${you.hand[you.myChoice].name} to the Vault.`}
-            </p>
-            <DoneWall lobby={lobby} ids={activeIds(view)} done={view.submittedPlayers} />
+          <>
+            <div class="cc-vault-card is-pending">
+              <div class="cc-vault-crest">
+                {offeredRelic ? (
+                  <RelicGlyph icon={offeredRelic.icon} size={42} />
+                ) : (
+                  <Lock size={34} class="cc-relic-icon" aria-hidden="true" />
+                )}
+              </div>
+              <span class="eyebrow">Offering sealed</span>
+              <p class="cc-vault-title">
+                {offeredRelic ? offeredRelic.name : 'Held both relics'}
+              </p>
+              <span class="cc-verdict-stamp is-pending">
+                <Hourglass size={15} aria-hidden="true" />
+                <span>Awaiting Vault tally…</span>
+              </span>
+            </div>
+            {you.shadowSense !== null && (
+              <SenseLedger shadowSense={you.shadowSense} roleClue={you.roleClue} />
+            )}
+            {!lobby.screenConnected && (
+              <DoneWall
+                lobby={lobby}
+                ids={activeIds(view)}
+                done={view.submittedPlayers}
+                named={activeIds(view).length <= 8}
+              />
+            )}
             <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
-          </div>
+          </>
         ) : (
           <>
-            <div>
-              <p class="cc-instruction">Offer 1 relic or Hold</p>
-              <p class="cc-sub">Deposited relics are replaced by a fresh draw.</p>
-            </div>
+            <p class="cc-instruction">Offer 1 relic or Hold</p>
+            {you.shadowSense !== null ? (
+              <SenseLedger shadowSense={you.shadowSense} roleClue={you.roleClue} />
+            ) : (
+              <span class="cc-shadow-pill is-muted">
+                <EyeOff size={15} aria-hidden="true" />
+                <span>Sense unfilled ({you.tradesThisRound}/{view.senseTarget})</span>
+              </span>
+            )}
             <div class="cc-relics">
               {([0, 1] as const).map((idx) => (
                 <button
@@ -863,7 +1018,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                   class={`cc-relic${offeringPick === idx ? ' is-selected' : ''}`}
                   onClick={() => setOfferingPick(idx)}
                 >
-                  <RelicGlyph icon={you.hand[idx].icon} />
+                  <RelicGlyph icon={you.hand[idx].icon} size={28} />
                   <span>{you.hand[idx].name}</span>
                 </button>
               ))}
@@ -874,7 +1029,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
               onClick={() => setOfferingPick('hold')}
             >
               <Lock size={17} aria-hidden="true" />
-              <span>Hold both relics (Deposit 0)</span>
+              <span>Hold both relics</span>
             </button>
             <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
             <div class="cc-dock">
@@ -897,18 +1052,53 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     );
   }
 
-  // 3. AUDIENCE (Debate + Icon Recap + Personal Receipts & Ledger)
+  // 3. AUDIENCE (Dramatic Offering Reveal at top + Shadow Sense + History + Ready)
   if (view.phase === 'audience') {
     const isReady = view.audienceReady.includes(me);
     const sum = view.lastOffering;
     const thisRoundReceipt = you.vaultReceipts.find((r) => r.round === view.round) ?? null;
     const thisRoundHeld = !thisRoundReceipt && you.heldRounds.includes(view.round);
     return (
-      <div class="cc-phone">
+      <div class="cc-phone g-fill">
         {header}
+
+        {thisRoundReceipt ? (
+          <div
+            class={`cc-vault-card is-reveal ${thisRoundReceipt.pure ? 'is-pure' : 'is-cursed'}`}
+            aria-label={`You offered ${thisRoundReceipt.name}: ${thisRoundReceipt.pure ? 'Pure' : 'Defiled and Cursed'}`}
+          >
+            <div class="cc-vault-crest">
+              <RelicGlyph icon={thisRoundReceipt.icon} size={46} />
+            </div>
+            <span class="eyebrow">You offered</span>
+            <p class="cc-vault-title">{thisRoundReceipt.name}</p>
+            <span class={`cc-verdict-stamp ${thisRoundReceipt.pure ? 'is-pure' : 'is-cursed'}`}>
+              {thisRoundReceipt.pure ? (
+                <>
+                  <Sparkles size={16} aria-hidden="true" />
+                  <span>Pure · +{thisRoundReceipt.points} Pure</span>
+                </>
+              ) : (
+                <>
+                  <Skull size={16} aria-hidden="true" />
+                  <span>Defiled · +1 Cursed</span>
+                </>
+              )}
+            </span>
+          </div>
+        ) : thisRoundHeld ? (
+          <div class="cc-vault-card is-held">
+            <div class="cc-vault-crest">
+              <Lock size={32} class="cc-relic-icon" aria-hidden="true" />
+            </div>
+            <span class="eyebrow">You held both relics</span>
+            <p class="cc-vault-title">Nothing entered the Vault</p>
+          </div>
+        ) : null}
+
         <div>
           <p class="cc-instruction">Debate in the Audience</p>
-          {sum && (
+          {!lobby.screenConnected && sum && (
             <div class="cc-recap-pills" aria-label="Round recap">
               <span class="cc-recap-pill is-pure">
                 <Sparkles size={14} aria-hidden="true" /> +{sum.pureAdded} Pure
@@ -917,61 +1107,18 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                 <Skull size={14} aria-hidden="true" /> +{sum.cursedAdded} Cursed
               </span>
               <span class="cc-recap-pill">
-                <Archive size={14} aria-hidden="true" /> {sum.depositedCount} Sent
+                <Archive size={14} aria-hidden="true" /> {sum.depositedCount} Deposited
               </span>
               <span class="cc-recap-pill">
-                <ArrowLeftRight size={14} aria-hidden="true" /> {sum.tradeCount} Swaps
+                <Lock size={14} aria-hidden="true" /> {sum.heldCount} Held
               </span>
             </div>
           )}
         </div>
 
         {you.shadowSense !== null && (
-          <div class="cc-clue-box">
-            <span class={`cc-shadow-pill${you.shadowSense === 0 ? ' is-clear' : ''}`}>
-              {you.shadowSense === 0 ? <ShieldCheck size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-              <span>
-                {you.shadowSense === 0
-                  ? '0 Shadows · All Clear'
-                  : `${you.shadowSense} Shadow${you.shadowSense > 1 ? 's' : ''}`}
-              </span>
-            </span>
-            {you.roleClue && (
-              <p class="cc-clue-line">
-                <RoleClueGlyph kind={you.roleClue.kind} />
-                <span>{you.roleClue.text}</span>
-              </p>
-            )}
-          </div>
+          <SenseLedger shadowSense={you.shadowSense} roleClue={you.roleClue} />
         )}
-
-        {thisRoundReceipt ? (
-          <div class={`cc-your-offering ${thisRoundReceipt.pure ? 'is-pure' : 'is-cursed'}`}>
-            <span class="cc-icon-label">
-              <RelicGlyph icon={thisRoundReceipt.icon} size={17} />
-              <span>
-                You offered <strong>{shortRelicName(thisRoundReceipt.name)}</strong>
-              </span>
-            </span>
-            <span class={thisRoundReceipt.pure ? 'cc-tag-pure cc-icon-label' : 'cc-tag-cursed cc-icon-label'}>
-              {thisRoundReceipt.pure ? <Sparkles size={14} aria-hidden="true" /> : <Skull size={14} aria-hidden="true" />}
-              <span>
-                {thisRoundReceipt.pure
-                  ? thisRoundReceipt.points > 1
-                    ? `Pure ×${thisRoundReceipt.points}`
-                    : 'Pure'
-                  : 'Cursed'}
-              </span>
-            </span>
-          </div>
-        ) : thisRoundHeld ? (
-          <div class="cc-your-offering is-held">
-            <span class="cc-icon-label">
-              <Lock size={16} aria-hidden="true" />
-              <span>You held both relics this round</span>
-            </span>
-          </div>
-        ) : null}
 
         <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
 
@@ -999,36 +1146,36 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   if (view.phase === 'veto') {
     const options: VoteOption[] = [
       ...view.players
-        .filter((id) => id !== view.lastDisgracedId)
+        .filter((id) => id !== view.lastDisgracedId && id !== me)
         .map((id) => ({
           id,
-          label: nameOf(lobby, id) + (id === me ? ' (you)' : ''),
+          label: nameOf(lobby, id),
           color: colorOf(lobby, id),
         })),
       { id: 'skip', label: 'Skip Veto', hint: 'Spare everyone this round' },
     ];
 
     return (
-      <div class="cc-phone">
+      <div class="cc-phone g-fill">
         {header}
         <div>
           <p class="cc-instruction cc-icon-label">
             <Gavel size={22} aria-hidden="true" />
             <span>The Royal Veto</span>
           </p>
-          <p class="cc-sub">
-            {view.lastDisgracedId
-              ? `${nameOf(lobby, view.lastDisgracedId)} is immune after last round's Disgrace.`
-              : 'Vetoing a Usurper destroys their past deposits. Vetoing the Prince loses the game!'}
-          </p>
+          {view.lastDisgracedId && (
+            <p class="cc-sub">
+              {nameOf(lobby, view.lastDisgracedId)} is immune this round.
+            </p>
+          )}
         </div>
-        <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
         <Vote
           options={options}
           value={you.myVote}
           label="Vote to Veto a player or Skip"
           onVote={(target) => send({ type: 'vetoVote', round: view.round, target })}
         />
+        <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
       </div>
     );
   }
@@ -1040,7 +1187,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     }
     const v = view.lastVeto;
     return (
-      <div class="cc-phone">
+      <div class="cc-phone g-fill">
         {header}
         <p class="cc-instruction">
           {!v?.targetId
@@ -1068,7 +1215,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     return <LookUp lobby={lobby} words="See the Verdict" />;
   }
   return (
-    <div class="cc-phone">
+    <div class="cc-phone g-fill">
       {header}
       <p class="cc-instruction">
         {view.winner === 'loyalists' ? 'Loyalists Triumph!' : 'Usurpers Seize the Court!'}
@@ -1094,37 +1241,21 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
 
 // ---------- TV Screen ----------
 
-function TvRoundStepper({ phase }: { phase: Phase }) {
-  const activeStep =
-    phase === 'promenade'
-      ? 'promenade'
-      : phase === 'offering'
-        ? 'offering'
-        : phase === 'audience'
-          ? 'audience'
-          : phase === 'veto' || phase === 'veto-reveal'
-            ? 'veto'
-            : null;
-  if (!activeStep) return null;
-
-  const activeIdx = ROUND_STEPS.findIndex((s) => s.key === activeStep);
+function TvStepBadge({ phase }: { phase: Phase }) {
+  const step = activeStepFor(phase);
+  if (!step) return null;
   return (
-    <div class="cc-tv-stepper" aria-label="Round progress">
-      {ROUND_STEPS.map((s, idx) => (
-        <div
-          key={s.key}
-          class={`cc-tv-step${idx === activeIdx ? ' is-now' : idx < activeIdx ? ' is-past' : ''}`}
-        >
-          <StepIcon stepKey={s.key} size={u(2.1)} />
-          <span>{s.num}. {s.title}</span>
-        </div>
-      ))}
+    <div class="cc-tv-step-badge" aria-label={`Step ${step.num} of 4: ${step.title}`}>
+      <StepIcon stepKey={step.key} size={u(2.1)} />
+      <span>Step {step.num} of 4 · {step.title}</span>
     </div>
   );
 }
 
 function Screen({ view, lobby }: ScreenProps<V>) {
   useCourtCues(view);
+  const ids = activeIds(view);
+  const namedWall = ids.length <= 8;
 
   const stageHeader = (
     <div class="cc-tv-head">
@@ -1141,7 +1272,6 @@ function Screen({ view, lobby }: ScreenProps<V>) {
             size="l"
             quiet={
               view.phase === 'role' ||
-              view.phase === 'round-intro' ||
               view.phase === 'audience' ||
               view.phase === 'veto-reveal'
             }
@@ -1155,7 +1285,6 @@ function Screen({ view, lobby }: ScreenProps<V>) {
     return (
       <div class="cc-screen">
         {stageHeader}
-        <VaultScales view={view} />
         <div class="cc-tv-stage">
           <Eye size={u(6)} style={{ color: 'var(--accent)' }} aria-hidden="true" />
           <p class="cc-tv-call">Check your phones</p>
@@ -1167,42 +1296,12 @@ function Screen({ view, lobby }: ScreenProps<V>) {
     );
   }
 
-  if (view.phase === 'round-intro') {
-    return (
-      <div class="cc-screen">
-        {stageHeader}
-        <VaultScales view={view} />
-        <div class="cc-tv-stage">
-          <p class="cc-tv-call">Round {view.round} of {view.maxRounds}</p>
-          <p class="cc-tv-sub">Each round follows these 4 steps — Promenade starts next!</p>
-          {view.lastDisgracedId && (
-            <div class="cc-tv-notice">
-              <ShieldAlert size={u(2.8)} aria-hidden="true" />
-              <span>{nameOf(lobby, view.lastDisgracedId)} is immune from Veto this round.</span>
-            </div>
-          )}
-          <div class="cc-tv-roadmap">
-            {ROUND_STEPS.map((s, idx) => (
-              <div key={s.key} class={`cc-tv-roadcard${idx === 0 ? ' is-next' : ''}`}>
-                <span class="cc-tv-roadicon">
-                  <StepIcon stepKey={s.key} size={u(3.8)} />
-                </span>
-                <strong>{s.num}. {s.title}</strong>
-                <span>{s.desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (view.phase === 'promenade') {
     return (
       <div class="cc-screen">
         {stageHeader}
         <VaultScales view={view} />
-        <TvRoundStepper phase={view.phase} />
+        <TvStepBadge phase={view.phase} />
         <div class="cc-tv-stage">
           <p class="cc-tv-call">The Promenade</p>
           <div class="cc-tv-help">
@@ -1215,13 +1314,8 @@ function Screen({ view, lobby }: ScreenProps<V>) {
               <strong>{view.tradeCount}</strong>
               <span>Swaps</span>
             </div>
-            <div class="cc-tv-stat">
-              <Eye size={u(2.8)} aria-hidden="true" />
-              <strong>{view.senseTarget}</strong>
-              <span>For Sense Bar</span>
-            </div>
           </div>
-          <DoneWall lobby={lobby} ids={activeIds(view)} done={view.promenadeReady} size={u(6.4)} />
+          <DoneWall lobby={lobby} ids={ids} done={view.promenadeReady} size={u(6.4)} named={namedWall} />
         </div>
       </div>
     );
@@ -1232,20 +1326,13 @@ function Screen({ view, lobby }: ScreenProps<V>) {
       <div class="cc-screen">
         {stageHeader}
         <VaultScales view={view} />
-        <TvRoundStepper phase={view.phase} />
+        <TvStepBadge phase={view.phase} />
         <div class="cc-tv-stage">
           <p class="cc-tv-call">The Vault Offering</p>
           <p class="cc-tv-sub">
-            Check your Shadow Sense on your phone, then deposit 1 relic or Hold.
+            Check your phones — deposit 1 relic or Hold.
           </p>
-          <div class="cc-tv-stat-row">
-            <div class="cc-tv-stat">
-              <ArrowLeftRight size={u(2.6)} aria-hidden="true" />
-              <strong>{view.tradeCount}</strong>
-              <span>Swaps completed</span>
-            </div>
-          </div>
-          <DoneWall lobby={lobby} ids={activeIds(view)} done={view.submittedPlayers} size={u(6.4)} />
+          <DoneWall lobby={lobby} ids={ids} done={view.submittedPlayers} size={u(6.4)} named={namedWall} />
         </div>
       </div>
     );
@@ -1257,7 +1344,7 @@ function Screen({ view, lobby }: ScreenProps<V>) {
       <div class="cc-screen">
         {stageHeader}
         <VaultScales view={view} />
-        <TvRoundStepper phase={view.phase} />
+        <TvStepBadge phase={view.phase} />
         <div class="cc-tv-stage">
           <p class="cc-tv-call">The Audience</p>
           {sum && (
@@ -1282,11 +1369,6 @@ function Screen({ view, lobby }: ScreenProps<V>) {
                 <strong>{sum.heldCount}</strong>
                 <span>Held</span>
               </div>
-              <div class="cc-tv-stat">
-                <ArrowLeftRight size={u(2.8)} aria-hidden="true" />
-                <strong>{sum.tradeCount}</strong>
-                <span>Swaps</span>
-              </div>
             </div>
           )}
           {view.lastDisgracedId && (
@@ -1295,7 +1377,7 @@ function Screen({ view, lobby }: ScreenProps<V>) {
               <span>{nameOf(lobby, view.lastDisgracedId)} is Disgraced and cannot be Vetoed this round.</span>
             </div>
           )}
-          <DoneWall lobby={lobby} ids={activeIds(view)} done={view.audienceReady} size={u(6.4)} />
+          <DoneWall lobby={lobby} ids={ids} done={view.audienceReady} size={u(6.4)} named={namedWall} />
         </div>
       </div>
     );
@@ -1306,13 +1388,19 @@ function Screen({ view, lobby }: ScreenProps<V>) {
       <div class="cc-screen">
         {stageHeader}
         <VaultScales view={view} />
-        <TvRoundStepper phase={view.phase} />
+        <TvStepBadge phase={view.phase} />
         <div class="cc-tv-stage">
           <p class="cc-tv-call">The Royal Veto</p>
           <p class="cc-tv-sub">
-            Vote on your phones to Disgrace a suspect — beware the Crowned Prince!
+            Vote on your phones — beware the Crowned Prince!
           </p>
-          <DoneWall lobby={lobby} ids={activeIds(view)} done={view.votedPlayers} size={u(6.4)} />
+          {view.lastDisgracedId && (
+            <div class="cc-tv-notice">
+              <ShieldAlert size={u(2.8)} aria-hidden="true" />
+              <span>{nameOf(lobby, view.lastDisgracedId)} is immune this round.</span>
+            </div>
+          )}
+          <DoneWall lobby={lobby} ids={ids} done={view.votedPlayers} size={u(6.4)} named={namedWall} />
         </div>
       </div>
     );
@@ -1336,7 +1424,7 @@ function Screen({ view, lobby }: ScreenProps<V>) {
       <div class="cc-screen">
         {stageHeader}
         <VaultScales view={view} />
-        <TvRoundStepper phase={view.phase} />
+        <TvStepBadge phase={view.phase} />
         <div class="cc-tv-stage">
           <div class="cc-tv-hero-icon">
             {!v?.targetId ? (
@@ -1382,6 +1470,13 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   }
 
   // VERDICT / DONE
+  const loyalIds = view.revealedRoles
+    ? view.players.filter((id) => ROLES[view.revealedRoles![id]].team === 'loyalists')
+    : [];
+  const usurpIds = view.revealedRoles
+    ? view.players.filter((id) => ROLES[view.revealedRoles![id]].team === 'usurpers')
+    : [];
+
   return (
     <div class="cc-screen">
       {stageHeader}
@@ -1391,19 +1486,41 @@ function Screen({ view, lobby }: ScreenProps<V>) {
           {view.winner === 'loyalists' ? 'Loyalists Fill the Royal Vault!' : 'Usurpers Seize the Court!'}
         </p>
         {view.revealedRoles && (
-          <div class="cc-verdict-grid">
-            {view.players.map((id) => {
-              const role = ROLES[view.revealedRoles![id]];
-              return (
-                <div key={id} class={`cc-verdict-card ${role.team === 'loyalists' ? 'is-loyal' : 'is-usurp'}`}>
-                  <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(4.8)} />
-                  <div>
-                    <strong>{nameOf(lobby, id)}</strong>
-                    <span class="cc-verdict-role">{role.name}</span>
+          <div class="cc-verdict-teams">
+            <div class="cc-verdict-team is-loyal">
+              <div class="cc-verdict-team-head">
+                <Sparkles size={u(2.2)} aria-hidden="true" />
+                <span>Loyalists</span>
+              </div>
+              <div class="cc-verdict-grid">
+                {loyalIds.map((id) => (
+                  <div key={id} class="cc-verdict-card is-loyal">
+                    <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(4.6)} />
+                    <div>
+                      <strong>{nameOf(lobby, id)}</strong>
+                      <span class="cc-verdict-role">{ROLES[view.revealedRoles![id]].name}</span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            </div>
+            <div class="cc-verdict-team is-usurp">
+              <div class="cc-verdict-team-head">
+                <Skull size={u(2.2)} aria-hidden="true" />
+                <span>Usurpers</span>
+              </div>
+              <div class="cc-verdict-grid">
+                {usurpIds.map((id) => (
+                  <div key={id} class="cc-verdict-card is-usurp">
+                    <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(4.6)} />
+                    <div>
+                      <strong>{nameOf(lobby, id)}</strong>
+                      <span class="cc-verdict-role">{ROLES[view.revealedRoles![id]].name}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -1421,10 +1538,10 @@ function Rules() {
       <RulesSheet
         story="Welcome to King Mustard’s treasury, honoured guests! Loyalists and hidden Usurpers mingle beneath the chandeliers, trading heirlooms before offering them to the Royal Vault. Talk loudly, compare your ledgers, and watch who you trust—the Crowned Prince walks among you."
         how={[
-          'Receive your secret team, role, and two named relics (one Pure, one Cursed).',
-          'During The Promenade, walk around, ask guests for their 2-letter code, and offer a trade. Once they accept, both of you pick a relic to swap.',
-          'Fill your Sense Bar to unlock Shadow Sense and your role clue, then secretly deposit one relic into the Vault (or Hold both).',
-          'Review the round’s Vault tally on the screen and your own receipts on your phone, then debate in The Audience.',
+          'Receive your secret team, role, and two mystery relics (one Pure, one Cursed—hidden until offered).',
+          'During The Promenade, walk around, ask guests for their 2-letter code, and offer a trade. Once they accept, both pick a relic to swap.',
+          'Fill your Sense Bar to see how many trade partners read as Shadow (Usurpers or the Prince) and unlock your role clue, then deposit 1 relic or Hold.',
+          'Review the Vault tally and your own receipts, then debate in The Audience.',
           'Vote in The Royal Veto to Disgrace a suspect and destroy all relics they ever deposited—but if the Court Vetoes the Crowned Prince, the Usurpers win immediately!',
         ]}
         scoring={[
