@@ -4,7 +4,7 @@ import { Room, LEAVE_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
 import { CODE_ALPHABET, generateCode, isValidCode, normalizeCode } from '../src/shared/roomCode';
-import { HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES, type HostCmd } from '../src/shared/protocol';
+import { HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, ClientMsgSchema, type HostCmd } from '../src/shared/protocol';
 import { planSeats, readyCount } from '../src/shared/seating';
 import { serverGames } from '../src/games/registry.server';
 import { inkOn } from '../src/client/kit/Avatar';
@@ -107,6 +107,18 @@ describe('joining and reconnecting', () => {
     const names = h.lobby().players.map((p) => p.name);
     expect(names).toEqual(['Ann Lee', 'ann lee 2']);
     expect(a.id).not.toBe(b.id);
+  });
+
+  it('caps nicknames at MAX_NAME_LENGTH (12) in protocol and deduplication', () => {
+    expect(MAX_NAME_LENGTH).toBe(12);
+    expect(ClientMsgSchema.safeParse({ type: 'hello', code: 'ABCD', name: 'Adamondiahman', role: 'player' }).success).toBe(false);
+    expect(ClientMsgSchema.safeParse({ type: 'hello', code: 'ABCD', name: 'Adamondiahma', role: 'player' }).success).toBe(true);
+    const h = createHarness();
+    h.join('TwelveChars!');
+    h.join('TwelveChars!');
+    const names = h.lobby().players.map((p) => p.name);
+    expect(names).toEqual(['TwelveChars!', 'TwelveChar 2']);
+    for (const n of names) expect(n.length).toBeLessThanOrEqual(MAX_NAME_LENGTH);
   });
 });
 

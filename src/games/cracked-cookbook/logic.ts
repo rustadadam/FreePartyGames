@@ -14,6 +14,8 @@ import {
   COOK_MS,
   DRAW_MS,
   DRAW_ROUNDS,
+  FAVORITE_COUNT,
+  FAVORITE_STEP_MS,
   HAND_SIZE,
   MAX_STICKERS,
   MIN_HAND,
@@ -108,6 +110,12 @@ export interface PointsLine {
   pts: number;
   why: string;
 }
+export interface FavoriteProp {
+  /** Pantry index (`view.pantry` id). */
+  id: number;
+  /** Distinct dishes that used this prop. */
+  dishes: number;
+}
 
 interface PropDraft {
   strokes: Stroke[];
@@ -173,6 +181,8 @@ export interface CookState {
   revealAt: number;
   /** Dish indexes in ceremony ranking order (highest points first). */
   order: number[];
+  /** Top used props shown before the plate rankings reveal. */
+  favorites: FavoriteProp[];
 }
 
 // ---------------------------------------------------------------- view
@@ -204,7 +214,15 @@ export interface CookView {
    *  meal in the vote, so a public cook-to-meal map would name every dish's cook. */
   orders: string[] | null;
   dishes: DishView[];
-  reveal: { startAt: number; interval: number; order: number[]; detail: DishResult[] } | null;
+  reveal: {
+    startAt: number;
+    dishesStartAt: number;
+    favoriteStepMs: number;
+    favorites: FavoriteProp[];
+    interval: number;
+    order: number[];
+    detail: DishResult[];
+  } | null;
   scores: Record<string, number> | null;
   you: {
     submitted: boolean;
@@ -223,6 +241,28 @@ export interface CookView {
 }
 
 // ---------------------------------------------------------------- scoring
+
+/** Top props ranked by how many distinct dishes used them (ties broken by total sticker uses, then id). */
+export function favoriteProps(dishes: readonly Dish[], props: readonly Prop[], limit = FAVORITE_COUNT): FavoriteProp[] {
+  const counts = props.map((_, id) => ({ id, dishes: 0, uses: 0 }));
+  for (const d of dishes) {
+    const seen = new Set<number>();
+    for (const st of d.stickers) {
+      const entry = counts[st.p];
+      if (!entry) continue;
+      entry.uses++;
+      if (!seen.has(st.p)) {
+        seen.add(st.p);
+        entry.dishes++;
+      }
+    }
+  }
+  return counts
+    .filter((c) => c.dishes > 0)
+    .sort((a, b) => b.dishes - a.dishes || b.uses - a.uses || a.id - b.id)
+    .slice(0, limit)
+    .map(({ id, dishes: n }) => ({ id, dishes: n }));
+}
 
 /** Distinct prop artists behind a dish, excluding its creator. */
 export function propArtists(dish: Dish, props: readonly Prop[]): string[] {
@@ -363,9 +403,11 @@ function endVote(s: CookState, ctx: GameCtx): void {
   s.detail = detail;
   s.lines = lines;
   s.order = s.dishes.map((_, i) => i).sort((a, b) => detail[b].pts - detail[a].pts || a - b);
-  // Comic-style stacked reveal: last place up to 1st, then hold before the shell's podium.
+  s.favorites = favoriteProps(s.dishes, s.props);
+  // Show the top three most-used ingredients one at a time, then the stacked plate rankings.
+  const favMs = s.favorites.length * FAVORITE_STEP_MS;
   const delays = ceremonyDelays(s.order.length);
-  const lastAt = delays[0] ?? 0;
+  const lastAt = favMs + (delays[0] ?? 0);
   s.revealAt = ctx.now();
   enter(s, ctx, 'reveal', lastAt + s.revealMs);
 }
@@ -515,6 +557,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
       lines: {},
       revealAt: 0,
       order: [],
+      favorites: [],
     };
     startDraw(s, ctx, 1);
     return s;
@@ -599,7 +642,17 @@ export default defineGame<CookState, CookAction, CookSettings>({
             ...(revealed ? { by: d.by } : {}),
           }))
         : [],
-      reveal: revealed ? { startAt: s.revealAt, interval: s.revealMs, order: s.order, detail: s.detail } : null,
+      reveal: revealed
+        ? {
+            startAt: s.revealAt,
+            dishesStartAt: s.revealAt + s.favorites.length * FAVORITE_STEP_MS,
+            favoriteStepMs: FAVORITE_STEP_MS,
+            favorites: s.favorites,
+            interval: s.revealMs,
+            order: s.order,
+            detail: s.detail,
+          }
+        : null,
       scores: revealed ? s.scores : null,
       // The hand, prompts, ranking and points are the player's own business: the screen and others never get them.
       you: me

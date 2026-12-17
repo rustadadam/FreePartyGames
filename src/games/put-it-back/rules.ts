@@ -27,8 +27,8 @@ export const LAST_ROUND_MULT = 2;
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 30;
 
-/** Round 1 holds one object per player, within these bounds (also the cap on wanted objects). */
-export const MIN_FIRST_OBJECTS = 6;
+/** Round 1 holds one object per player up to 6; later rounds may expand unique wanted objects up to 16. */
+export const MAX_FIRST_OBJECTS = 6;
 export const MAX_WANTED = 16;
 export const EXTRAS_PER_ROUND = 3;
 export const MAX_OBJECTS = 36;

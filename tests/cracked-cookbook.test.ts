@@ -6,9 +6,9 @@ import type { GameCtx } from '../src/core/game';
 import { contentId } from '../src/core/hash';
 import { Rng } from '../src/core/rng';
 import { recordViews } from '../src/core/testkit';
-import game, { cleanRanking, tally, type CookState, type CookView, type Dish, type Prop } from '../src/games/cracked-cookbook/logic';
+import game, { cleanRanking, favoriteProps, tally, type CookState, type CookView, type Dish, type Prop } from '../src/games/cracked-cookbook/logic';
 import { MEAL_PROMPTS } from '../src/games/cracked-cookbook/content';
-import { HAND_SIZE, PROP_PTS, RANK_PTS, TITLE_MAX, ceremonyDelays, controlSpots } from '../src/games/cracked-cookbook/rules';
+import { FAVORITE_STEP_MS, HAND_SIZE, PROP_PTS, RANK_PTS, TITLE_MAX, ceremonyDelays, controlSpots } from '../src/games/cracked-cookbook/rules';
 
 const strokes = [{ c: '#1a1033', w: 14, p: [100, 100, 400, 400] }];
 
@@ -471,12 +471,38 @@ describe('cracked cookbook: reveal settings and voters', () => {
     expect(s.phase).toBe('reveal');
     const sv = game.view(s, { kind: 'screen' }) as CookView;
     expect(sv.reveal?.interval).toBe(6000);
+    expect(sv.reveal?.favoriteStepMs).toBe(FAVORITE_STEP_MS);
+    expect(sv.reveal?.favorites.length).toBeGreaterThan(0);
+    expect(sv.reveal?.favorites.length).toBeLessThanOrEqual(3);
+    expect(sv.reveal?.dishesStartAt).toBe(sv.reveal!.startAt + sv.reveal!.favorites.length * FAVORITE_STEP_MS);
     expect(sv.reveal?.detail.some((d) => d.voters.length > 0)).toBe(true);
     for (const d of sv.reveal!.detail) {
       for (let i = 1; i < d.voters.length; i++) {
         expect(d.voters[i].place).toBeGreaterThanOrEqual(d.voters[i - 1].place);
       }
     }
-    expect(ceremonyDelays(5)).toEqual([4650, 3150, 2150, 1150, 400]);
+    expect(ceremonyDelays(5)).toEqual([8650, 6150, 4150, 2150, 400]);
+  });
+
+  it('picks top three favorite ingredients ranked by how many distinct dishes used them', () => {
+    const props: Prop[] = [
+      { asset: 'a0', name: 'garlic', by: 'a' },
+      { asset: 'a1', name: 'cheese', by: 'b' },
+      { asset: 'a2', name: 'basil', by: 'c' },
+      { asset: 'a3', name: 'onion', by: 'd' },
+      { asset: 'a4', name: 'unused', by: 'a' },
+    ];
+    const st = (p: number) => ({ p, x: 1, y: 1, s: 1, r: 0 });
+    const dishes: Dish[] = [
+      // prop 0 in 1 dish (used 5 times on same dish), prop 1 in 3 dishes, prop 2 in 2 dishes, prop 3 in 2 dishes (fewer uses)
+      { by: 'b', meal: 'm', title: 'D1', stickers: [st(0), st(0), st(0), st(0), st(0), st(1), st(2), st(2), st(3)] },
+      { by: 'c', meal: 'm', title: 'D2', stickers: [st(1), st(2), st(3)] },
+      { by: 'd', meal: 'm', title: 'D3', stickers: [st(1)] },
+    ];
+    expect(favoriteProps(dishes, props)).toEqual([
+      { id: 1, dishes: 3 },
+      { id: 2, dishes: 2 },
+      { id: 3, dishes: 2 },
+    ]);
   });
 });

@@ -77,8 +77,15 @@ describe('royal-decree sceptres and curves', () => {
     expect(s.phase).toBe('duelIntro');
   });
 
-  it('holds 3 s a move for 15 s, then takes a quarter off every 15 s', () => {
-    expect([0, 14_999, 15_000, 30_000, 60_000, 900_000].map(timePerMove)).toEqual([3000, 3000, 2250, 1688, 949, 400]);
+  it('holds 3 s a move for 15 s, then speeds up and plateaus smoothly toward 0.3 s', () => {
+    expect([0, 14_999, 15_000, 30_000, 60_000, 120_000, 240_000, 900_000].map(timePerMove)).toEqual([
+      3000, 3000, 2325, 1819, 1154, 570, 327, 300,
+    ]);
+    // Keeps getting faster around 0.4 s -> 0.3 s, at a slower rate, never dipping below 300 ms.
+    const dropEarly = timePerMove(15_000) - timePerMove(30_000);
+    const dropLate = timePerMove(180_000) - timePerMove(195_000);
+    expect(dropLate).toBeGreaterThan(0);
+    expect(dropLate).toBeLessThan(dropEarly / 10);
   });
 
   it('asks for one more move on average every 30 s, never more than ten', () => {
@@ -141,6 +148,21 @@ describe('royal-decree targeting', () => {
       expect(s.turns[0].moves).not.toContain('shake');
       obey(s.turns[0]);
     }
+  });
+
+  it('never fails a non-freeze decree when a shake or jolt is registered', () => {
+    const run = new ChainRunner(['tap', 'double', 'hold', 'circle'], [2000, 2000, 2000, 2000], 1000);
+    run.shake(1200);
+    run.jolt(1250);
+    expect(run.done).toBe(false);
+    expect(run.failed).toBe(false);
+    expect(run.index).toBe(0);
+    // Completing the tap still succeeds afterward.
+    run.down(10, 10, 1300);
+    run.up(1350);
+    run.tick(1350 + TAP_GAP_MS + 1);
+    expect(run.failed).toBe(false);
+    expect(run.index).toBe(1);
   });
 });
 

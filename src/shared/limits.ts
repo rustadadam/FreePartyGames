@@ -5,7 +5,7 @@
 export const MAX_MESSAGE_BYTES = 64 * 1024;
 /** Cap on one serialized game view per viewer. Enforced by the contract test. */
 export const MAX_VIEW_BYTES = 64 * 1024;
-export const MAX_NAME_LENGTH = 24;
+export const MAX_NAME_LENGTH = 12;
 export const MAX_TOKEN_LENGTH = 64;
 export const MAX_ID_LENGTH = 64;
 export const MAX_ASSET_REQ = 64;

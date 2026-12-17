@@ -48,20 +48,22 @@ function setup(players: number, settings: Partial<typeof putItBack.defaultSettin
 const truth = (s: PIBState, id: string) => s.objects[s.target[id]];
 
 describe('put-it-back: objects', () => {
-  it('counts grow by three a round, from one per player (6 to 16) up to 36', () => {
-    expect([1, 2, 3, 8].map((r) => objectCount(2, r))).toEqual([6, 9, 12, 27]);
-    expect([1, 2].map((r) => objectCount(8, r))).toEqual([8, 11]);
-    expect([1, 8].map((r) => objectCount(30, r))).toEqual([16, MAX_OBJECTS]);
+  it('counts grow by three a round, from min(players, 6) in round 1 up to 36', () => {
+    expect([1, 2, 3, 8].map((r) => objectCount(2, r))).toEqual([2, 5, 8, 23]);
+    expect([1, 2].map((r) => objectCount(4, r))).toEqual([4, 7]);
+    expect([1, 2].map((r) => objectCount(8, r))).toEqual([6, 9]);
+    expect([1, 8].map((r) => objectCount(30, r))).toEqual([6, 27]);
+    expect(objectCount(30, 12)).toBe(MAX_OBJECTS);
     const { s, fire } = setup(2, { rounds: 4 });
     const counts: number[] = [];
     while (s.phase !== 'done') {
       if (s.phase === 'look') counts.push(s.objects.length);
       fire();
     }
-    expect(counts).toEqual([6, 9, 12, 15]);
+    expect(counts).toEqual([2, 5, 8, 11]);
   });
 
-  it('deals distinct objects, and over 16 players shares the wanted ones evenly', () => {
+  it('deals distinct objects, shares evenly when >6 in round 1, and expands unique targets later', () => {
     for (const players of [2, 8, 30]) {
       const { s, fire } = setup(players, { rounds: 8 }, players);
       while (s.phase !== 'done') {
@@ -69,7 +71,8 @@ describe('put-it-back: objects', () => {
           const looks = s.objects.map((o) => `${o.icon}/${o.color}`);
           expect(new Set(looks).size).toBe(looks.length); // every object is told apart by colour and name
           const wanted = new Set(Object.values(s.target));
-          expect(wanted.size).toBe(Math.min(players, 16));
+          expect(wanted.size).toBe(Math.min(players, 16, 6 + (s.round - 1)));
+          if (s.round === 1 && players > 6) expect(s.objects.length).toBe(6);
           const load = [...wanted].map((i) => Object.values(s.target).filter((t) => t === i).length);
           expect(Math.max(...load) - Math.min(...load)).toBeLessThanOrEqual(1);
         }
@@ -104,10 +107,10 @@ describe('put-it-back: objects', () => {
 
   it('never lets two objects overlap, and keeps them on the board and clear of the magnifier', () => {
     for (let seed = 1; seed <= 40; seed++) {
-      // Play to the last round, where the board holds the full 36.
+      // Play to the last round of an 8-round game (27 objects).
       const big = setup(30, { rounds: 8 }, seed);
       while (big.s.round < 8 || big.s.phase !== 'look') big.fire();
-      expect(big.s.objects).toHaveLength(MAX_OBJECTS);
+      expect(big.s.objects).toHaveLength(objectCount(30, 8));
       for (const [i, a] of big.s.objects.entries()) {
         expect(a.x).toBeGreaterThanOrEqual(OBJECT_R);
         expect(a.x).toBeLessThanOrEqual(BOARD_W - OBJECT_R);

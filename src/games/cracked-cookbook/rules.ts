@@ -24,9 +24,11 @@ export const DRAW_MS = 75_000;
 export const COOK_MS = 150_000;
 export const VOTE_MS = 75_000;
 export const REVEAL_LEAD_MS = 400;
-export const REVEAL_FAST_MS = 750;
-export const REVEAL_PODIUM_MS = 1_000;
-export const REVEAL_FINAL_MS = 1_500;
+export const FAVORITE_COUNT = 3;
+export const FAVORITE_STEP_MS = 2_400;
+export const REVEAL_FAST_MS = 1_750;
+export const REVEAL_PODIUM_MS = 2_000;
+export const REVEAL_FINAL_MS = 2_500;
 /** Default hold after the top dish lands before advancing to the shell podium. */
 export const REVEAL_TAIL_MS = 4_000;
 

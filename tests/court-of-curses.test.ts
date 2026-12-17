@@ -23,7 +23,9 @@ function startGame(n: number, seed = 1) {
 }
 
 function advancePastRole(h: ReturnType<typeof createHarness>, st: () => CourtState) {
-  h.runUntil(() => st().phase !== 'role');
+  h.runUntil(() => st().phase === 'round-intro');
+  expect(st().round).toBe(1);
+  h.runUntil(() => st().phase === 'promenade');
 }
 
 function doSwap(
@@ -35,10 +37,14 @@ function doSwap(
   toIdx: 0 | 1 = 0,
 ) {
   const s = st();
-  act(fromId, { type: 'offerTrade', round: s.round, toCode: s.codes[toId], relicIndex: fromIdx });
+  act(fromId, { type: 'offerTrade', round: s.round, toCode: s.codes[toId] });
   const offer = st().pendingOffers.find((o) => o.fromId === fromId && o.toId === toId)!;
   expect(offer).toBeTruthy();
-  act(toId, { type: 'respondTrade', round: s.round, offerId: offer.id, accept: true, relicIndex: toIdx });
+  act(toId, { type: 'respondTrade', round: s.round, offerId: offer.id, accept: true });
+  const trade = st().activeTrades.find((t) => t.aId === fromId && t.bId === toId)!;
+  expect(trade).toBeTruthy();
+  act(fromId, { type: 'pickTradeRelic', round: s.round, tradeId: trade.id, relicIndex: fromIdx });
+  act(toId, { type: 'pickTradeRelic', round: s.round, tradeId: trade.id, relicIndex: toIdx });
 }
 
 describe('court-of-curses setup & scaling', () => {
@@ -68,6 +74,23 @@ describe('court-of-curses setup & scaling', () => {
     }
   });
 
+  it('assigns B1, B2, B3 codes to bots and random 2-letter codes to humans', () => {
+    const h = createHarness({ seed: 12, dev: true });
+    h.join('Screen', { role: 'screen' });
+    const human1 = h.join('Alice');
+    const human2 = h.join('Bob');
+    expect(h.room.runHostCommand({ type: 'addBots', count: 3 })).toBeNull();
+    expect(h.room.runHostCommand({ type: 'selectGame', gameId: 'court-of-curses' })).toBeNull();
+    expect(h.room.runHostCommand({ type: 'start' })).toBeNull();
+
+    const s = h.room.snapshot().game!.state as CourtState;
+    expect(s.codes[human1.id]).toMatch(/^[A-Z]{2}$/);
+    expect(s.codes[human2.id]).toMatch(/^[A-Z]{2}$/);
+
+    const bots = h.lobby().players.filter((p) => p.isBot);
+    expect(bots.map((b) => s.codes[b.id])).toEqual(['B1', 'B2', 'B3']);
+  });
+
   it('allows unlimited trades per round while enforcing max 1 trade per unique partner', () => {
     const { h, st, act } = startGame(5, 2);
     advancePastRole(h, st);
@@ -80,8 +103,26 @@ describe('court-of-curses setup & scaling', () => {
     doSwap(st, act, p0, p4);
     expect(st().roundTrades.filter((t) => t.aId === p0 || t.bId === p0)).toHaveLength(4);
 
-    act(p0, { type: 'offerTrade', round: st().round, toCode: s.codes[p1], relicIndex: 0 });
+    act(p0, { type: 'offerTrade', round: st().round, toCode: s.codes[p1] });
     expect(st().pendingOffers).toHaveLength(0);
+  });
+
+  it('supports cancelling an accepted trade before both players pick', () => {
+    const { h, st, act } = startGame(5, 8);
+    advancePastRole(h, st);
+    const s = st();
+    const [p0, p1] = s.playerIds;
+
+    act(p0, { type: 'offerTrade', round: s.round, toCode: s.codes[p1] });
+    const offer = st().pendingOffers.find((o) => o.fromId === p0 && o.toId === p1)!;
+    act(p1, { type: 'respondTrade', round: s.round, offerId: offer.id, accept: true });
+    expect(st().activeTrades).toHaveLength(1);
+
+    const trade = st().activeTrades[0];
+    act(p0, { type: 'pickTradeRelic', round: s.round, tradeId: trade.id, relicIndex: 0 });
+    act(p1, { type: 'cancelTrade', round: s.round });
+    expect(st().activeTrades).toHaveLength(0);
+    expect(st().roundTrades).toHaveLength(0);
   });
 });
 
@@ -236,5 +277,18 @@ describe('court-of-curses secret isolation', () => {
       () => ({ text: ['blesser', 'defiler', 'illusionist', 'hypnotist', 'appraiser'] }),
     );
     expect(leaks).toEqual([]);
+
+    // Never expose other players' trade codes to any phone or screen view.
+    for (const r of records) {
+      const v = r.view as CourtView & { directory?: unknown };
+      expect(v.directory).toBeUndefined();
+    }
+    const codeLeaks = findLeaks(records, (r) => {
+      const otherCodes = r.state.playerIds
+        .filter((id) => r.viewer.kind === 'screen' || id !== r.viewer.id)
+        .map((id) => r.state.codes[id]);
+      return { exact: otherCodes };
+    });
+    expect(codeLeaks).toEqual([]);
   });
 });

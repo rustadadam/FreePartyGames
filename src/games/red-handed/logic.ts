@@ -195,12 +195,23 @@ export function calcStartingPot(activeCount: number): number {
   return Math.max(4, Math.min(12, activeCount));
 }
 
+/** Per-step base pot addition scaling with total players: (nextStep - 1) * (totalPlayers / 2). */
+export function calcStepBaseAdd(nextStep: number, totalPlayers: number): number {
+  return Math.round(Math.max(0, nextStep - 1) * (totalPlayers / 2));
+}
+
 /**
  * Amount added to the pot when stayers survive into `nextStep`:
- * escalates with step, correlates with the danger just survived (`prevTotalPct`),
- * and adds normal-distributed noise so players cannot invert exact odds from the pot jump.
+ * keeps the existing step + danger-survived curve (with noise so players cannot invert exact odds)
+ * plus the deterministic per-step base bonus scaling with total players.
  */
-export function calcStepPotAdd(rng: Rng, nextStep: number, activeCount: number, prevTotalPct: number): number {
+export function calcStepPotAdd(
+  rng: Rng,
+  nextStep: number,
+  activeCount: number,
+  prevTotalPct: number,
+  totalPlayers = activeCount,
+): number {
   const stepBase = 3 + nextStep * 2.5;
   const dangerBonus = (prevTotalPct / 100) * (6 + nextStep * 2.5);
   const scale = 0.75 + Math.min(12, activeCount) * 0.12;
@@ -209,7 +220,7 @@ export function calcStepPotAdd(rng: Rng, nextStep: number, activeCount: number, 
   const u2 = rng.next();
   const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
   const stdDev = Math.max(2, mean * 0.25);
-  return Math.max(nextStep + 2, Math.round(mean + z * stdDev));
+  return Math.max(nextStep + 2, Math.round(mean + z * stdDev)) + calcStepBaseAdd(nextStep, totalPlayers);
 }
 
 function presentIds(s: RHState): string[] {
@@ -436,7 +447,7 @@ function startStep(s: RHState, ctx: GameCtx): void {
   if (s.step === 1) {
     s.pot = calcStartingPot(activeCount);
   } else {
-    s.pot += calcStepPotAdd(ctx.rng, s.step, activeCount, s.lastStepTotalPct);
+    s.pot += calcStepPotAdd(ctx.rng, s.step, activeCount, s.lastStepTotalPct, s.playerIds.length);
   }
   dealClues(s, ctx.rng);
   setPhaseTimer(s, ctx, s.stepMs);
@@ -750,23 +761,23 @@ export default defineGame<RHState, RHAction, RHSettings>({
       you:
         me && s.status[me]
           ? {
-              status: s.status[me],
-              banked: s.scores[me] ?? 0,
-              locked: s.choices[me] !== undefined,
-              choice: s.choices[me] ?? null,
-              clue: s.phase === 'decide' && s.status[me] === 'active' ? (s.clues[me] ?? null) : null,
-              canSabotage:
-                s.phase === 'decide' &&
-                s.status[me] === 'bailed' &&
-                !s.sabotagedBy.includes(me) &&
-                !s.bystanderPassed.includes(me) &&
-                (s.scores[me] ?? 0) >= SABOTAGE_COST,
-              bystanderPassedThisStep: s.bystanderPassed.includes(me),
-              sabotagedThisRound: s.sabotagedBy.includes(me),
-              sabotagedThisStep: s.sabotagedThisStep.includes(me),
-              ready: s.ready.includes(me),
-              roundDelta: (s.scores[me] ?? 0) - (s.roundStartScores[me] ?? 0),
-            }
+            status: s.status[me],
+            banked: s.scores[me] ?? 0,
+            locked: s.choices[me] !== undefined,
+            choice: s.choices[me] ?? null,
+            clue: s.phase === 'decide' && s.status[me] === 'active' ? (s.clues[me] ?? null) : null,
+            canSabotage:
+              s.phase === 'decide' &&
+              s.status[me] === 'bailed' &&
+              !s.sabotagedBy.includes(me) &&
+              !s.bystanderPassed.includes(me) &&
+              (s.scores[me] ?? 0) >= SABOTAGE_COST,
+            bystanderPassedThisStep: s.bystanderPassed.includes(me),
+            sabotagedThisRound: s.sabotagedBy.includes(me),
+            sabotagedThisStep: s.sabotagedThisStep.includes(me),
+            ready: s.ready.includes(me),
+            roundDelta: (s.scores[me] ?? 0) - (s.roundStartScores[me] ?? 0),
+          }
           : null,
     };
   },

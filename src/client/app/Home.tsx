@@ -19,7 +19,7 @@ async function createRoom(): Promise<string> {
 
 export function Home({ initialCode = '', onEnter }: { initialCode?: string; onEnter: EnterRoom }) {
   const [code, setCode] = useState(initialCode);
-  const [name, setName] = useState(loadName);
+  const [name, setName] = useState(() => sanitizeName(loadName()).slice(0, MAX_NAME_LENGTH));
   const [busy, setBusy] = useState<Busy>(null);
   const [joinError, setJoinError] = useState('');
   const [hostError, setHostError] = useState('');
@@ -101,7 +101,7 @@ export function Home({ initialCode = '', onEnter }: { initialCode?: string; onEn
             id="join-name"
             class="input ticket-name"
             value={name}
-            onInput={(e) => setName(e.currentTarget.value)}
+            onInput={(e) => setName(e.currentTarget.value.slice(0, MAX_NAME_LENGTH))}
             maxLength={MAX_NAME_LENGTH}
             placeholder="What shall we call you?"
             autoComplete="nickname"
@@ -136,7 +136,7 @@ export function Home({ initialCode = '', onEnter }: { initialCode?: string; onEn
                 <input
                   class="input"
                   value={name}
-                  onInput={(e) => setName(e.currentTarget.value)}
+                  onInput={(e) => setName(e.currentTarget.value.slice(0, MAX_NAME_LENGTH))}
                   maxLength={MAX_NAME_LENGTH}
                   placeholder="What shall we call you?"
                   autoComplete="nickname"

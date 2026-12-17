@@ -25,6 +25,7 @@ export interface RoleMeta {
   id: RoleId;
   name: string;
   team: Team;
+  readsAs: 'Clear' | 'Shadow';
   /** Similar length across all roles so RoleCard looks identical at a glance. */
   cardDetail: string;
   summary: string;
@@ -35,63 +36,72 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     id: 'prince',
     name: 'The Crowned Prince',
     team: 'loyalists',
-    cardDetail: 'Loyalist · Pure deposits count double · You read as Shadow',
+    readsAs: 'Shadow',
+    cardDetail: 'You are a Loyalist. Pure deposits count ×2, you read as Shadow, and if Vetoed Usurpers win.',
     summary: 'Pure relics you deposit count as 2. You read as Shadow. If Vetoed, Usurpers win.',
   },
   blesser: {
     id: 'blesser',
     name: 'The Blesser',
     team: 'loyalists',
-    cardDetail: 'Loyalist · Full Sense purifies one relic you traded away',
+    readsAs: 'Clear',
+    cardDetail: 'You are a Loyalist. When your Sense Bar fills, 1 Cursed relic you traded away turns Pure.',
     summary: 'When your Sense Bar fills, 1 random Cursed relic you traded away turns Pure.',
   },
   wizard: {
     id: 'wizard',
     name: 'The Court Wizard',
     team: 'loyalists',
-    cardDetail: 'Loyalist · Full Sense reveals the split of relics received',
+    readsAs: 'Clear',
+    cardDetail: 'You are a Loyalist. When your Sense Bar fills, see how many Pure and Cursed relics you got.',
     summary: 'When your Sense Bar fills, learn how many Pure and Cursed relics you received.',
   },
   appraiser: {
     id: 'appraiser',
     name: 'The Royal Appraiser',
     team: 'loyalists',
-    cardDetail: 'Loyalist · Full Sense inspects one named relic received',
+    readsAs: 'Clear',
+    cardDetail: 'You are a Loyalist. When your Sense Bar fills, inspect whether 1 received relic is Pure or Cursed.',
     summary: 'When your Sense Bar fills, learn the status of 1 random named relic you received.',
   },
   medium: {
     id: 'medium',
     name: 'The Relic Medium',
     team: 'loyalists',
-    cardDetail: 'Loyalist · Full Sense inspects the final relic received',
+    readsAs: 'Clear',
+    cardDetail: 'You are a Loyalist. When your Sense Bar fills, learn if the final relic you got is Pure or Cursed.',
     summary: 'When your Sense Bar fills, learn the status of the final relic you received.',
   },
   defiler: {
     id: 'defiler',
     name: 'The Defiler',
     team: 'usurpers',
-    cardDetail: 'Usurper · Every relic you trade away becomes Cursed',
+    readsAs: 'Shadow',
+    cardDetail: 'You are a Usurper. Every relic you trade away turns Cursed, and you read as Shadow.',
     summary: 'Every relic you trade away turns Cursed. You read as Shadow.',
   },
   illusionist: {
     id: 'illusionist',
     name: 'The Illusionist',
     team: 'usurpers',
-    cardDetail: 'Usurper · Traded relics look Pure · You read as Clear',
+    readsAs: 'Clear',
+    cardDetail: 'You are a Usurper. You read as Clear, and relics you trade away look Pure to Loyalist info.',
     summary: 'You read as Clear. Any relic you trade away reads as Pure to Loyalist info roles.',
   },
   spy: {
     id: 'spy',
     name: 'The Spy',
     team: 'usurpers',
-    cardDetail: 'Usurper · Full Sense reveals one trade partner role',
+    readsAs: 'Shadow',
+    cardDetail: 'You are a Usurper. When your Sense Bar fills, learn the exact role of 1 trade partner.',
     summary: 'When your Sense Bar fills, learn the exact role of 1 random trade partner.',
   },
   hypnotist: {
     id: 'hypnotist',
     name: 'The Hypnotist',
     team: 'usurpers',
-    cardDetail: 'Usurper · Full Sense reveals shuffled partner roles',
+    readsAs: 'Shadow',
+    cardDetail: 'You are a Usurper. When your Sense Bar fills, learn all your partners’ roles (shuffled).',
     summary: 'When your Sense Bar fills, learn the shuffled roles of all your trade partners.',
   },
 };

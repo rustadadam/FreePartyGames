@@ -1,15 +1,14 @@
 // Conspiracy Board. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 //
-// 8-Phase Flow:
-//   0. drop         — Upload up to 2 photos or deal House Evidence Cards (Suspect + Object).
-//   1. leak-write   — Round 1: 2-3 writers per Case File write a tabloid headline (<= 80 chars).
-//      leak-reveal  — Loop through Case Files: pin 2 Polaroids + red string, reveal & vote (+100/vote).
-//   2. mark-draw    — Round 2A: draw up to 3 red marker strokes over a fresh photo + Official Report.
-//      mark-name    — Round 2B: rotated 1 seat; stamp an Operation Name (<= 48 chars).
-//      mark-reveal  — Show up to 6 boards (all players featured), vote & split points (+100 each/vote).
-//   3. master-write — Round 3: up to 4 winning pins around 1 central Mastermind; write closing theory (<= 100 chars).
-//      master-vote  — Anonymous Canon vote for double points (+200/vote).
-//      master-finale— Brief 10s CANON / CASE CLOSED hold (with Save Board PNG on client) -> done.
+// Connected 2-Vote Flow:
+//   0. drop        — Pin 1 clue (upload photo or deal House Evidence Card).
+//   1. mark        — Round 1A: draw up to 3 red marker strokes on a clue paired with a second clue by red string.
+//      headline    — Round 1B: passed 1 seat; write the conspiracy headline connecting those marked clues.
+//      case-vote   — Vote 1: showcase completed conspiracies, then ranked Top-3 vote; top 3 advance, rest discarded.
+//   2. grand-photo — Round 2A: upload a new Mastermind photo (or deal a fresh House Card) to connect the Top 3.
+//      grand-write — Round 2B: write the Grand Story tying all 3 conspiracies to your new photo.
+//      grand-vote  — Vote 2: vote on the best (new photo + Grand Story) Grand Conspiracy (+200/vote).
+//      finale      — 10s CASE CLOSED hold (with Save Board PNG on client) -> done.
 
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
@@ -19,70 +18,60 @@ import type { SettingField } from '../../shared/types';
 import {
   BOT_LEAK_HEADLINES,
   BOT_MASTER_THEORIES,
-  BOT_OP_NAMES,
   HOUSE_CARDS,
-  OFFICIAL_REPORTS,
 } from './content';
 import {
+  CASE_RANK_PTS,
+  CASE_RANK_WEIGHTS,
+  CASE_TALLY_MS,
+  CASE_VOTE_MS,
   DROP_MS,
+  FINALE_MS,
   GRACE_MS,
-  LEAK_PTS_PER_VOTE,
-  LEAK_TALLY_MS,
-  LEAK_VOTE_MS,
+  GRAND_PTS_PER_VOTE,
+  GRAND_VOTE_MS,
   MARKER_COLOR,
-  MARK_BOARD_SHOW_MS,
   MARK_MS,
-  MARK_PTS_PER_VOTE,
-  MARK_TALLY_MS,
-  MARK_VOTE_MS,
-  MASTER_FINALE_MS,
-  MASTER_PTS_PER_VOTE,
-  MASTER_VOTE_MS,
   MAX_DATA_URL_CHARS,
-  MAX_FINALE_PINS,
-  MAX_LEAK_CHARS,
-  MAX_MASTER_CHARS,
-  MAX_OP_CHARS,
+  MAX_GRAND_CHARS,
+  MAX_HEADLINE_CHARS,
+  MAX_TOP_CASES,
   WRITE_MS,
+  caseShowMs,
   mod,
-  planFiles,
-  selectFeaturedIndices,
 } from './rules';
 
 export type EvidenceRef = { kind: 'upload'; assetId: string } | { kind: 'house'; cardId: string };
 
 export type Phase =
   | 'drop'
-  | 'leak-write'
-  | 'leak-reveal'
-  | 'mark-draw'
-  | 'mark-name'
-  | 'mark-reveal'
-  | 'master-write'
-  | 'master-vote'
-  | 'master-finale'
+  | 'mark'
+  | 'headline'
+  | 'case-vote'
+  | 'grand-photo'
+  | 'grand-write'
+  | 'grand-vote'
+  | 'finale'
   | 'done';
 
-export type RevealSub = 'show' | 'vote' | 'tally';
+export type CaseVoteSub = 'show' | 'vote' | 'tally';
 
 export interface CbSettings {
   dropSeconds: number;
-  writeSeconds: number;
   markSeconds: number;
+  writeSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'dropSeconds', label: 'Evidence drop', hint: 'Time to upload or deal 2 clues', min: 20, max: 120, step: 5, unit: 's' },
-  { key: 'writeSeconds', label: 'Headline time', hint: 'Time to write headlines and theories', min: 15, max: 90, step: 5, unit: 's' },
-  { key: 'markSeconds', label: 'Marker time', hint: 'Time to mark up evidence photos', min: 15, max: 60, step: 5, unit: 's' },
+  { key: 'dropSeconds', label: 'Photo upload time', hint: 'Time to upload or deal a clue photo', min: 20, max: 120, step: 5, unit: 's' },
+  { key: 'markSeconds', label: 'Marker time', hint: 'Time to mark up evidence with red ink', min: 15, max: 60, step: 5, unit: 's' },
+  { key: 'writeSeconds', label: 'Writing time', hint: 'Time to write headlines and grand stories', min: 15, max: 90, step: 5, unit: 's' },
 ];
 
 const Id = z.string().min(1).max(64);
-const Slot = z.union([z.literal(0), z.literal(1)]);
-const FileIdx = z.number().int().min(0).max(5);
-const LeakText = z.string().trim().min(1).max(MAX_LEAK_CHARS);
-const OpText = z.string().trim().min(1).max(MAX_OP_CHARS);
-const MasterText = z.string().trim().min(1).max(MAX_MASTER_CHARS);
+const ClueRound = z.union([z.literal(0), z.literal(2)]);
+const HeadlineText = z.string().trim().min(1).max(MAX_HEADLINE_CHARS);
+const GrandText = z.string().trim().min(1).max(MAX_GRAND_CHARS);
 const DataUrl = z
   .string()
   .max(MAX_DATA_URL_CHARS)
@@ -90,36 +79,34 @@ const DataUrl = z
 
 export const actionSchema = z
   .discriminatedUnion('type', [
-    z.object({ type: z.literal('upload'), round: z.literal(0), slot: Slot, dataUrl: DataUrl }).strict(),
-    z.object({ type: z.literal('house'), round: z.literal(0), slot: Slot }).strict(),
-    z.object({ type: z.literal('lockDrop'), round: z.literal(0) }).strict(),
-    z.object({ type: z.literal('leakWrite'), round: z.literal(1), file: FileIdx, text: LeakText }).strict(),
-    z.object({ type: z.literal('leakVote'), round: z.literal(1), file: FileIdx, choice: Id }).strict(),
-    z.object({ type: z.literal('markDraw'), round: z.literal(2), strokes: StrokesSchema }).strict(),
-    z.object({ type: z.literal('markName'), round: z.literal(2), text: OpText }).strict(),
-    z.object({ type: z.literal('markVote'), round: z.literal(2), board: Id }).strict(),
-    z.object({ type: z.literal('masterWrite'), round: z.literal(3), text: MasterText }).strict(),
-    z.object({ type: z.literal('masterVote'), round: z.literal(3), theory: Id }).strict(),
+    z.object({ type: z.literal('upload'), round: ClueRound, dataUrl: DataUrl }).strict(),
+    z.object({ type: z.literal('house'), round: ClueRound }).strict(),
+    z.object({ type: z.literal('lockClue'), round: ClueRound }).strict(),
+    z.object({ type: z.literal('markDraw'), round: z.literal(1), strokes: StrokesSchema }).strict(),
+    z.object({ type: z.literal('writeHeadline'), round: z.literal(1), text: HeadlineText }).strict(),
+    z.object({ type: z.literal('caseVote'), round: z.literal(1), ranking: z.array(Id).min(1).max(MAX_TOP_CASES) }).strict(),
+    z.object({ type: z.literal('grandWrite'), round: z.literal(2), text: GrandText }).strict(),
+    z.object({ type: z.literal('grandVote'), round: z.literal(2), choice: Id }).strict(),
     z
       .object({
         type: z.literal('draft'),
-        round: z.number().int().min(1).max(3),
-        phase: z.enum(['leak-write', 'mark-draw', 'mark-name', 'master-write']),
-        text: z.string().max(MAX_MASTER_CHARS).optional(),
+        round: z.union([z.literal(1), z.literal(2)]),
+        phase: z.enum(['mark', 'headline', 'grand-write']),
+        text: z.string().max(MAX_GRAND_CHARS).optional(),
         strokes: StrokesSchema.optional(),
       })
       .strict(),
   ])
   .superRefine((d, ctx) => {
     if (d.type !== 'draft') return;
-    if (d.phase === 'mark-draw') {
-      if (d.round !== 2 || d.text !== undefined || !d.strokes) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'invalid mark-draw draft' });
+    if (d.phase === 'mark') {
+      if (d.round !== 1 || d.text !== undefined || !d.strokes) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'invalid mark draft' });
       }
       return;
     }
-    const expectedRound = d.phase === 'leak-write' ? 1 : d.phase === 'mark-name' ? 2 : 3;
-    const maxLen = d.phase === 'leak-write' ? MAX_LEAK_CHARS : d.phase === 'mark-name' ? MAX_OP_CHARS : MAX_MASTER_CHARS;
+    const expectedRound = d.phase === 'headline' ? 1 : 2;
+    const maxLen = d.phase === 'headline' ? MAX_HEADLINE_CHARS : MAX_GRAND_CHARS;
     if (d.round !== expectedRound || d.strokes !== undefined || typeof d.text !== 'string') {
       ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'invalid text draft' });
       return;
@@ -131,42 +118,25 @@ export const actionSchema = z
   });
 export type CbAction = z.infer<typeof actionSchema>;
 
-export interface CaseHeadline {
-  id: string;
-  text: string;
-  auto: boolean;
-}
-
-export interface CaseFile {
+export interface CaseBoard {
   id: string;
   photos: [EvidenceRef, EvidenceRef];
-  writers: string[];
-  headlines: CaseHeadline[];
-  votes: Record<string, string>;
-  counts: Record<string, number>;
-}
-
-export interface MarkBoard {
-  id: string;
-  drawer: string;
-  namer: string;
-  photo: EvidenceRef;
-  report: string;
+  marker: string;
+  writer: string;
   markAsset: string | null;
-  opName: string;
-  nameAuto: boolean;
-  votes: number;
+  headline: string;
+  headlineAuto: boolean;
+  rankScore: number;
+  firstVotes: number;
+  voteCount: number;
 }
 
-export interface MasterTheory {
+export interface GrandTheory {
   id: string;
+  photo: EvidenceRef;
   text: string;
   auto: boolean;
 }
-
-export type FinalePin =
-  | { kind: 'leak'; id: string; photos: [EvidenceRef, EvidenceRef]; headline: string; votes: number }
-  | { kind: 'mark'; id: string; photo: EvidenceRef; markAsset: string | null; opName: string; votes: number };
 
 export interface PointLine {
   pts: number;
@@ -174,42 +144,38 @@ export interface PointLine {
 }
 
 export interface DraftEntry {
-  round: number;
-  phase: 'leak-write' | 'mark-draw' | 'mark-name' | 'master-write';
+  round: 1 | 2;
+  phase: 'mark' | 'headline' | 'grand-write';
   text?: string;
   strokes?: Stroke[];
 }
 
 export interface CbState {
   dropMs: number;
-  writeMs: number;
   markMs: number;
+  writeMs: number;
   playerIds: string[];
-  names: Record<string, string>;
   gone: string[];
   phase: Phase;
   round: number;
-  sub: RevealSub | null;
+  sub: CaseVoteSub | null;
   deadline: number | null;
   revealAt: number | null;
-  slots: Record<string, [EvidenceRef | null, EvidenceRef | null]>;
+  slots: Record<string, EvidenceRef | null>;
   dropLocked: string[];
-  pool: EvidenceRef[];
-  poolCursor: number;
-  files: CaseFile[];
-  fileIdx: number;
-  leakInbox: Record<string, string>;
-  boards: MarkBoard[];
+  cases: CaseBoard[];
+  caseOrder: string[];
   markInbox: Record<string, string | null>;
-  nameInbox: Record<string, string>;
-  featuredOrder: string[];
-  markVotes: Record<string, string>;
-  masterPhoto: EvidenceRef | null;
-  masterPins: FinalePin[];
-  masterInbox: Record<string, string>;
-  masterTheories: MasterTheory[];
-  masterVotes: Record<string, string>;
-  masterCounts: Record<string, number>;
+  headlineInbox: Record<string, string>;
+  caseVotes: Record<string, string[]>;
+  topCaseIds: string[];
+  topCases: CaseBoard[];
+  grandSlots: Record<string, EvidenceRef | null>;
+  grandLocked: string[];
+  grandInbox: Record<string, string>;
+  grandTheories: GrandTheory[];
+  grandVotes: Record<string, string>;
+  grandCounts: Record<string, number>;
   canonTheoryId: string | null;
   drafts: Record<string, DraftEntry>;
   scores: Record<string, number>;
@@ -219,36 +185,22 @@ export interface CbState {
 
 // ---------- View types (strictly secret-safe) ----------
 
-export interface LeakHeadlineView {
+export interface CaseBoardView {
   id: string;
-  text: string;
-  by: string | null;
-  votes: number | null;
-  voters: string[] | null;
-}
-
-export interface LeakFileView {
-  fileIdx: number;
-  totalFiles: number;
   photos: [EvidenceRef, EvidenceRef];
-  headlines: LeakHeadlineView[];
-  winningId: string | null;
+  markAsset: string | null;
+  headline: string;
+  marker: string | null;
+  writer: string | null;
+  rankScore: number | null;
+  firstVotes: number | null;
+  voters: string[] | null;
+  topRank: number | null; // 1, 2, or 3 for advancing conspiracies
 }
 
-export interface MarkBoardView {
+export interface GrandTheoryView {
   id: string;
   photo: EvidenceRef;
-  report: string;
-  markAsset: string | null;
-  opName: string;
-  drawer: string | null;
-  namer: string | null;
-  votes: number | null;
-  voters: string[] | null;
-}
-
-export interface MasterTheoryView {
-  id: string;
   text: string;
   by: string | null;
   votes: number | null;
@@ -258,37 +210,35 @@ export interface MasterTheoryView {
 export interface CbView {
   phase: Phase;
   round: number;
-  sub: RevealSub | null;
+  sub: CaseVoteSub | null;
   deadline: number | null;
   revealAt: number | null;
   dropMs: number;
-  writeMs: number;
   markMs: number;
+  writeMs: number;
   players: string[];
   gone: string[];
   done: string[];
   scores: Record<string, number>;
-  leak: LeakFileView | null;
-  markReveal: { boards: MarkBoardView[]; showMs: number } | null;
-  master: {
-    photo: EvidenceRef;
-    pins: FinalePin[];
-    theories: MasterTheoryView[] | null;
+  caseVote: {
+    cases: CaseBoardView[];
+    showMs: number;
+  } | null;
+  topCases: CaseBoardView[];
+  grand: {
+    theories: GrandTheoryView[] | null;
     canonId: string | null;
   } | null;
   you: {
-    slots: [EvidenceRef | null, EvidenceRef | null] | null;
+    clue: EvidenceRef | null;
     locked: boolean;
     submitted: boolean;
-    leakTask: { fileIdx: number; photos: [EvidenceRef, EvidenceRef] } | null;
-    leakEligible: boolean;
-    leakVote: string | null;
-    ownHeadlineId: string | null;
-    markTask: { photo: EvidenceRef; report: string } | null;
-    nameTask: { photo: EvidenceRef; markAsset: string | null; report: string } | null;
-    bannedBoardIds: string[];
-    markVote: string | null;
-    masterVote: string | null;
+    markTask: { photos: [EvidenceRef, EvidenceRef] } | null;
+    headlineTask: { photos: [EvidenceRef, EvidenceRef]; markAsset: string | null } | null;
+    bannedCaseIds: string[];
+    ranksNeeded: number;
+    caseVote: string[] | null;
+    grandVote: string | null;
     ownTheoryId: string | null;
     earned: PointLine[];
   } | null;
@@ -304,81 +254,69 @@ function arm(s: CbState, ctx: GameCtx, ms: number, deadlineMs: number | null = m
   s.deadline = deadlineMs === null ? null : ctx.now() + deadlineMs;
 }
 
-function refKey(r: EvidenceRef): string {
-  return r.kind === 'upload' ? `u:${r.assetId}` : `h:${r.cardId}`;
-}
-
 function quoteShort(text: string, max = 28): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
 function usedHouseCardIds(s: CbState): Set<string> {
   const used = new Set<string>();
-  for (const pair of Object.values(s.slots)) {
-    for (const r of pair) if (r?.kind === 'house') used.add(r.cardId);
+  for (const r of Object.values(s.slots)) {
+    if (r?.kind === 'house') used.add(r.cardId);
   }
-  for (const r of s.pool) if (r.kind === 'house') used.add(r.cardId);
-  if (s.masterPhoto?.kind === 'house') used.add(s.masterPhoto.cardId);
+  for (const c of s.cases) {
+    for (const p of c.photos) if (p.kind === 'house') used.add(p.cardId);
+  }
+  for (const c of s.topCases) {
+    for (const p of c.photos) if (p.kind === 'house') used.add(p.cardId);
+  }
+  for (const r of Object.values(s.grandSlots)) {
+    if (r?.kind === 'house') used.add(r.cardId);
+  }
   return used;
 }
 
-function pickHouseCard(s: CbState, ctx: GameCtx, exclude?: string): EvidenceRef {
+function pickHouseCard(s: CbState, ctx: GameCtx, excludeCardId?: string): EvidenceRef {
   const used = usedHouseCardIds(s);
-  const fresh = HOUSE_CARDS.filter((c) => !used.has(c.id) && c.id !== exclude);
-  const pool = fresh.length ? fresh : HOUSE_CARDS.filter((c) => c.id !== exclude);
+  const fresh = HOUSE_CARDS.filter((c) => !used.has(c.id) && c.id !== excludeCardId);
+  const pool = fresh.length ? fresh : HOUSE_CARDS.filter((c) => c.id !== excludeCardId);
   const card = ctx.rng.pick(pool.length ? pool : HOUSE_CARDS);
   return { kind: 'house', cardId: card.id };
 }
 
-function nextPoolPair(s: CbState): [EvidenceRef, EvidenceRef] {
-  const a = s.pool[s.poolCursor++];
-  if (s.poolCursor < s.pool.length && refKey(s.pool[s.poolCursor]) === refKey(a)) {
-    const swap = s.pool.findIndex((x, idx) => idx > s.poolCursor && refKey(x) !== refKey(a));
-    if (swap > 0) {
-      [s.pool[s.poolCursor], s.pool[swap]] = [s.pool[swap], s.pool[s.poolCursor]];
-    }
-  }
-  const b = s.pool[s.poolCursor++];
-  return [a, b];
-}
-
-function nextPoolSingle(s: CbState): EvidenceRef | null {
-  if (s.poolCursor < s.pool.length) return s.pool[s.poolCursor++];
-  return null;
-}
-
-function fileIdxForPlayer(s: CbState, playerId: string): number {
-  return s.files.findIndex((f) => f.writers.includes(playerId));
-}
-
-function leakEligibleVoters(s: CbState): string[] {
-  const file = s.files[s.fileIdx];
-  if (!file) return [];
-  if (file.writers.length >= s.playerIds.length) return present(s);
-  return present(s).filter((id) => !file.writers.includes(id));
-}
-
-function leakVotersLeft(s: CbState): string[] {
-  const file = s.files[s.fileIdx];
-  if (!file) return [];
-  return leakEligibleVoters(s).filter((id) => !(id in file.votes));
-}
-
-function markBannedBoards(s: CbState, playerId: string): string[] {
-  const onlyDrawer = s.playerIds.length <= 3;
-  return s.featuredOrder.filter((bid) => {
-    const b = s.boards.find((x) => x.id === bid);
-    if (!b) return false;
-    return onlyDrawer ? b.drawer === playerId : b.drawer === playerId || b.namer === playerId;
+function caseBannedIds(s: CbState, playerId: string): string[] {
+  return s.caseOrder.filter((cid) => {
+    const c = s.cases.find((x) => x.id === cid);
+    return c ? c.marker === playerId || c.writer === playerId : false;
   });
 }
 
-function markVotersLeft(s: CbState): string[] {
-  return present(s).filter((id) => !(id in s.markVotes));
+function caseRanksNeeded(s: CbState, playerId: string): number {
+  const banned = caseBannedIds(s, playerId);
+  const eligible = Math.max(0, s.caseOrder.length - banned.length);
+  return Math.min(MAX_TOP_CASES, eligible);
 }
 
-function masterVotersLeft(s: CbState): string[] {
-  return present(s).filter((id) => !(id in s.masterVotes));
+function caseVotersLeft(s: CbState): string[] {
+  return present(s).filter((id) => caseRanksNeeded(s, id) > 0 && !(id in s.caseVotes));
+}
+
+function grandVotersLeft(s: CbState): string[] {
+  return present(s).filter((id) => !(id in s.grandVotes));
+}
+
+function caseBoardToView(c: CaseBoard, showMeta: boolean, topRank: number | null, voters: string[] | null): CaseBoardView {
+  return {
+    id: c.id,
+    photos: c.photos,
+    markAsset: c.markAsset,
+    headline: c.headline,
+    marker: showMeta ? c.marker : null,
+    writer: showMeta ? c.writer : null,
+    rankScore: showMeta ? c.rankScore : null,
+    firstVotes: showMeta ? c.firstVotes : null,
+    voters: showMeta ? voters : null,
+    topRank,
+  };
 }
 
 // ---------- Phase transitions ----------
@@ -392,349 +330,278 @@ function startDrop(s: CbState, ctx: GameCtx): void {
   arm(s, ctx, present(s).length === 0 ? 500 : s.dropMs, s.dropMs);
 }
 
-function endDropAndStartLeakWrite(s: CbState, ctx: GameCtx): void {
-  // Auto-fill any missing slots with distinct House Evidence Cards.
-  const rawPool: EvidenceRef[] = [];
+function endDropAndStartMark(s: CbState, ctx: GameCtx): void {
+  const rawClues: EvidenceRef[] = [];
   for (const id of s.playerIds) {
-    const pair = s.slots[id];
-    for (const slot of [0, 1] as const) {
-      if (!pair[slot]) {
-        const other = pair[slot === 0 ? 1 : 0];
-        pair[slot] = pickHouseCard(s, ctx, other?.kind === 'house' ? other.cardId : undefined);
-      }
-      rawPool.push(pair[slot]!);
-    }
+    if (!s.slots[id]) s.slots[id] = pickHouseCard(s, ctx);
+    rawClues.push(s.slots[id]!);
   }
-  s.pool = ctx.rng.shuffle(rawPool);
-  s.poolCursor = 0;
-
-  const sizes = planFiles(s.playerIds.length);
-  const shuffledWriters = ctx.rng.shuffle(s.playerIds);
-  let cursor = 0;
-  s.files = sizes.map((size, idx) => {
-    const writers = shuffledWriters.slice(cursor, cursor + size);
-    cursor += size;
-    return {
-      id: `f${idx}`,
-      photos: nextPoolPair(s),
-      writers,
-      headlines: [],
-      votes: {},
-      counts: {},
-    };
-  });
-  s.fileIdx = 0;
-  s.leakInbox = {};
-  s.drafts = {};
-  s.earned = {};
-  s.phase = 'leak-write';
-  s.round = 1;
-  s.sub = null;
-  s.revealAt = null;
-  const ms = s.writeMs;
-  arm(s, ctx, present(s).length === 0 ? 500 : ms + GRACE_MS, ms);
-}
-
-function applyLeakDrafts(s: CbState): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
-    if (d.round === 1 && d.phase === 'leak-write' && d.text && !(id in s.leakInbox)) {
-      const clean = d.text.trim().slice(0, MAX_LEAK_CHARS);
-      if (clean) s.leakInbox[id] = clean;
-    }
-  }
-  s.drafts = {};
-}
-
-function endLeakWriteAndStartReveal(s: CbState, ctx: GameCtx): void {
-  applyLeakDrafts(s);
-  const fallbacks = ctx.rng.shuffle(BOT_LEAK_HEADLINES);
-  let fbIdx = 0;
-  for (const file of s.files) {
-    const raw: CaseHeadline[] = file.writers.map((w) => {
-      const text = s.leakInbox[w];
-      if (text) return { id: w, text, auto: false };
-      return { id: w, text: fallbacks[fbIdx++ % fallbacks.length], auto: true };
-    });
-    file.headlines = ctx.rng.shuffle(raw);
-    file.counts = Object.fromEntries(file.headlines.map((h) => [h.id, 0]));
-  }
-  s.leakInbox = {};
-  s.phase = 'leak-reveal';
-  s.fileIdx = 0;
-  startLeakFileVote(s, ctx);
-}
-
-function startLeakFileVote(s: CbState, ctx: GameCtx): void {
-  const file = s.files[s.fileIdx];
-  file.votes = {};
-  s.sub = 'vote';
-  s.earned = {};
-  s.revealAt = ctx.now() + 400;
-  const eligible = leakEligibleVoters(s);
-  if (eligible.length === 0) {
-    // Nobody present can vote (e.g. everyone left): briefly show then resolve via timer.
-    arm(s, ctx, 1200, 1200);
-    return;
-  }
-  arm(s, ctx, LEAK_VOTE_MS, LEAK_VOTE_MS);
-}
-
-function resolveLeakFile(s: CbState, ctx: GameCtx): void {
-  const file = s.files[s.fileIdx];
-  file.counts = Object.fromEntries(file.headlines.map((h) => [h.id, 0]));
-  for (const choice of Object.values(file.votes)) {
-    if (choice in file.counts) file.counts[choice]++;
-  }
-  s.earned = {};
-  for (const h of file.headlines) {
-    const votes = file.counts[h.id] ?? 0;
-    if (votes > 0 && !h.auto) {
-      const pts = votes * LEAK_PTS_PER_VOTE;
-      s.scores[h.id] = (s.scores[h.id] ?? 0) + pts;
-      s.earned[h.id] = [
-        {
-          pts,
-          why: `${votes} ${votes === 1 ? 'vote' : 'votes'} for "${quoteShort(h.text)}"`,
-        },
-      ];
-    }
-  }
-  s.sub = 'tally';
-  s.revealAt = null;
-  arm(s, ctx, present(s).length === 0 ? 500 : LEAK_TALLY_MS, null);
-}
-
-function startMarkDraw(s: CbState, ctx: GameCtx): void {
+  const clues = ctx.rng.shuffle(rawClues);
   const n = s.playerIds.length;
-  const reports = ctx.rng.shuffle(OFFICIAL_REPORTS);
-  s.boards = s.playerIds.map((drawer, i) => ({
-    id: `b${i}`,
-    drawer,
-    namer: s.playerIds[mod(i + 1, n)],
-    photo: nextPoolSingle(s) ?? pickHouseCard(s, ctx),
-    report: reports[i % reports.length],
+
+  // Ring pairing guarantees every player's clue appears on the board (zero clues discarded).
+  s.cases = s.playerIds.map((marker, i) => ({
+    id: `c${i}`,
+    photos: [clues[i], clues[mod(i + 1, n)]],
+    marker,
+    writer: s.playerIds[mod(i + 1, n)],
     markAsset: null,
-    opName: '',
-    nameAuto: false,
-    votes: 0,
+    headline: '',
+    headlineAuto: false,
+    rankScore: 0,
+    firstVotes: 0,
+    voteCount: 0,
   }));
+
+  s.slots = {};
+  s.dropLocked = [];
   s.markInbox = {};
-  s.nameInbox = {};
+  s.headlineInbox = {};
   s.drafts = {};
   s.earned = {};
-  s.phase = 'mark-draw';
-  s.round = 2;
+  s.phase = 'mark';
+  s.round = 1;
   s.sub = null;
   s.revealAt = null;
   arm(s, ctx, present(s).length === 0 ? 500 : s.markMs + GRACE_MS, s.markMs);
 }
 
-function applyMarkDrawDrafts(s: CbState, ctx: GameCtx): void {
+function applyMarkDrafts(s: CbState, ctx: GameCtx): void {
   for (const [id, d] of Object.entries(s.drafts)) {
-    if (d.round === 2 && d.phase === 'mark-draw' && d.strokes && d.strokes.length > 0 && !(id in s.markInbox)) {
+    if (d.round === 1 && d.phase === 'mark' && d.strokes && d.strokes.length > 0 && !(id in s.markInbox)) {
       s.markInbox[id] = ctx.putAsset(makeDrawing(d.strokes, 1));
     }
   }
   s.drafts = {};
 }
 
-function startMarkName(s: CbState, ctx: GameCtx): void {
-  applyMarkDrawDrafts(s, ctx);
-  for (const b of s.boards) {
-    b.markAsset = s.markInbox[b.drawer] ?? null;
+function startHeadline(s: CbState, ctx: GameCtx): void {
+  applyMarkDrafts(s, ctx);
+  for (const c of s.cases) {
+    c.markAsset = s.markInbox[c.marker] ?? null;
   }
   s.markInbox = {};
-  s.nameInbox = {};
+  s.headlineInbox = {};
   s.drafts = {};
-  s.phase = 'mark-name';
+  s.phase = 'headline';
+  s.round = 1;
   s.sub = null;
   arm(s, ctx, present(s).length === 0 ? 500 : s.writeMs + GRACE_MS, s.writeMs);
 }
 
-function applyMarkNameDrafts(s: CbState): void {
+function applyHeadlineDrafts(s: CbState): void {
   for (const [id, d] of Object.entries(s.drafts)) {
-    if (d.round === 2 && d.phase === 'mark-name' && d.text && !(id in s.nameInbox)) {
-      const clean = d.text.trim().slice(0, MAX_OP_CHARS);
-      if (clean) s.nameInbox[id] = clean;
+    if (d.round === 1 && d.phase === 'headline' && d.text && !(id in s.headlineInbox)) {
+      const clean = d.text.trim().slice(0, MAX_HEADLINE_CHARS);
+      if (clean) s.headlineInbox[id] = clean;
     }
   }
   s.drafts = {};
 }
 
-function startMarkReveal(s: CbState, ctx: GameCtx): void {
-  applyMarkNameDrafts(s);
-  const fallbacks = ctx.rng.shuffle(BOT_OP_NAMES);
+function startCaseVote(s: CbState, ctx: GameCtx): void {
+  applyHeadlineDrafts(s);
+  const fallbacks = ctx.rng.shuffle(BOT_LEAK_HEADLINES);
   let fbIdx = 0;
-  for (const b of s.boards) {
-    const text = s.nameInbox[b.namer];
+  for (const c of s.cases) {
+    const text = s.headlineInbox[c.writer];
     if (text) {
-      b.opName = text;
-      b.nameAuto = false;
+      c.headline = text;
+      c.headlineAuto = false;
     } else {
-      b.opName = fallbacks[fbIdx++ % fallbacks.length];
-      b.nameAuto = true;
+      c.headline = fallbacks[fbIdx++ % fallbacks.length];
+      c.headlineAuto = true;
     }
   }
-  s.nameInbox = {};
-
-  const prefer = s.boards.map((b) => b.markAsset !== null && !b.nameAuto);
-  const pickedIdx = selectFeaturedIndices(s.boards.length, prefer);
-  s.featuredOrder = ctx.rng.shuffle(pickedIdx.map((i) => s.boards[i].id));
-  s.markVotes = {};
+  s.headlineInbox = {};
+  s.caseOrder = ctx.rng.shuffle(s.cases.map((c) => c.id));
+  s.caseVotes = {};
+  s.topCaseIds = [];
   s.earned = {};
-  s.phase = 'mark-reveal';
+  s.phase = 'case-vote';
+  s.round = 1;
   s.sub = 'show';
   const lead = 400;
   s.revealAt = ctx.now() + lead;
-  const showTotal = lead + s.featuredOrder.length * MARK_BOARD_SHOW_MS;
-  arm(s, ctx, present(s).length === 0 ? 500 : showTotal, null);
+  const totalShow = lead + s.caseOrder.length * caseShowMs(s.caseOrder.length);
+  arm(s, ctx, present(s).length === 0 ? 500 : totalShow, null);
 }
 
-function startMarkVote(s: CbState, ctx: GameCtx): void {
+function startCaseVoteInput(s: CbState, ctx: GameCtx): void {
   s.sub = 'vote';
   s.revealAt = null;
-  s.markVotes = {};
-  if (present(s).length === 0) {
+  s.caseVotes = {};
+  if (caseVotersLeft(s).length === 0) {
     arm(s, ctx, 500, 500);
     return;
   }
-  arm(s, ctx, MARK_VOTE_MS, MARK_VOTE_MS);
+  arm(s, ctx, CASE_VOTE_MS, CASE_VOTE_MS);
 }
 
-function resolveMarkVote(s: CbState, ctx: GameCtx): void {
-  for (const b of s.boards) b.votes = 0;
-  for (const bid of Object.values(s.markVotes)) {
-    const b = s.boards.find((x) => x.id === bid);
-    if (b) b.votes++;
+function resolveCaseVote(s: CbState, ctx: GameCtx): void {
+  for (const c of s.cases) {
+    c.rankScore = 0;
+    c.firstVotes = 0;
+    c.voteCount = 0;
   }
+
+  const perBoardRankPts: Record<string, { first: number; second: number; third: number }> = {};
+  for (const cid of s.caseOrder) {
+    perBoardRankPts[cid] = { first: 0, second: 0, third: 0 };
+  }
+
+  for (const ranking of Object.values(s.caseVotes)) {
+    ranking.forEach((cid, idx) => {
+      const c = s.cases.find((x) => x.id === cid);
+      if (!c) return;
+      c.rankScore += CASE_RANK_WEIGHTS[idx] ?? 0;
+      c.voteCount++;
+      if (idx === 0) {
+        c.firstVotes++;
+        perBoardRankPts[cid].first++;
+      } else if (idx === 1) {
+        perBoardRankPts[cid].second++;
+      } else if (idx === 2) {
+        perBoardRankPts[cid].third++;
+      }
+    });
+  }
+
   s.earned = {};
   const addLine = (pid: string, pts: number, why: string) => {
     s.scores[pid] = (s.scores[pid] ?? 0) + pts;
     (s.earned[pid] ??= []).push({ pts, why });
   };
-  for (const bid of s.featuredOrder) {
-    const b = s.boards.find((x) => x.id === bid);
-    if (!b || b.votes <= 0) continue;
-    const pts = b.votes * MARK_PTS_PER_VOTE;
-    const vLabel = `${b.votes} ${b.votes === 1 ? 'vote' : 'votes'} on "${quoteShort(b.opName, 22)}"`;
-    if (b.markAsset !== null) addLine(b.drawer, pts, `${vLabel} (your red marks)`);
-    if (!b.nameAuto) addLine(b.namer, pts, `${vLabel} (your stamp)`);
+
+  for (const cid of s.caseOrder) {
+    const c = s.cases.find((x) => x.id === cid);
+    if (!c) continue;
+    const tally = perBoardRankPts[cid];
+    const pts =
+      tally.first * CASE_RANK_PTS[0] +
+      tally.second * CASE_RANK_PTS[1] +
+      tally.third * CASE_RANK_PTS[2];
+    if (pts <= 0) continue;
+    const title = quoteShort(c.headline, 24);
+    const label = `${c.voteCount} ${c.voteCount === 1 ? 'vote' : 'votes'} on "${title}"`;
+    if (c.markAsset !== null) addLine(c.marker, pts, `${label} (your red marks)`);
+    if (!c.headlineAuto) addLine(c.writer, pts, `${label} (your headline)`);
   }
+
+  const orderIndex = new Map(s.caseOrder.map((cid, idx) => [cid, idx]));
+  const ranked = [...s.cases].sort(
+    (a, b) =>
+      b.rankScore - a.rankScore ||
+      b.firstVotes - a.firstVotes ||
+      b.voteCount - a.voteCount ||
+      (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0),
+  );
+  s.topCaseIds = ranked.slice(0, MAX_TOP_CASES).map((c) => c.id);
+
   s.sub = 'tally';
-  arm(s, ctx, present(s).length === 0 ? 500 : MARK_TALLY_MS, null);
+  arm(s, ctx, present(s).length === 0 ? 500 : CASE_TALLY_MS, null);
 }
 
-function startMasterWrite(s: CbState, ctx: GameCtx): void {
-  // Up to 4 top winning items from Rounds 1 & 2 around 1 unplayed central Mastermind photo.
-  const leakPins: FinalePin[] = s.files
-    .map((f) => {
-      const top = [...f.headlines].sort((a, b) => (f.counts[b.id] ?? 0) - (f.counts[a.id] ?? 0))[0];
-      return {
-        kind: 'leak' as const,
-        id: f.id,
-        photos: f.photos,
-        headline: top?.text ?? '',
-        votes: top ? (f.counts[top.id] ?? 0) : 0,
-      };
-    })
-    .sort((a, b) => b.votes - a.votes);
+function startGrandPhoto(s: CbState, ctx: GameCtx): void {
+  // Carry ONLY the Top 3 conspiracies forward; drop all remaining Round 1 boards/photos to free memory.
+  s.topCases = s.topCaseIds
+    .map((cid) => s.cases.find((c) => c.id === cid))
+    .filter((c): c is CaseBoard => Boolean(c));
+  s.cases = [];
+  s.caseOrder = [];
+  s.caseVotes = {};
+  s.topCaseIds = [];
 
-  const markPins: FinalePin[] = s.featuredOrder
-    .map((bid) => s.boards.find((b) => b.id === bid)!)
-    .map((b) => ({
-      kind: 'mark' as const,
-      id: b.id,
-      photo: b.photo,
-      markAsset: b.markAsset,
-      opName: b.opName,
-      votes: b.votes,
-    }))
-    .sort((a, b) => b.votes - a.votes);
-
-  // Interleave best of Round 1 & Round 2 up to 4 pins.
-  const combined: FinalePin[] = [];
-  let li = 0;
-  let mi = 0;
-  while (combined.length < MAX_FINALE_PINS && (li < leakPins.length || mi < markPins.length)) {
-    if (mi < markPins.length && (li >= leakPins.length || markPins[mi].votes >= leakPins[li].votes)) {
-      combined.push(markPins[mi++]);
-    } else if (li < leakPins.length) {
-      combined.push(leakPins[li++]);
-    }
-  }
-
-  s.masterPins = combined;
-  s.masterPhoto = nextPoolSingle(s) ?? pickHouseCard(s, ctx);
-  s.masterInbox = {};
-  s.masterTheories = [];
-  s.masterVotes = {};
-  s.masterCounts = {};
+  s.grandSlots = Object.fromEntries(s.playerIds.map((id) => [id, null]));
+  s.grandLocked = [];
+  s.grandInbox = {};
+  s.grandTheories = [];
+  s.grandVotes = {};
+  s.grandCounts = {};
   s.canonTheoryId = null;
   s.drafts = {};
   s.earned = {};
-  s.phase = 'master-write';
-  s.round = 3;
+  s.phase = 'grand-photo';
+  s.round = 2;
   s.sub = null;
   s.revealAt = null;
+  arm(s, ctx, present(s).length === 0 ? 500 : s.dropMs, s.dropMs);
+}
+
+function startGrandWrite(s: CbState, ctx: GameCtx): void {
+  for (const id of s.playerIds) {
+    if (!s.grandSlots[id]) s.grandSlots[id] = pickHouseCard(s, ctx);
+  }
+  s.grandLocked = [];
+  s.grandInbox = {};
+  s.drafts = {};
+  s.earned = {};
+  s.phase = 'grand-write';
+  s.round = 2;
+  s.sub = null;
   arm(s, ctx, present(s).length === 0 ? 500 : s.writeMs + GRACE_MS, s.writeMs);
 }
 
-function applyMasterDrafts(s: CbState): void {
+function applyGrandDrafts(s: CbState): void {
   for (const [id, d] of Object.entries(s.drafts)) {
-    if (d.round === 3 && d.phase === 'master-write' && d.text && !(id in s.masterInbox)) {
-      const clean = d.text.trim().slice(0, MAX_MASTER_CHARS);
-      if (clean) s.masterInbox[id] = clean;
+    if (d.round === 2 && d.phase === 'grand-write' && d.text && !(id in s.grandInbox)) {
+      const clean = d.text.trim().slice(0, MAX_GRAND_CHARS);
+      if (clean) s.grandInbox[id] = clean;
     }
   }
   s.drafts = {};
 }
 
-function startMasterVote(s: CbState, ctx: GameCtx): void {
-  applyMasterDrafts(s);
+function startGrandVote(s: CbState, ctx: GameCtx): void {
+  applyGrandDrafts(s);
   const fallbacks = ctx.rng.shuffle(BOT_MASTER_THEORIES);
   let fbIdx = 0;
-  const raw: MasterTheory[] = s.playerIds.map((id) => {
-    const text = s.masterInbox[id];
-    if (text) return { id, text, auto: false };
-    return { id, text: fallbacks[fbIdx++ % fallbacks.length], auto: true };
+  const raw: GrandTheory[] = s.playerIds.map((id) => {
+    const photo = s.grandSlots[id] ?? pickHouseCard(s, ctx);
+    const text = s.grandInbox[id];
+    if (text) return { id, photo, text, auto: false };
+    return { id, photo, text: fallbacks[fbIdx++ % fallbacks.length], auto: true };
   });
-  s.masterInbox = {};
-  s.masterTheories = ctx.rng.shuffle(raw);
-  s.masterVotes = {};
-  s.masterCounts = Object.fromEntries(s.masterTheories.map((t) => [t.id, 0]));
-  s.phase = 'master-vote';
+  s.grandSlots = {};
+  s.grandInbox = {};
+  s.grandTheories = ctx.rng.shuffle(raw);
+  s.grandVotes = {};
+  s.grandCounts = Object.fromEntries(s.grandTheories.map((t) => [t.id, 0]));
+  s.phase = 'grand-vote';
+  s.round = 2;
+  s.sub = null;
   s.revealAt = ctx.now() + 400;
-  arm(s, ctx, present(s).length === 0 ? 500 : MASTER_VOTE_MS, MASTER_VOTE_MS);
+  arm(s, ctx, present(s).length === 0 ? 500 : GRAND_VOTE_MS, GRAND_VOTE_MS);
 }
 
-function resolveMasterVote(s: CbState, ctx: GameCtx): void {
-  s.masterCounts = Object.fromEntries(s.masterTheories.map((t) => [t.id, 0]));
-  for (const tid of Object.values(s.masterVotes)) {
-    if (tid in s.masterCounts) s.masterCounts[tid]++;
+function resolveGrandVote(s: CbState, ctx: GameCtx): void {
+  s.grandCounts = Object.fromEntries(s.grandTheories.map((t) => [t.id, 0]));
+  for (const tid of Object.values(s.grandVotes)) {
+    if (tid in s.grandCounts) s.grandCounts[tid]++;
   }
   s.earned = {};
-  for (const t of s.masterTheories) {
-    const votes = s.masterCounts[t.id] ?? 0;
+  for (const t of s.grandTheories) {
+    const votes = s.grandCounts[t.id] ?? 0;
     if (votes > 0 && !t.auto) {
-      const pts = votes * MASTER_PTS_PER_VOTE;
+      const pts = votes * GRAND_PTS_PER_VOTE;
       s.scores[t.id] = (s.scores[t.id] ?? 0) + pts;
       s.earned[t.id] = [
         {
           pts,
-          why: `${votes} ${votes === 1 ? 'vote' : 'votes'} on Canon theory (double points)`,
+          why: `${votes} ${votes === 1 ? 'vote' : 'votes'} on Grand Conspiracy (double points)`,
         },
       ];
     }
   }
-  const sorted = [...s.masterTheories].sort(
-    (a, b) => (s.masterCounts[b.id] ?? 0) - (s.masterCounts[a.id] ?? 0) || Number(a.auto) - Number(b.auto),
+  const sorted = [...s.grandTheories].sort(
+    (a, b) => (s.grandCounts[b.id] ?? 0) - (s.grandCounts[a.id] ?? 0) || Number(a.auto) - Number(b.auto),
   );
   const winner = sorted[0] ?? null;
   s.canonTheoryId = winner?.id ?? null;
-  s.summary = winner ? `Canon conspiracy: "${quoteShort(winner.text, 56)}"` : 'Case closed with zero theories!';
-  s.phase = 'master-finale';
+  s.summary = winner ? `Grand Conspiracy: "${quoteShort(winner.text, 56)}"` : 'Case closed with zero theories!';
+  s.phase = 'finale';
   s.revealAt = null;
-  arm(s, ctx, present(s).length === 0 ? 500 : MASTER_FINALE_MS, MASTER_FINALE_MS);
+  arm(s, ctx, present(s).length === 0 ? 500 : FINALE_MS, FINALE_MS);
 }
 
 function finishGame(s: CbState, ctx: GameCtx): void {
@@ -749,16 +616,16 @@ export default defineGame<CbState, CbAction, CbSettings>({
   manifest: {
     id: 'conspiracy-board',
     title: 'Conspiracy Board',
-    tagline: 'Pin the clues, spin the wildest tabloid conspiracy.',
+    tagline: 'Pin clues, connect the red string, and spin the Grand Conspiracy.',
     minPlayers: 3,
     maxPlayers: 12,
     screen: 'optional',
-    estMinutes: 15,
+    estMinutes: 12,
   },
   defaultSettings: {
     dropSeconds: DROP_MS / 1000,
-    writeSeconds: WRITE_MS / 1000,
     markSeconds: MARK_MS / 1000,
+    writeSeconds: WRITE_MS / 1000,
   },
   settingsFields,
   actionSchema,
@@ -767,34 +634,30 @@ export default defineGame<CbState, CbAction, CbSettings>({
     const ids = players.map((p) => p.id);
     const s: CbState = {
       dropMs: Math.round(settings.dropSeconds * 1000),
-      writeMs: Math.round(settings.writeSeconds * 1000),
       markMs: Math.round(settings.markSeconds * 1000),
+      writeMs: Math.round(settings.writeSeconds * 1000),
       playerIds: ids,
-      names: Object.fromEntries(players.map((p) => [p.id, p.name])),
       gone: [],
       phase: 'drop',
       round: 0,
       sub: null,
       deadline: null,
       revealAt: null,
-      slots: Object.fromEntries(ids.map((id) => [id, [null, null]])),
+      slots: Object.fromEntries(ids.map((id) => [id, null])),
       dropLocked: [],
-      pool: [],
-      poolCursor: 0,
-      files: [],
-      fileIdx: 0,
-      leakInbox: {},
-      boards: [],
+      cases: [],
+      caseOrder: [],
       markInbox: {},
-      nameInbox: {},
-      featuredOrder: [],
-      markVotes: {},
-      masterPhoto: null,
-      masterPins: [],
-      masterInbox: {},
-      masterTheories: [],
-      masterVotes: {},
-      masterCounts: {},
+      headlineInbox: {},
+      caseVotes: {},
+      topCaseIds: [],
+      topCases: [],
+      grandSlots: {},
+      grandLocked: [],
+      grandInbox: {},
+      grandTheories: [],
+      grandVotes: {},
+      grandCounts: {},
       canonTheoryId: null,
       drafts: {},
       scores: Object.fromEntries(ids.map((id) => [id, 0])),
@@ -810,110 +673,103 @@ export default defineGame<CbState, CbAction, CbSettings>({
 
     if (a.type === 'draft') {
       if (a.round !== s.round || a.phase !== s.phase) return;
-      if (s.phase === 'leak-write' && !(playerId in s.leakInbox) && a.text) {
-        s.drafts[playerId] = { round: 1, phase: 'leak-write', text: a.text };
-      } else if (s.phase === 'mark-draw' && !(playerId in s.markInbox) && a.strokes) {
-        s.drafts[playerId] = { round: 2, phase: 'mark-draw', strokes: a.strokes };
-      } else if (s.phase === 'mark-name' && !(playerId in s.nameInbox) && a.text) {
-        s.drafts[playerId] = { round: 2, phase: 'mark-name', text: a.text };
-      } else if (s.phase === 'master-write' && !(playerId in s.masterInbox) && a.text) {
-        s.drafts[playerId] = { round: 3, phase: 'master-write', text: a.text };
+      if (s.phase === 'mark' && !(playerId in s.markInbox) && a.strokes) {
+        s.drafts[playerId] = { round: 1, phase: 'mark', strokes: a.strokes };
+      } else if (s.phase === 'headline' && !(playerId in s.headlineInbox) && a.text) {
+        s.drafts[playerId] = { round: 1, phase: 'headline', text: a.text };
+      } else if (s.phase === 'grand-write' && !(playerId in s.grandInbox) && a.text) {
+        s.drafts[playerId] = { round: 2, phase: 'grand-write', text: a.text };
       }
       return;
     }
 
     switch (a.type) {
       case 'upload': {
-        if (s.phase !== 'drop' || a.round !== 0 || s.dropLocked.includes(playerId)) return;
-        const assetId = ctx.putAsset(a.dataUrl);
-        s.slots[playerId][a.slot] = { kind: 'upload', assetId };
+        if (s.phase === 'drop' && a.round === 0 && !s.dropLocked.includes(playerId)) {
+          s.slots[playerId] = { kind: 'upload', assetId: ctx.putAsset(a.dataUrl) };
+        } else if (s.phase === 'grand-photo' && a.round === 2 && !s.grandLocked.includes(playerId)) {
+          s.grandSlots[playerId] = { kind: 'upload', assetId: ctx.putAsset(a.dataUrl) };
+        }
         return;
       }
       case 'house': {
-        if (s.phase !== 'drop' || a.round !== 0 || s.dropLocked.includes(playerId)) return;
-        const other = s.slots[playerId][a.slot === 0 ? 1 : 0];
-        s.slots[playerId][a.slot] = pickHouseCard(s, ctx, other?.kind === 'house' ? other.cardId : undefined);
-        return;
-      }
-      case 'lockDrop': {
-        if (s.phase !== 'drop' || a.round !== 0 || s.dropLocked.includes(playerId)) return;
-        const pair = s.slots[playerId];
-        if (!pair[0] || !pair[1]) return;
-        s.dropLocked.push(playerId);
-        const active = present(s);
-        if (active.length > 0 && active.every((id) => s.dropLocked.includes(id))) {
-          endDropAndStartLeakWrite(s, ctx);
+        if (s.phase === 'drop' && a.round === 0 && !s.dropLocked.includes(playerId)) {
+          const cur = s.slots[playerId];
+          s.slots[playerId] = pickHouseCard(s, ctx, cur?.kind === 'house' ? cur.cardId : undefined);
+        } else if (s.phase === 'grand-photo' && a.round === 2 && !s.grandLocked.includes(playerId)) {
+          const cur = s.grandSlots[playerId];
+          s.grandSlots[playerId] = pickHouseCard(s, ctx, cur?.kind === 'house' ? cur.cardId : undefined);
         }
         return;
       }
-      case 'leakWrite': {
-        if (s.phase !== 'leak-write' || a.round !== 1 || playerId in s.leakInbox) return;
-        const myFile = fileIdxForPlayer(s, playerId);
-        if (myFile < 0 || a.file !== myFile) return;
-        s.leakInbox[playerId] = a.text;
-        delete s.drafts[playerId];
-        const active = present(s);
-        if (active.length > 0 && active.every((id) => id in s.leakInbox)) {
-          endLeakWriteAndStartReveal(s, ctx);
+      case 'lockClue': {
+        if (s.phase === 'drop' && a.round === 0 && !s.dropLocked.includes(playerId)) {
+          if (!s.slots[playerId]) return;
+          s.dropLocked.push(playerId);
+          const active = present(s);
+          if (active.length > 0 && active.every((id) => s.dropLocked.includes(id))) {
+            endDropAndStartMark(s, ctx);
+          }
+        } else if (s.phase === 'grand-photo' && a.round === 2 && !s.grandLocked.includes(playerId)) {
+          if (!s.grandSlots[playerId]) return;
+          s.grandLocked.push(playerId);
+          const active = present(s);
+          if (active.length > 0 && active.every((id) => s.grandLocked.includes(id))) {
+            startGrandWrite(s, ctx);
+          }
         }
-        return;
-      }
-      case 'leakVote': {
-        if (s.phase !== 'leak-reveal' || s.sub !== 'vote' || a.round !== 1 || a.file !== s.fileIdx) return;
-        const file = s.files[s.fileIdx];
-        if (!file || playerId in file.votes) return;
-        if (!leakEligibleVoters(s).includes(playerId)) return;
-        const chosen = file.headlines.find((_, idx) => `h${idx}` === a.choice);
-        if (!chosen) return;
-        if (file.writers.length >= s.playerIds.length && chosen.id === playerId) return;
-        file.votes[playerId] = chosen.id;
-        if (leakVotersLeft(s).length === 0) resolveLeakFile(s, ctx);
         return;
       }
       case 'markDraw': {
-        if (s.phase !== 'mark-draw' || a.round !== 2 || playerId in s.markInbox) return;
+        if (s.phase !== 'mark' || a.round !== 1 || playerId in s.markInbox) return;
         s.markInbox[playerId] = a.strokes.length ? ctx.putAsset(makeDrawing(a.strokes, 1)) : null;
         delete s.drafts[playerId];
         const active = present(s);
         if (active.length > 0 && active.every((id) => id in s.markInbox)) {
-          startMarkName(s, ctx);
+          startHeadline(s, ctx);
         }
         return;
       }
-      case 'markName': {
-        if (s.phase !== 'mark-name' || a.round !== 2 || playerId in s.nameInbox) return;
-        s.nameInbox[playerId] = a.text;
+      case 'writeHeadline': {
+        if (s.phase !== 'headline' || a.round !== 1 || playerId in s.headlineInbox) return;
+        s.headlineInbox[playerId] = a.text;
         delete s.drafts[playerId];
         const active = present(s);
-        if (active.length > 0 && active.every((id) => id in s.nameInbox)) {
-          startMarkReveal(s, ctx);
+        if (active.length > 0 && active.every((id) => id in s.headlineInbox)) {
+          startCaseVote(s, ctx);
         }
         return;
       }
-      case 'markVote': {
-        if (s.phase !== 'mark-reveal' || s.sub !== 'vote' || a.round !== 2 || playerId in s.markVotes) return;
-        if (!s.featuredOrder.includes(a.board)) return;
-        if (markBannedBoards(s, playerId).includes(a.board)) return;
-        s.markVotes[playerId] = a.board;
-        if (markVotersLeft(s).length === 0) resolveMarkVote(s, ctx);
+      case 'caseVote': {
+        if (s.phase !== 'case-vote' || s.sub !== 'vote' || a.round !== 1 || playerId in s.caseVotes) return;
+        const needed = caseRanksNeeded(s, playerId);
+        if (needed <= 0 || a.ranking.length !== needed) return;
+        const banned = new Set(caseBannedIds(s, playerId));
+        const seen = new Set<string>();
+        for (const cid of a.ranking) {
+          if (!s.caseOrder.includes(cid) || banned.has(cid) || seen.has(cid)) return;
+          seen.add(cid);
+        }
+        s.caseVotes[playerId] = [...a.ranking];
+        if (caseVotersLeft(s).length === 0) resolveCaseVote(s, ctx);
         return;
       }
-      case 'masterWrite': {
-        if (s.phase !== 'master-write' || a.round !== 3 || playerId in s.masterInbox) return;
-        s.masterInbox[playerId] = a.text;
+      case 'grandWrite': {
+        if (s.phase !== 'grand-write' || a.round !== 2 || playerId in s.grandInbox) return;
+        s.grandInbox[playerId] = a.text;
         delete s.drafts[playerId];
         const active = present(s);
-        if (active.length > 0 && active.every((id) => id in s.masterInbox)) {
-          startMasterVote(s, ctx);
+        if (active.length > 0 && active.every((id) => id in s.grandInbox)) {
+          startGrandVote(s, ctx);
         }
         return;
       }
-      case 'masterVote': {
-        if (s.phase !== 'master-vote' || a.round !== 3 || playerId in s.masterVotes) return;
-        const chosen = s.masterTheories.find((_, idx) => `t${idx}` === a.theory);
+      case 'grandVote': {
+        if (s.phase !== 'grand-vote' || a.round !== 2 || playerId in s.grandVotes) return;
+        const chosen = s.grandTheories.find((_, idx) => `g${idx}` === a.choice);
         if (!chosen || chosen.id === playerId) return;
-        s.masterVotes[playerId] = chosen.id;
-        if (masterVotersLeft(s).length === 0) resolveMasterVote(s, ctx);
+        s.grandVotes[playerId] = chosen.id;
+        if (grandVotersLeft(s).length === 0) resolveGrandVote(s, ctx);
         return;
       }
     }
@@ -922,35 +778,26 @@ export default defineGame<CbState, CbAction, CbSettings>({
   onTimer(s, ctx, key) {
     if (key !== 'phase') return;
     if (s.phase === 'drop') {
-      endDropAndStartLeakWrite(s, ctx);
-    } else if (s.phase === 'leak-write') {
-      endLeakWriteAndStartReveal(s, ctx);
-    } else if (s.phase === 'leak-reveal') {
-      if (s.sub === 'vote') {
-        resolveLeakFile(s, ctx);
-      } else if (s.fileIdx + 1 < s.files.length) {
-        s.fileIdx++;
-        startLeakFileVote(s, ctx);
-      } else {
-        startMarkDraw(s, ctx);
-      }
-    } else if (s.phase === 'mark-draw') {
-      startMarkName(s, ctx);
-    } else if (s.phase === 'mark-name') {
-      startMarkReveal(s, ctx);
-    } else if (s.phase === 'mark-reveal') {
+      endDropAndStartMark(s, ctx);
+    } else if (s.phase === 'mark') {
+      startHeadline(s, ctx);
+    } else if (s.phase === 'headline') {
+      startCaseVote(s, ctx);
+    } else if (s.phase === 'case-vote') {
       if (s.sub === 'show') {
-        startMarkVote(s, ctx);
+        startCaseVoteInput(s, ctx);
       } else if (s.sub === 'vote') {
-        resolveMarkVote(s, ctx);
+        resolveCaseVote(s, ctx);
       } else {
-        startMasterWrite(s, ctx);
+        startGrandPhoto(s, ctx);
       }
-    } else if (s.phase === 'master-write') {
-      startMasterVote(s, ctx);
-    } else if (s.phase === 'master-vote') {
-      resolveMasterVote(s, ctx);
-    } else if (s.phase === 'master-finale') {
+    } else if (s.phase === 'grand-photo') {
+      startGrandWrite(s, ctx);
+    } else if (s.phase === 'grand-write') {
+      startGrandVote(s, ctx);
+    } else if (s.phase === 'grand-vote') {
+      resolveGrandVote(s, ctx);
+    } else if (s.phase === 'finale') {
       finishGame(s, ctx);
     }
   },
@@ -960,26 +807,23 @@ export default defineGame<CbState, CbAction, CbSettings>({
     s.gone.push(playerId);
     const active = present(s);
     if (active.length === 0) {
-      // Everyone left: don't stall out long timers, finish each phase quickly.
       if (s.phase !== 'done') arm(s, ctx, 500, null);
       return;
     }
     if (s.phase === 'drop' && active.every((id) => s.dropLocked.includes(id))) {
-      endDropAndStartLeakWrite(s, ctx);
-    } else if (s.phase === 'leak-write' && active.every((id) => id in s.leakInbox)) {
-      endLeakWriteAndStartReveal(s, ctx);
-    } else if (s.phase === 'leak-reveal' && s.sub === 'vote' && leakVotersLeft(s).length === 0) {
-      resolveLeakFile(s, ctx);
-    } else if (s.phase === 'mark-draw' && active.every((id) => id in s.markInbox)) {
-      startMarkName(s, ctx);
-    } else if (s.phase === 'mark-name' && active.every((id) => id in s.nameInbox)) {
-      startMarkReveal(s, ctx);
-    } else if (s.phase === 'mark-reveal' && s.sub === 'vote' && markVotersLeft(s).length === 0) {
-      resolveMarkVote(s, ctx);
-    } else if (s.phase === 'master-write' && active.every((id) => id in s.masterInbox)) {
-      startMasterVote(s, ctx);
-    } else if (s.phase === 'master-vote' && masterVotersLeft(s).length === 0) {
-      resolveMasterVote(s, ctx);
+      endDropAndStartMark(s, ctx);
+    } else if (s.phase === 'mark' && active.every((id) => id in s.markInbox)) {
+      startHeadline(s, ctx);
+    } else if (s.phase === 'headline' && active.every((id) => id in s.headlineInbox)) {
+      startCaseVote(s, ctx);
+    } else if (s.phase === 'case-vote' && s.sub === 'vote' && caseVotersLeft(s).length === 0) {
+      resolveCaseVote(s, ctx);
+    } else if (s.phase === 'grand-photo' && active.every((id) => s.grandLocked.includes(id))) {
+      startGrandWrite(s, ctx);
+    } else if (s.phase === 'grand-write' && active.every((id) => id in s.grandInbox)) {
+      startGrandVote(s, ctx);
+    } else if (s.phase === 'grand-vote' && grandVotersLeft(s).length === 0) {
+      resolveGrandVote(s, ctx);
     }
   },
 
@@ -990,140 +834,107 @@ export default defineGame<CbState, CbAction, CbSettings>({
   view(s, viewer): CbView {
     const me = viewer.kind === 'player' && s.playerIds.includes(viewer.id) ? viewer.id : null;
 
-    // Who has completed the current step (for DoneWall, never leaking choices).
     let done: string[] = [];
     if (s.phase === 'drop') done = [...s.dropLocked];
-    else if (s.phase === 'leak-write') done = Object.keys(s.leakInbox);
-    else if (s.phase === 'leak-reveal' && s.sub === 'vote') done = Object.keys(s.files[s.fileIdx]?.votes ?? {});
-    else if (s.phase === 'mark-draw') done = Object.keys(s.markInbox);
-    else if (s.phase === 'mark-name') done = Object.keys(s.nameInbox);
-    else if (s.phase === 'mark-reveal' && s.sub === 'vote') done = Object.keys(s.markVotes);
-    else if (s.phase === 'master-write') done = Object.keys(s.masterInbox);
-    else if (s.phase === 'master-vote') done = Object.keys(s.masterVotes);
+    else if (s.phase === 'mark') done = Object.keys(s.markInbox);
+    else if (s.phase === 'headline') done = Object.keys(s.headlineInbox);
+    else if (s.phase === 'case-vote' && s.sub === 'vote') done = Object.keys(s.caseVotes);
+    else if (s.phase === 'grand-photo') done = [...s.grandLocked];
+    else if (s.phase === 'grand-write') done = Object.keys(s.grandInbox);
+    else if (s.phase === 'grand-vote') done = Object.keys(s.grandVotes);
 
-    // Round 1 Reveal projection
-    let leak: LeakFileView | null = null;
-    let myLeakHeadlineOptId: string | null = null;
-    if (s.phase === 'leak-reveal') {
-      const f = s.files[s.fileIdx];
+    // Vote 1 projection
+    let caseVote: CbView['caseVote'] = null;
+    if (s.phase === 'case-vote') {
       const showTally = s.sub === 'tally';
-      const maxVotes = Math.max(0, ...f.headlines.map((h) => f.counts[h.id] ?? 0));
-      const winners = f.headlines.filter((h) => maxVotes > 0 && (f.counts[h.id] ?? 0) === maxVotes);
-      const winIdx = winners.length === 1 ? f.headlines.findIndex((h) => h.id === winners[0].id) : -1;
-      if (me) {
-        const idx = f.headlines.findIndex((h) => h.id === me);
-        if (idx >= 0 && (showTally || f.writers.length >= s.playerIds.length)) {
-          myLeakHeadlineOptId = `h${idx}`;
-        }
-      }
-      leak = {
-        fileIdx: s.fileIdx,
-        totalFiles: s.files.length,
-        photos: f.photos,
-        winningId: showTally && winIdx >= 0 ? `h${winIdx}` : null,
-        headlines: f.headlines.map((h, idx) => ({
-          id: `h${idx}`,
-          text: h.text,
-          by: showTally ? h.id : null,
-          votes: showTally ? (f.counts[h.id] ?? 0) : null,
-          voters: showTally ? Object.entries(f.votes).filter(([, c]) => c === h.id).map(([pid]) => pid) : null,
-        })),
-      };
-    }
-
-    // Round 2 Reveal projection
-    let markReveal: CbView['markReveal'] = null;
-    if (s.phase === 'mark-reveal') {
-      const showTally = s.sub === 'tally';
-      markReveal = {
-        showMs: MARK_BOARD_SHOW_MS,
-        boards: s.featuredOrder.map((bid) => {
-          const b = s.boards.find((x) => x.id === bid)!;
-          return {
-            id: b.id,
-            photo: b.photo,
-            report: b.report,
-            markAsset: b.markAsset,
-            opName: b.opName,
-            drawer: showTally ? b.drawer : null,
-            namer: showTally ? b.namer : null,
-            votes: showTally ? b.votes : null,
-            voters: showTally ? Object.entries(s.markVotes).filter(([, c]) => c === b.id).map(([pid]) => pid) : null,
-          };
+      const rankMap = new Map(s.topCaseIds.map((cid, idx) => [cid, idx + 1]));
+      const orderedIds = showTally
+        ? [
+            ...s.topCaseIds,
+            ...s.caseOrder.filter((cid) => !rankMap.has(cid)),
+          ]
+        : s.caseOrder;
+      caseVote = {
+        showMs: caseShowMs(s.caseOrder.length),
+        cases: orderedIds.map((cid) => {
+          const c = s.cases.find((x) => x.id === cid)!;
+          const voters = showTally
+            ? Object.entries(s.caseVotes)
+                .filter(([, r]) => r.includes(c.id))
+                .map(([pid]) => pid)
+            : null;
+          return caseBoardToView(c, showTally, showTally ? (rankMap.get(c.id) ?? null) : null, voters);
         }),
       };
     }
 
-    // Round 3 Mastermind projection
-    let master: CbView['master'] = null;
+    // Round 2 surviving Top 3 Conspiracies
+    const topCases: CaseBoardView[] =
+      s.phase === 'grand-photo' ||
+      s.phase === 'grand-write' ||
+      s.phase === 'grand-vote' ||
+      s.phase === 'finale' ||
+      s.phase === 'done'
+        ? s.topCases.map((c, idx) => caseBoardToView(c, true, idx + 1, null))
+        : [];
+
+    // Round 2 Grand Conspiracy projection
+    let grand: CbView['grand'] = null;
     let myTheoryOptId: string | null = null;
-    if (s.phase === 'master-write' || s.phase === 'master-vote' || s.phase === 'master-finale' || s.phase === 'done') {
-      const showTheories = s.phase !== 'master-write';
-      const showAuthors = s.phase === 'master-finale' || s.phase === 'done';
-      const canonIdx = showAuthors && s.canonTheoryId ? s.masterTheories.findIndex((t) => t.id === s.canonTheoryId) : -1;
-      if (me && showTheories) {
-        const idx = s.masterTheories.findIndex((t) => t.id === me);
-        if (idx >= 0) myTheoryOptId = `t${idx}`;
+    if (s.phase === 'grand-vote' || s.phase === 'finale' || s.phase === 'done') {
+      const showAuthors = s.phase === 'finale' || s.phase === 'done';
+      const canonIdx = showAuthors && s.canonTheoryId ? s.grandTheories.findIndex((t) => t.id === s.canonTheoryId) : -1;
+      if (me) {
+        const idx = s.grandTheories.findIndex((t) => t.id === me);
+        if (idx >= 0) myTheoryOptId = `g${idx}`;
       }
-      master = {
-        photo: s.masterPhoto!,
-        pins: s.masterPins,
-        canonId: canonIdx >= 0 ? `t${canonIdx}` : null,
-        theories: showTheories
-          ? s.masterTheories.map((t, idx) => ({
-              id: `t${idx}`,
-              text: t.text,
-              by: showAuthors ? t.id : null,
-              votes: showAuthors ? (s.masterCounts[t.id] ?? 0) : null,
-              voters: showAuthors ? Object.entries(s.masterVotes).filter(([, c]) => c === t.id).map(([pid]) => pid) : null,
-            }))
-          : null,
+      grand = {
+        canonId: canonIdx >= 0 ? `g${canonIdx}` : null,
+        theories: s.grandTheories.map((t, idx) => ({
+          id: `g${idx}`,
+          photo: t.photo,
+          text: t.text,
+          by: showAuthors ? t.id : null,
+          votes: showAuthors ? (s.grandCounts[t.id] ?? 0) : null,
+          voters: showAuthors ? Object.entries(s.grandVotes).filter(([, c]) => c === t.id).map(([pid]) => pid) : null,
+        })),
       };
     }
 
     // Per-player private projection
     let you: CbView['you'] = null;
     if (me) {
-      const myLeakFileIdx = s.phase === 'leak-write' ? fileIdxForPlayer(s, me) : -1;
-      const myMarkBoard = s.phase === 'mark-draw' ? s.boards[s.playerIds.indexOf(me)] : null;
-      const myNameBoard = s.phase === 'mark-name' ? s.boards[mod(s.playerIds.indexOf(me) - 1, s.playerIds.length)] : null;
-      const leakFile = s.phase === 'leak-reveal' ? s.files[s.fileIdx] : null;
-      const leakEligible = s.phase === 'leak-reveal' ? leakEligibleVoters(s).includes(me) : false;
+      const myMarkBoard = s.phase === 'mark' ? s.cases.find((c) => c.marker === me) ?? null : null;
+      const myHeadlineBoard = s.phase === 'headline' ? s.cases.find((c) => c.writer === me) ?? null : null;
 
       let submitted = false;
       if (s.phase === 'drop') submitted = s.dropLocked.includes(me);
-      else if (s.phase === 'leak-write') submitted = me in s.leakInbox;
-      else if (s.phase === 'mark-draw') submitted = me in s.markInbox;
-      else if (s.phase === 'mark-name') submitted = me in s.nameInbox;
-      else if (s.phase === 'master-write') submitted = me in s.masterInbox;
+      else if (s.phase === 'mark') submitted = me in s.markInbox;
+      else if (s.phase === 'headline') submitted = me in s.headlineInbox;
+      else if (s.phase === 'case-vote' && s.sub === 'vote') submitted = me in s.caseVotes;
+      else if (s.phase === 'grand-photo') submitted = s.grandLocked.includes(me);
+      else if (s.phase === 'grand-write') submitted = me in s.grandInbox;
+      else if (s.phase === 'grand-vote') submitted = me in s.grandVotes;
 
-      const leakVoteIdx = leakFile && leakFile.votes[me] ? leakFile.headlines.findIndex((h) => h.id === leakFile.votes[me]) : -1;
-      const masterVoteIdx =
-        (s.phase === 'master-vote' || s.phase === 'master-finale') && s.masterVotes[me]
-          ? s.masterTheories.findIndex((t) => t.id === s.masterVotes[me])
+      const grandVoteIdx =
+        (s.phase === 'grand-vote' || s.phase === 'finale') && s.grandVotes[me]
+          ? s.grandTheories.findIndex((t) => t.id === s.grandVotes[me])
           : -1;
 
       you = {
-        slots: s.phase === 'drop' ? s.slots[me] : null,
-        locked: s.dropLocked.includes(me),
+        clue: s.phase === 'drop' ? (s.slots[me] ?? null) : s.phase === 'grand-photo' || s.phase === 'grand-write' ? (s.grandSlots[me] ?? null) : null,
+        locked: s.phase === 'drop' ? s.dropLocked.includes(me) : s.phase === 'grand-photo' ? s.grandLocked.includes(me) : false,
         submitted,
-        leakTask:
-          myLeakFileIdx >= 0
-            ? { fileIdx: myLeakFileIdx, photos: s.files[myLeakFileIdx].photos }
-            : null,
-        leakEligible,
-        leakVote: leakVoteIdx >= 0 ? `h${leakVoteIdx}` : null,
-        ownHeadlineId: myLeakHeadlineOptId,
-        markTask: myMarkBoard ? { photo: myMarkBoard.photo, report: myMarkBoard.report } : null,
-        nameTask: myNameBoard ? { photo: myNameBoard.photo, markAsset: myNameBoard.markAsset, report: myNameBoard.report } : null,
-        bannedBoardIds: s.phase === 'mark-reveal' ? markBannedBoards(s, me) : [],
-        markVote: s.phase === 'mark-reveal' ? (s.markVotes[me] ?? null) : null,
-        masterVote: masterVoteIdx >= 0 ? `t${masterVoteIdx}` : null,
+        markTask: myMarkBoard ? { photos: myMarkBoard.photos } : null,
+        headlineTask: myHeadlineBoard ? { photos: myHeadlineBoard.photos, markAsset: myHeadlineBoard.markAsset } : null,
+        bannedCaseIds: s.phase === 'case-vote' ? caseBannedIds(s, me) : [],
+        ranksNeeded: s.phase === 'case-vote' ? caseRanksNeeded(s, me) : 0,
+        caseVote: s.phase === 'case-vote' ? (s.caseVotes[me] ?? null) : null,
+        grandVote: grandVoteIdx >= 0 ? `g${grandVoteIdx}` : null,
         ownTheoryId: myTheoryOptId,
         earned:
-          (s.phase === 'leak-reveal' && s.sub === 'tally') ||
-          (s.phase === 'mark-reveal' && s.sub === 'tally') ||
-          s.phase === 'master-finale' ||
+          (s.phase === 'case-vote' && s.sub === 'tally') ||
+          s.phase === 'finale' ||
           s.phase === 'done'
             ? (s.earned[me] ?? [])
             : [],
@@ -1137,15 +948,15 @@ export default defineGame<CbState, CbAction, CbSettings>({
       deadline: s.deadline,
       revealAt: s.revealAt,
       dropMs: s.dropMs,
-      writeMs: s.writeMs,
       markMs: s.markMs,
+      writeMs: s.writeMs,
       players: s.playerIds,
       gone: s.gone,
       done,
       scores: s.scores,
-      leak,
-      markReveal,
-      master,
+      caseVote,
+      topCases,
+      grand,
       you,
     };
   },
@@ -1156,27 +967,16 @@ export default defineGame<CbState, CbAction, CbSettings>({
   },
 
   bot: {
-    act(raw, rng, me) {
+    act(raw, rng) {
       const v = raw as CbView;
       if (!v.you) return null;
 
-      if (v.phase === 'drop' && !v.you.locked && v.you.slots) {
-        if (!v.you.slots[0]) return { type: 'house', round: 0, slot: 0 };
-        if (!v.you.slots[1]) return { type: 'house', round: 0, slot: 1 };
-        return { type: 'lockDrop', round: 0 };
+      if (v.phase === 'drop' && !v.you.locked) {
+        if (!v.you.clue) return { type: 'house', round: 0 };
+        return { type: 'lockClue', round: 0 };
       }
 
-      if (v.phase === 'leak-write' && !v.you.submitted && v.you.leakTask) {
-        return { type: 'leakWrite', round: 1, file: v.you.leakTask.fileIdx, text: rng.pick(BOT_LEAK_HEADLINES) };
-      }
-
-      if (v.phase === 'leak-reveal' && v.sub === 'vote' && v.you.leakEligible && v.you.leakVote === null && v.leak) {
-        const opts = v.leak.headlines.filter((h) => h.id !== v.you!.ownHeadlineId);
-        return opts.length ? { type: 'leakVote', round: 1, file: v.leak.fileIdx, choice: rng.pick(opts).id } : null;
-      }
-
-      if (v.phase === 'mark-draw' && !v.you.submitted) {
-        // Draw 1-2 red marker circles/lines so bots contribute marks.
+      if (v.phase === 'mark' && !v.you.submitted) {
         const cx = rng.int(300, 700);
         const cy = rng.int(300, 700);
         const r = rng.int(120, 220);
@@ -1185,26 +985,32 @@ export default defineGame<CbState, CbAction, CbSettings>({
           const a = (i / 10) * Math.PI * 2;
           p.push(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r));
         }
-        return { type: 'markDraw', round: 2, strokes: [{ c: MARKER_COLOR, w: rng.pick([10, 18]), p }] };
+        return { type: 'markDraw', round: 1, strokes: [{ c: MARKER_COLOR, w: rng.pick([10, 18]), p }] };
       }
 
-      if (v.phase === 'mark-name' && !v.you.submitted) {
-        return { type: 'markName', round: 2, text: rng.pick(BOT_OP_NAMES) };
+      if (v.phase === 'headline' && !v.you.submitted) {
+        return { type: 'writeHeadline', round: 1, text: rng.pick(BOT_LEAK_HEADLINES) };
       }
 
-      if (v.phase === 'mark-reveal' && v.sub === 'vote' && v.you.markVote === null && v.markReveal) {
-        const banned = new Set(v.you.bannedBoardIds);
-        const opts = v.markReveal.boards.filter((b) => !banned.has(b.id));
-        return opts.length ? { type: 'markVote', round: 2, board: rng.pick(opts).id } : null;
+      if (v.phase === 'case-vote' && v.sub === 'vote' && v.you.caseVote === null && v.you.ranksNeeded > 0 && v.caseVote) {
+        const banned = new Set(v.you.bannedCaseIds);
+        const opts = v.caseVote.cases.filter((c) => !banned.has(c.id));
+        const picked = rng.shuffle(opts).slice(0, v.you.ranksNeeded).map((c) => c.id);
+        return picked.length === v.you.ranksNeeded ? { type: 'caseVote', round: 1, ranking: picked } : null;
       }
 
-      if (v.phase === 'master-write' && !v.you.submitted) {
-        return { type: 'masterWrite', round: 3, text: rng.pick(BOT_MASTER_THEORIES) };
+      if (v.phase === 'grand-photo' && !v.you.locked) {
+        if (!v.you.clue) return { type: 'house', round: 2 };
+        return { type: 'lockClue', round: 2 };
       }
 
-      if (v.phase === 'master-vote' && v.you.masterVote === null && v.master?.theories) {
-        const opts = v.master.theories.filter((t) => t.id !== v.you!.ownTheoryId);
-        return opts.length ? { type: 'masterVote', round: 3, theory: rng.pick(opts).id } : null;
+      if (v.phase === 'grand-write' && !v.you.submitted) {
+        return { type: 'grandWrite', round: 2, text: rng.pick(BOT_MASTER_THEORIES) };
+      }
+
+      if (v.phase === 'grand-vote' && v.you.grandVote === null && v.grand?.theories) {
+        const opts = v.grand.theories.filter((t) => t.id !== v.you!.ownTheoryId);
+        return opts.length ? { type: 'grandVote', round: 2, choice: rng.pick(opts).id } : null;
       }
 
       return null;

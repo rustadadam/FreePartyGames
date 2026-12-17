@@ -168,6 +168,9 @@ function Pad({
   };
 
   useEffect(() => {
+    // Clear any leftover text input focus (e.g. nickname input) so iOS Shake-to-Undo does not pop up.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    window.getSelection?.()?.removeAllRanges?.();
     let frame = 0;
     const loop = () => {
       run.tick(localNow());
@@ -384,8 +387,8 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
         }}
       />
       {move === 'shake' && (
-        <button type="button" class="btn btn-ghost btn-s" onClick={next}>
-          My phone can’t
+        <button type="button" class="btn btn-block rd-skip-btn" onClick={next}>
+          My phone can’t do this (skip shake)
         </button>
       )}
     </section>

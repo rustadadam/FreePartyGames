@@ -5,10 +5,21 @@ import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
 import { RELIC_POOL, ROLES, type RelicIcon, type RoleId, type Team } from './relics';
 
-export type Phase = 'role' | 'promenade' | 'offering' | 'audience' | 'veto' | 'veto-reveal' | 'verdict' | 'done';
+export type Phase =
+  | 'role'
+  | 'round-intro'
+  | 'promenade'
+  | 'offering'
+  | 'audience'
+  | 'veto'
+  | 'veto-reveal'
+  | 'verdict'
+  | 'done';
 export type WinReason = 'pure-target' | 'cursed-target' | 'prince-vetoed' | 'round-limit';
 
-export const ROLE_MS = 6000;
+export const ROLE_MS = 8000;
+export const ROUND_INTRO_FIRST_MS = 7000;
+export const ROUND_INTRO_MS = 5000;
 export const OFFERING_MS = 45_000;
 export const VETO_MS = 30_000;
 export const VETO_REVEAL_MS = 6000;
@@ -20,15 +31,20 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('offerTrade'),
     round: z.number().int().min(1),
-    toCode: z.string().trim().min(2).max(2),
-    relicIndex: z.union([z.literal(0), z.literal(1)]),
+    toCode: z.string().trim().min(2).max(3).optional(),
+    toId: z.string().min(1).optional(),
   }).strict(),
   z.object({
     type: z.literal('respondTrade'),
     round: z.number().int().min(1),
     offerId: z.number().int().min(1),
     accept: z.boolean(),
-    relicIndex: z.union([z.literal(0), z.literal(1)]).optional(),
+  }).strict(),
+  z.object({
+    type: z.literal('pickTradeRelic'),
+    round: z.number().int().min(1),
+    tradeId: z.number().int().min(1),
+    relicIndex: z.union([z.literal(0), z.literal(1)]),
   }).strict(),
   z.object({
     type: z.literal('cancelTrade'),
@@ -81,7 +97,14 @@ interface PendingOffer {
   id: number;
   fromId: string;
   toId: string;
-  fromRelicIndex: 0 | 1;
+}
+
+interface ActiveTrade {
+  id: number;
+  aId: string;
+  bId: string;
+  aRelicIndex: 0 | 1 | null;
+  bRelicIndex: 0 | 1 | null;
 }
 
 interface RoundTrade {
@@ -90,9 +113,11 @@ interface RoundTrade {
   bId: string;
   aSentUid: number;
   aSentName: string;
+  aSentIcon: RelicIcon;
   aSentReadAsPure: boolean;
   bSentUid: number;
   bSentName: string;
+  bSentIcon: RelicIcon;
   bSentReadAsPure: boolean;
 }
 
@@ -111,6 +136,8 @@ interface RoundSummary {
   round: number;
   pureAdded: number;
   cursedAdded: number;
+  depositedCount: number;
+  heldCount: number;
   tradeCount: number;
 }
 
@@ -157,6 +184,7 @@ export interface CourtState {
   vaultCursed: number;
 
   pendingOffers: PendingOffer[];
+  activeTrades: ActiveTrade[];
   roundTrades: RoundTrade[];
   allTrades: RoundTrade[];
   promenadeReady: string[];
@@ -191,13 +219,21 @@ export interface PlayerView {
   hand: [PublicRelic, PublicRelic];
   tradesThisRound: number;
   partnerIdsThisRound: string[];
-  outgoingOffer: { id: number; toId: string; toCode: string; relicIndex: 0 | 1 } | null;
+  outgoingOffer: { id: number; toId: string } | null;
   incomingOffers: { id: number; fromId: string }[];
+  activeTrade: { id: number; partnerId: string; myPicked: 0 | 1 | null; partnerPicked: boolean } | null;
   shadowSense: number | null;
   roleClue: RoleClue | null;
   myChoice: 0 | 1 | 'hold' | null;
   myVote: string | null;
-  tradeLog: { round: number; partnerId: string; sent: string; received: string }[];
+  tradeLog: {
+    round: number;
+    partnerId: string;
+    sent: string;
+    sentIcon: RelicIcon;
+    received: string;
+    receivedIcon: RelicIcon;
+  }[];
   vaultReceipts: { round: number; name: string; icon: RelicIcon; pure: boolean; points: number; destroyedRound: number | null }[];
 }
 
@@ -209,6 +245,8 @@ export interface CourtView {
   phaseMs: number;
   players: string[];
   gone: string[];
+  loyalistCount: number;
+  usurperCount: number;
   pureTarget: number;
   cursedTarget: number;
   senseTarget: number;
@@ -225,7 +263,6 @@ export interface CourtView {
   winner: Team | null;
   winReason: WinReason | null;
   revealedRoles: Record<string, RoleId> | null;
-  directory: { id: string; code: string }[];
   you: PlayerView | null;
 }
 
@@ -285,27 +322,21 @@ export function assignRoles(playerIds: string[], rng: Rng): Record<string, RoleI
   return out;
 }
 
-function generateCodes(playerIds: string[], names: Record<string, string>, rng: Rng): Record<string, string> {
+function generateCodes(players: readonly { id: string; isBot: boolean }[], rng: Rng): Record<string, string> {
   const used = new Set<string>();
   const out: Record<string, string> = {};
-  const clean = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').replace(/[ILO]/g, '');
+  let botNum = 1;
 
-  for (const id of playerIds) {
-    const letters = clean(names[id] ?? '');
+  for (const p of players) {
+    if (p.isBot) {
+      let code = `B${botNum++}`;
+      while (used.has(code)) code = `B${botNum++}`;
+      used.add(code);
+      out[p.id] = code;
+      continue;
+    }
+
     let code = '';
-    if (letters.length >= 2) {
-      const candidate = `${letters[0]}${letters[1]}`;
-      if (!used.has(candidate)) code = candidate;
-    }
-    if (!code && letters.length >= 1) {
-      for (const ch of CODE_ALPHA) {
-        const candidate = `${letters[0]}${ch}`;
-        if (!used.has(candidate)) {
-          code = candidate;
-          break;
-        }
-      }
-    }
     while (!code) {
       const a = CODE_ALPHA[rng.int(0, CODE_ALPHA.length - 1)];
       const b = CODE_ALPHA[rng.int(0, CODE_ALPHA.length - 1)];
@@ -313,7 +344,7 @@ function generateCodes(playerIds: string[], names: Record<string, string>, rng: 
       if (!used.has(candidate)) code = candidate;
     }
     used.add(code);
-    out[id] = code;
+    out[p.id] = code;
   }
   return out;
 }
@@ -362,21 +393,26 @@ function partnerOfTrade(t: RoundTrade, pid: string): string {
   return t.aId === pid ? t.bId : t.aId;
 }
 
-function receivedOfTrade(t: RoundTrade, pid: string): { uid: number; name: string; readAsPure: boolean } {
+function receivedOfTrade(t: RoundTrade, pid: string): { uid: number; name: string; icon: RelicIcon; readAsPure: boolean } {
   return t.aId === pid
-    ? { uid: t.bSentUid, name: t.bSentName, readAsPure: t.bSentReadAsPure }
-    : { uid: t.aSentUid, name: t.aSentName, readAsPure: t.aSentReadAsPure };
+    ? { uid: t.bSentUid, name: t.bSentName, icon: t.bSentIcon, readAsPure: t.bSentReadAsPure }
+    : { uid: t.aSentUid, name: t.aSentName, icon: t.aSentIcon, readAsPure: t.aSentReadAsPure };
 }
 
-function sentOfTrade(t: RoundTrade, pid: string): { uid: number; name: string } {
+function sentOfTrade(t: RoundTrade, pid: string): { uid: number; name: string; icon: RelicIcon } {
   return t.aId === pid
-    ? { uid: t.aSentUid, name: t.aSentName }
-    : { uid: t.bSentUid, name: t.bSentName };
+    ? { uid: t.aSentUid, name: t.aSentName, icon: t.aSentIcon }
+    : { uid: t.bSentUid, name: t.bSentName, icon: t.bSentIcon };
+}
+
+function roundIntroDurationMs(round: number): number {
+  return round <= 1 ? ROUND_INTRO_FIRST_MS : ROUND_INTRO_MS;
 }
 
 function phaseDurationMs(s: CourtState): number {
   switch (s.phase) {
     case 'role': return ROLE_MS;
+    case 'round-intro': return roundIntroDurationMs(s.round);
     case 'promenade': return s.promenadeMs;
     case 'offering': return OFFERING_MS;
     case 'audience': return s.audienceMs;
@@ -389,6 +425,7 @@ function phaseDurationMs(s: CourtState): number {
 
 function clearAllTimers(ctx: GameCtx): void {
   ctx.clearTimer('role');
+  ctx.clearTimer('round-intro');
   ctx.clearTimer('promenade');
   ctx.clearTimer('offering');
   ctx.clearTimer('audience');
@@ -397,12 +434,13 @@ function clearAllTimers(ctx: GameCtx): void {
   ctx.clearTimer('verdict');
 }
 
-function startPromenade(s: CourtState, ctx: GameCtx): void {
+function startRoundIntro(s: CourtState, ctx: GameCtx): void {
   clearAllTimers(ctx);
   s.round++;
-  s.phase = 'promenade';
+  s.phase = 'round-intro';
   s.phaseStart = ctx.now();
   s.pendingOffers = [];
+  s.activeTrades = [];
   s.roundTrades = [];
   s.promenadeReady = [];
   s.offerChoices = {};
@@ -410,6 +448,13 @@ function startPromenade(s: CourtState, ctx: GameCtx): void {
   s.vetoVotes = {};
   s.shadowSense = {};
   s.roleClues = {};
+  ctx.setTimer('round-intro', roundIntroDurationMs(s.round));
+}
+
+function startPromenade(s: CourtState, ctx: GameCtx): void {
+  clearAllTimers(ctx);
+  s.phase = 'promenade';
+  s.phaseStart = ctx.now();
   ctx.setTimer('promenade', s.promenadeMs);
 }
 
@@ -423,9 +468,23 @@ function findRelicInHands(s: CourtState, uid: number): RelicInstance | null {
   return null;
 }
 
+function applyOutgoingTradePower(role: RoleId, relic: RelicInstance): void {
+  if (role === 'defiler') {
+    relic.pure = false;
+    relic.readAsPure = false;
+  } else if (role === 'illusionist') {
+    relic.readAsPure = true;
+  }
+}
+
+function isInActiveTrade(s: CourtState, pid: string): boolean {
+  return s.activeTrades.some((t) => t.aId === pid || t.bId === pid);
+}
+
 function finishPromenade(s: CourtState, ctx: GameCtx): void {
   clearAllTimers(ctx);
   s.pendingOffers = [];
+  s.activeTrades = [];
 
   // 1. Resolve Blessers with a full Sense Bar: 1 random Cursed outgoing relic turns Pure.
   const cleansedUids = new Set<number>();
@@ -590,10 +649,16 @@ function finishOffering(s: CourtState, ctx: GameCtx): void {
     s.hands[pid][relicIndex] = nextRelic;
   }
 
+  const active = activePlayers(s);
+  const depositorSet = new Set(depositors.map((d) => d.pid));
+  const heldCount = active.filter((id) => !depositorSet.has(id)).length;
+
   s.lastOffering = {
     round: s.round,
     pureAdded,
     cursedAdded,
+    depositedCount: depositors.length,
+    heldCount,
     tradeCount: s.roundTrades.length,
   };
 
@@ -719,7 +784,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
   setup(ctx, players, settings) {
     const playerIds = players.map((p) => p.id);
     const names = Object.fromEntries(players.map((p) => [p.id, p.name]));
-    const codes = generateCodes(playerIds, names, ctx.rng);
+    const codes = generateCodes(players, ctx.rng);
     const roles = assignRoles(playerIds, ctx.rng);
     const { pureTarget, cursedTarget } = vaultTargetsFor(playerIds.length);
     const senseTarget = senseTargetFor(playerIds.length);
@@ -750,6 +815,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       vaultCursed: 0,
 
       pendingOffers: [],
+      activeTrades: [],
       roundTrades: [],
       allTrades: [],
       promenadeReady: [],
@@ -787,8 +853,14 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       if (action.round !== s.round) return;
 
       if (action.type === 'offerTrade') {
-        const targetCode = action.toCode.toUpperCase();
-        const toId = s.playerIds.find((id) => s.codes[id] === targetCode);
+        if (isInActiveTrade(s, playerId)) return;
+        let toId: string | undefined;
+        if (action.toCode) {
+          const targetCode = action.toCode.toUpperCase();
+          toId = s.playerIds.find((id) => s.codes[id] === targetCode);
+        } else if (action.toId) {
+          toId = s.playerIds.includes(action.toId) ? action.toId : undefined;
+        }
         if (!toId || toId === playerId || s.gone.includes(toId)) return;
         const alreadyTraded = s.roundTrades.some(
           (t) => (t.aId === playerId && t.bId === toId) || (t.aId === toId && t.bId === playerId),
@@ -801,7 +873,6 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
           id: s.nextOfferId++,
           fromId: playerId,
           toId,
-          fromRelicIndex: action.relicIndex,
         });
         s.promenadeReady = s.promenadeReady.filter((id) => id !== playerId);
         return;
@@ -809,6 +880,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
 
       if (action.type === 'cancelTrade') {
         s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
+        s.activeTrades = s.activeTrades.filter((t) => t.aId !== playerId && t.bId !== playerId);
         return;
       }
 
@@ -817,63 +889,78 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         if (idx === -1) return;
         const offer = s.pendingOffers[idx];
         s.pendingOffers.splice(idx, 1);
-        if (!action.accept || action.relicIndex === undefined) return;
+        if (!action.accept) return;
         if (s.gone.includes(offer.fromId)) return;
+        if (isInActiveTrade(s, playerId) || isInActiveTrade(s, offer.fromId)) return;
 
         const alreadyTraded = s.roundTrades.some(
           (t) => (t.aId === offer.fromId && t.bId === playerId) || (t.aId === playerId && t.bId === offer.fromId),
         );
         if (alreadyTraded) return;
 
-        const handA = s.hands[offer.fromId];
-        const handB = s.hands[playerId];
-        const relicA = handA[offer.fromRelicIndex];
-        const relicB = handB[action.relicIndex];
-
-        // Clear any reciprocal pending offers between these two players.
+        // Clear any other pending offers involving either participant while they pick relics.
         s.pendingOffers = s.pendingOffers.filter(
-          (o) => !((o.fromId === playerId && o.toId === offer.fromId) || (o.fromId === offer.fromId && o.toId === playerId)),
+          (o) =>
+            o.fromId !== playerId &&
+            o.toId !== playerId &&
+            o.fromId !== offer.fromId &&
+            o.toId !== offer.fromId,
         );
+        s.promenadeReady = s.promenadeReady.filter((id) => id !== offer.fromId && id !== playerId);
+        s.activeTrades.push({
+          id: s.nextOfferId++,
+          aId: offer.fromId,
+          bId: playerId,
+          aRelicIndex: null,
+          bRelicIndex: null,
+        });
+        return;
+      }
 
-        // Apply passive trade abilities on outgoing relics.
-        const roleA = s.roles[offer.fromId];
-        const roleB = s.roles[playerId];
+      if (action.type === 'pickTradeRelic') {
+        const idx = s.activeTrades.findIndex(
+          (t) => t.id === action.tradeId && (t.aId === playerId || t.bId === playerId),
+        );
+        if (idx === -1) return;
+        const trade = s.activeTrades[idx];
+        if (trade.aId === playerId) trade.aRelicIndex = action.relicIndex;
+        else trade.bRelicIndex = action.relicIndex;
 
-        if (roleA === 'defiler') {
-          relicA.pure = false;
-          relicA.readAsPure = false;
-        } else if (roleA === 'illusionist') {
-          relicA.readAsPure = true;
-        }
+        if (trade.aRelicIndex === null || trade.bRelicIndex === null) return;
 
-        if (roleB === 'defiler') {
-          relicB.pure = false;
-          relicB.readAsPure = false;
-        } else if (roleB === 'illusionist') {
-          relicB.readAsPure = true;
-        }
+        s.activeTrades.splice(idx, 1);
+        const handA = s.hands[trade.aId];
+        const handB = s.hands[trade.bId];
+        const relicA = handA[trade.aRelicIndex];
+        const relicB = handB[trade.bRelicIndex];
 
-        handA[offer.fromRelicIndex] = relicB;
-        handB[action.relicIndex] = relicA;
+        applyOutgoingTradePower(s.roles[trade.aId], relicA);
+        applyOutgoingTradePower(s.roles[trade.bId], relicB);
+
+        handA[trade.aRelicIndex] = relicB;
+        handB[trade.bRelicIndex] = relicA;
 
         const tradeRecord: RoundTrade = {
           round: s.round,
-          aId: offer.fromId,
-          bId: playerId,
+          aId: trade.aId,
+          bId: trade.bId,
           aSentUid: relicA.uid,
           aSentName: relicA.name,
+          aSentIcon: relicA.icon,
           aSentReadAsPure: relicA.readAsPure,
           bSentUid: relicB.uid,
           bSentName: relicB.name,
+          bSentIcon: relicB.icon,
           bSentReadAsPure: relicB.readAsPure,
         };
         s.roundTrades.push(tradeRecord);
         s.allTrades.push(tradeRecord);
-        s.promenadeReady = s.promenadeReady.filter((id) => id !== offer.fromId && id !== playerId);
+        s.promenadeReady = s.promenadeReady.filter((id) => id !== trade.aId && id !== trade.bId);
         return;
       }
 
       if (action.type === 'promenadeReady') {
+        if (isInActiveTrade(s, playerId)) return;
         if (tradesForPlayer(s, playerId).length < s.senseTarget) return;
         if (!s.promenadeReady.includes(playerId)) s.promenadeReady.push(playerId);
         // Cancel dangling outgoing offer once player signals they are ready.
@@ -909,6 +996,8 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
 
   onTimer(s, ctx, key) {
     if (key === 'role' && s.phase === 'role') {
+      startRoundIntro(s, ctx);
+    } else if (key === 'round-intro' && s.phase === 'round-intro') {
       startPromenade(s, ctx);
     } else if (key === 'promenade' && s.phase === 'promenade') {
       finishPromenade(s, ctx);
@@ -924,7 +1013,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       } else if (s.round >= s.maxRounds) {
         enterVerdict(s, ctx, 'usurpers', 'round-limit');
       } else {
-        startPromenade(s, ctx);
+        startRoundIntro(s, ctx);
       }
     } else if (key === 'verdict' && s.phase === 'verdict') {
       s.phase = 'done';
@@ -936,6 +1025,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
     if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
     s.gone.push(playerId);
     s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId && o.toId !== playerId);
+    s.activeTrades = s.activeTrades.filter((t) => t.aId !== playerId && t.bId !== playerId);
 
     if (s.phase === 'promenade' && allActiveIn(s, s.promenadeReady)) {
       finishPromenade(s, ctx);
@@ -956,7 +1046,8 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
     const phaseMs = phaseDurationMs(s);
     const deadline = s.phase === 'done' ? null : s.phaseStart + phaseMs;
     const revealedRoles = s.phase === 'verdict' || s.phase === 'done' ? { ...s.roles } : null;
-    const directory = s.playerIds.map((id) => ({ id, code: s.codes[id] }));
+    const usurperCount = usurperCountFor(s.playerIds.length);
+    const loyalistCount = s.playerIds.length - usurperCount;
 
     let you: PlayerView | null = null;
     if (viewer.kind === 'player' && s.playerIds.includes(viewer.id)) {
@@ -967,6 +1058,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       const roundTrades = tradesForPlayer(s, pid);
       const out = s.pendingOffers.find((o) => o.fromId === pid);
       const inc = s.pendingOffers.filter((o) => o.toId === pid);
+      const active = s.activeTrades.find((t) => t.aId === pid || t.bId === pid);
 
       you = {
         role,
@@ -982,9 +1074,17 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         tradesThisRound: roundTrades.length,
         partnerIdsThisRound: roundTrades.map((t) => partnerOfTrade(t, pid)),
         outgoingOffer: out
-          ? { id: out.id, toId: out.toId, toCode: s.codes[out.toId], relicIndex: out.fromRelicIndex }
+          ? { id: out.id, toId: out.toId }
           : null,
         incomingOffers: inc.map((o) => ({ id: o.id, fromId: o.fromId })),
+        activeTrade: active
+          ? {
+              id: active.id,
+              partnerId: active.aId === pid ? active.bId : active.aId,
+              myPicked: active.aId === pid ? active.aRelicIndex : active.bRelicIndex,
+              partnerPicked: active.aId === pid ? active.bRelicIndex !== null : active.aRelicIndex !== null,
+            }
+          : null,
         shadowSense: s.phase === 'offering' || s.phase === 'audience' || s.phase === 'veto'
           ? (s.shadowSense[pid] ?? null)
           : null,
@@ -995,12 +1095,18 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         myVote: s.vetoVotes[pid] ?? null,
         tradeLog: s.allTrades
           .filter((t) => t.aId === pid || t.bId === pid)
-          .map((t) => ({
-            round: t.round,
-            partnerId: partnerOfTrade(t, pid),
-            sent: sentOfTrade(t, pid).name,
-            received: receivedOfTrade(t, pid).name,
-          })),
+          .map((t) => {
+            const sent = sentOfTrade(t, pid);
+            const received = receivedOfTrade(t, pid);
+            return {
+              round: t.round,
+              partnerId: partnerOfTrade(t, pid),
+              sent: sent.name,
+              sentIcon: sent.icon,
+              received: received.name,
+              receivedIcon: received.icon,
+            };
+          }),
         vaultReceipts: s.vaultHistory
           .filter((e) => e.playerId === pid)
           .map((e) => ({
@@ -1022,6 +1128,8 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       phaseMs,
       players: s.playerIds,
       gone: s.gone,
+      loyalistCount,
+      usurperCount,
       pureTarget: s.pureTarget,
       cursedTarget: s.cursedTarget,
       senseTarget: s.senseTarget,
@@ -1038,7 +1146,6 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       winner: s.winner,
       winReason: s.winReason,
       revealedRoles,
-      directory,
       you,
     };
   },
@@ -1064,6 +1171,18 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       if (!you) return null;
 
       if (v.phase === 'promenade') {
+        if (you.activeTrade) {
+          if (you.activeTrade.myPicked === null) {
+            return {
+              type: 'pickTradeRelic',
+              round: v.round,
+              tradeId: you.activeTrade.id,
+              relicIndex: rng.chance(0.5) ? 0 : 1,
+            };
+          }
+          return null;
+        }
+
         if (you.incomingOffers.length > 0) {
           const offer = you.incomingOffers[0];
           const canTrade = !you.partnerIdsThisRound.includes(offer.fromId);
@@ -1072,32 +1191,27 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
             round: v.round,
             offerId: offer.id,
             accept: canTrade,
-            relicIndex: rng.chance(0.5) ? 0 : 1,
           };
         }
 
-        const eligible = v.directory.filter(
-          (d) => d.id !== me && !v.gone.includes(d.id) && !you.partnerIdsThisRound.includes(d.id),
+        const eligible = v.players.filter(
+          (id) => id !== me && !v.gone.includes(id) && !you.partnerIdsThisRound.includes(id),
         );
 
         if (you.tradesThisRound < v.senseTarget && !you.outgoingOffer && eligible.length > 0) {
-          const target = rng.pick(eligible);
           return {
             type: 'offerTrade',
             round: v.round,
-            toCode: target.code,
-            relicIndex: rng.chance(0.5) ? 0 : 1,
+            toId: rng.pick(eligible),
           };
         }
 
         if (you.tradesThisRound >= v.senseTarget && !v.promenadeReady.includes(me)) {
           if (eligible.length > 0 && !you.outgoingOffer && rng.chance(0.25)) {
-            const target = rng.pick(eligible);
             return {
               type: 'offerTrade',
               round: v.round,
-              toCode: target.code,
-              relicIndex: rng.chance(0.5) ? 0 : 1,
+              toId: rng.pick(eligible),
             };
           }
           return { type: 'promenadeReady', round: v.round };

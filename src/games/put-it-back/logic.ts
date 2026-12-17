@@ -30,7 +30,7 @@ import {
   MAX_PLAYERS,
   MAX_ROUNDS,
   MAX_WANTED,
-  MIN_FIRST_OBJECTS,
+  MAX_FIRST_OBJECTS,
   MIN_LOOK_SECONDS,
   MIN_PLAYERS,
   MIN_ROUNDS,
@@ -169,11 +169,12 @@ export interface PIBView {
 const present = (s: PIBState): string[] => s.playerIds.filter((p) => !s.gone.includes(p));
 const multOf = (s: PIBState): number => (s.round >= s.rounds ? LAST_ROUND_MULT : 1);
 
-const wantedCount = (players: number): number => Math.min(players, MAX_WANTED);
+const wantedCount = (players: number, round: number): number =>
+  Math.min(players, MAX_WANTED, MAX_FIRST_OBJECTS + (round - 1));
 
-/** Round 1: one per player within 6..16; every later round adds three, up to 36. */
+/** Round 1: one per player up to 6; every later round adds three, up to 36. */
 export function objectCount(players: number, round: number): number {
-  const first = Math.min(MAX_WANTED, Math.max(MIN_FIRST_OBJECTS, players));
+  const first = Math.min(MAX_FIRST_OBJECTS, Math.max(1, players));
   return Math.min(MAX_OBJECTS, first + EXTRAS_PER_ROUND * (round - 1));
 }
 
@@ -184,7 +185,7 @@ export function objectCount(players: number, round: number): number {
  */
 export function lookalikePairs(players: number, round: number): { wanted: number; unwanted: number } {
   if (round < LOOKALIKE_FROM_ROUND) return { wanted: 0, unwanted: 0 };
-  const wanted = wantedCount(players);
+  const wanted = wantedCount(players, round);
   const extras = objectCount(players, round) - wanted;
   // Half the wanted at most, and a quarter of the extras: a twin, a decoy pair and a single each.
   const twins = Math.min(Math.ceil(wanted / 2), 2 * (round - LOOKALIKE_FROM_ROUND + 1), Math.floor(extras / 4));
@@ -220,7 +221,7 @@ function scatter(rng: Rng, n: number): Point[] {
 function deal(s: PIBState, ctx: GameCtx): void {
   const players = s.playerIds.length;
   const total = objectCount(players, s.round);
-  const wanted = wantedCount(players);
+  const wanted = wantedCount(players, s.round);
   const pairs = lookalikePairs(players, s.round);
   const icons = ctx.rng.shuffle(ICONS.map((i) => i.id));
   const colors = ctx.rng.shuffle(COLOR_NAMES.map((_, i) => i));
@@ -265,7 +266,7 @@ function startRound(s: PIBState, ctx: GameCtx): void {
   s.drafts = {};
   s.landings = [];
   deal(s, ctx);
-  arm(s, ctx, s.lookMs + (s.objects.length - MIN_FIRST_OBJECTS) * LOOK_MS_PER_OBJECT);
+  arm(s, ctx, s.lookMs + Math.max(0, s.objects.length - MAX_FIRST_OBJECTS) * LOOK_MS_PER_OBJECT);
 }
 
 function startPlace(s: PIBState, ctx: GameCtx): void {

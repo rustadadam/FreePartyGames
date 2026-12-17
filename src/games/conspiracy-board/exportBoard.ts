@@ -5,11 +5,11 @@ import type { AssetMap } from '../../client/gameModule';
 import type { Drawing } from '../../client/kit';
 import { STROKE_UNITS, type Stroke } from '../../client/kit';
 import { HOUSE_CARD_MAP, type CardShape } from './content';
-import type { EvidenceRef, FinalePin } from './logic';
+import type { CaseBoardView, EvidenceRef } from './logic';
 
 export interface ExportBoardInput {
   masterPhoto: EvidenceRef;
-  pins: FinalePin[];
+  topCases: CaseBoardView[];
   canonTheory: string;
   canonAuthor: string;
   assets: AssetMap;
@@ -293,38 +293,35 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   ctx.textAlign = 'left';
   ctx.fillText('CONSPIRACY BOARD · ROYAL EVIDENCE ARCHIVE', 48, 56);
 
-  // Compute pin positions around center (700, 380)
-  const center = { x: 700, y: 375 };
+  // Compute pin positions: 3 Top Conspiracies arced above the central Mastermind
+  const center = { x: 700, y: 475 };
   const spots = [
     { x: 255, y: 235, tilt: -5 },
+    { x: 700, y: 180, tilt: 2 },
     { x: 1145, y: 235, tilt: 5 },
-    { x: 255, y: 550, tilt: 4 },
-    { x: 1145, y: 550, tilt: -4 },
   ];
 
-  // Pre-compute pin anchors for red strings (drawn first underneath, or strings drawn to top pins)
+  // Pre-compute pin anchors for red strings
   const pinAnchors: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i < input.pins.length && i < spots.length; i++) {
-    const pin = input.pins[i];
+  for (let i = 0; i < input.topCases.length && i < spots.length; i++) {
+    const c = input.topCases[i];
     const spot = spots[i];
-    const ev = pin.kind === 'leak' ? pin.photos[0] : pin.photo;
-    const cap = pin.kind === 'leak' ? pin.headline : pin.opName;
     const anchor = await drawPolaroid(ctx, {
       cx: spot.x,
       cy: spot.y,
-      photoSize: 168,
+      photoSize: 162,
       tiltDeg: spot.tilt,
-      evidence: ev,
-      markAsset: pin.kind === 'mark' ? pin.markAsset : null,
-      caption: cap,
+      evidence: c.photos[0],
+      markAsset: c.markAsset,
+      caption: c.headline,
       assets: input.assets,
     });
     pinAnchors.push({ x: anchor.pinX, y: anchor.pinY });
   }
 
-  // Draw red strings from center top pin to each outer pin
+  // Draw red strings from center top pin to each of the Top 3 Conspiracies
   const centerPinX = center.x;
-  const centerPinY = center.y - 140;
+  const centerPinY = center.y - 125;
   ctx.save();
   ctx.strokeStyle = '#d92638';
   ctx.lineWidth = 4;
@@ -348,7 +345,7 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   await drawPolaroid(ctx, {
     cx: center.x,
     cy: center.y,
-    photoSize: 230,
+    photoSize: 210,
     tiltDeg: -1.5,
     evidence: input.masterPhoto,
     caption: masterLabel,
@@ -357,7 +354,7 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
 
   // Tilted CASE CLOSED stamp
   ctx.save();
-  ctx.translate(1065, 110);
+  ctx.translate(1065, 96);
   ctx.rotate(-0.14);
   ctx.strokeStyle = '#c81e32';
   ctx.lineWidth = 6;
@@ -369,24 +366,24 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   ctx.fillText('CASE CLOSED', 0, 2);
   ctx.restore();
 
-  // Winning Canon Theory banner at bottom
+  // Winning Grand Conspiracy Story banner at bottom
   ctx.save();
   ctx.fillStyle = '#fdfaf2';
   ctx.strokeStyle = '#221408';
   ctx.lineWidth = 4;
-  ctx.fillRect(140, 720, W - 280, 150);
-  ctx.strokeRect(140, 720, W - 280, 150);
+  ctx.fillRect(110, 710, W - 220, 175);
+  ctx.strokeRect(110, 710, W - 220, 175);
 
   ctx.fillStyle = '#c81e32';
   ctx.font = '700 18px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText(`CANON CONSPIRACY · FILED BY ${input.canonAuthor.toUpperCase()}`, W / 2, 752);
+  ctx.fillText(`GRAND CONSPIRACY · FILED BY ${input.canonAuthor.toUpperCase()}`, W / 2, 742);
 
   ctx.fillStyle = '#221408';
-  ctx.font = '700 28px Georgia, serif';
-  const theoryLines = wrapLines(ctx, `"${input.canonTheory}"`, W - 360, 2);
+  ctx.font = '700 26px Georgia, serif';
+  const theoryLines = wrapLines(ctx, `"${input.canonTheory}"`, W - 280, 3);
   theoryLines.forEach((ln, idx) => {
-    ctx.fillText(ln, W / 2, 795 + idx * 36);
+    ctx.fillText(ln, W / 2, 780 + idx * 34);
   });
   ctx.restore();
 

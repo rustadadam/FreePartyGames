@@ -229,21 +229,20 @@
   padding: 4px 14px;
 }
 
-/* ---- Drop phase ---- */
-.cb-drop-grid {
+/* ---- Clue Drop / Grand Photo slot ---- */
+.cb-single-slot {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s3);
-}
-
-.cb-slot {
-  display: grid;
-  gap: var(--s2);
-  align-content: start;
-  padding: var(--s2);
+  width: min(74vw, 270px);
+  margin-inline: auto;
+  padding: var(--s3);
   border-radius: var(--r-m);
   background: linear-gradient(160deg, var(--cb-cork), var(--cb-cork-grain));
   border: 2px solid var(--line);
+}
+
+.cb-drop.is-grand .cb-single-slot {
+  width: min(64vw, 230px);
 }
 
 .cb-slot-empty {
@@ -255,6 +254,7 @@
   background: color-mix(in srgb, var(--cb-cork-grain) 70%, transparent);
   color: var(--muted);
   font-size: var(--t-s);
+  font-weight: 700;
   text-align: center;
   padding: var(--s2);
 }
@@ -262,79 +262,102 @@
 .cb-slot-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: var(--s2);
 }
 
 .cb-slot-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   padding: 0 var(--s2);
+  font-size: var(--t-s);
 }
 
 .cb-file-input {
   display: none;
 }
 
-/* ---- Leak write & pairs ---- */
-.cb-pair {
+/* ---- Top 3 Conspiracies strip on phone ---- */
+.cb-top-strip {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
-  align-items: center;
-  gap: 4px;
-  padding: var(--s3) var(--s2);
-  border-radius: var(--r-m);
-  background: radial-gradient(circle at 30% 30%, var(--cb-cork), var(--cb-cork-grain));
-  border: 2px solid var(--line);
+  gap: 6px;
 }
 
-.cb-pair.is-compact .cb-chin {
-  font-size: 12px;
-}
-
-.cb-string-bridge {
-  width: 100%;
-  height: 28px;
-  overflow: visible;
-}
-
-.cb-field {
-  display: grid;
-  height: clamp(96px, calc(var(--vvh, 100dvh) * 0.19), 150px);
-}
-
-.cb-textarea {
-  height: 100%;
-  min-height: 0;
-  resize: none;
-  font-size: var(--t-m);
-  line-height: 1.3;
-  background: var(--cb-paper);
-  color: var(--cb-ink);
-  border: 2px solid var(--accent);
-}
-
-.cb-textarea::placeholder {
-  color: color-mix(in srgb, var(--cb-ink) 45%, transparent);
-}
-
-/* ---- Mark draw (Round 2A: transparent DrawingCanvas over Polaroid) ---- */
-.cb-report {
-  padding: var(--s2) var(--s3);
+.cb-top-pill {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 10px;
   border-radius: var(--r-s);
-  background: var(--cb-manila);
-  color: var(--cb-ink);
-  font-family: var(--font-body);
+  background: var(--cb-cork);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.cb-top-rank {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--accent);
+  flex: none;
+}
+
+.cb-top-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ---- Mark step (Round 1A: link banner + transparent DrawingCanvas) ---- */
+.cb-link-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 6px var(--s2);
+  border-radius: var(--r-s);
+  background: linear-gradient(160deg, var(--cb-cork), var(--cb-cork-grain));
+  border: 1px solid var(--line);
+}
+
+.cb-link-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent);
+  flex: none;
+}
+
+.cb-link-thumb {
+  width: 44px;
+  height: 44px;
+  padding: 3px;
+  border-radius: 2px;
+  background: var(--cb-frame);
+  flex: none;
+}
+
+.cb-link-name {
   font-size: var(--t-s);
   font-weight: 700;
-  line-height: 1.25;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cb-link-banner .cb-string-bridge {
+  width: 36px;
+  height: 18px;
+  margin-left: auto;
+  flex: none;
 }
 
 .cb-draw-stage {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  width: min(100%, max(210px, calc(var(--fill-h, 640px) - 235px)));
+  width: min(100%, max(210px, calc(var(--fill-h, 640px) - 255px)));
   margin-inline: auto;
   padding: 8px;
   border-radius: var(--r-m);
@@ -376,49 +399,147 @@
   color: var(--text);
 }
 
-/* ---- Mark name (Round 2B) ---- */
-.cb-name-preview {
-  width: min(68vw, 240px);
-  margin-inline: auto;
-}
-
-.cb-field-single {
+/* ---- Headline write & pairs ---- */
+.cb-pair {
   display: grid;
-}
-
-.cb-stamp-input {
-  min-height: var(--tap);
-  background: var(--cb-paper);
-  color: var(--cb-marker);
-  border: 3px solid var(--cb-marker);
-  font-family: var(--font-mono);
-  font-size: var(--t-m);
-  font-weight: 700;
-  text-transform: uppercase;
-  text-align: center;
-}
-
-.cb-stamp-input::placeholder {
-  color: color-mix(in srgb, var(--cb-marker) 40%, transparent);
-}
-
-.cb-show-single {
-  width: min(84vw, 320px);
-  margin-inline: auto;
-}
-
-/* ---- Voting & tallies ---- */
-.cb-opt {
-  display: flex;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
+  gap: 4px;
+  padding: var(--s3) var(--s2);
+  border-radius: var(--r-m);
+  background: radial-gradient(circle at 30% 30%, var(--cb-cork), var(--cb-cork-grain));
+  border: 2px solid var(--line);
+}
+
+.cb-string-bridge {
   width: 100%;
+  height: 28px;
+  overflow: visible;
+}
+
+.cb-field {
+  display: grid;
+  height: clamp(96px, calc(var(--vvh, 100dvh) * 0.19), 150px);
+}
+
+.cb-textarea {
+  height: 100%;
+  min-height: 0;
+  resize: none;
+  font-size: var(--t-m);
+  line-height: 1.3;
+  background: var(--cb-paper);
+  color: var(--cb-ink);
+  border: 2px solid var(--accent);
+}
+
+.cb-textarea::placeholder {
+  color: color-mix(in srgb, var(--cb-ink) 45%, transparent);
+}
+
+/* ---- Vote 1: Ranked Top-3 on phone ---- */
+.cb-show-case {
+  display: grid;
+  gap: var(--s3);
+}
+
+.cb-rank-list {
+  display: grid;
+  gap: var(--s2);
+}
+
+.cb-rank-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-m);
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast);
+}
+
+.cb-rank-card:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.cb-rank-card:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cb-rank-card.is-picked {
+  opacity: 1;
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.cb-rank-thumbs {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.cb-rank-thumb {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border-radius: 2px;
+  background: var(--cb-frame);
+}
+
+.cb-rank-headline {
+  font-weight: 700;
+  font-size: var(--t-s);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.cb-rank-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: var(--t-s);
 }
 
 .cb-own-lock {
   color: var(--accent);
   flex: none;
+}
+
+/* ---- Grand Vote & Tallies ---- */
+.cb-grand-opt {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+}
+
+.cb-grand-thumb {
+  width: 52px;
+  height: 52px;
+  padding: 3px;
+  border-radius: 2px;
+  background: var(--cb-frame);
+  flex: none;
+}
+
+.cb-grand-copy {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
 }
 
 .cb-page .k-vote {
@@ -447,6 +568,18 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
+.cb-tally-card.is-archived {
+  opacity: 0.65;
+}
+
+.cb-rank-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
 .cb-tally-headline {
   margin: 0;
   font-family: var(--font-display);
@@ -454,17 +587,10 @@
   line-height: 1.2;
 }
 
-.cb-tally-board-row {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  gap: var(--s3);
-  align-items: center;
-}
-
-.cb-tally-meta {
-  display: grid;
+.cb-tally-authors {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--s2);
-  justify-items: start;
 }
 
 .cb-vote-badge {
@@ -483,26 +609,8 @@
 
 /* ---- Mastermind phone ---- */
 .cb-master-preview {
-  width: min(56vw, 200px);
+  width: min(46vw, 170px);
   margin-inline: auto;
-}
-
-.cb-pin-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.cb-pin-pill {
-  padding: 4px 8px;
-  border-radius: var(--r-s);
-  background: var(--cb-cork);
-  border: 1px solid var(--line);
-  font-size: 12px;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .cb-finale-lookup {
@@ -523,7 +631,7 @@
 }
 
 .cb-canon-card .cb-polaroid {
-  width: min(56vw, 200px);
+  width: min(54vw, 195px);
 }
 
 .cb-canon-quote {
@@ -550,7 +658,7 @@
     grid-row: 1;
   }
 
-  .cb-mark-draw .cb-report {
+  .cb-mark-draw .cb-link-banner {
     grid-column: 2;
     grid-row: 2;
   }
@@ -591,18 +699,12 @@
     align-self: end;
   }
 
-  .cb-drop-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    justify-content: center;
-  }
-
   .cb-drop,
   .cb-leak-write,
-  .cb-mark-name,
   .cb-master-write,
   .cb-finale-phone {
     display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
     grid-template-rows: auto auto 1fr auto;
     column-gap: var(--s4);
     row-gap: var(--s2);
@@ -612,7 +714,6 @@
 
   .cb-drop .cb-head,
   .cb-leak-write .cb-head,
-  .cb-mark-name .cb-head,
   .cb-master-write .cb-head,
   .cb-finale-phone .cb-head {
     grid-column: 2;
@@ -621,15 +722,13 @@
 
   .cb-drop .cb-instruct,
   .cb-leak-write .cb-instruct,
-  .cb-mark-name .cb-instruct,
   .cb-master-write .cb-instruct {
     grid-column: 2;
     grid-row: 2;
   }
 
-  .cb-drop .cb-drop-grid,
+  .cb-drop .cb-single-slot,
   .cb-leak-write .cb-pair,
-  .cb-mark-name .cb-name-preview,
   .cb-master-write .cb-master-preview,
   .cb-finale-phone .cb-finale-lookup,
   .cb-finale-phone .cb-canon-card {
@@ -638,13 +737,16 @@
     align-self: center;
   }
 
-  .cb-drop .cb-err {
+  .cb-drop .cb-top-strip {
     grid-column: 2;
     grid-row: 3;
   }
 
+  .cb-master-write .cb-top-strip {
+    display: none;
+  }
+
   .cb-leak-write .cb-field,
-  .cb-mark-name .cb-field-single,
   .cb-master-write .cb-field,
   .cb-finale-phone .k-points {
     grid-column: 2;
@@ -655,7 +757,6 @@
 
   .cb-drop .cb-dock,
   .cb-leak-write .cb-dock,
-  .cb-mark-name .cb-dock,
   .cb-master-write .cb-dock,
   .cb-finale-phone .cb-dock {
     grid-column: 2;
@@ -664,16 +765,12 @@
     width: 100%;
   }
 
-  .cb-drop .cb-polaroid {
-    padding: 6px 6px 10px;
-  }
-
-  .cb-name-preview {
-    width: min(100%, 190px);
+  .cb-drop .cb-single-slot {
+    width: min(100%, 205px);
   }
 
   .cb-master-preview {
-    width: min(100%, 185px);
+    width: min(100%, 175px);
   }
 }
 
@@ -744,40 +841,38 @@
   font-size: var(--t-m);
 }
 
-/* Round 1 TV split */
-.cb-screen-split {
+/* Vote 1 TV Show & Grid */
+.cb-mark-show-screen {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.cb-show-case-screen {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: calc(3 * var(--u));
-  align-items: center;
-  min-height: 0;
+  gap: calc(2.4 * var(--u));
+  align-content: center;
+  justify-items: center;
+  width: min(calc(86 * var(--u)), 100%);
+  justify-self: center;
+  animation: k-pop var(--d-pop) var(--ease-pop) both;
 }
 
 .cb-screen-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) calc(6 * var(--u)) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) calc(8 * var(--u)) minmax(0, 1fr);
   align-items: center;
-  gap: calc(0.8 * var(--u));
-}
-
-.cb-screen-headlines .k-reveal {
-  gap: calc(1.8 * var(--u));
+  gap: calc(1 * var(--u));
+  width: min(calc(68 * var(--u)), 100%);
 }
 
 .cb-headline-card {
   display: grid;
   gap: calc(1 * var(--u));
-  padding: calc(2 * var(--u)) calc(2.4 * var(--u));
+  padding: calc(1.8 * var(--u)) calc(2.6 * var(--u));
   border-radius: calc(1.2 * var(--u));
   background: var(--cb-paper);
   color: var(--cb-ink);
   border: calc(0.3 * var(--u)) solid var(--cb-ink);
   box-shadow: 0 calc(0.5 * var(--u)) calc(1.4 * var(--u)) rgb(0 0 0 / 0.35);
-}
-
-.cb-headline-card.is-win {
-  border-color: var(--cb-marker);
-  box-shadow: 0 0 0 calc(0.45 * var(--u)) var(--cb-marker);
 }
 
 .cb-headline-text {
@@ -787,72 +882,57 @@
   line-height: 1.15;
 }
 
-.cb-leak-screen .cb-headline-card {
-  padding: calc(1.5 * var(--u)) calc(2 * var(--u));
-}
-
-.cb-leak-screen .cb-headline-text {
-  font-size: calc(3.4 * var(--u));
-}
-
-.cb-headline-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(1.2 * var(--u));
-}
-
-.cb-voter-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(0.5 * var(--u));
-}
-
-/* Round 2 TV show & grid */
-.cb-mark-show-screen {
-  grid-template-rows: auto minmax(0, 1fr);
-}
-
-.cb-show-hero {
-  width: min(calc(46 * var(--u)), 100%);
-  justify-self: center;
-  align-self: center;
-  animation: k-pop var(--d-pop) var(--ease-pop) both;
-}
-
 .cb-board-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(2.2 * var(--u));
+  gap: calc(2 * var(--u));
   align-content: center;
 }
 
 .cb-board-grid.is-two-rows {
-  gap: calc(1.6 * var(--u)) calc(2.2 * var(--u));
+  gap: calc(1.4 * var(--u)) calc(1.8 * var(--u));
+}
+
+.cb-board-grid.is-dense {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: calc(1.2 * var(--u));
 }
 
 .cb-board-tile {
   display: grid;
-  gap: calc(0.8 * var(--u));
-  max-width: calc(30 * var(--u));
+  gap: calc(0.7 * var(--u));
+  max-width: calc(28 * var(--u));
   width: 100%;
   justify-self: center;
 }
 
 .cb-board-grid.is-two-rows .cb-board-tile {
-  max-width: calc(21.5 * var(--u));
+  max-width: calc(21 * var(--u));
+}
+
+.cb-board-grid.is-dense .cb-board-tile {
+  max-width: calc(16.5 * var(--u));
+}
+
+.cb-board-grid.is-dense .cb-photo-well {
+  width: min(100%, calc(12 * var(--u)));
+  margin-inline: auto;
 }
 
 .cb-board-tile.is-win .cb-polaroid {
   box-shadow: 0 0 0 calc(0.45 * var(--u)) var(--accent), 0 calc(0.8 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / 0.45);
 }
 
+.cb-board-tile.is-archived {
+  opacity: 0.42;
+}
+
 .cb-tile-credit {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: calc(1 * var(--u));
-  padding: calc(0.6 * var(--u)) calc(1 * var(--u));
+  gap: calc(0.8 * var(--u));
+  padding: calc(0.5 * var(--u)) calc(0.9 * var(--u));
   border-radius: calc(1 * var(--u));
   background: var(--surface);
 }
@@ -860,59 +940,19 @@
 .cb-tile-authors {
   display: flex;
   flex-wrap: wrap;
-  gap: calc(0.6 * var(--u));
+  gap: calc(0.5 * var(--u));
 }
 
-/* Round 3 Mastermind TV Web */
-.cb-master-split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-  gap: calc(2.5 * var(--u));
-  align-items: center;
-  min-height: 0;
-}
-
-.cb-master-split .cb-web-pin {
-  width: calc(14.5 * var(--u));
-}
-
-.cb-master-split .cb-web-center {
-  width: calc(17.5 * var(--u));
-}
-
-.cb-master-theories.k-reveal {
-  gap: calc(1.2 * var(--u));
-}
-
-.cb-master-theories.is-many {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.cb-master-theories .cb-headline-card {
-  padding: calc(1.2 * var(--u)) calc(1.5 * var(--u));
-}
-
-.cb-master-theories .cb-headline-text {
-  font-size: var(--t-m);
-}
-
-.cb-master-theories.is-crowded .cb-headline-card {
-  padding: calc(0.9 * var(--u)) calc(1.2 * var(--u));
-}
-
-.cb-master-theories.is-crowded .cb-headline-text {
-  font-size: var(--t-s);
-}
-
+/* Round 2 Grand Conspiracy TV Web */
 .cb-web-board {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: calc(1.6 * var(--u)) calc(2.8 * var(--u));
-  align-items: center;
+  grid-template-rows: auto auto;
+  gap: calc(3.2 * var(--u));
+  align-content: center;
   justify-items: center;
   min-height: 0;
+  width: 100%;
   height: 100%;
 }
 
@@ -925,16 +965,18 @@
   z-index: 1;
 }
 
-.cb-web-center {
-  grid-column: 2;
-  grid-row: 1 / 3;
-  z-index: 3;
-  width: calc(20 * var(--u));
+.cb-web-top-row {
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  justify-items: center;
+  gap: calc(2 * var(--u));
+  width: 100%;
 }
 
 .cb-web-pin {
-  z-index: 2;
-  width: calc(16 * var(--u));
+  width: calc(21 * var(--u));
 }
 
 .cb-web-pin .cb-polaroid {
@@ -943,14 +985,14 @@
 }
 
 .cb-web-pin .cb-photo-well {
-  width: min(100%, calc(12.5 * var(--u)));
+  width: min(100%, calc(13.5 * var(--u)));
   margin-inline: auto;
 }
 
 .cb-web-pin .cb-stamp {
   top: calc(-0.8 * var(--u));
   right: calc(-0.4 * var(--u));
-  font-size: calc(1.4 * var(--u));
+  font-size: calc(1.5 * var(--u));
   padding: calc(0.25 * var(--u)) calc(0.65 * var(--u));
 }
 
@@ -959,36 +1001,118 @@
   line-height: 1.1;
 }
 
+.cb-web-center {
+  z-index: 3;
+  width: calc(20 * var(--u));
+}
+
+.cb-web-center .cb-stamp {
+  top: calc(-1.4 * var(--u));
+  right: calc(-2.2 * var(--u));
+}
+
+.cb-center-placeholder {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: calc(2 * var(--u));
+  border-radius: calc(1 * var(--u));
+  border: calc(0.35 * var(--u)) dashed var(--accent);
+  background: color-mix(in srgb, var(--cb-cork-grain) 80%, transparent);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Grand Vote TV split */
+.cb-master-split {
+  display: grid;
+  grid-template-columns: calc(30 * var(--u)) minmax(0, 1fr);
+  gap: calc(2.5 * var(--u));
+  align-items: center;
+  min-height: 0;
+}
+
+.cb-top-sidebar {
+  display: grid;
+  gap: calc(1.4 * var(--u));
+}
+
+.cb-side-case {
+  display: grid;
+  gap: calc(0.4 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(1.5 * var(--u));
+  border-radius: calc(1 * var(--u));
+  background: var(--surface);
+  border: calc(0.25 * var(--u)) solid var(--accent);
+}
+
+.cb-side-headline {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-s);
+  line-height: 1.2;
+}
+
+.cb-master-theories.k-reveal {
+  gap: calc(1.2 * var(--u));
+}
+
+.cb-master-theories.is-many {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cb-grand-card {
+  display: grid;
+  grid-template-columns: calc(8.5 * var(--u)) minmax(0, 1fr);
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(1.5 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  background: var(--cb-paper);
+  color: var(--cb-ink);
+  border: calc(0.3 * var(--u)) solid var(--cb-ink);
+  box-shadow: 0 calc(0.5 * var(--u)) calc(1.4 * var(--u)) rgb(0 0 0 / 0.35);
+}
+
+.cb-grand-card-photo {
+  width: calc(8.5 * var(--u));
+  padding: calc(0.4 * var(--u));
+  background: var(--cb-frame);
+  border: calc(0.15 * var(--u)) solid color-mix(in srgb, var(--cb-ink) 20%, transparent);
+}
+
+.cb-master-theories .cb-headline-text {
+  font-size: var(--t-m);
+}
+
+.cb-master-theories.is-crowded .cb-grand-card {
+  grid-template-columns: calc(6.5 * var(--u)) minmax(0, 1fr);
+  padding: calc(0.9 * var(--u)) calc(1.1 * var(--u));
+}
+
+.cb-master-theories.is-crowded .cb-grand-card-photo {
+  width: calc(6.5 * var(--u));
+}
+
+.cb-master-theories.is-crowded .cb-headline-text {
+  font-size: var(--t-s);
+}
+
+/* Finale TV */
+.cb-finale-screen {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
 .cb-finale-screen .cb-web-center {
-  width: calc(18 * var(--u));
+  width: calc(19 * var(--u));
 }
 
 .cb-finale-screen .cb-web-pin {
-  width: calc(15 * var(--u));
-}
-
-.cb-web-pin.pos-0 {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.cb-web-pin.pos-1 {
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.cb-web-pin.pos-2 {
-  grid-column: 1;
-  grid-row: 2;
-}
-
-.cb-web-pin.pos-3 {
-  grid-column: 3;
-  grid-row: 2;
-}
-
-.cb-finale-screen {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: calc(20 * var(--u));
 }
 
 .cb-canon-banner {
@@ -996,7 +1120,7 @@
   align-items: center;
   justify-content: space-between;
   gap: calc(2.5 * var(--u));
-  padding: calc(1.8 * var(--u)) calc(2.6 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(2.4 * var(--u));
   border-radius: calc(1.4 * var(--u));
   background: var(--cb-paper);
   color: var(--cb-ink);
@@ -1004,7 +1128,7 @@
 }
 
 .cb-finale-screen .cb-canon-quote {
-  font-size: var(--t-l);
+  font-size: var(--t-m);
   text-align: left;
 }
 
@@ -1017,7 +1141,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cb-stamp,
-  .cb-show-hero {
+  .cb-show-case-screen {
     animation: none;
   }
 }

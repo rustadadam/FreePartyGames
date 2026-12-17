@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameCtx } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import { createHarness, recordViews } from '../src/core/testkit';
-import redHanded, { calcStepPotAdd, clueSetWorks, makeClueSet, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
+import redHanded, { calcStepBaseAdd, calcStepPotAdd, clueSetWorks, makeClueSet, rollBaseDeathPct, type RHState, type RHView } from '../src/games/red-handed/logic';
 import {
   BAIL_CIRCLE_MS,
   BAIL_PAYOUT_HOLD_MS,
@@ -95,6 +95,17 @@ describe('red-handed probability curve and pot scaling', () => {
     expect(highSum / n).toBeGreaterThan(lowSum / n + 4);
     expect(deepSum / n).toBeGreaterThan(lowSum / n + 6);
     expect(samples.size).toBeGreaterThan(5);
+  });
+
+  it('adds a per-step base bonus of (step - 1) * (totalPlayers / 2) on top of the difficulty curve', () => {
+    expect([1, 2, 3, 4].map((step) => calcStepBaseAdd(step, 6))).toEqual([0, 3, 6, 9]);
+    expect([1, 2, 3, 4].map((step) => calcStepBaseAdd(step, 8))).toEqual([0, 4, 8, 12]);
+    // Same rng & activeCount, higher totalPlayers adds exact base bonus difference on top.
+    for (const step of [2, 3, 4]) {
+      const baseOnly = calcStepPotAdd(new Rng(17), step, 2, 30, 0);
+      const withSix = calcStepPotAdd(new Rng(17), step, 2, 30, 6);
+      expect(withSix - baseOnly).toBe(calcStepBaseAdd(step, 6));
+    }
   });
 });
 

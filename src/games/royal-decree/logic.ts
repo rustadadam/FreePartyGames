@@ -62,9 +62,9 @@ const settingsFields: SettingField[] = [
 /** How fast the game clock runs, by pace setting. */
 export const PACE_SCALE = [0.7, 1, 1.4] as const;
 
-/** Time per move: 3 s for the first 15 s, then a quarter less every 15 s, down to 0.4 s. */
+/** Time per move: 3 s for the first 15 s, then speeds up every 15 s, plateauing smoothly toward 0.3 s. */
 export function timePerMove(clockMs: number): number {
-  return Math.max(400, Math.round(3000 * 0.75 ** Math.floor(clockMs / 15_000)));
+  return Math.round(300 + 2700 * 0.75 ** Math.floor(clockMs / 15_000));
 }
 
 export function windowFor(move: Move, clockMs: number): number {

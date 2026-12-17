@@ -928,6 +928,11 @@ button.host-option:active:not(:disabled) {
   gap: var(--s3);
 }
 
+.menu-who > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .menu-row {
   display: flex;
   align-items: center;
@@ -1645,6 +1650,7 @@ button.host-option:active:not(:disabled) {
   display: grid;
   align-content: start;
   gap: var(--s4);
+  min-width: 0;
 }
 
 /* Reconnected, fresh view on its way: the held screen stays, dimmed and inert (GameStage).

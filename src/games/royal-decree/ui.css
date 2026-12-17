@@ -10,6 +10,11 @@
 .rd-turn {
   height: var(--fill-h);
 }
+.rd-skip-btn {
+  border-color: var(--accent-2);
+  background: var(--surface);
+  color: var(--text);
+}
 .rd-pad {
   position: relative;
   flex: 1 1 0;

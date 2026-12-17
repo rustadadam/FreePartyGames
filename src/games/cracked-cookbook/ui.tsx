@@ -12,6 +12,7 @@ import {
   LookUp,
   PlayerChip,
   PointsNote,
+  RevealStage,
   RoundDots,
   RulesSheet,
   StrokeView,
@@ -30,7 +31,7 @@ import {
 import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
-import type { CookAction, CookView, DishResult, DishView, PointsLine, Sticker } from './logic';
+import type { CookAction, CookView, DishResult, DishView, FavoriteProp, PointsLine, Sticker } from './logic';
 import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS, ceremonyDelays, controlSpots } from './rules';
 import { play } from './sfx';
 import './ui.css';
@@ -80,18 +81,32 @@ function DishPlate({ dish, pantry, assets }: { dish: DishView; pantry: Pantry; a
   );
 }
 
-/** Columns for a wall of `n` square cards on a wide screen: as few rows as fill the frame. */
-const wallCols = (n: number) => Math.max(1, Math.min(n, Math.ceil(Math.sqrt(n * 1.5))));
+/** Grid dimensions for a wall of `n` cards on a wide TV stage (~2.2:1): maximizes card size. */
+function wallLayout(n: number): { cols: number; rows: number } {
+  let best = { cols: 1, rows: Math.max(1, n), score: 0 };
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const score = Math.min(2.2 / cols, 1 / rows);
+    if (score > best.score) best = { cols, rows, score };
+  }
+  return { cols: best.cols, rows: best.rows };
+}
 
-/** The pantry: every prop so far as a taped index card. Pictures only (names stay in the label). */
+/** The pantry: every prop so far as a taped index card with its title at the bottom. */
 function PantryWall({ pantry, assets, class: cls, fill }: { pantry: Pantry; assets: AssetMap; class?: string; fill?: boolean }) {
   if (!pantry.length) return null;
+  const { cols, rows } = wallLayout(pantry.length);
   return (
-    <ul class={`cc-wall${cls ? ` ${cls}` : ''}`} aria-label="Pantry" style={fill ? { '--cols': wallCols(pantry.length) } : undefined}>
+    <ul
+      class={`cc-wall${cls ? ` ${cls}` : ''}`}
+      aria-label="Pantry"
+      style={fill ? { '--cols': cols, '--rows': rows } : undefined}
+    >
       {[...pantry].reverse().map((p) => (
         <li key={p.id} class="cc-cell" title={p.name}>
           <div class="cc-card" style={{ '--tilt': `${((p.id * 37) % 7) - 3}deg` }}>
             <Art asset={p.asset} assets={assets} label={p.name} />
+            <span class="cc-card-name">{p.name}</span>
           </div>
         </li>
       ))}
@@ -416,33 +431,34 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
     );
   }
 
-  // Four things: the order line, the plate, the tray of pictures, the docked Serve button. The
-  // selected prop carries its own two controls: a corner grip (size and turn) and an X (remove).
+  // Four things: the order line, the plate, the scrollable ingredient bar, the Serve button.
   return (
-    <section class="cc-phone cc-compose">
+    <section class="cc-phone cc-compose g-fill">
       <Ask class="cc-ask" eyebrow="Your royal order" text={meal} deadline={view.deadline} total={view.cookMs} />
-      <div class="cc-stagebox">
-        <div ref={plate} class="cc-plate cc-canvas" role="group" aria-label={`Plate for ${meal}`} onPointerDown={() => setSel(null)}>
-          {placed.map((st) => (
-            <DragSticker
-              key={st.uid}
-              st={st}
-              pantry={view.pantry}
-              assets={assets}
-              selected={st.uid === sel}
-              onSelect={() => select(st.uid)}
-              onMove={(x, y) => patch(st.uid, { x, y })}
-            />
-          ))}
-        </div>
-        {picked && (
-          <div class="cc-controls">
-            <button type="button" class="cc-x" style={spot(controlSpots(picked).remove)} aria-label={`Remove ${view.pantry[picked.p]?.name ?? 'prop'}`} onClick={remove}>
-              <X aria-hidden="true" strokeWidth={3.5} />
-            </button>
-            <Grip key={picked.uid} st={picked} plate={plate} onChange={(c) => patch(picked.uid, c)} />
+      <div class="cc-plate-slot">
+        <div class="cc-stagebox">
+          <div ref={plate} class="cc-plate cc-canvas" role="group" aria-label={`Plate for ${meal}`} onPointerDown={() => setSel(null)}>
+            {placed.map((st) => (
+              <DragSticker
+                key={st.uid}
+                st={st}
+                pantry={view.pantry}
+                assets={assets}
+                selected={st.uid === sel}
+                onSelect={() => select(st.uid)}
+                onMove={(x, y) => patch(st.uid, { x, y })}
+              />
+            ))}
           </div>
-        )}
+          {picked && (
+            <div class="cc-controls">
+              <button type="button" class="cc-x" style={spot(controlSpots(picked).remove)} aria-label={`Remove ${view.pantry[picked.p]?.name ?? 'prop'}`} onClick={remove}>
+                <X aria-hidden="true" strokeWidth={3.5} />
+              </button>
+              <Grip key={picked.uid} st={picked} plate={plate} onChange={(c) => patch(picked.uid, c)} />
+            </div>
+          )}
+        </div>
       </div>
 
       {hand.length ? (
@@ -452,6 +468,7 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
             return (
               <button key={i} type="button" class="cc-tray-item" disabled={placed.length >= MAX_STICKERS} onClick={() => add(i)} aria-label={`Add ${name}`} title={name}>
                 <Art asset={view.pantry[i]?.asset} assets={assets} outline label="" />
+                <span class="cc-tray-name">{name}</span>
               </button>
             );
           })}
@@ -540,11 +557,12 @@ function useCeremonySchedule(view: CookView) {
   const delays = ceremonyDelays(order.length);
   const now = useServerNow(100);
   const reduced = typeof window !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const startAt = r?.startAt ?? now;
+  const startAt = r?.dishesStartAt ?? r?.startAt ?? now;
+  const favsActive = !!r && r.favorites.length > 0 && view.phase === 'reveal' && !reduced && now < startAt;
   const isShown = (i: number) => view.phase === 'done' || reduced || now >= startAt + (delays[i] ?? 0);
   const shownCount = order.reduce((n, _, i) => n + (isShown(i) ? 1 : 0), 0);
   const allShown = order.length === 0 || isShown(0);
-  return { order, isShown, shownCount, allShown, reduced };
+  return { order, isShown, shownCount, allShown, reduced, favsActive };
 }
 
 /** Voter punches: overlapping mini badges on TV card corner, or named chips on phone. */
@@ -663,9 +681,43 @@ function YourDishVotes({ view, lobby }: { view: CookView; lobby: Lobby }) {
   );
 }
 
+function FavoriteCard({
+  fav,
+  place,
+  pantry,
+  assets,
+  lobby,
+  screen,
+}: {
+  fav: FavoriteProp;
+  place: number;
+  pantry: Pantry;
+  assets: AssetMap;
+  lobby: Lobby;
+  screen: boolean;
+}) {
+  const prop = pantry[fav.id];
+  if (!prop) return null;
+  return (
+    <div class="cc-fav-item">
+      <span class="cc-tape eyebrow">#{place} Crowd favourite</span>
+      <div class="cc-card cc-fav-card" style={{ '--tilt': `${((prop.id * 37) % 5) - 2}deg` }}>
+        <Art asset={prop.asset} assets={assets} label={prop.name} />
+        <span class="cc-card-name">{prop.name}</span>
+      </div>
+      <div class="cc-fav-meta">
+        {prop.by && <PlayerChip lobby={lobby} id={prop.by} size={screen ? u(4.2) : '28px'} />}
+        <p class="cc-fav-uses">
+          Used in {fav.dishes} {fav.dishes === 1 ? 'dish' : 'dishes'}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function RevealBoard({ view, assets, lobby, screen, closer }: { view: CookView; assets: AssetMap; lobby: Lobby; screen: boolean; closer?: ComponentChildren }) {
   const r = view.reveal!;
-  const { order, isShown, shownCount, allShown, reduced } = useCeremonySchedule(view);
+  const { order, isShown, shownCount, allShown, reduced, favsActive } = useCeremonySchedule(view);
   useSfxCue(shownCount, (n) => {
     if (!n || reduced) return;
     const idx = order.length - n;
@@ -676,6 +728,18 @@ function RevealBoard({ view, assets, lobby, screen, closer }: { view: CookView; 
     else if (pts > 0 && idx === 2) sfx.play('award', { pitch: 0 });
     else play('serve');
   });
+
+  if (favsActive) {
+    const items = r.favorites.map((fav, idx) => (
+      <FavoriteCard key={fav.id} fav={fav} place={idx + 1} pantry={view.pantry} assets={assets} lobby={lobby} screen={screen} />
+    ));
+    return (
+      <section class={screen ? 'cc-ceremony is-fill cc-fav-ceremony' : 'cc-ceremony cc-fav-ceremony'}>
+        <p class="g-title">Most-used ingredients</p>
+        <RevealStage class="cc-fav-stage" layout="single" startAt={r.startAt} interval={r.favoriteStepMs} items={items} />
+      </section>
+    );
+  }
 
   const topPts = order.length ? (r.detail[order[0]]?.pts ?? 0) : 0;
   const visible = order.filter((_, i) => isShown(i));

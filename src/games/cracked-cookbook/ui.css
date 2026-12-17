@@ -67,11 +67,12 @@
   border-radius: 6px;
 }
 
-/* Index card with a strip of tape. */
+/* Index card with a strip of tape and its title at the bottom. */
 .cc-card {
   position: relative;
   display: grid;
-  gap: 2px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 6px;
   padding: 10px 10px 8px;
   border-radius: 4px;
   background: var(--cc-paper);
@@ -94,6 +95,14 @@
 .cc-card .cc-art {
   background: var(--cc-white);
   border-radius: 2px;
+}
+.cc-card-name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--cc-ink);
+  overflow-wrap: anywhere;
 }
 .cc-wall {
   display: grid;
@@ -125,16 +134,28 @@
 :root.is-kb-open .cc-dock {
   position: static;
 }
-/* Cook, portrait: four things in one column: the order line, the plate (as big as the page
-   allows), a row of pictures, and the docked Serve button. Nothing sticky sits over the plate. */
+/* Cook, portrait: fill mode so the page never scrolls; only the horizontal ingredient bar scrolls. */
 .cc-compose {
+  height: var(--fill-h);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   gap: var(--s3);
-  --plate: min(100%, calc(var(--fill-h) - 235px));
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.cc-plate-slot {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
 }
 .cc-stagebox {
   position: relative;
-  width: var(--plate);
-  justify-self: center;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
 }
 .cc-compose .cc-plate {
   isolation: isolate;
@@ -214,10 +235,12 @@
 .cc-draw {
   gap: var(--s3);
 }
-/* Solid, so the tray scrolls cleanly under it. */
+/* Inside g-fill, the cook dock sits in its own bottom grid row rather than sticky-scrolling. */
 .cc-dock.cc-dock-cook {
-  padding-top: var(--s2);
-  background: var(--bg);
+  position: static;
+  margin: 0;
+  padding: 0;
+  background: none;
 }
 .cc-name-step {
   display: grid;
@@ -232,24 +255,51 @@
   display: grid;
   gap: var(--s2);
 }
-/* The tray: pictures only, big enough to know the drawing. */
+/* The tray: horizontal scrollable bar of ingredients with their title at the bottom. */
 .cc-tray {
   display: flex;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--s2);
+  width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: var(--s1) 2px var(--s2);
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
 }
 .cc-tray-item {
   flex: none;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
   width: 84px;
   padding: 6px;
   border-radius: var(--r-s);
   background: var(--cc-paper);
+  color: var(--cc-ink);
   scroll-snap-align: start;
-  touch-action: manipulation;
+  touch-action: pan-x;
+}
+.cc-tray-item .cc-art {
+  background: var(--cc-white);
+  border-radius: 2px;
+}
+.cc-tray-name {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .cc-tray-item:disabled {
   opacity: 0.45;
@@ -538,12 +588,41 @@
   border: 1px solid var(--line);
   text-align: center;
 }
+.cc-fav-ceremony {
+  justify-items: center;
+  text-align: center;
+}
+.cc-fav-stage {
+  display: grid;
+  place-items: center;
+  width: 100%;
+}
+.cc-fav-item {
+  display: grid;
+  justify-items: center;
+  gap: var(--s3);
+}
+.cc-fav-card {
+  width: min(260px, 72vw);
+}
+.cc-fav-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2) var(--s3);
+}
+.cc-fav-uses {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  color: var(--accent-2);
+}
 /* ---- landscape phones (844x390 and the like): the main surface is the left column ---- */
 @media (orientation: landscape) and (max-height: 520px) {
   /* Plate on the left at full height; the order line, the tray and Serve on the right. */
   .cc-compose {
-    --plate: var(--fill-h);
-    grid-template-columns: var(--plate) minmax(0, 1fr);
+    grid-template-columns: var(--fill-h) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:
       'plate ask'
@@ -555,9 +634,8 @@
   .cc-compose .cc-ask {
     grid-area: ask;
   }
-  .cc-compose .cc-stagebox {
+  .cc-compose .cc-plate-slot {
     grid-area: plate;
-    width: 100%;
     justify-self: start;
   }
   .cc-compose .cc-tray,
@@ -569,9 +647,11 @@
     min-height: 0;
     overflow-x: hidden;
     overflow-y: auto;
+    touch-action: pan-y;
   }
   .cc-compose .cc-tray-item {
-    width: 72px;
+    width: 76px;
+    touch-action: pan-y;
   }
   .cc-compose .cc-dock.cc-dock-cook {
     grid-area: dock;
@@ -639,11 +719,13 @@
   align-items: center;
   font-size: var(--t-s);
 }
-/* Pictures only, as big as the wall allows: a few drawings are big, many are small. */
+/* Cards with titles at the bottom, sized to use the full TV pantry space. */
 .cc-wall-screen {
   grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: calc(2.6 * var(--u));
+  grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr));
+  gap: calc(2.4 * var(--u));
+  width: 100%;
+  height: 100%;
   min-height: 0;
   padding: calc(1.4 * var(--u));
   overflow: hidden;
@@ -652,17 +734,45 @@
   container-type: size;
   display: grid;
   place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
   min-height: 0;
 }
 .cc-wall-screen .cc-card {
-  width: min(100cqw, 100cqh);
-  height: min(100cqw, 100cqh);
-  padding: calc(1.1 * var(--u));
+  width: min(100cqw, max(calc(8 * var(--u)), calc(100cqh - 3.6 * var(--u))));
+  max-height: 100cqh;
+  padding: calc(1.1 * var(--u)) calc(1.1 * var(--u)) calc(0.8 * var(--u));
+  gap: calc(0.6 * var(--u));
   box-sizing: border-box;
 }
 .cc-wall-screen .cc-card .cc-art {
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: 100%;
+  aspect-ratio: 1;
+  justify-self: center;
+}
+.cc-wall-screen .cc-card-name {
+  font-size: var(--t-s);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cc-ceremony.is-fill .cc-fav-item {
+  gap: calc(2.4 * var(--u));
+}
+.cc-ceremony.is-fill .cc-fav-card {
+  width: calc(34 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(1.6 * var(--u)) calc(1.2 * var(--u));
+  gap: calc(1 * var(--u));
+}
+.cc-ceremony.is-fill .cc-fav-card .cc-card-name {
+  font-size: var(--t-l);
+}
+.cc-ceremony.is-fill .cc-fav-uses {
+  font-size: var(--t-m);
 }
 .cc-done-stage {
   display: grid;

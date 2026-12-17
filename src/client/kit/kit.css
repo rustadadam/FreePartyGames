@@ -23,6 +23,7 @@
   align-items: center;
   gap: 0.35em;
   min-width: 0;
+  max-width: 100%;
 }
 .k-avatar-dot {
   position: relative;

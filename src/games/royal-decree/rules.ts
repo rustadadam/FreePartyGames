@@ -51,9 +51,9 @@ export const TAP_GAP_MS = 250;
 export const HOLD_MS = 600;
 /** Travel that turns a touch into a swipe. */
 export const SWIPE_PX = 50;
-export const FREEZE_MS = 1500;
+export const FREEZE_MS = 1700;
 /** Time to come to rest before a freeze starts judging. */
-export const FREEZE_SETTLE_MS = 300;
+export const FREEZE_SETTLE_MS = 500;
 export const MAX_CHAIN = 10;
 
 export const REHEARSAL_MS = 60_000;

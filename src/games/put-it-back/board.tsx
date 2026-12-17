@@ -123,16 +123,14 @@ interface Thing {
   color: number;
 }
 
-const GLYPH = OBJECT_R * 1.25;
+const GLYPH = OBJECT_R * 1.85;
 
-/** One object: its icon on a painted coin with a white rim, a dark edge and a shadow, on (0, 0). */
+/** One object: its icon outline with a contrast halo (no coin circle), centered on (0, 0). */
 export function Coin({ icon, color }: Thing) {
   const Glyph = GLYPHS[icon];
   return (
     <g class={`pib-coin pib-c-${color}`}>
-      <circle class="pib-coin-shadow" cy={6} r={OBJECT_R + 7} />
-      <circle class="pib-coin-edge" r={OBJECT_R + 5} />
-      <circle class="pib-coin-face" r={OBJECT_R - 1} />
+      <Glyph class="pib-glyph-halo" x={-GLYPH / 2} y={-GLYPH / 2} width={GLYPH} height={GLYPH} strokeWidth={4.6} />
       <Glyph class="pib-glyph" x={-GLYPH / 2} y={-GLYPH / 2} width={GLYPH} height={GLYPH} strokeWidth={2.4} />
     </g>
   );
