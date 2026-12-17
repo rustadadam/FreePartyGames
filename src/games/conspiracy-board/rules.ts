@@ -2,8 +2,8 @@
 // No zod, no DOM imports.
 
 export const DROP_MS = 45_000;
-export const CONNECT_MS = 50_000;
-export const MARK_MS = 35_000;
+export const CONNECT_MS = 60_000;
+export const MARK_MS = 55_000;
 export const WRITE_MS = 40_000;
 export const GRACE_MS = 2_500;
 
@@ -21,15 +21,17 @@ export const TARGET_DATA_URL_CHARS = 45_000;
 export const PHOTO_SIZE_PX = 420;
 
 export const BOARD_UNITS = 1000;
-export const CLUE_BASE_PCT = 25;
-export const LEAD_SPOT = { x: 500, y: 270 } as const;
+export const CLUE_BASE_PCT = 24;
+export const LEAD_SPOT = { x: 500, y: 240 } as const;
 export const DEFAULT_CLUE_SPOTS = [
-  { x: 255, y: 710, s: 1, r: -5 },
-  { x: 745, y: 710, s: 1, r: 5 },
-  { x: 500, y: 755, s: 0.92, r: 2 },
+  { x: 195, y: 690, s: 0.9, r: -4 },
+  { x: 805, y: 690, s: 0.9, r: 4 },
+  { x: 500, y: 760, s: 0.9, r: 1 },
 ] as const;
 
 export const MAX_HAND_CARDS = 3;
+export const MAX_EDGES = 6;
+export const SUSPECT_NODE = -1;
 export const MAX_MARK_STROKES = 12;
 export const MARKER_COLOR = '#c81e32';
 
@@ -39,12 +41,52 @@ export const CASE_RANK_WEIGHTS = [3, 2, 1] as const;
 export const CASE_RANK_PTS = [150, 100, 50] as const;
 export const GRAND_PTS_PER_VOTE = 200;
 
+export type BoardEdge = [number, number];
+
 export const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
+/** Canonical undirected edge key (`a < b`). */
+export function normalizeEdge(a: number, b: number): BoardEdge {
+  return a < b ? [a, b] : [b, a];
+}
+
+/**
+ * Returns the set of placed clue indices reachable from the Lead Suspect (`SUSPECT_NODE = -1`)
+ * through `edges`. Every placed clue must have a path back to the suspect.
+ */
+export function reachableClueIndices(placedIdxs: readonly number[], edges: readonly BoardEdge[]): Set<number> {
+  const valid = new Set<number>([SUSPECT_NODE, ...placedIdxs]);
+  const adj = new Map<number, number[]>();
+  for (const [rawA, rawB] of edges) {
+    if (!valid.has(rawA) || !valid.has(rawB) || rawA === rawB) continue;
+    (adj.get(rawA) ?? (() => { const a: number[] = []; adj.set(rawA, a); return a; })()).push(rawB);
+    (adj.get(rawB) ?? (() => { const a: number[] = []; adj.set(rawB, a); return a; })()).push(rawA);
+  }
+  const visited = new Set<number>([SUSPECT_NODE]);
+  const queue: number[] = [SUSPECT_NODE];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const next of adj.get(cur) ?? []) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
+      }
+    }
+  }
+  visited.delete(SUSPECT_NODE);
+  return visited;
+}
+
+export function isConnectedToSuspect(placedIdxs: readonly number[], edges: readonly BoardEdge[]): boolean {
+  if (placedIdxs.length === 0) return false;
+  const reached = reachableClueIndices(placedIdxs, edges);
+  return placedIdxs.every((idx) => reached.has(idx));
+}
+
 /** Per-item show cadence during Vote 1 and Grandmaster showcases, capped so 12-player rooms never drag. */
-export function showStepMs(count: number): number {
+export function showStepMs(count: number, minMs = 1_800, maxMs = 3_500): number {
   const n = Math.max(1, count);
-  return Math.max(1_800, Math.min(3_500, Math.floor(20_000 / n)));
+  return Math.max(minMs, Math.min(maxMs, Math.floor(22_000 / n)));
 }
 
 /**

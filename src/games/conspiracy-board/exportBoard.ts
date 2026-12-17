@@ -6,7 +6,7 @@ import type { Drawing } from '../../client/kit';
 import { STROKE_UNITS, type Stroke } from '../../client/kit';
 import { HOUSE_CARD_MAP, type CardShape } from './content';
 import type { CaseBoardView, EvidenceRef } from './logic';
-import { BOARD_UNITS, LEAD_SPOT } from './rules';
+import { BOARD_UNITS, LEAD_SPOT, SUSPECT_NODE } from './rules';
 
 export interface ExportBoardInput {
   masterPhoto: EvidenceRef;
@@ -262,50 +262,43 @@ async function drawPolaroid(
   };
 }
 
-async function drawCaseCard(
+async function drawCaseCluster(
   ctx: CanvasRenderingContext2D,
   c: CaseBoardView,
+  rankNum: number,
   cx: number,
   cy: number,
-  tiltDeg: number,
   assets: AssetMap,
 ): Promise<{ pinX: number; pinY: number }> {
-  const boardSize = 186;
-  const pad = 12;
-  const chin = 58;
-  const w = boardSize + pad * 2;
-  const h = boardSize + pad + chin;
-
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate((tiltDeg * Math.PI) / 180);
-
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-  ctx.shadowBlur = 16;
-  ctx.shadowOffsetY = 8;
-  ctx.fillStyle = '#faf6ed';
-  ctx.fillRect(-w / 2, -h / 2, w, h);
-  ctx.shadowColor = 'transparent';
-
-  const bx = -boardSize / 2;
-  const by = -h / 2 + pad;
-  ctx.fillStyle = '#2c1a11';
-  ctx.fillRect(bx, by, boardSize, boardSize);
+  const boardSize = 240;
+  const bx = cx - boardSize / 2;
+  const by = cy - boardSize / 2 - 20;
 
   const scale = boardSize / BOARD_UNITS;
+  const nodePt = (node: number): { x: number; y: number } | null => {
+    if (node === SUSPECT_NODE) return { x: bx + LEAD_SPOT.x * scale, y: by + (LEAD_SPOT.y - 30) * scale };
+    const p = c.placed.find((x) => x.idx === node);
+    return p ? { x: bx + p.x * scale, y: by + (p.y - 20) * scale } : null;
+  };
+
+  ctx.save();
   ctx.strokeStyle = '#d92638';
-  ctx.lineWidth = 2;
-  for (const p of c.placed) {
+  ctx.lineWidth = 2.5;
+  for (const [a, b] of c.edges) {
+    const pA = nodePt(a);
+    const pB = nodePt(b);
+    if (!pA || !pB) continue;
     ctx.beginPath();
-    ctx.moveTo(bx + LEAD_SPOT.x * scale, by + (LEAD_SPOT.y - 40) * scale);
-    ctx.lineTo(bx + p.x * scale, by + (p.y - 25) * scale);
+    ctx.moveTo(pA.x, pA.y);
+    ctx.lineTo(pB.x, pB.y);
     ctx.stroke();
   }
+  ctx.restore();
 
-  await drawPolaroid(ctx, {
+  const leadPin = await drawPolaroid(ctx, {
     cx: bx + LEAD_SPOT.x * scale,
     cy: by + LEAD_SPOT.y * scale,
-    photoSize: 42,
+    photoSize: 56,
     tiltDeg: -2,
     evidence: c.lead.photo,
     caption: c.lead.label,
@@ -318,7 +311,7 @@ async function drawCaseCard(
     await drawPolaroid(ctx, {
       cx: bx + p.x * scale,
       cy: by + p.y * scale,
-      photoSize: Math.round(36 * p.s),
+      photoSize: Math.round(48 * p.s),
       tiltDeg: p.r,
       evidence: card.photo,
       caption: card.label,
@@ -331,28 +324,35 @@ async function drawCaseCard(
     if (drawing?.strokes) drawStrokesOnBox(ctx, drawing.strokes, bx, by, boardSize);
   }
 
+  // Pinned parchment note card directly beneath the cluster
+  const noteW = 280;
+  const noteH = 62;
+  const nx = cx - noteW / 2;
+  const ny = by + boardSize + 10;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.4)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  ctx.fillStyle = '#fdfaf2';
+  ctx.fillRect(nx, ny, noteW, noteH);
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(34, 20, 8, 0.25)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(nx, ny, noteW, noteH);
+
+  ctx.fillStyle = '#c81e32';
+  ctx.font = '700 13px monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(`#${rankNum}`, nx + 10, ny + 10);
+
   ctx.fillStyle = '#221408';
   ctx.font = '700 13px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  const lines = wrapLines(ctx, c.story, boardSize, 3);
-  lines.forEach((ln, i) => ctx.fillText(ln, 0, by + boardSize + 6 + i * 16));
-
-  const pinYLocal = -h / 2 + 8;
-  ctx.beginPath();
-  ctx.arc(0, pinYLocal, 9, 0, Math.PI * 2);
-  ctx.fillStyle = '#d92638';
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = '#221408';
-  ctx.stroke();
+  const lines = wrapLines(ctx, c.story, noteW - 44, 2);
+  lines.forEach((ln, i) => ctx.fillText(ln, nx + 34, ny + 10 + i * 18));
   ctx.restore();
 
-  const rad = (tiltDeg * Math.PI) / 180;
-  return {
-    pinX: cx - pinYLocal * Math.sin(rad),
-    pinY: cy + pinYLocal * Math.cos(rad),
-  };
+  return leadPin;
 }
 
 export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
@@ -383,16 +383,16 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
   ctx.textAlign = 'left';
   ctx.fillText('CONSPIRACY BOARD · GRAND CONSPIRACY ARCHIVE', 48, 56);
 
-  const center = { x: 700, y: 515 };
+  const center = { x: 700, y: 545 };
   const spots = [
-    { x: 260, y: 220, tilt: -4 },
-    { x: 700, y: 195, tilt: 1.5 },
-    { x: 1140, y: 220, tilt: 4 },
+    { x: 250, y: 225 },
+    { x: 700, y: 215 },
+    { x: 1150, y: 225 },
   ];
 
   const pinAnchors: Array<{ x: number; y: number }> = [];
   for (let i = 0; i < input.topCases.length && i < spots.length; i++) {
-    const anchor = await drawCaseCard(ctx, input.topCases[i], spots[i].x, spots[i].y, spots[i].tilt, input.assets);
+    const anchor = await drawCaseCluster(ctx, input.topCases[i], i + 1, spots[i].x, spots[i].y, input.assets);
     pinAnchors.push({ x: anchor.pinX, y: anchor.pinY });
   }
 

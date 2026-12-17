@@ -17,6 +17,8 @@ import {
   MAX_MARK_STROKES,
   MAX_STORY_CHARS,
   MAX_TOP_CASES,
+  SUSPECT_NODE,
+  isConnectedToSuspect,
   showStepMs,
 } from '../src/games/conspiracy-board/rules';
 import { contentId } from '../src/core/hash';
@@ -224,7 +226,35 @@ describe('conspiracy-board drafts and stale actions', () => {
     }
     expect(s.phase).toBe('connect');
 
-    // p0 drafts 1 placed clue; p1 submits 2; p2 leaves empty -> fallback places 2
+    // Graph connectivity helper: direct, multi-hop chain, and disconnected
+    expect(isConnectedToSuspect([0, 1, 2], [[-1, 0], [0, 1], [1, 2]])).toBe(true);
+    expect(isConnectedToSuspect([0, 1, 2], [[-1, 0], [1, 2]])).toBe(false);
+    expect(isConnectedToSuspect([], [[-1, 0]])).toBe(false);
+    expect(
+      game.actionSchema.safeParse({
+        type: 'connectBoard',
+        round: 1,
+        placed: [
+          { idx: 0, x: 200, y: 700, s: 0.9, r: 0 },
+          { idx: 1, x: 800, y: 700, s: 0.9, r: 0 },
+          { idx: 2, x: 500, y: 760, s: 0.9, r: 0 },
+        ],
+        edges: [[SUSPECT_NODE, 0], [1, 2]], // 1 & 2 lack a path back to suspect
+      }).success,
+    ).toBe(false);
+    expect(
+      game.actionSchema.safeParse({
+        type: 'connectBoard',
+        round: 1,
+        placed: [
+          { idx: 0, x: 200, y: 700, s: 0.9, r: 0 },
+          { idx: 1, x: 800, y: 700, s: 0.9, r: 0 },
+        ],
+        edges: [[SUSPECT_NODE, 0], [0, 1]], // 1 connects via 0 -> suspect
+      }).success,
+    ).toBe(true);
+
+    // p0 drafts 1 placed clue without edges (auto-bridged on expiry); p1 submits chain; p2 leaves empty -> fallback places 2
     game.onAction(s, f.ctx, 'p0', { type: 'draft', round: 1, phase: 'connect', placed: [{ idx: 2, x: 500, y: 720, s: 1.1, r: -4 }] });
     game.onAction(s, f.ctx, 'p1', {
       type: 'connectBoard',
@@ -233,11 +263,17 @@ describe('conspiracy-board drafts and stale actions', () => {
         { idx: 0, x: 250, y: 700, s: 1, r: 0 },
         { idx: 1, x: 750, y: 700, s: 1, r: 5 },
       ],
+      edges: [[SUSPECT_NODE, 0], [0, 1]],
     });
     f.fire('phase'); // connect -> mark
     expect(s.phase).toBe('mark');
-    expect(s.cases[0]).toMatchObject({ placedAuto: false, placed: [{ idx: 2, x: 500, y: 720, s: 1.1, r: -4 }] });
+    expect(s.cases[0]).toMatchObject({
+      placedAuto: false,
+      placed: [{ idx: 2, x: 500, y: 720, s: 1.1, r: -4 }],
+      edges: [[SUSPECT_NODE, 2]],
+    });
     expect(s.cases[1].placedAuto).toBe(false);
+    expect(s.cases[1].edges).toEqual([[SUSPECT_NODE, 0], [0, 1]]);
     expect(s.cases[2].placedAuto).toBe(true);
 
     // p0 drafts strokes, p1 submits blank, p2 leaves unmarked
@@ -315,6 +351,7 @@ describe('conspiracy-board ranked voting, Top-3 discard, Grandmaster show->vote,
           { idx: 0, x: 250, y: 700, s: 1, r: -4 },
           { idx: 1, x: 750, y: 700, s: 1, r: 4 },
         ],
+        edges: [[SUSPECT_NODE, 0], [0, 1]],
       });
     }
     for (const p of ids(5)) game.onAction(s, f.ctx, p, { type: 'markDraw', round: 1, strokes: redStroke });
@@ -404,7 +441,12 @@ describe('conspiracy-board ranked voting, Top-3 discard, Grandmaster show->vote,
       game.onAction(s, f.ctx, p, { type: 'lockClue', round: 0, step: 'item', label: `I-${p}` });
     }
     for (const p of ids(3)) {
-      game.onAction(s, f.ctx, p, { type: 'connectBoard', round: 1, placed: [{ idx: 0, x: 260, y: 700, s: 1, r: 0 }] });
+      game.onAction(s, f.ctx, p, {
+        type: 'connectBoard',
+        round: 1,
+        placed: [{ idx: 0, x: 260, y: 700, s: 1, r: 0 }],
+        edges: [[SUSPECT_NODE, 0]],
+      });
     }
     for (const p of ids(3)) game.onAction(s, f.ctx, p, { type: 'markDraw', round: 1, strokes: redStroke });
     ids(3).forEach((p, i) => game.onAction(s, f.ctx, p, { type: 'writeStory', round: 1, text: `S${i}` }));

@@ -6,6 +6,7 @@ import {
   BookOpen,
   Check,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Crown,
   Eye,
@@ -76,6 +77,7 @@ const ROUND_STEPS = [
 const nameOf = (lobby: Lobby, id: string | null | undefined): string => playerOf(lobby, id)?.name ?? 'Guest';
 const colorOf = (lobby: Lobby, id: string): string => playerOf(lobby, id)?.color ?? GREY;
 const activeIds = (view: V): string[] => view.players.filter((id) => !view.gone.includes(id));
+const shortRelicName = (name: string): string => name.replace(/^The\s+/i, '');
 
 function StepIcon({ stepKey, size = 18 }: { stepKey: (typeof ROUND_STEPS)[number]['key']; size?: number | string }) {
   const props = { size, strokeWidth: 2.2, 'aria-hidden': true as const };
@@ -234,62 +236,204 @@ function VaultScales({ view }: { view: V }) {
   );
 }
 
-function TradeLedgerDrawer({ view, lobby }: { view: V; lobby: Lobby }) {
-  const [open, setOpen] = useState(false);
+type PlayerViewData = NonNullable<V['you']>;
+
+function hasHistory(you: PlayerViewData): boolean {
+  return (
+    you.tradeLog.length > 0 ||
+    you.vaultReceipts.length > 0 ||
+    you.roundClues.length > 0 ||
+    you.heldRounds.length > 0
+  );
+}
+
+function collectHistoryRounds(you: PlayerViewData): number[] {
+  const rounds = new Set<number>();
+  for (const t of you.tradeLog) rounds.add(t.round);
+  for (const v of you.vaultReceipts) rounds.add(v.round);
+  for (const c of you.roundClues) rounds.add(c.round);
+  for (const r of you.heldRounds) rounds.add(r);
+  return [...rounds].sort((a, b) => b - a);
+}
+
+function HistoryButton({ view, onOpen }: { view: V; onOpen: () => void }) {
   const you = view.you;
-  if (!you) return null;
-  if (you.tradeLog.length === 0 && you.vaultReceipts.length === 0) return null;
+  if (!you || !hasHistory(you)) return null;
+  const roundsCount = collectHistoryRounds(you).length;
+  const tradeCount = you.tradeLog.length;
+  const meta = [
+    roundsCount > 0 ? `${roundsCount} round${roundsCount === 1 ? '' : 's'}` : '',
+    tradeCount > 0 ? `${tradeCount} swap${tradeCount === 1 ? '' : 's'}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
-    <div>
-      <button type="button" class="cc-drawer-btn" onClick={() => setOpen((x) => !x)}>
-        <span class="cc-icon-label">
-          <ScrollText size={16} aria-hidden="true" />
-          <span>History ({you.tradeLog.length + you.vaultReceipts.length})</span>
-        </span>
-        {open ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
-      </button>
-      {open && (
-        <div class="g-stack" style={{ marginTop: 'var(--s2)' }}>
-          {you.vaultReceipts.length > 0 && (
-            <ul class="cc-log-list" aria-label="Your Vault receipts">
-              {[...you.vaultReceipts].reverse().map((r, i) => (
-                <li key={i} class="cc-log-row">
-                  <span class="cc-icon-label">
-                    <span class="cc-round-tag">R{r.round}</span>
-                    <RelicGlyph icon={r.icon} size={16} />
-                    <span class="cc-log-name">{r.name.replace(/^The\s+/i, '')}</span>
-                  </span>
-                  <span class={r.destroyedRound !== null ? 'cc-tag-burned cc-icon-label' : r.pure ? 'cc-tag-pure cc-icon-label' : 'cc-tag-cursed cc-icon-label'}>
-                    {r.pure ? <Sparkles size={14} aria-hidden="true" /> : <Skull size={14} aria-hidden="true" />}
-                    <span>{r.pure ? (r.points > 1 ? `×${r.points}` : 'Pure') : 'Cursed'}</span>
-                    {r.destroyedRound !== null && <Flame size={14} aria-hidden="true" />}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {you.tradeLog.length > 0 && (
-            <ul class="cc-log-list" aria-label="Your trade ledger">
-              {[...you.tradeLog].reverse().map((t, i) => (
-                <li key={i} class="cc-log-row">
-                  <span class="cc-icon-label">
-                    <span class="cc-round-tag">R{t.round}</span>
-                    <span class="cc-log-name">{nameOf(lobby, t.partnerId)}</span>
-                  </span>
-                  <span class="cc-log-swap">
-                    <RelicGlyph icon={t.sentIcon} size={15} />
-                    <span>{t.sent.replace(/^The\s+/i, '')}</span>
-                    <ArrowLeftRight size={13} aria-hidden="true" />
-                    <RelicGlyph icon={t.receivedIcon} size={15} />
-                    <span>{t.received.replace(/^The\s+/i, '')}</span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+    <button type="button" class="cc-drawer-btn" onClick={onOpen}>
+      <span class="cc-icon-label">
+        <ScrollText size={16} aria-hidden="true" />
+        <span class="cc-drawer-title">History</span>
+      </span>
+      <span class="cc-drawer-meta">
+        <span>{meta}</span>
+        <ChevronRight size={17} aria-hidden="true" />
+      </span>
+    </button>
+  );
+}
+
+function HistoryModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose: () => void }) {
+  const you = view.you;
+  if (!you) return null;
+  const rounds = collectHistoryRounds(you);
+
+  return (
+    <div class="cc-modal-backdrop" onClick={onClose}>
+      <div
+        class="cc-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Your Court History"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div class="cc-modal-head">
+          <strong>Your History</strong>
+          <button
+            type="button"
+            class="btn btn-ghost btn-s"
+            aria-label="Close history"
+            onClick={onClose}
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
         </div>
-      )}
+
+        <div class="cc-hist-list">
+          {rounds.map((r) => {
+            const receipt = you.vaultReceipts.find((v) => v.round === r) ?? null;
+            const held = !receipt && you.heldRounds.includes(r);
+            const clue = you.roundClues.find((c) => c.round === r) ?? null;
+            const trades = you.tradeLog.filter((t) => t.round === r);
+
+            return (
+              <section key={r} class="cc-hist-round" aria-label={`Round ${r} history`}>
+                <div class="cc-hist-round-head">
+                  <span class="cc-hist-round-title">
+                    <strong>Round {r}</strong>
+                    {r === view.round && <span class="cc-hist-now">Now</span>}
+                  </span>
+                  {receipt ? (
+                    receipt.destroyedRound !== null ? (
+                      <span class="cc-hist-outcome is-burned">
+                        <Flame size={13} aria-hidden="true" />
+                        <span>Burned R{receipt.destroyedRound}</span>
+                      </span>
+                    ) : receipt.pure ? (
+                      <span class="cc-hist-outcome is-pure">
+                        <Sparkles size={13} aria-hidden="true" />
+                        <span>{receipt.points > 1 ? `Pure ×${receipt.points}` : 'Pure'}</span>
+                      </span>
+                    ) : (
+                      <span class="cc-hist-outcome is-cursed">
+                        <Skull size={13} aria-hidden="true" />
+                        <span>Cursed</span>
+                      </span>
+                    )
+                  ) : held ? (
+                    <span class="cc-hist-outcome is-held">
+                      <Lock size={13} aria-hidden="true" />
+                      <span>Held</span>
+                    </span>
+                  ) : r === view.round ? (
+                    <span class="cc-hist-outcome is-live">In progress</span>
+                  ) : null}
+                </div>
+
+                {receipt && (
+                  <div class="cc-hist-offering">
+                    <span class="cc-hist-label">Offered</span>
+                    <span class="cc-hist-relic">
+                      <RelicGlyph icon={receipt.icon} size={16} />
+                      <span>{shortRelicName(receipt.name)}</span>
+                    </span>
+                    {receipt.destroyedRound !== null && (
+                      <span class="cc-hist-was">({receipt.pure ? 'was Pure' : 'was Cursed'})</span>
+                    )}
+                  </div>
+                )}
+
+                {clue && (
+                  <div class="cc-hist-clue">
+                    <span
+                      class={`cc-shadow-pill${
+                        clue.shadowSense === 0
+                          ? ' is-clear'
+                          : clue.shadowSense === null
+                            ? ' is-muted'
+                            : ''
+                      }`}
+                    >
+                      {clue.shadowSense === null ? (
+                        <>
+                          <EyeOff size={14} aria-hidden="true" />
+                          <span>Sense unfilled</span>
+                        </>
+                      ) : clue.shadowSense === 0 ? (
+                        <>
+                          <ShieldCheck size={14} aria-hidden="true" />
+                          <span>0 Shadows · Clear</span>
+                        </>
+                      ) : (
+                        <>
+                          <Eye size={14} aria-hidden="true" />
+                          <span>{clue.shadowSense} Shadow{clue.shadowSense > 1 ? 's' : ''}</span>
+                        </>
+                      )}
+                    </span>
+                    {clue.roleClue && (
+                      <p class="cc-hist-clue-text">
+                        <RoleClueGlyph kind={clue.roleClue.kind} />
+                        <span>{clue.roleClue.text}</span>
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {trades.length > 0 ? (
+                  <ul class="cc-hist-trades" aria-label={`Round ${r} swaps`}>
+                    {trades.map((t, i) => {
+                      const partnerName = nameOf(lobby, t.partnerId);
+                      const partnerColor = colorOf(lobby, t.partnerId);
+                      return (
+                        <li key={i} class="cc-hist-trade">
+                          <div class="cc-hist-partner">
+                            <Avatar name={partnerName} color={partnerColor} size="24px" />
+                            <strong>{partnerName}</strong>
+                          </div>
+                          <div class="cc-hist-swap">
+                            <span class="cc-hist-dir is-gave">Gave</span>
+                            <span class="cc-hist-relic">
+                              <RelicGlyph icon={t.sentIcon} size={15} />
+                              <span>{shortRelicName(t.sent)}</span>
+                            </span>
+                            <span class="cc-hist-dir is-got">Got</span>
+                            <span class="cc-hist-relic">
+                              <RelicGlyph icon={t.receivedIcon} size={15} />
+                              <span>{shortRelicName(t.received)}</span>
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p class="cc-hist-empty">No swaps this round.</p>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -301,6 +445,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   const you = view.you;
   const [roleOpen, setRoleOpen] = useState(false);
   const [rolesGuideOpen, setRolesGuideOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [pickedRelic, setPickedRelic] = useState<0 | 1 | null>(null);
   const [partnerCode, setPartnerCode] = useState('');
   const [offeringPick, setOfferingPick] = useState<0 | 1 | 'hold' | null>(null);
@@ -309,6 +454,9 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     setOfferingPick(null);
     setPartnerCode('');
     setPickedRelic(null);
+    if (view.phase === 'role' || view.phase === 'verdict' || view.phase === 'done') {
+      setHistoryOpen(false);
+    }
   }, [view.round, view.phase]);
 
   useEffect(() => {
@@ -401,6 +549,9 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
             <RolesListContent loyalistCount={view.loyalistCount} usurperCount={view.usurperCount} />
           </div>
         </div>
+      )}
+      {historyOpen && (
+        <HistoryModal view={view} lobby={lobby} onClose={() => setHistoryOpen(false)} />
       )}
       {showMiniVault && <MiniVault view={view} />}
     </>
@@ -631,7 +782,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
           </div>
         )}
 
-        <TradeLedgerDrawer view={view} lobby={lobby} />
+        <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
 
         {senseDone && (
           <div class="cc-dock">
@@ -696,6 +847,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                 : `You offered ${you.hand[you.myChoice].name} to the Vault.`}
             </p>
             <DoneWall lobby={lobby} ids={activeIds(view)} done={view.submittedPlayers} />
+            <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
           </div>
         ) : (
           <>
@@ -724,6 +876,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
               <Lock size={17} aria-hidden="true" />
               <span>Hold both relics (Deposit 0)</span>
             </button>
+            <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
             <div class="cc-dock">
               <button
                 type="button"
@@ -748,6 +901,8 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   if (view.phase === 'audience') {
     const isReady = view.audienceReady.includes(me);
     const sum = view.lastOffering;
+    const thisRoundReceipt = you.vaultReceipts.find((r) => r.round === view.round) ?? null;
+    const thisRoundHeld = !thisRoundReceipt && you.heldRounds.includes(view.round);
     return (
       <div class="cc-phone">
         {header}
@@ -790,7 +945,35 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
           </div>
         )}
 
-        <TradeLedgerDrawer view={view} lobby={lobby} />
+        {thisRoundReceipt ? (
+          <div class={`cc-your-offering ${thisRoundReceipt.pure ? 'is-pure' : 'is-cursed'}`}>
+            <span class="cc-icon-label">
+              <RelicGlyph icon={thisRoundReceipt.icon} size={17} />
+              <span>
+                You offered <strong>{shortRelicName(thisRoundReceipt.name)}</strong>
+              </span>
+            </span>
+            <span class={thisRoundReceipt.pure ? 'cc-tag-pure cc-icon-label' : 'cc-tag-cursed cc-icon-label'}>
+              {thisRoundReceipt.pure ? <Sparkles size={14} aria-hidden="true" /> : <Skull size={14} aria-hidden="true" />}
+              <span>
+                {thisRoundReceipt.pure
+                  ? thisRoundReceipt.points > 1
+                    ? `Pure ×${thisRoundReceipt.points}`
+                    : 'Pure'
+                  : 'Cursed'}
+              </span>
+            </span>
+          </div>
+        ) : thisRoundHeld ? (
+          <div class="cc-your-offering is-held">
+            <span class="cc-icon-label">
+              <Lock size={16} aria-hidden="true" />
+              <span>You held both relics this round</span>
+            </span>
+          </div>
+        ) : null}
+
+        <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
 
         <div class="cc-dock">
           <button
@@ -839,6 +1022,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
               : 'Vetoing a Usurper destroys their past deposits. Vetoing the Prince loses the game!'}
           </p>
         </div>
+        <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
         <Vote
           options={options}
           value={you.myVote}

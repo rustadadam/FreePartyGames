@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Circle,
   Hand,
+  Link2,
   MoveDiagonal2,
   Pencil,
   Undo2,
@@ -21,8 +22,13 @@ import {
   CLUE_BASE_PCT,
   LEAD_SPOT,
   MARKER_COLOR,
+  MAX_EDGES,
   MAX_MARK_STROKES,
+  SUSPECT_NODE,
+  type BoardEdge,
   controlSpots,
+  normalizeEdge,
+  reachableClueIndices,
 } from './rules';
 
 export function HouseSvgShape({ s }: { s: CardShape }) {
@@ -171,42 +177,57 @@ function clueStyle(c: { x: number; y: number; s: number; r: number }) {
   };
 }
 
-/** Read-only corkboard snapshot showing the Lead Suspect, placed clues, red strings, and optional red ink marks. */
+function nodeAnchor(node: number, placed: readonly PlacedClue[]): { x: number; y: number } | null {
+  if (node === SUSPECT_NODE) return { x: LEAD_SPOT.x, y: LEAD_SPOT.y - 45 };
+  const c = placed.find((p) => p.idx === node);
+  return c ? { x: c.x, y: c.y - 35 } : null;
+}
+
+/** Read-only corkboard snapshot showing the Lead Suspect, placed clues, custom red strings, and optional red ink marks. */
 export function CaseBoardStage({
   lead,
   hand,
   placed,
+  edges,
   assets,
   markAsset,
   strokes,
   animateStrokes,
+  unboxed,
   class: cls,
 }: {
   lead: CardEntry;
   hand: CardEntry[];
   placed: PlacedClue[];
+  edges: BoardEdge[];
   assets: AssetMap;
   markAsset?: string | null;
   strokes?: Stroke[];
   animateStrokes?: number | boolean;
+  unboxed?: boolean;
   class?: string;
 }) {
   const drawing = markAsset ? (assets[markAsset] as Drawing | undefined) : undefined;
   return (
-    <div class={`cb-board-canvas${cls ? ` ${cls}` : ''}`}>
+    <div class={`cb-board-canvas${unboxed ? ' is-unboxed' : ''}${cls ? ` ${cls}` : ''}`}>
       <svg class="cb-board-strings" viewBox={`0 0 ${BOARD_UNITS} ${BOARD_UNITS}`} aria-hidden="true">
-        {placed.map((p) => (
-          <line
-            key={p.idx}
-            x1={LEAD_SPOT.x}
-            y1={LEAD_SPOT.y - 60}
-            x2={p.x}
-            y2={p.y - 40}
-            stroke="var(--cb-string)"
-            stroke-width="6"
-            stroke-linecap="round"
-          />
-        ))}
+        {edges.map(([a, b]) => {
+          const pA = nodeAnchor(a, placed);
+          const pB = nodeAnchor(b, placed);
+          if (!pA || !pB) return null;
+          return (
+            <line
+              key={`${a}:${b}`}
+              x1={pA.x}
+              y1={pA.y}
+              x2={pB.x}
+              y2={pB.y}
+              stroke="var(--cb-string)"
+              stroke-width="6"
+              stroke-linecap="round"
+            />
+          );
+        })}
       </svg>
       <div
         class="cb-board-lead"
@@ -253,6 +274,8 @@ function DragClue({
   card,
   assets,
   selected,
+  unlinked,
+  linkTarget,
   onSelect,
   onMove,
 }: {
@@ -260,12 +283,18 @@ function DragClue({
   card: CardEntry;
   assets: AssetMap;
   selected: boolean;
+  unlinked: boolean;
+  linkTarget: boolean;
   onSelect(): void;
   onMove(x: number, y: number): void;
 }) {
   const down = (e: PointerEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (linkTarget) {
+      onSelect();
+      return;
+    }
     const el = e.currentTarget as HTMLElement;
     const box = (el.parentElement as HTMLElement).getBoundingClientRect();
     const k = BOARD_UNITS / box.width;
@@ -287,7 +316,7 @@ function DragClue({
   };
   return (
     <div
-      class={`cb-board-clue is-live${selected ? ' is-selected' : ''}`}
+      class={`cb-board-clue is-live${selected ? ' is-selected' : ''}${unlinked ? ' is-unlinked' : ''}${linkTarget ? ' is-link-target' : ''}`}
       style={{ ...clueStyle(st), zIndex: st.z }}
       tabIndex={0}
       role="button"
@@ -361,6 +390,7 @@ export function ConnectBoardEditor({
   lead,
   hand,
   placed,
+  edges,
   onChange,
   assets,
   disabled,
@@ -368,27 +398,64 @@ export function ConnectBoardEditor({
   lead: CardEntry;
   hand: CardEntry[];
   placed: LiveClue[];
-  onChange(next: LiveClue[]): void;
+  edges: BoardEdge[];
+  onChange(nextPlaced: LiveClue[], nextEdges: BoardEdge[]): void;
   assets: AssetMap;
   disabled?: boolean;
 }) {
   const [selIdx, setSelIdx] = useState<number | null>(null);
+  const [linkFrom, setLinkFrom] = useState<number | null>(null);
   const topZ = useRef(10);
   const boardRef = useRef<HTMLDivElement>(null);
   const picked = placed.find((p) => p.idx === selIdx) ?? null;
+  const reached = reachableClueIndices(
+    placed.map((p) => p.idx),
+    edges,
+  );
 
   const patch = (idx: number, change: Partial<LiveClue>) =>
-    onChange(placed.map((p) => (p.idx === idx ? { ...p, ...change } : p)));
+    onChange(
+      placed.map((p) => (p.idx === idx ? { ...p, ...change } : p)),
+      edges,
+    );
 
-  const select = (idx: number) => {
-    setSelIdx(idx);
-    patch(idx, { z: ++topZ.current });
+  const toggleEdge = (a: number, b: number) => {
+    if (a === b) return;
+    const [na, nb] = normalizeEdge(a, b);
+    const exists = edges.some(([ea, eb]) => ea === na && eb === nb);
+    if (exists) {
+      onChange(
+        placed,
+        edges.filter(([ea, eb]) => !(ea === na && eb === nb)),
+      );
+    } else if (edges.length < MAX_EDGES) {
+      onChange(placed, [...edges, [na, nb]]);
+    }
+  };
+
+  const selectNode = (node: number) => {
+    if (disabled) return;
+    if (linkFrom !== null) {
+      if (linkFrom !== node) toggleEdge(linkFrom, node);
+      setLinkFrom(null);
+      return;
+    }
+    if (node === SUSPECT_NODE) {
+      setSelIdx(null);
+      return;
+    }
+    setSelIdx(node);
+    patch(node, { z: ++topZ.current });
   };
 
   const remove = () => {
     if (selIdx === null) return;
-    onChange(placed.filter((p) => p.idx !== selIdx));
+    onChange(
+      placed.filter((p) => p.idx !== selIdx),
+      edges.filter(([a, b]) => a !== selIdx && b !== selIdx),
+    );
     setSelIdx(null);
+    setLinkFrom(null);
   };
 
   return (
@@ -398,27 +465,56 @@ export function ConnectBoardEditor({
         class="cb-board-canvas cb-connect-board"
         role="group"
         aria-label={`Conspiracy board for ${lead.label}`}
-        onPointerDown={() => setSelIdx(null)}
+        onPointerDown={() => {
+          setSelIdx(null);
+          setLinkFrom(null);
+        }}
       >
-        <svg class="cb-board-strings" viewBox={`0 0 ${BOARD_UNITS} ${BOARD_UNITS}`} aria-hidden="true">
-          {placed.map((p) => (
-            <line
-              key={p.idx}
-              x1={LEAD_SPOT.x}
-              y1={LEAD_SPOT.y - 60}
-              x2={p.x}
-              y2={p.y - 40}
-              stroke="var(--cb-string)"
-              stroke-width="6"
-              stroke-linecap="round"
-            />
-          ))}
+        <svg class="cb-board-strings" viewBox={`0 0 ${BOARD_UNITS} ${BOARD_UNITS}`}>
+          {edges.map(([a, b]) => {
+            const pA = nodeAnchor(a, placed);
+            const pB = nodeAnchor(b, placed);
+            if (!pA || !pB) return null;
+            return (
+              <g key={`${a}:${b}`}>
+                <line
+                  x1={pA.x}
+                  y1={pA.y}
+                  x2={pB.x}
+                  y2={pB.y}
+                  stroke="var(--cb-string)"
+                  stroke-width="6"
+                  stroke-linecap="round"
+                />
+                {!disabled && (
+                  <line
+                    x1={pA.x}
+                    y1={pA.y}
+                    x2={pB.x}
+                    y2={pB.y}
+                    stroke="transparent"
+                    stroke-width="28"
+                    class="cb-edge-hit"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      toggleEdge(a, b);
+                    }}
+                  />
+                )}
+              </g>
+            );
+          })}
         </svg>
         <div
-          class="cb-board-lead"
+          class={`cb-board-lead${linkFrom !== null ? ' is-link-target' : ''}`}
           style={{
             left: `${LEAD_SPOT.x / 10}%`,
             top: `${LEAD_SPOT.y / 10}%`,
+          }}
+          onPointerDown={(e) => {
+            if (linkFrom === null) return;
+            e.stopPropagation();
+            selectNode(SUSPECT_NODE);
           }}
         >
           <EvidenceMedia evidence={lead.photo} assets={assets} caption={lead.label} stamp="SUSPECT" pin="pin" tilt={-2} />
@@ -433,7 +529,9 @@ export function ConnectBoardEditor({
               card={card}
               assets={assets}
               selected={!disabled && p.idx === selIdx}
-              onSelect={() => !disabled && select(p.idx)}
+              unlinked={!reached.has(p.idx)}
+              linkTarget={!disabled && linkFrom !== null && linkFrom !== p.idx}
+              onSelect={() => selectNode(p.idx)}
               onMove={(x, y) => !disabled && patch(p.idx, { x, y })}
             />
           );
@@ -445,9 +543,21 @@ export function ConnectBoardEditor({
               class="cb-clue-x"
               style={spot(controlSpots(picked).remove)}
               aria-label={`Remove ${hand[picked.idx]?.label ?? 'clue'}`}
+              onPointerDown={(e) => e.stopPropagation()}
               onClick={remove}
             >
               <X aria-hidden="true" size={16} strokeWidth={3.5} />
+            </button>
+            <button
+              type="button"
+              class={`cb-clue-link${linkFrom === picked.idx ? ' is-active' : ''}`}
+              style={{ left: `${picked.x / 10}%`, top: `${Math.max(6, picked.y / 10 - 12)}%` }}
+              aria-label="Connect red string to another card"
+              aria-pressed={linkFrom === picked.idx}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setLinkFrom((cur) => (cur === picked.idx ? null : picked.idx))}
+            >
+              <Link2 aria-hidden="true" size={16} strokeWidth={2.5} />
             </button>
             <Grip key={picked.idx} st={picked} board={boardRef} onChange={(c) => patch(picked.idx, c)} />
           </div>
@@ -496,6 +606,7 @@ export function ZoomMarkBoard({
   lead,
   hand,
   placed,
+  edges,
   assets,
   strokes,
   onChange,
@@ -504,6 +615,7 @@ export function ZoomMarkBoard({
   lead: CardEntry;
   hand: CardEntry[];
   placed: PlacedClue[];
+  edges: BoardEdge[];
   assets: AssetMap;
   strokes: Stroke[];
   onChange(next: Stroke[]): void;
@@ -601,7 +713,7 @@ export function ZoomMarkBoard({
             class={`cb-zoom-sheet${activeTool === 'pan' ? ' is-pan' : ' is-draw'}`}
             onPointerDown={onDown}
           >
-            <CaseBoardStage lead={lead} hand={hand} placed={placed} assets={assets} strokes={shownStrokes} />
+            <CaseBoardStage lead={lead} hand={hand} placed={placed} edges={edges} assets={assets} strokes={shownStrokes} />
           </div>
         </div>
         <button

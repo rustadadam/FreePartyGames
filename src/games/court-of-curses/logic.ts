@@ -132,6 +132,18 @@ interface VaultEntry {
   destroyedRound: number | null;
 }
 
+interface ClueEntry {
+  round: number;
+  playerId: string;
+  shadowSense: number | null;
+  roleClue: { kind: RoleClue['kind']; text: string } | null;
+}
+
+interface HeldEntry {
+  round: number;
+  playerId: string;
+}
+
 interface RoundSummary {
   round: number;
   pureAdded: number;
@@ -194,7 +206,9 @@ export interface CourtState {
 
   shadowSense: Record<string, number | null>;
   roleClues: Record<string, RoleClue | null>;
+  clueHistory: ClueEntry[];
   vaultHistory: VaultEntry[];
+  heldHistory: HeldEntry[];
   lastDisgracedId: string | null;
   lastOffering: RoundSummary | null;
   lastVeto: VetoOutcome | null;
@@ -235,6 +249,12 @@ export interface PlayerView {
     receivedIcon: RelicIcon;
   }[];
   vaultReceipts: { round: number; name: string; icon: RelicIcon; pure: boolean; points: number; destroyedRound: number | null }[];
+  roundClues: {
+    round: number;
+    shadowSense: number | null;
+    roleClue: { kind: RoleClue['kind']; text: string } | null;
+  }[];
+  heldRounds: number[];
 }
 
 export interface CourtView {
@@ -523,6 +543,7 @@ function finishPromenade(s: CourtState, ctx: GameCtx): void {
     if (trades.length < s.senseTarget) {
       s.shadowSense[pid] = null;
       s.roleClues[pid] = null;
+      s.clueHistory.push({ round: s.round, playerId: pid, shadowSense: null, roleClue: null });
       continue;
     }
     const partners = trades.map((t) => partnerOfTrade(t, pid));
@@ -582,6 +603,14 @@ function finishPromenade(s: CourtState, ctx: GameCtx): void {
     } else {
       s.roleClues[pid] = null;
     }
+
+    const clue = s.roleClues[pid];
+    s.clueHistory.push({
+      round: s.round,
+      playerId: pid,
+      shadowSense: shadows,
+      roleClue: clue ? { kind: clue.kind, text: clue.text } : null,
+    });
   }
 
   s.phase = 'offering';
@@ -615,7 +644,10 @@ function finishOffering(s: CourtState, ctx: GameCtx): void {
   const depositors: { pid: string; relicIndex: 0 | 1 }[] = [];
   for (const pid of s.playerIds) {
     const choice = s.offerChoices[pid] ?? 'hold';
-    if (choice === 'hold') continue;
+    if (choice === 'hold') {
+      s.heldHistory.push({ round: s.round, playerId: pid });
+      continue;
+    }
     const hand = s.hands[pid];
     const relic = hand[choice];
     const isPrincePure = s.roles[pid] === 'prince' && relic.pure;
@@ -825,7 +857,9 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
 
       shadowSense: {},
       roleClues: {},
+      clueHistory: [],
       vaultHistory: [],
+      heldHistory: [],
       lastDisgracedId: null,
       lastOffering: null,
       lastVeto: null,
@@ -1117,6 +1151,16 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
             points: e.points,
             destroyedRound: e.destroyedRound,
           })),
+        roundClues: s.clueHistory
+          .filter((c) => c.playerId === pid)
+          .map((c) => ({
+            round: c.round,
+            shadowSense: c.shadowSense,
+            roleClue: c.roleClue,
+          })),
+        heldRounds: s.heldHistory
+          .filter((h) => h.playerId === pid)
+          .map((h) => h.round),
       };
     }
 

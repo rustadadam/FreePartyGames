@@ -521,17 +521,32 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--s2);
   width: 100%;
   min-height: 44px;
   padding: var(--s2) var(--s3);
   border-radius: var(--r-s);
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--cc-brass) 45%, var(--line));
   background: var(--surface);
-  color: var(--muted);
+  color: var(--text);
   font-family: var(--font-body);
   font-size: var(--t-s);
   font-weight: 700;
   cursor: pointer;
+}
+
+.cc-drawer-title {
+  color: var(--text);
+}
+
+.cc-drawer-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 /* Readout & receipts */
@@ -582,6 +597,35 @@
   color: var(--accent);
 }
 
+.cc-shadow-pill.is-muted {
+  background: var(--surface);
+  color: var(--muted);
+}
+
+.cc-your-offering {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: var(--t-s);
+}
+
+.cc-your-offering.is-pure {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.cc-your-offering.is-cursed {
+  border-color: color-mix(in srgb, var(--accent-2) 55%, var(--line));
+}
+
+.cc-your-offering.is-held {
+  color: var(--muted);
+}
+
 .cc-recap-pills {
   display: flex;
   flex-wrap: wrap;
@@ -612,7 +656,133 @@
   color: var(--accent-2);
 }
 
-.cc-log-list {
+/* Round-by-round Phone History */
+.cc-hist-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+.cc-hist-round {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.cc-hist-round-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.cc-hist-round-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-family: var(--font-display);
+  font-size: var(--t-m);
+}
+
+.cc-hist-now {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--crown) 18%, var(--stage));
+  color: var(--crown);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cc-hist-outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cc-hist-outcome.is-pure {
+  background: color-mix(in srgb, var(--accent) 18%, var(--stage));
+  color: var(--accent);
+}
+
+.cc-hist-outcome.is-cursed {
+  background: color-mix(in srgb, var(--accent-2) 18%, var(--stage));
+  color: var(--accent-2);
+}
+
+.cc-hist-outcome.is-burned {
+  background: color-mix(in srgb, var(--danger) 18%, var(--stage));
+  color: var(--danger);
+}
+
+.cc-hist-outcome.is-held,
+.cc-hist-outcome.is-live {
+  background: var(--stage);
+  color: var(--muted);
+}
+
+.cc-hist-offering {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px var(--s2);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  background: var(--stage);
+  font-size: var(--t-s);
+}
+
+.cc-hist-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.cc-hist-was {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cc-hist-clue {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-s);
+  background: var(--stage);
+  border-left: 3px solid var(--accent);
+}
+
+.cc-hist-clue-text {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0;
+  font-size: var(--t-s);
+  line-height: 1.35;
+}
+
+.cc-hist-clue-text svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--crown);
+}
+
+.cc-hist-trades {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -621,35 +791,66 @@
   list-style: none;
 }
 
-.cc-log-row {
+.cc-hist-trade {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
+  flex-direction: column;
+  gap: 6px;
   padding: var(--s2) var(--s3);
   border-radius: var(--r-s);
-  background: var(--surface);
-  font-size: var(--t-s);
+  background: var(--stage);
+  border: 1px solid color-mix(in srgb, var(--cc-brass) 30%, var(--line));
 }
 
-.cc-round-tag {
+.cc-hist-partner {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 15px;
+}
+
+.cc-hist-swap {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 5px var(--s2);
+  padding-left: var(--s1);
+}
+
+.cc-hist-dir {
   font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.cc-hist-dir.is-gave {
+  background: color-mix(in srgb, var(--muted) 16%, var(--surface));
   color: var(--muted);
 }
 
-.cc-log-name {
-  font-weight: 700;
+.cc-hist-dir.is-got {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent);
 }
 
-.cc-log-swap {
+.cc-hist-relic {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 0;
+}
+
+.cc-hist-empty {
+  margin: 0;
+  font-size: var(--t-s);
   color: var(--muted);
-  font-size: 13px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
 .cc-tag-pure {
@@ -662,11 +863,6 @@
   color: var(--accent-2);
   font-family: var(--font-mono);
   font-weight: 700;
-}
-
-.cc-tag-burned {
-  color: var(--muted);
-  text-decoration: line-through;
 }
 
 .cc-hold-btn {

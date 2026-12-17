@@ -252,6 +252,39 @@ describe('court-of-curses role powers & vault rules', () => {
     s.vaultCursed = s.cursedTarget;
     expect(drawReplacementPureChance(s)).toBeCloseTo(0.75);
   });
+
+  it('retains per-round Shadow Sense, role clues, and hold records across rounds in player views', () => {
+    const { h, st, act } = startGame(6, 5);
+    advancePastRole(h, st);
+    const s = st();
+    const wizard = s.playerIds.find((id) => s.roles[id] === 'wizard')!;
+    const others = s.playerIds.filter((id) => id !== wizard);
+
+    // Wizard trades with 2 players (Sense Target = 2 for 6 players) in Round 1.
+    doSwap(st, act, wizard, others[0], 0, 0);
+    doSwap(st, act, wizard, others[1], 1, 0);
+    h.runUntil(() => st().phase === 'offering');
+
+    // Wizard holds in Round 1; others0 deposits.
+    for (const pid of st().playerIds) {
+      act(pid, { type: 'deposit', round: st().round, choice: pid === others[0] ? 0 : 'hold' });
+    }
+    expect(st().phase).toBe('audience');
+
+    // Skip through veto into Round 2 promenade.
+    for (const pid of st().playerIds) act(pid, { type: 'audienceReady', round: st().round });
+    for (const pid of st().playerIds) act(pid, { type: 'vetoVote', round: st().round, target: 'skip' });
+    h.runUntil(() => st().phase === 'promenade');
+    expect(st().round).toBe(2);
+
+    const viewWizard = courtOfCurses.view(st(), { kind: 'player', id: wizard }) as CourtView;
+    expect(viewWizard.you?.roundClues).toHaveLength(1);
+    expect(viewWizard.you?.roundClues[0].round).toBe(1);
+    expect(viewWizard.you?.roundClues[0].shadowSense).not.toBeNull();
+    expect(viewWizard.you?.roundClues[0].roleClue?.kind).toBe('wizard');
+    expect(viewWizard.you?.heldRounds).toEqual([1]);
+    expect(viewWizard.you?.tradeLog).toHaveLength(2);
+  });
 });
 
 describe('court-of-curses secret isolation', () => {

@@ -41,14 +41,20 @@ import {
   GRAND_VOTE_MS,
   MARK_MS,
   MAX_DATA_URL_CHARS,
+  MAX_EDGES,
   MAX_HAND_CARDS,
   MAX_LABEL_CHARS,
   MAX_MARK_STROKES,
   MAX_STORY_CHARS,
   MAX_TOP_CASES,
   MARKER_COLOR,
+  SUSPECT_NODE,
   WRITE_MS,
+  type BoardEdge,
+  isConnectedToSuspect,
   mod,
+  normalizeEdge,
+  reachableClueIndices,
   showStepMs,
 } from './rules';
 
@@ -92,8 +98,8 @@ export interface CbSettings {
 
 const settingsFields: SettingField[] = [
   { key: 'dropSeconds', label: 'Photo upload time', hint: 'Time per clue photo upload', min: 20, max: 120, step: 5, unit: 's' },
-  { key: 'connectSeconds', label: 'Board build time', hint: 'Time to place clues onto the board', min: 20, max: 120, step: 5, unit: 's' },
-  { key: 'markSeconds', label: 'Marker time', hint: 'Time to draw red lines and circles', min: 15, max: 90, step: 5, unit: 's' },
+  { key: 'connectSeconds', label: 'Board build time', hint: 'Time to place and wire clues', min: 20, max: 120, step: 5, unit: 's' },
+  { key: 'markSeconds', label: 'Marker & stamp time', hint: 'Time to draw red circles and arrows', min: 15, max: 120, step: 5, unit: 's' },
   { key: 'writeSeconds', label: 'Writing time', hint: 'Time to write conspiracies and grand stories', min: 15, max: 90, step: 5, unit: 's' },
 ];
 
@@ -118,13 +124,30 @@ const PlacedClueSchema = z
   .strict();
 
 const PlacedListSchema = z.array(PlacedClueSchema).min(1).max(MAX_HAND_CARDS);
+const NodeIdxSchema = z.number().int().min(SUSPECT_NODE).max(MAX_HAND_CARDS - 1);
+const EdgeSchema = z.tuple([NodeIdxSchema, NodeIdxSchema]);
+const EdgesSchema = z.array(EdgeSchema).min(1).max(MAX_EDGES);
+
+function validateEdges(placed: PlacedClue[], edges: BoardEdge[]): string | null {
+  const valid = new Set<number>([SUSPECT_NODE, ...placed.map((p) => p.idx)]);
+  const seen = new Set<string>();
+  for (const [a, b] of edges) {
+    if (a === b) return 'self-loop edge';
+    if (!valid.has(a) || !valid.has(b)) return 'edge endpoint not placed';
+    const [na, nb] = normalizeEdge(a, b);
+    const key = `${na}:${nb}`;
+    if (seen.has(key)) return 'duplicate edge';
+    seen.add(key);
+  }
+  return null;
+}
 
 export const actionSchema = z
   .discriminatedUnion('type', [
     z.object({ type: z.literal('upload'), round: ClueRound, step: ClueStep, dataUrl: DataUrl }).strict(),
     z.object({ type: z.literal('house'), round: ClueRound, step: ClueStep }).strict(),
     z.object({ type: z.literal('lockClue'), round: ClueRound, step: ClueStep, label: LabelText.optional() }).strict(),
-    z.object({ type: z.literal('connectBoard'), round: z.literal(1), placed: PlacedListSchema }).strict(),
+    z.object({ type: z.literal('connectBoard'), round: z.literal(1), placed: PlacedListSchema, edges: EdgesSchema }).strict(),
     z.object({ type: z.literal('markDraw'), round: z.literal(1), strokes: StrokesSchema }).strict(),
     z.object({ type: z.literal('writeStory'), round: z.literal(1), text: StoryText }).strict(),
     z.object({ type: z.literal('caseVote'), round: z.literal(1), ranking: z.array(Id).min(1).max(MAX_TOP_CASES) }).strict(),
@@ -136,6 +159,7 @@ export const actionSchema = z
         round: z.union([z.literal(1), z.literal(2)]),
         phase: z.enum(['connect', 'mark', 'write', 'grand-write']),
         placed: PlacedListSchema.optional(),
+        edges: EdgesSchema.optional(),
         strokes: StrokesSchema.optional(),
         text: z.string().max(MAX_STORY_CHARS).optional(),
       })
@@ -143,9 +167,18 @@ export const actionSchema = z
   ])
   .superRefine((d, ctx) => {
     if (d.type === 'connectBoard') {
-      const idxs = new Set(d.placed.map((p) => p.idx));
-      if (idxs.size !== d.placed.length) {
+      const idxs = d.placed.map((p) => p.idx);
+      if (new Set(idxs).size !== d.placed.length) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'duplicate hand index' });
+        return;
+      }
+      const edgeErr = validateEdges(d.placed, d.edges);
+      if (edgeErr) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: edgeErr });
+        return;
+      }
+      if (!isConnectedToSuspect(idxs, d.edges)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'all placed clues must connect back to suspect' });
       }
       return;
     }
@@ -161,8 +194,15 @@ export const actionSchema = z
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'invalid connect draft' });
         return;
       }
-      const idxs = new Set(d.placed.map((p) => p.idx));
-      if (idxs.size !== d.placed.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'duplicate hand index' });
+      const idxs = d.placed.map((p) => p.idx);
+      if (new Set(idxs).size !== d.placed.length) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'duplicate hand index' });
+        return;
+      }
+      if (d.edges) {
+        const edgeErr = validateEdges(d.placed, d.edges);
+        if (edgeErr) ctx.addIssue({ code: z.ZodIssueCode.custom, message: edgeErr });
+      }
       return;
     }
     if (d.phase === 'mark') {
@@ -188,6 +228,7 @@ export interface CaseBoard {
   lead: CardEntry;
   hand: CardEntry[];
   placed: PlacedClue[];
+  edges: BoardEdge[];
   placedAuto: boolean;
   builder: string;
   annotator: string;
@@ -215,6 +256,7 @@ export interface DraftEntry {
   round: 1 | 2;
   phase: 'connect' | 'mark' | 'write' | 'grand-write';
   placed?: PlacedClue[];
+  edges?: BoardEdge[];
   strokes?: Stroke[];
   text?: string;
 }
@@ -262,6 +304,7 @@ export interface CaseBoardView {
   lead: CardEntry;
   hand: CardEntry[];
   placed: PlacedClue[];
+  edges: BoardEdge[];
   markAsset: string | null;
   story: string;
   builder: string | null;
@@ -312,8 +355,8 @@ export interface CbView {
     locked: boolean;
     submitted: boolean;
     connectTask: { lead: CardEntry; hand: CardEntry[] } | null;
-    markTask: { lead: CardEntry; hand: CardEntry[]; placed: PlacedClue[] } | null;
-    writeTask: { lead: CardEntry; hand: CardEntry[]; placed: PlacedClue[]; markAsset: string | null } | null;
+    markTask: { lead: CardEntry; hand: CardEntry[]; placed: PlacedClue[]; edges: BoardEdge[] } | null;
+    writeTask: { lead: CardEntry; hand: CardEntry[]; placed: PlacedClue[]; edges: BoardEdge[]; markAsset: string | null } | null;
     bannedCaseIds: string[];
     ranksNeeded: number;
     caseVote: string[] | null;
@@ -398,6 +441,7 @@ function caseBoardToView(c: CaseBoard, showMeta: boolean, topRank: number | null
     lead: c.lead,
     hand: c.hand,
     placed: c.placed,
+    edges: c.edges,
     markAsset: c.markAsset,
     story: c.story,
     builder: showMeta ? c.builder : null,
@@ -487,6 +531,7 @@ function endDropItemStartConnect(s: CbState, ctx: GameCtx): void {
       lead,
       hand: [extraPerson, itemA, itemB],
       placed: [],
+      edges: [],
       placedAuto: false,
       builder,
       annotator: s.playerIds[mod(i + 1, n)],
@@ -510,12 +555,36 @@ function endDropItemStartConnect(s: CbState, ctx: GameCtx): void {
   arm(s, ctx, present(s).length === 0 ? 500 : s.connectMs + GRACE_MS, s.connectMs);
 }
 
+function ensureSuspectPaths(placed: PlacedClue[], rawEdges: BoardEdge[]): BoardEdge[] {
+  const placedIdxs = placed.map((p) => p.idx);
+  const valid = new Set<number>([SUSPECT_NODE, ...placedIdxs]);
+  const out: BoardEdge[] = [];
+  const seen = new Set<string>();
+  for (const [a, b] of rawEdges) {
+    if (a === b || !valid.has(a) || !valid.has(b)) continue;
+    const norm = normalizeEdge(a, b);
+    const key = `${norm[0]}:${norm[1]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(norm);
+  }
+  const reached = reachableClueIndices(placedIdxs, out);
+  for (const idx of placedIdxs) {
+    if (!reached.has(idx)) {
+      const bridge = normalizeEdge(SUSPECT_NODE, idx);
+      out.push(bridge);
+    }
+  }
+  return out;
+}
+
 function applyConnectDrafts(s: CbState): void {
   for (const [id, d] of Object.entries(s.drafts)) {
     if (d.round === 1 && d.phase === 'connect' && d.placed && d.placed.length > 0) {
       const c = s.cases.find((x) => x.builder === id);
       if (c && c.placed.length === 0) {
         c.placed = d.placed;
+        c.edges = ensureSuspectPaths(d.placed, d.edges ?? []);
         c.placedAuto = false;
       }
     }
@@ -530,6 +599,10 @@ function endConnectStartMark(s: CbState, ctx: GameCtx): void {
       c.placed = [
         { idx: 0, ...DEFAULT_CLUE_SPOTS[0] },
         { idx: 1, ...DEFAULT_CLUE_SPOTS[1] },
+      ];
+      c.edges = [
+        [SUSPECT_NODE, 0],
+        [0, 1],
       ];
       c.placedAuto = true;
     }
@@ -749,7 +822,7 @@ function startGrandVote(s: CbState, ctx: GameCtx): void {
   s.sub = 'show';
   const lead = 400;
   s.revealAt = ctx.now() + lead;
-  const totalShow = lead + s.grandTheories.length * showStepMs(s.grandTheories.length);
+  const totalShow = lead + s.grandTheories.length * showStepMs(s.grandTheories.length, 2_800, 4_600);
   arm(s, ctx, present(s).length === 0 ? 500 : totalShow, null);
 }
 
@@ -778,7 +851,7 @@ function resolveGrandVote(s: CbState, ctx: GameCtx): void {
       s.earned[t.id] = [
         {
           pts,
-          why: `${votes} ${votes === 1 ? 'vote' : 'votes'} on Grandmaster theory (double points)`,
+          why: `${votes} ${votes === 1 ? 'vote' : 'votes'} on Grandmaster`,
         },
       ];
     }
@@ -871,7 +944,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
       if (s.phase === 'connect' && a.placed) {
         const c = s.cases.find((x) => x.builder === playerId);
         if (c && c.placed.length === 0) {
-          s.drafts[playerId] = { round: 1, phase: 'connect', placed: a.placed };
+          s.drafts[playerId] = { round: 1, phase: 'connect', placed: a.placed, edges: a.edges };
         }
       } else if (s.phase === 'mark' && !(playerId in s.markInbox) && a.strokes) {
         s.drafts[playerId] = { round: 1, phase: 'mark', strokes: a.strokes };
@@ -929,6 +1002,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         const c = s.cases.find((x) => x.builder === playerId);
         if (!c || c.placed.length > 0) return;
         c.placed = a.placed;
+        c.edges = a.edges.map(([x, y]) => normalizeEdge(x, y));
         c.placedAuto = false;
         delete s.drafts[playerId];
         const active = present(s);
@@ -1103,7 +1177,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         if (idx >= 0) myTheoryOptId = `g${idx}`;
       }
       grand = {
-        showMs: showStepMs(s.grandTheories.length),
+        showMs: showStepMs(s.grandTheories.length, 2_800, 4_600),
         canonId: canonIdx >= 0 ? `g${canonIdx}` : null,
         theories: s.grandTheories.map((t, idx) => ({
           id: `g${idx}`,
@@ -1155,8 +1229,8 @@ export default defineGame<CbState, CbAction, CbSettings>({
             : false,
         submitted,
         connectTask: myBuild ? { lead: myBuild.lead, hand: myBuild.hand } : null,
-        markTask: myMark ? { lead: myMark.lead, hand: myMark.hand, placed: myMark.placed } : null,
-        writeTask: myWrite ? { lead: myWrite.lead, hand: myWrite.hand, placed: myWrite.placed, markAsset: myWrite.markAsset } : null,
+        markTask: myMark ? { lead: myMark.lead, hand: myMark.hand, placed: myMark.placed, edges: myMark.edges } : null,
+        writeTask: myWrite ? { lead: myWrite.lead, hand: myWrite.hand, placed: myWrite.placed, edges: myWrite.edges, markAsset: myWrite.markAsset } : null,
         bannedCaseIds: s.phase === 'case-vote' ? caseBannedIds(s, me) : [],
         ranksNeeded: s.phase === 'case-vote' ? caseRanksNeeded(s, me) : 0,
         caseVote: s.phase === 'case-vote' ? (s.caseVotes[me] ?? null) : null,
@@ -1217,12 +1291,17 @@ export default defineGame<CbState, CbAction, CbSettings>({
         const chosen = rng.shuffle([0, 1, 2].slice(0, v.you.connectTask.hand.length)).slice(0, count);
         const placed: PlacedClue[] = chosen.map((idx, pos) => ({
           idx,
-          x: DEFAULT_CLUE_SPOTS[pos].x + rng.int(-35, 35),
-          y: DEFAULT_CLUE_SPOTS[pos].y + rng.int(-35, 35),
+          x: DEFAULT_CLUE_SPOTS[pos].x + rng.int(-30, 30),
+          y: DEFAULT_CLUE_SPOTS[pos].y + rng.int(-30, 30),
           s: DEFAULT_CLUE_SPOTS[pos].s,
           r: DEFAULT_CLUE_SPOTS[pos].r,
         }));
-        return { type: 'connectBoard', round: 1, placed };
+        const edges: BoardEdge[] = [normalizeEdge(SUSPECT_NODE, chosen[0])];
+        for (let i = 1; i < chosen.length; i++) {
+          const parent = rng.int(0, 1) === 0 ? SUSPECT_NODE : chosen[i - 1];
+          edges.push(normalizeEdge(parent, chosen[i]));
+        }
+        return { type: 'connectBoard', round: 1, placed, edges };
       }
 
       if (v.phase === 'mark' && !v.you.submitted) {
