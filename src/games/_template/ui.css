@@ -10,10 +10,10 @@
 .tap-call-wait {
   color: var(--text);
 }
-.tap-call-reveal,
-.tap-call-done {
+.tap-call .tap-call-reveal,
+.tap-call .tap-call-done {
   color: var(--highlight);
-  font-size: calc(12 * var(--u)) !important;
+  font-size: calc(12 * var(--u));
 }
 .tap-screen .k-reveal {
   grid-template-columns: repeat(auto-fill, minmax(calc(30 * var(--u)), 1fr));

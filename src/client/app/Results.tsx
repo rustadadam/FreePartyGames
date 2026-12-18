@@ -9,6 +9,7 @@ import type { Lobby, LobbyPlayer } from '../../shared/types';
 import { sfx } from '../audio/sfx';
 import { Avatar } from '../kit/Avatar';
 import { playerOf } from '../kit/PlayerChip';
+import { u } from '../kit/units';
 
 type Kind = 'phone' | 'screen';
 
@@ -22,14 +23,15 @@ interface Row {
 const ORDINAL = ['', '1st', '2nd', '3rd'];
 /** Podium start, gap between steps, and the extra beat before 1st (ms). Matches the CSS delays. */
 const START_MS = 1000;
-const GAP_MS = 800;
-const LAST_BEAT_MS = 400;
+const GAP_MS = 1000;
+const LAST_BEAT_MS = 500;
 /** Avatars shown on one step before "+n". */
 const STEP_CAP = { phone: 4, screen: 6 };
 
+/** Phone sizes read CSS variables, so short and landscape phones can shrink them (shell.css). */
 const sizes = {
-  phone: { list: '40px', solo: '52px', tied: '34px' },
-  screen: { list: '3.8vh', solo: '11vh', tied: '7vh' },
+  phone: { list: 'var(--res-list, 40px)', solo: 'var(--res-solo, 52px)', tied: 'var(--res-tied, 34px)' },
+  screen: { list: u(3.8), solo: u(11), tied: u(7) },
 };
 
 function rise(count: number, i: number): number {
@@ -62,10 +64,10 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
   // Reduced motion skips the build-up (the fanfare on entering results still plays).
   useEffect(() => {
     if (!steps.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timers = steps.map((_, i) =>
+    const timers = steps.map((s, i) =>
       setTimeout(() => {
-        sfx.play('reveal', { pitch: i * 2 });
-        if (i === steps.length - 1) sfx.play('score', { delay: 180 });
+        if (s.place === 1) sfx.play('winner');
+        else sfx.play('award', { pitch: s.place === 2 ? 2 : 0 });
       }, rise(steps.length, i)),
     );
     return () => timers.forEach(clearTimeout);
@@ -78,21 +80,22 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
   const podiumIds = new Set(steps.flatMap((s) => s.members.map((m) => m.id)));
   // The TV shows the podium, then only the players who are not on it (the phones list everyone).
   const list = kind === 'screen' ? rows.filter((x) => !podiumIds.has(x.id)) : rows;
-  const nameOf = (x: Row) => x.p?.name ?? 'Left the room';
+  const nameOf = (x: Row) => x.p?.name ?? 'Stepped out';
 
   const headline =
     winners.length === 0
-      ? 'Nobody scored'
+      ? 'No points—all grace!'
       : winners.length === 1
-        ? `${nameOf(winners[0])} wins`
+        ? `${nameOf(winners[0])} takes the crown!`
         : winners.length === 2
-          ? `${nameOf(winners[0])} and ${nameOf(winners[1])} tie`
-          : `${winners.length}-way tie`;
+          ? `${nameOf(winners[0])} & ${nameOf(winners[1])} share the crown!`
+          : `A ${winners.length}-way royal tie!`;
 
   return (
-    <section class={`results results-${kind}${steps.length ? ' has-podium' : ''}`} data-game={r.gameId} aria-labelledby="results-title">
+    <section class={`results results-${kind}${steps.length ? ' has-podium' : ''}${lobby.screenConnected ? ' has-tv' : ''}`} data-game={r.gameId} aria-labelledby="results-title">
       <header class="results-head">
-        <span class="eyebrow">{title} · final</span>
+        {/* The phone header already names the game. */}
+        {kind === 'screen' && <span class="eyebrow">{title} · final applause</span>}
         <h1 id="results-title" class="results-winner results-late" style={late}>
           {headline}
         </h1>

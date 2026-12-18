@@ -1,0 +1,552 @@
+/* Library Liars. The motif is the ribbon bookmark: it hangs from the article's book cover and, at the
+   reveal, from the Scholar. Colors come from the shared tokens (docs/DESIGN.md, Games). */
+
+/* ---- the ribbon, the one motif ---- */
+.ll-ribbon {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 52px;
+  background: var(--accent-2);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+.ll-ribbon-big {
+  width: 32px;
+  height: 64px;
+  transform-origin: top center;
+  animation: ll-drop var(--d-pop) var(--ease-pop) both;
+}
+@keyframes ll-drop {
+  from {
+    transform: scaleY(0.2);
+    opacity: 0;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+/* ---- the book cover: the title everyone is talking about ---- */
+.ll-plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--s5) calc(var(--s4) + 24px + var(--s2));
+  border: 2px solid var(--accent);
+  border-radius: var(--r-m);
+  background: var(--stage);
+  text-align: center;
+  box-shadow:
+    inset 0 0 0 5px var(--stage),
+    inset 0 0 0 7px color-mix(in srgb, var(--accent) 50%, transparent),
+    0 5px 0 color-mix(in srgb, black 40%, transparent);
+}
+.ll-plate .ll-ribbon {
+  position: absolute;
+  top: -3px;
+  right: var(--s4);
+}
+.ll-plate-title {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  font-weight: 800;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+/* Longer titles step down on a phone so a word never has to break mid-way. */
+.ll-plate-m.ll-len-c .ll-plate-title {
+  font-size: calc(var(--t-xl) * 0.8);
+}
+.ll-plate-m.ll-len-d .ll-plate-title {
+  font-size: calc(var(--t-xl) * 0.7);
+}
+.ll-plate-s {
+  padding-block: var(--s3);
+}
+.ll-plate-s .ll-ribbon {
+  height: 34px;
+}
+.ll-plate-s .ll-plate-title {
+  font-size: var(--t-l);
+}
+
+/* ---- phone ---- */
+.ll-page {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+}
+.ll-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.ll-line {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  line-height: 1.1;
+  text-align: center;
+}
+/* The title is the biggest thing on the stand's card; longer titles step down so they fit. */
+.ll-card-title {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1.02;
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ll-card-title-big {
+  font-size: calc(var(--t-xl) * 1.55);
+}
+.ll-card-title-mid {
+  font-size: calc(var(--t-xl) * 1.25);
+}
+.ll-card-title-long {
+  font-size: var(--t-xl);
+}
+.ll-bluff {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  font-weight: 800;
+}
+.ll-bluff svg {
+  width: 44px;
+  height: 44px;
+}
+/* The face-down card's cue: a fingertip that waits to be held. */
+.k-role-back .ll-hold {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  animation: ll-wait 1.8s ease-in-out infinite;
+}
+@keyframes ll-wait {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 35%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+.ll-stand {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ll-seat {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.ll-seat-face {
+  position: relative;
+  display: grid;
+}
+.ll-seat-book {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.ll-seat-book svg {
+  width: 62%;
+  height: 62%;
+}
+.ll-seat-name {
+  max-width: 14ch;
+  font-weight: 700;
+  font-size: var(--t-s);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ll-picks {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ll-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  width: 100%;
+  min-height: 84px;
+  padding: var(--s3) var(--s4);
+  border: 3px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--t-l);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: left;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.ll-pick-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ll-pick.is-picked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.ll-pick-check {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  color: var(--accent);
+}
+.ll-watch {
+  align-content: stretch;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: var(--fill-h, 60svh);
+}
+.ll-earned {
+  min-height: 3.5em;
+}
+
+/* ---- the reveal (TV and no-TV phone) ---- */
+.ll-board {
+  display: grid;
+  gap: var(--s3);
+}
+.ll-tiles {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ll-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'who mark'
+    'punch punch';
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  padding: var(--s3);
+  border: 2px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--stage);
+}
+.ll-tile.is-hidden {
+  opacity: 0.7;
+}
+.ll-tile.is-scholar {
+  border-color: var(--accent-2);
+}
+.ll-tile.is-bluffer {
+  border-color: var(--accent);
+}
+.ll-tile-who {
+  grid-area: who;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+.ll-tile-name {
+  min-width: 0;
+  font-size: var(--t-m);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.ll-tile-mark {
+  grid-area: mark;
+  display: grid;
+  place-items: center;
+  min-width: 64px;
+}
+.ll-closed {
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ll-stamp {
+  display: inline-block;
+  padding: var(--s1) var(--s3);
+  border: 3px solid var(--danger);
+  border-radius: var(--s2);
+  color: var(--danger);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-8deg);
+  animation: ll-slam var(--d-pop) var(--ease-pop) both;
+}
+@keyframes ll-slam {
+  from {
+    transform: rotate(-8deg) scale(2.4);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-8deg) scale(1);
+    opacity: 1;
+  }
+}
+.ll-punches {
+  grid-area: punch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ll-punches li {
+  animation: k-pop var(--d-pop) var(--ease-pop) both;
+}
+.ll-story {
+  padding: var(--s4);
+  border-left: 6px solid var(--accent-2);
+  border-radius: var(--r-s);
+  background: color-mix(in srgb, var(--accent-2) 14%, var(--stage));
+}
+.ll-story:not(.is-on) {
+  display: none;
+}
+.ll-story-text {
+  margin: 0;
+  font-size: var(--t-m);
+  line-height: 1.35;
+}
+.ll-source {
+  margin: var(--s2) 0 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  overflow-wrap: anywhere;
+}
+
+/* ---- TV: the title and the three on the stand are the stars ---- */
+.ll-screen {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  gap: calc(2.6 * var(--u));
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+.ll-screen .ll-bar {
+  align-items: center;
+}
+.ll-screen .ll-plate {
+  justify-self: center;
+  max-width: 100%;
+  padding: calc(2.6 * var(--u)) calc(7 * var(--u));
+  border-width: calc(0.4 * var(--u));
+  border-radius: calc(2 * var(--u));
+}
+.ll-screen .ll-plate-title {
+  font-size: calc(11 * var(--u));
+}
+.ll-screen .ll-plate-m {
+  padding-block: calc(1.6 * var(--u));
+}
+.ll-screen .ll-plate-m .ll-plate-title {
+  font-size: calc(5.6 * var(--u));
+}
+/* Longer titles step down so the plate stays one or two lines and the page never grows past the frame. */
+.ll-screen .ll-plate-l.ll-len-b .ll-plate-title {
+  font-size: calc(9 * var(--u));
+}
+.ll-screen .ll-plate-l.ll-len-c .ll-plate-title {
+  font-size: calc(7.4 * var(--u));
+}
+.ll-screen .ll-plate-l.ll-len-d .ll-plate-title {
+  font-size: calc(6.2 * var(--u));
+}
+.ll-screen .ll-plate-m.ll-len-c .ll-plate-title,
+.ll-screen .ll-plate-m.ll-len-d .ll-plate-title {
+  font-size: calc(4.4 * var(--u));
+}
+.ll-screen .ll-plate .ll-ribbon {
+  top: calc(-0.4 * var(--u));
+  right: calc(2 * var(--u));
+  width: calc(3 * var(--u));
+  height: calc(6.5 * var(--u));
+}
+.ll-screen .ll-stand {
+  align-self: center;
+  align-items: flex-end;
+  gap: calc(5 * var(--u));
+}
+.ll-screen .ll-seat {
+  gap: calc(1.4 * var(--u));
+  padding: calc(2.4 * var(--u)) calc(3.6 * var(--u)) calc(1.8 * var(--u));
+  border-bottom: calc(1.1 * var(--u)) solid var(--accent);
+  border-radius: calc(2 * var(--u)) calc(2 * var(--u)) 0 0;
+  background: var(--stage);
+}
+.ll-screen .ll-seat-name {
+  max-width: 16ch;
+  font-family: var(--font-display);
+  font-size: calc(4.6 * var(--u));
+  font-weight: 800;
+  line-height: 1.05;
+}
+.ll-screen .ll-seat-face {
+  /* the book sits on the avatar's shoulder, like the DoneWall check */
+  display: grid;
+}
+.ll-screen .ll-seat-book {
+  top: calc(-1.2 * var(--u));
+  right: calc(-1.8 * var(--u));
+  width: calc(6.4 * var(--u));
+  height: calc(6.4 * var(--u));
+  box-shadow: 0 0 0 calc(0.6 * var(--u)) var(--stage);
+}
+/* Your turn, everyone off the stand: one big question bubble, then the voters as big dots. */
+.ll-ask {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+}
+.ll-ask-icon {
+  flex: none;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  color: var(--accent);
+}
+.ll-screen .k-done-grid {
+  justify-content: center;
+}
+.ll-screen .ll-ribbon-big {
+  width: calc(3.4 * var(--u));
+  height: calc(7 * var(--u));
+}
+
+/* The reveal on the TV: three tall tiles side by side, the briefing underneath. */
+.ll-screen > .ll-board {
+  grid-row: 3 / 5;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+  gap: calc(2.6 * var(--u));
+}
+.ll-board.is-tv .ll-tiles {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: calc(3 * var(--u));
+}
+.ll-board.is-tv .ll-tile {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'who'
+    'mark'
+    'punch';
+  justify-items: center;
+  align-content: start;
+  gap: calc(1.2 * var(--u));
+  padding: calc(1.8 * var(--u));
+  border-width: calc(0.4 * var(--u));
+  border-radius: calc(2 * var(--u));
+}
+.ll-board.is-tv .ll-tile-who {
+  flex-direction: column;
+  gap: calc(1.2 * var(--u));
+}
+.ll-board.is-tv .ll-tile-name {
+  font-family: var(--font-display);
+  font-size: calc(4 * var(--u));
+  font-weight: 800;
+  text-align: center;
+}
+.ll-board.is-tv .ll-tile-mark {
+  min-width: 0;
+  min-height: calc(9 * var(--u));
+}
+.ll-board.is-tv .ll-closed {
+  font-size: calc(9 * var(--u));
+}
+.ll-board.is-tv .ll-stamp {
+  padding: calc(0.6 * var(--u)) calc(2 * var(--u));
+  border-width: calc(0.8 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+  /* as big as the tile allows: 6u on a wide frame, narrower where the tile is (4:3) */
+  font-size: min(calc(6 * var(--u)), 15cqw);
+  letter-spacing: 0.06em;
+  margin-block: calc(0.8 * var(--u));
+}
+.ll-board.is-tv .ll-punches {
+  justify-content: center;
+  gap: calc(0.8 * var(--u));
+}
+.ll-board.is-tv .ll-story {
+  display: block;
+  visibility: hidden;
+  padding: calc(2 * var(--u)) calc(3 * var(--u));
+  border-left-width: calc(0.8 * var(--u));
+  border-radius: calc(1.4 * var(--u));
+}
+.ll-board.is-tv .ll-story.is-on {
+  visibility: visible;
+}
+.ll-board.is-tv .ll-story-text {
+  font-size: calc(3.2 * var(--u));
+}
+.ll-board.is-tv .ll-source {
+  margin-top: calc(1.2 * var(--u));
+  font-size: var(--t-s);
+}
+
+/* A short phone: a little tighter, so three picks and a wall of voters still fit. */
+@media (max-height: 720px) {
+  .ll-pick {
+    min-height: 72px;
+  }
+  .ll-page {
+    gap: var(--s3);
+  }
+}
+/* Short landscape phone: the three picks sit side by side so the page needs no scroll. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ll-picks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ll-pick {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+    font-size: var(--t-m);
+    text-align: center;
+  }
+  .ll-pick-check {
+    margin: 0;
+  }
+  .ll-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

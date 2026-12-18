@@ -16,8 +16,9 @@
 //    ranking take it from here.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
-import type { SettingField } from '../../shared/types';
-import { GENERIC_ANSWERS, PROMPTS, PROMPT_BY_ID } from './content';
+import { addTo, allPresent, armPhase, disarmPhase, flushDrafts, isPresent, markGone, markReturned } from '../../core/phases';
+import type { PackSlot, SettingField } from '../../shared/types';
+import { GENERIC_ANSWERS, PROMPT_BY_ID, PROMPT_SETS, PROMPT_SET_BY_ID, PROMPT_SET_BY_PROMPT_ID, type PromptSetId } from './content';
 import { basePoints, cleanAnswers, pointsWhy, type PointsWhy } from './match';
 import { MATCH_MS, MAX_ANSWER_LEN, MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, ROUNDS, WRITE_MS } from './rules';
 
@@ -34,19 +35,24 @@ const DraftLine = z
   .transform((t) => t.trim())
   .pipe(z.string().max(MAX_ANSWER_LEN));
 
+/** The round an action was tapped in: one that arrives in a later round is dropped. */
+const Round = z.number().int().min(1);
+
 export const actionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('submit'), answers: z.array(Answer).min(1).max(2) }).strict(),
+  z.object({ type: z.literal('submit'), round: Round, answers: z.array(Answer).min(1).max(2) }).strict(),
   /** Autosave of the two input lines (see docs/ADDING_A_GAME.md, Drafts). Never locks the player in. */
-  z.object({ type: z.literal('draft'), answers: z.array(DraftLine).min(1).max(2) }).strict(),
+  z.object({ type: z.literal('draft'), round: Round, answers: z.array(DraftLine).min(1).max(2) }).strict(),
   /** "Someone else matched my word `word`" (on), or taking it back (off). */
-  z.object({ type: z.literal('match'), word: z.number().int().min(0).max(1), on: z.boolean() }).strict(),
+  z.object({ type: z.literal('match'), round: Round, word: z.number().int().min(0).max(1), on: z.boolean() }).strict(),
   /** Checks off (or un-checks) Done. */
-  z.object({ type: z.literal('done'), on: z.boolean() }).strict(),
+  z.object({ type: z.literal('done'), round: Round, on: z.boolean() }).strict(),
 ]);
 export type SWAction = z.infer<typeof actionSchema>;
 
 /** Set by the host in the lobby. */
 export interface SWSettings {
+  /** Prompt pack index into PROMPT_SETS (0 = General). */
+  set: number;
   /** How many prompts the game plays. */
   rounds: number;
   /** How long everyone has to write their words. */
@@ -56,9 +62,23 @@ export interface SWSettings {
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'rounds', label: 'Rounds', hint: 'A new category each round', min: 1, max: MAX_ROUNDS, step: 1 },
-  { key: 'writeSeconds', label: 'Writing time', hint: 'To write your words', min: 10, max: 90, step: 5, unit: 's' },
-  { key: 'matchSeconds', label: 'Matching time', hint: 'At most, if someone forgets to tap Done', min: 30, max: 300, step: 15, unit: 's' },
+  {
+    key: 'set',
+    label: 'Game set',
+    hint: 'Theme of prompts for the room',
+    min: 0,
+    max: PROMPT_SETS.length - 1,
+    step: 1,
+    options: PROMPT_SETS.map((s) => s.label),
+  },
+  { key: 'rounds', label: 'Rounds', hint: 'A fresh prompt each round', min: 1, max: MAX_ROUNDS, step: 1 },
+  { key: 'writeSeconds', label: 'Writing time', hint: 'To jot your answers', min: 10, max: 90, step: 5, unit: 's' },
+  { key: 'matchSeconds', label: 'Matching time', hint: 'Safety limit if someone forgets Done', min: 30, max: 300, step: 15, unit: 's' },
+];
+
+/** The host's own prompts replace the built-in set. At least MAX_ROUNDS, so even the longest game never runs short. */
+const packSlots: PackSlot[] = [
+  { key: 'prompts', label: 'Prompts', hint: 'Played instead of the built-in set. One category per line, like “Things in a pantry”', minEntries: MAX_ROUNDS, maxEntries: 60, itemsPerEntry: { min: 1, max: 1 }, maxItemLength: 80 },
 ];
 
 export type Phase = 'write' | 'match' | 'done';
@@ -66,11 +86,15 @@ export type Phase = 'write' | 'match' | 'done';
 export interface SWState {
   playerIds: string[];
   gone: string[];
+  /** Which prompt set is playing. */
+  setId: PromptSetId;
   /** Phase lengths chosen by the host, in ms. */
   writeMs: number;
   matchMs: number;
-  /** One prompt per round, all different, in round order. */
+  /** One prompt per round, all different, in round order. A custom prompt's id is `#<index in custom>`. */
   promptIds: string[];
+  /** The host's own prompts when a custom pack is in use (it replaces the built-in set), else null. */
+  custom: string[] | null;
   /** 1-based. */
   round: number;
   phase: Phase;
@@ -90,10 +114,15 @@ export interface SWState {
   witnessed: number;
 }
 
+/** Custom prompt ids start with '#', which no built-in id can. */
+const customIndex = (id: string): number => (id.startsWith('#') ? Number(id.slice(1)) : -1);
+
 export interface SWView {
   phase: Phase;
   round: number;
   rounds: number;
+  /** Active prompt set name (e.g. "General"). */
+  set: string;
   /** The prompt's place in the pack, shown as the "chapter" on the plate. */
   chapter: number;
   deadline: number | null;
@@ -124,39 +153,34 @@ export interface SWView {
   };
 }
 
-const present = (s: SWState): string[] => s.playerIds.filter((p) => !s.gone.includes(p));
-
 /** A player with no words has nothing to match, so never holds the room up. */
 const isDone = (s: SWState, p: string): boolean => s.done.includes(p) || !(s.answers[p]?.length ?? 0);
 
 const matchedFlags = (s: SWState, p: string): boolean[] => (s.answers[p] ?? []).map((_, j) => (s.matched[p] ?? []).includes(j));
 const pointsOf = (s: SWState, p: string): number => basePoints(s.answers[p]?.length ?? 0, matchedFlags(s, p).filter(Boolean).length);
 
-function arm(s: SWState, ctx: GameCtx, ms: number): void {
-  ctx.clearTimer('phase');
-  ctx.setTimer('phase', ms);
-  s.deadline = ctx.now() + ms;
-}
-
 // ---------- phases ----------
 
 function endWrite(s: SWState, ctx: GameCtx): void {
   // The timer ran out: a half-typed answer is submitted for whoever has not locked in.
-  for (const p of s.playerIds) {
-    if (s.answers[p] !== undefined) continue;
-    const draft = cleanAnswers(s.drafts[p] ?? []);
-    if (draft.length) s.answers[p] = draft;
-  }
-  s.drafts = {};
+  flushDrafts(
+    s,
+    (p, d) => {
+      if (s.answers[p] !== undefined) return;
+      const draft = cleanAnswers(d);
+      if (draft.length) s.answers[p] = draft;
+    },
+    s.playerIds,
+  );
   s.phase = 'match';
-  arm(s, ctx, s.matchMs);
+  armPhase(s, ctx, s.matchMs);
   checkDone(s, ctx);
 }
 
 /** Matching is over: bank this round's points, then start the next round or end the game. */
 function endRound(s: SWState, ctx: GameCtx): void {
   for (const p of s.playerIds) {
-    s.totals[p] = (s.totals[p] ?? 0) + pointsOf(s, p);
+    addTo(s.totals, p, pointsOf(s, p));
     s.witnessed += matchedFlags(s, p).filter(Boolean).length;
   }
   s.answers = {};
@@ -166,19 +190,18 @@ function endRound(s: SWState, ctx: GameCtx): void {
   if (s.round < s.promptIds.length) {
     s.round += 1;
     s.phase = 'write';
-    arm(s, ctx, s.writeMs);
+    armPhase(s, ctx, s.writeMs);
     return;
   }
   s.phase = 'done';
-  s.deadline = 0;
-  ctx.clearTimer('phase');
+  disarmPhase(s, ctx, 0);
 }
 
 function checkDone(s: SWState, ctx: GameCtx): void {
   if (s.phase === 'write') {
-    if (present(s).every((p) => s.answers[p] !== undefined)) endWrite(s, ctx);
+    if (allPresent(s, (p) => s.answers[p] !== undefined)) endWrite(s, ctx);
   } else if (s.phase === 'match') {
-    if (present(s).every((p) => isDone(s, p))) endRound(s, ctx);
+    if (allPresent(s, (p) => isDone(s, p))) endRound(s, ctx);
   }
 }
 
@@ -188,26 +211,32 @@ export default defineGame<SWState, SWAction, SWSettings>({
   manifest: {
     id: 'second-witness',
     title: 'Second Witness',
-    tagline: 'A matching game: write what the others will write.',
+    tagline: 'Think alike with the room—your answer only scores if a guest wrote it too.',
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
     estMinutes: 10,
   },
-  defaultSettings: { rounds: ROUNDS, writeSeconds: WRITE_MS / 1000, matchSeconds: MATCH_MS / 1000 },
+  defaultSettings: { set: 0, rounds: ROUNDS, writeSeconds: WRITE_MS / 1000, matchSeconds: MATCH_MS / 1000 },
   settingsFields,
+  packSlots,
   actionSchema,
 
-  setup(ctx, players, settings) {
+  setup(ctx, players, settings, pack) {
+    const custom = pack?.prompts?.map((e) => e[0]).filter(Boolean) ?? null;
+    const setIdx = Math.max(0, Math.min(PROMPT_SETS.length - 1, Math.round(settings.set ?? 0)));
+    const promptSet = PROMPT_SETS[setIdx] ?? PROMPT_SETS[0];
+    const rounds = Math.max(1, Math.min(MAX_ROUNDS, Math.round(settings.rounds) || ROUNDS));
     const s: SWState = {
       playerIds: players.map((p) => p.id),
       gone: [],
+      setId: promptSet.id,
       writeMs: settings.writeSeconds * 1000,
       matchMs: settings.matchSeconds * 1000,
-      promptIds: ctx.rng
-        .shuffle(PROMPTS)
-        .slice(0, Math.max(1, Math.min(MAX_ROUNDS, Math.round(settings.rounds) || ROUNDS)))
-        .map((p) => p.id),
+      promptIds: custom?.length
+        ? ctx.rng.shuffle(custom.map((_, i) => `#${i}`)).slice(0, rounds)
+        : ctx.rng.shuffle(promptSet.prompts).slice(0, rounds).map((p) => p.id),
+      custom: custom?.length ? custom : null,
       round: 1,
       phase: 'write',
       deadline: 0,
@@ -218,12 +247,12 @@ export default defineGame<SWState, SWAction, SWSettings>({
       totals: {},
       witnessed: 0,
     };
-    arm(s, ctx, s.writeMs);
+    armPhase(s, ctx, s.writeMs);
     return s;
   },
 
   onAction(s, ctx, playerId, a) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (!isPresent(s, playerId) || a.round !== s.round) return;
     switch (a.type) {
       case 'submit': {
         if (s.phase !== 'write' || s.answers[playerId] !== undefined) return;
@@ -261,18 +290,20 @@ export default defineGame<SWState, SWAction, SWSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.gone.includes(playerId)) s.gone.push(playerId);
+    markGone(s, playerId);
     checkDone(s, ctx);
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((p) => p !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): SWView {
     const me = viewer.kind === 'player' && s.playerIds.includes(viewer.id) ? viewer.id : null;
     const promptId = s.promptIds[s.round - 1] ?? '';
-    const pr = PROMPT_BY_ID.get(promptId);
+    const own = customIndex(promptId);
+    const pr = s.custom ? { id: promptId, text: s.custom[own] ?? '' } : PROMPT_BY_ID.get(promptId);
+    const promptSet = PROMPT_SET_BY_ID.get(s.setId) ?? PROMPT_SET_BY_PROMPT_ID.get(promptId) ?? PROMPT_SETS[0];
     let you: SWView['you'] = null;
     if (me) {
       const answers = s.answers[me] ?? null;
@@ -291,7 +322,8 @@ export default defineGame<SWState, SWAction, SWSettings>({
       phase: s.phase,
       round: s.round,
       rounds: s.promptIds.length,
-      chapter: Math.max(0, PROMPTS.findIndex((p) => p.id === promptId)) + 1,
+      set: s.custom ? 'Your own' : promptSet.label,
+      chapter: s.custom ? own + 1 : Math.max(0, promptSet.prompts.findIndex((p) => p.id === promptId)) + 1,
       deadline: s.deadline || null,
       writeMs: s.writeMs,
       matchMs: s.matchMs,
@@ -307,9 +339,8 @@ export default defineGame<SWState, SWAction, SWSettings>({
   result(s) {
     if (s.phase !== 'done') return null;
     const scores = Object.fromEntries(s.playerIds.map((p) => [p, s.totals[p] ?? 0]));
-    const n = s.promptIds.length;
     const words = s.witnessed === 1 ? '1 word' : `${s.witnessed} words`;
-    return { scores, summary: `${words} found a second witness over ${n} ${n === 1 ? 'round' : 'rounds'}` };
+    return { scores, summary: `${words} matched` };
   },
 
   bot: {
@@ -319,15 +350,16 @@ export default defineGame<SWState, SWAction, SWSettings>({
       if (v.phase === 'write') {
         if (v.you.answers || !rng.chance(0.6)) return null;
         const prompt = PROMPT_BY_ID.get(v.prompt.id);
-        const pool = prompt && prompt.samples.length >= 2 ? prompt.samples : GENERIC_ANSWERS;
+        const fallback = PROMPT_SET_BY_PROMPT_ID.get(v.prompt.id)?.genericAnswers ?? GENERIC_ANSWERS;
+        const pool = prompt && prompt.samples.length >= 2 ? prompt.samples : fallback;
         const picks = rng.shuffle(pool).slice(0, rng.chance(0.5) ? 1 : 2);
-        return { type: 'submit', answers: picks.map((t) => t.slice(0, MAX_ANSWER_LEN)) };
+        return { type: 'submit', round: v.round, answers: picks.map((t) => t.slice(0, MAX_ANSWER_LEN)) };
       }
       if (v.phase === 'match' && v.you.answers && !v.you.done) {
         // Sometimes tap a word as matched, then check off Done.
         const open = v.you.matched.map((m, j) => (m ? -1 : j)).filter((j) => j >= 0);
-        if (open.length && rng.chance(0.4)) return { type: 'match', word: rng.pick(open), on: true };
-        if (rng.chance(0.5)) return { type: 'done', on: true };
+        if (open.length && rng.chance(0.4)) return { type: 'match', round: v.round, word: rng.pick(open), on: true };
+        if (rng.chance(0.5)) return { type: 'done', round: v.round, on: true };
       }
       return null;
     },

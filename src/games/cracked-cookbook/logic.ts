@@ -4,6 +4,7 @@
 // Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { addTo, allPresent, armPhase, isPresent, isStaleRound, markGone, markReturned, presentIds } from '../../core/phases';
 import type { Rng } from '../../core/rng';
 import { sanitizeName } from '../../shared/limits';
 import { StrokesSchema } from '../../shared/strokeSchema';
@@ -14,6 +15,8 @@ import {
   COOK_MS,
   DRAW_MS,
   DRAW_ROUNDS,
+  FAVORITE_COUNT,
+  FAVORITE_STEP_MS,
   HAND_SIZE,
   MAX_STICKERS,
   MIN_HAND,
@@ -22,11 +25,10 @@ import {
   PROP_PTS,
   RANK_PTS,
   RANK_SLOTS,
-  REVEAL_LEAD_MS,
-  REVEAL_STEP_MS,
   REVEAL_TAIL_MS,
   TITLE_MAX,
   VOTE_MS,
+  ceremonyDelays,
 } from './rules';
 
 // ---------------------------------------------------------------- actions
@@ -102,10 +104,18 @@ export interface DishResult {
   pts: number;
   /** Distinct prop artists (not the creator) who earn PROP_PTS per placement. */
   artists: string[];
+  /** Who ranked this dish in their top three, sorted best placement first. */
+  voters: { by: string; place: number }[];
 }
 export interface PointsLine {
   pts: number;
   why: string;
+}
+export interface FavoriteProp {
+  /** Pantry index (`view.pantry` id). */
+  id: number;
+  /** Distinct dishes that used this prop. */
+  dishes: number;
 }
 
 interface PropDraft {
@@ -128,17 +138,21 @@ export interface CookSettings {
   drawSeconds: number;
   /** Seconds to build the dish. */
   cookSeconds: number;
+  /** Seconds to show each dish during the reveal. */
+  revealSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'drawSeconds', label: 'Drawing time', hint: 'Per prop', min: 30, max: 150, step: 15, unit: 's' },
-  { key: 'cookSeconds', label: 'Cooking time', hint: 'To build the dish', min: 60, max: 300, step: 30, unit: 's' },
+  { key: 'drawSeconds', label: 'Drawing time', hint: 'Per drawing', min: 30, max: 150, step: 15, unit: 's' },
+  { key: 'cookSeconds', label: 'Cooking time', hint: 'To plate your dish', min: 60, max: 300, step: 30, unit: 's' },
+  { key: 'revealSeconds', label: 'Results hold', hint: 'After the grand menu reveal', min: 2, max: 10, step: 1, unit: 's' },
 ];
 
 export interface CookState {
-  /** Length of a drawing round and of the cooking round, in ms. */
+  /** Length of a drawing round, cooking round and reveal step, in ms. */
   drawMs: number;
   cookMs: number;
+  revealMs: number;
   playerIds: string[];
   names: Record<string, string>;
   phase: CookPhase;
@@ -166,8 +180,10 @@ export interface CookState {
   /** Where each player's points came from. Only the player's own lines reach a view. */
   lines: Record<string, PointsLine[]>;
   revealAt: number;
-  /** Dish indexes in reveal order (fewest points first, so the winner comes last). */
+  /** Dish indexes in ceremony ranking order (highest points first). */
   order: number[];
+  /** Top used props shown before the plate rankings reveal. */
+  favorites: FavoriteProp[];
 }
 
 // ---------------------------------------------------------------- view
@@ -191,13 +207,23 @@ export interface CookView {
   /** `by` (the prop's artist) only from the reveal on: with it, the props on a dish (never the
    *  cook's own) would narrow down who cooked it. */
   pantry: { id: number; asset: string; name: string; by?: string }[];
+  /** Players still in the room and playing (leavers dropped), so "done" counts exclude them. */
+  active: string[];
   /** Players the phase is still waiting on. */
   waiting: string[];
   /** The meals on order (cook phase), sorted and never paired with a cook: each dish shows its
    *  meal in the vote, so a public cook-to-meal map would name every dish's cook. */
   orders: string[] | null;
   dishes: DishView[];
-  reveal: { startAt: number; interval: number; order: number[]; detail: DishResult[] } | null;
+  reveal: {
+    startAt: number;
+    dishesStartAt: number;
+    favoriteStepMs: number;
+    favorites: FavoriteProp[];
+    interval: number;
+    order: number[];
+    detail: DishResult[];
+  } | null;
   scores: Record<string, number> | null;
   you: {
     submitted: boolean;
@@ -216,6 +242,28 @@ export interface CookView {
 }
 
 // ---------------------------------------------------------------- scoring
+
+/** Top props ranked by how many distinct dishes used them (ties broken by total sticker uses, then id). */
+export function favoriteProps(dishes: readonly Dish[], props: readonly Prop[], limit = FAVORITE_COUNT): FavoriteProp[] {
+  const counts = props.map((_, id) => ({ id, dishes: 0, uses: 0 }));
+  for (const d of dishes) {
+    const seen = new Set<number>();
+    for (const st of d.stickers) {
+      const entry = counts[st.p];
+      if (!entry) continue;
+      entry.uses++;
+      if (!seen.has(st.p)) {
+        seen.add(st.p);
+        entry.dishes++;
+      }
+    }
+  }
+  return counts
+    .filter((c) => c.dishes > 0)
+    .sort((a, b) => b.dishes - a.dishes || b.uses - a.uses || a.id - b.id)
+    .slice(0, limit)
+    .map(({ id, dishes: n }) => ({ id, dishes: n }));
+}
 
 /** Distinct prop artists behind a dish, excluding its creator. */
 export function propArtists(dish: Dish, props: readonly Prop[]): string[] {
@@ -259,17 +307,19 @@ export function tally(
   ranks: Record<string, number[]>,
   names: Record<string, string> = {},
 ): { scores: Record<string, number>; detail: DishResult[]; lines: Record<string, PointsLine[]> } {
-  const detail: DishResult[] = dishes.map((d) => ({ places: Array(RANK_SLOTS).fill(0), pts: 0, artists: propArtists(d, props) }));
+  const detail: DishResult[] = dishes.map((d) => ({ places: Array(RANK_SLOTS).fill(0), pts: 0, artists: propArtists(d, props), voters: [] }));
   for (const [voter, list] of Object.entries(ranks)) {
     cleanRanking(list, dishes, voter).forEach((idx, place) => {
       detail[idx].places[place]++;
       detail[idx].pts += RANK_PTS[place];
+      detail[idx].voters.push({ by: voter, place: place + 1 });
     });
   }
+  for (const r of detail) r.voters.sort((a, b) => a.place - b.place);
   const scores: Record<string, number> = {};
   const lines: Record<string, PointsLine[]> = {};
   const add = (id: string, pts: number, why: string) => {
-    scores[id] = (scores[id] ?? 0) + pts;
+    addTo(scores, id, pts);
     (lines[id] ??= []).push({ pts, why });
   };
   dishes.forEach((d, i) => {
@@ -299,14 +349,11 @@ export function tally(
 
 // ---------------------------------------------------------------- flow
 
-const activeIds = (s: CookState) => s.playerIds.filter((id) => !s.gone.includes(id));
-
 function enter(s: CookState, ctx: GameCtx, phase: CookPhase, ms: number): void {
   s.phase = phase;
-  s.deadline = ctx.now() + ms;
+  armPhase(s, ctx, ms);
   s.submitted = [];
   s.drafts = emptyDrafts();
-  ctx.setTimer('phase', ms);
 }
 
 function startDraw(s: CookState, ctx: GameCtx, round: number): void {
@@ -350,20 +397,22 @@ function endCook(s: CookState, ctx: GameCtx): void {
 
 function endVote(s: CookState, ctx: GameCtx): void {
   const { scores, detail, lines } = tally(s.dishes, s.props, s.ranks, s.names);
-  for (const [id, n] of Object.entries(scores)) s.scores[id] = (s.scores[id] ?? 0) + n;
+  for (const [id, n] of Object.entries(scores)) addTo(s.scores, id, n);
   s.detail = detail;
   s.lines = lines;
-  s.order = s.dishes.map((_, i) => i).sort((a, b) => detail[a].pts - detail[b].pts || a - b);
-  // One step per dish, one closing step, then a short rest before the shell's podium.
-  const total = REVEAL_LEAD_MS + (s.order.length + 1) * REVEAL_STEP_MS + REVEAL_TAIL_MS;
-  s.revealAt = ctx.now() + REVEAL_LEAD_MS;
-  enter(s, ctx, 'reveal', total);
+  s.order = s.dishes.map((_, i) => i).sort((a, b) => detail[b].pts - detail[a].pts || a - b);
+  s.favorites = favoriteProps(s.dishes, s.props);
+  // Show the top three most-used ingredients one at a time, then the stacked plate rankings.
+  const favMs = s.favorites.length * FAVORITE_STEP_MS;
+  const delays = ceremonyDelays(s.order.length);
+  const lastAt = favMs + (delays[0] ?? 0);
+  s.revealAt = ctx.now();
+  enter(s, ctx, 'reveal', lastAt + s.revealMs);
 }
 
 /** Moves on early once everyone still present has submitted. */
 function maybeAdvance(s: CookState, ctx: GameCtx): void {
-  const present = activeIds(s);
-  if (!present.every((id) => s.submitted.includes(id))) return;
+  if (!allPresent(s, (id) => s.submitted.includes(id))) return;
   if (s.phase === 'draw') endDraw(s, ctx);
   else if (s.phase === 'cook') endCook(s, ctx);
   else if (s.phase === 'vote') endVote(s, ctx);
@@ -411,7 +460,7 @@ function submitRank(s: CookState, id: string, ranking: number[], partialOk: bool
 
 /** The phase ran out: whoever has a draft and has not submitted gets their latest draft submitted. */
 function submitDrafts(s: CookState, ctx: GameCtx): void {
-  for (const id of activeIds(s)) {
+  for (const id of presentIds(s)) {
     if (s.submitted.includes(id)) continue;
     if (s.phase === 'draw') {
       const d = s.drafts.props[id];
@@ -470,13 +519,13 @@ export default defineGame<CookState, CookAction, CookSettings>({
   manifest: {
     id: 'cracked-cookbook',
     title: 'Cracked Cookbook',
-    tagline: 'Draw the ingredients, then cook with everyone else’s drawings.',
+    tagline: 'Sketch the pantry, plate a surprise meal, and win over the royal table.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',
     estMinutes: 10,
   },
-  defaultSettings: { drawSeconds: DRAW_MS / 1000, cookSeconds: COOK_MS / 1000 },
+  defaultSettings: { drawSeconds: DRAW_MS / 1000, cookSeconds: COOK_MS / 1000, revealSeconds: REVEAL_TAIL_MS / 1000 },
   settingsFields,
   actionSchema,
 
@@ -484,6 +533,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
     const s: CookState = {
       drawMs: settings.drawSeconds * 1000,
       cookMs: settings.cookSeconds * 1000,
+      revealMs: Math.round(settings.revealSeconds * 1000),
       playerIds: players.map((p) => p.id),
       names: Object.fromEntries(players.map((p) => [p.id, p.name])),
       phase: 'draw',
@@ -504,20 +554,21 @@ export default defineGame<CookState, CookAction, CookSettings>({
       lines: {},
       revealAt: 0,
       order: [],
+      favorites: [],
     };
     startDraw(s, ctx, 1);
     return s;
   },
 
   onAction(s, ctx, playerId, a) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (!isPresent(s, playerId)) return;
     // Stale (already submitted, or wrong phase): ignored without error.
     if (s.submitted.includes(playerId)) return;
 
     if (a.type === 'draft') {
       // A draft never counts as done and never changes a view; the latest one wins.
       if (s.phase === 'draw' && a.strokes) {
-        if (a.round !== undefined && a.round !== s.round) return;
+        if (isStaleRound(s.round, a.round)) return;
         s.drafts.props[playerId] = { strokes: a.strokes, name: a.name ?? '' };
       } else if (s.phase === 'cook' && a.stickers) {
         s.drafts.dishes[playerId] = { stickers: a.stickers, title: a.title ?? '' };
@@ -529,7 +580,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
 
     if (a.type === 'prop') {
       if (s.phase !== 'draw') return;
-      if (a.round !== undefined && a.round !== s.round) return;
+      if (isStaleRound(s.round, a.round)) return;
       submitProp(s, ctx, playerId, a.strokes, a.name);
     } else if (a.type === 'dish') {
       if (s.phase !== 'cook') return;
@@ -553,12 +604,12 @@ export default defineGame<CookState, CookAction, CookSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.gone.includes(playerId)) s.gone.push(playerId);
+    markGone(s, playerId);
     maybeAdvance(s, ctx);
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): CookView {
@@ -566,7 +617,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
     const revealed = s.phase === 'reveal' || s.phase === 'done';
     const showDishes = s.phase === 'vote' || revealed;
     const open = s.phase === 'draw' || s.phase === 'cook' || s.phase === 'vote';
-    const waiting = open ? activeIds(s).filter((id) => !s.submitted.includes(id)) : [];
+    const waiting = open ? presentIds(s).filter((id) => !s.submitted.includes(id)) : [];
     return {
       phase: s.phase,
       round: s.round,
@@ -575,6 +626,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
       drawMs: s.drawMs,
       cookMs: s.cookMs,
       pantry: s.props.map((p, i) => ({ id: i, asset: p.asset, name: p.name, ...(revealed ? { by: p.by } : {}) })),
+      active: presentIds(s),
       waiting,
       orders: s.phase === 'cook' ? s.playerIds.map((id) => s.meals[id] ?? '').filter(Boolean).sort() : null,
       // Who cooked a dish stays hidden until the reveal.
@@ -587,7 +639,17 @@ export default defineGame<CookState, CookAction, CookSettings>({
             ...(revealed ? { by: d.by } : {}),
           }))
         : [],
-      reveal: revealed ? { startAt: s.revealAt, interval: REVEAL_STEP_MS, order: s.order, detail: s.detail } : null,
+      reveal: revealed
+        ? {
+            startAt: s.revealAt,
+            dishesStartAt: s.revealAt + s.favorites.length * FAVORITE_STEP_MS,
+            favoriteStepMs: FAVORITE_STEP_MS,
+            favorites: s.favorites,
+            interval: s.revealMs,
+            order: s.order,
+            detail: s.detail,
+          }
+        : null,
       scores: revealed ? s.scores : null,
       // The hand, prompts, ranking and points are the player's own business: the screen and others never get them.
       you: me
@@ -614,7 +676,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
     const top = best >= 0 ? s.dishes[best] : null;
     return {
       scores: { ...s.scores },
-      summary: top ? `Best dish: ${s.names[top.by] ?? 'Someone'}’s ${top.title}` : 'The kitchen stayed quiet',
+      summary: top ? `Chef’s crown: ${s.names[top.by] ?? 'A guest'}’s “${top.title}”` : 'The royal kitchen stayed sparkling clean!',
     };
   },
 

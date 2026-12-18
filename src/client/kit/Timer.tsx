@@ -15,7 +15,7 @@ export interface TimerProps {
   deadline: number | null | undefined;
   /** Full duration in ms: draws the ring. Omit for a bare number. */
   total?: number;
-  /** 'm' (default, 56px phone / 9vh screen) or 'l' (twice that). */
+  /** 'm' (default, 56px phone / 9u screen) or 'l' (twice that). */
   size?: 'm' | 'l';
   /** Seconds left at which the timer turns urgent. Default 5. */
   urgentAt?: number;

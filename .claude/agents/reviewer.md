@@ -6,7 +6,7 @@ model: opus
 
 You review; you don't build features.
 
-- **Read first:** `CLAUDE.md` and `plan/PLAN.md`. Then read the diff or the files named in your task in full.
+- **Read first:** `CLAUDE.md`, `plan/PLAN.md`, and `docs/LESSONS.md`. Then read the diff or the files named in your task in full.
 - **Hunt for real bugs:**
   - secret data reaching the wrong viewer (Forgery's word and forger, Wiki-what's Mole and answer);
   - unvalidated client input;

@@ -5,6 +5,9 @@
 //                 view) plus a few levers the sim pulls (host commands, autopilot on/off).
 // ?autopilot=1  : a seated phone plays with its game's own bot.act(view), sent through the real
 //                 RoomClient.action, like smoke's socket clients do.
+// &hold=1       : the autopilot pauses itself whenever the view's phase (or its `sub` step) changes, before
+//                 acting in the new one, so the simulator can capture every step however fast bots are.
+//                 Whoever set it resumes with setAutopilot(true).
 import { contentId } from '../../core/hash';
 import { Rng } from '../../core/rng';
 import type { HostCmd } from '../../shared/protocol';
@@ -16,6 +19,7 @@ const LOG_CAP = 400;
 
 /** Read once at page load: the router may rewrite the URL before a room mounts. */
 const autopilotFlag = new URLSearchParams(location.search).get('autopilot') === '1';
+const holdFlag = new URLSearchParams(location.search).get('hold') === '1';
 
 export interface FpgLogEntry {
   /** Lobby or view hash ('' for none). */
@@ -33,6 +37,8 @@ export interface FpgHandle {
   gameId: string | null;
   /** The game view's own `phase` field, when it has one. */
   viewPhase: string | null;
+  /** The game view's own `sub` step field (a phase's sub-steps, such as show / vote / tally), when it has one. */
+  viewSub: string | null;
   lobbyHash: string;
   viewHash: string;
   lobbyLog: FpgLogEntry[];
@@ -75,6 +81,7 @@ function handle(): FpgHandle {
     phase: null,
     gameId: null,
     viewPhase: null,
+    viewSub: null,
     lobbyHash: '',
     viewHash: '',
     lobbyLog: [],
@@ -126,6 +133,8 @@ export function attach(client: RoomClient): () => void {
     h.gameId = s.lobby?.currentGameId ?? null;
     const vp = s.view && typeof s.view === 'object' ? (s.view as { phase?: unknown }).phase : undefined;
     h.viewPhase = typeof vp === 'string' ? vp : null;
+    const vs = s.view && typeof s.view === 'object' ? (s.view as { sub?: unknown }).sub : undefined;
+    h.viewSub = typeof vs === 'string' ? vs : null;
     h.lobbyHash = hashOf(s.lobby);
     h.viewHash = hashOf(s.view);
     push(h.lobbyLog, h.lobbyHash);
@@ -139,6 +148,7 @@ export function attach(client: RoomClient): () => void {
   if (client.role === 'player') {
     const rng = new Rng((Math.random() * 2 ** 31) | 0);
     let busy = false;
+    let lastStep: string | null = null;
     timer = setInterval(() => {
       if (!h.autopilot || busy) return;
       const s = client.state;
@@ -146,6 +156,14 @@ export function attach(client: RoomClient): () => void {
       const id = s.lobby?.currentGameId;
       if (s.status !== 'open' || !me || !id || s.lobby?.phase !== 'playing' || s.view == null || s.viewGameId !== id || !s.lobby.inGame.includes(me))
         return;
+      if (holdFlag) {
+        const step = `${h.viewPhase ?? ''}/${h.viewSub ?? ''}`;
+        if (step !== lastStep) {
+          lastStep = step;
+          h.autopilot = false;
+          return;
+        }
+      }
       busy = true;
       void import('../../games/registry.server')
         .then(({ serverGames }) => {

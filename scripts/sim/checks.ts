@@ -121,6 +121,9 @@ function hashAt(log: FpgLogEntry[], t: number): string | null {
  * Lobby sync. The TV is never disturbed, so its log is the server's lobby history (lobby
  * messages are identical for every viewer). For every TV version i that landed in [from, to - SYNC_MS],
  * each other page must, SYNC_MS later, hold version i or a newer one.
+ * A page that had not joined yet by then is not behind, it is not there: the party opens its phones
+ * one after another (about 0.3 s each, so phone 8 of 20 joins ~2.7 s after the TV's first lobby),
+ * and those windows are skipped. A slow join itself fails in Party.open (30 s) instead.
  */
 export function lobbySyncProblems(
   tv: FpgState,
@@ -131,9 +134,11 @@ export function lobbySyncProblems(
   const out: Array<{ page: string; detail: string }> = [];
   const log = tv.lobbyLog;
   for (const o of others) {
+    const joinedAt = o.state.lobbyLog.find((e) => e.hash !== '')?.at ?? Infinity;
     for (let i = 0; i < log.length; i++) {
       const t = log[i].at;
       if (t < from || t + SYNC_MS > to) continue;
+      if (joinedAt > t + SYNC_MS) continue;
       if (o.skip.some((w) => t + SYNC_MS >= w.from && t <= w.to)) continue;
       const h = hashAt(o.state.lobbyLog, t + SYNC_MS);
       let newest = -1;

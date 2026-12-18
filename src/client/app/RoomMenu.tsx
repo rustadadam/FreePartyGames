@@ -1,6 +1,7 @@
 // The one menu on every device: a gear that opens a panel with, top to bottom,
 //   0. How to play    (everyone, once a game is picked or on: the game's own Rules, folded),
 //   1. Game settings  (the host, between games, when the selected game has any),
+//      Custom pack    (the host's phone, between games, when the selected game takes one),
 //   2. Sound          (only the device that plays the room's audio: Music and Sound effects),
 //   3. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
 //      skip, end the game, leave).
@@ -9,11 +10,12 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { BookOpen, ChevronDown, Settings } from 'lucide-preact';
 import { clampSetting } from '../../shared/settings';
-import type { Lobby, SettingField } from '../../shared/types';
+import type { CustomPack, Lobby, SettingField } from '../../shared/types';
 import { music, useMusicState } from '../audio/music';
 import { sfx, useSfxState } from '../audio/sfx';
 import type { RoomClient } from '../net/room';
 import { LazyRules } from './Lobby';
+import { PackEditor, PackSection } from './CustomPack';
 
 export type MenuPlacement = 'phone' | 'tv-corner' | 'tv-rail';
 
@@ -33,6 +35,8 @@ export function RoomMenu({
   children?: ComponentChildren | ((close: () => void) => ComponentChildren);
 }) {
   const [open, setOpen] = useState(false);
+  /** The pack editor sheet: `pack` is null for a new one. */
+  const [editing, setEditing] = useState<{ pack: CustomPack | null } | null>(null);
   const root = useRef<HTMLElement>(null);
   const panelId = useId();
   const fx = useSfxState();
@@ -40,6 +44,8 @@ export function RoomMenu({
   const close = () => setOpen(false);
   const actions = typeof children === 'function' ? children(close) : children;
   const settings = client.isHost && lobby.phase !== 'playing' ? lobby.settings : null;
+  // Packs live on the host's phone (its saved list and keyboard), so the TV never offers them.
+  const pack = placement === 'phone' && client.isHost && lobby.phase !== 'playing' ? lobby.pack : null;
 
   // Close on a tap outside or Escape.
   useEffect(() => {
@@ -55,56 +61,78 @@ export function RoomMenu({
   }, [open]);
 
   return (
-    <section ref={root} class={`menu menu-${placement}`} aria-label="Menu">
-      <button
-        type="button"
-        class="menu-gear"
-        aria-label="Menu"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
-      >
-        <Settings aria-hidden="true" strokeWidth={2.25} />
-      </button>
-      {open && (
-        <div class="menu-panel" id={panelId}>
-          {head}
-          <HowToPlay lobby={lobby} />
-          {settings && (
-            <div class="menu-section">
-              <h2 class="eyebrow">Game settings</h2>
-              <GameSettings settings={settings} onSet={(key, value) => client.host({ type: 'setSetting', key, value })} />
-            </div>
-          )}
-          {fx.device && (
-            <div class="menu-section">
-              <h2 class="eyebrow">Sound</h2>
-              <Switch label="Music" hint="A song for the lobby and each game" on={m.enabled} onChange={(on) => music.setEnabled(on)} />
-              <Switch
-                label="Sound effects"
-                hint="Joins, timers, reveals and winners"
-                on={fx.enabled}
-                onChange={(on) => {
-                  sfx.setEnabled(on);
-                  if (on) sfx.play('pick'); // a sample, so you hear what you turned on
+    <>
+      <section ref={root} class={`menu menu-${placement}`} aria-label="Menu">
+        <button
+          type="button"
+          class="menu-gear"
+          aria-label="Menu"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen(!open)}
+        >
+          <Settings aria-hidden="true" strokeWidth={2.25} />
+        </button>
+        {open && (
+          <div class="menu-panel" id={panelId}>
+            {head}
+            <HowToPlay lobby={lobby} />
+            {settings && (
+              <div class="menu-section">
+                <h2 class="eyebrow">Game settings</h2>
+                <GameSettings settings={settings} onSet={(key, value) => client.host({ type: 'setSetting', key, value })} />
+              </div>
+            )}
+            {pack && (
+              <PackSection
+                pack={pack}
+                onPick={(p) => client.host({ type: 'setPack', gameId: pack.gameId, pack: p })}
+                onEdit={(p) => {
+                  setEditing({ pack: p });
+                  setOpen(false);
                 }}
               />
+            )}
+            {fx.device && (
+              <div class="menu-section">
+                <h2 class="eyebrow">Sound</h2>
+                <Switch label="Music" hint="Ballroom tunes for the lobby and each game" on={m.enabled} onChange={(on) => music.setEnabled(on)} />
+                <Switch
+                  label="Sound effects"
+                  hint="Cheerful chimes for joins, timers, and winners"
+                  on={fx.enabled}
+                  onChange={(on) => {
+                    sfx.setEnabled(on);
+                    if (on) sfx.play('pick'); // a sample, so you hear what you turned on
+                  }}
+                />
+              </div>
+            )}
+            <div class="menu-section menu-actions">
+              {/* The safety net when a screen looks wrong: reload the page and rejoin the saved seat. */}
+              <button
+                type="button"
+                class={`btn${placement === 'phone' ? '' : ' btn-s'} btn-block btn-ghost`}
+                onClick={() => (client.reload(), close())}
+              >
+                Refresh my screen
+              </button>
+              {actions}
             </div>
-          )}
-          <div class="menu-section menu-actions">
-            {/* The safety net when a screen looks wrong: a fresh connection re-sends everything. */}
-            <button
-              type="button"
-              class={`btn${placement === 'phone' ? '' : ' btn-s'} btn-block btn-ghost`}
-              onClick={() => (client.resync(), close())}
-            >
-              Refresh my screen
-            </button>
-            {actions}
           </div>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    {pack && editing && (
+      <PackEditor
+        gameId={pack.gameId}
+        gameTitle={lobby.games.find((g) => g.id === pack.gameId)?.title ?? ''}
+        slots={pack.slots}
+        initial={editing.pack}
+        onUse={(p) => client.host({ type: 'setPack', gameId: pack.gameId, pack: p })}
+        onClose={() => setEditing(null)}
+      />
+    )}
+    </>
   );
 }
 
@@ -140,18 +168,49 @@ function GameSettings({ settings, onSet }: { settings: NonNullable<Lobby['settin
   useEffect(() => setLocal({}), [served, settings.gameId]);
   return (
     <>
-      {settings.fields.map((f) => (
-        <Stepper
-          key={f.key}
-          field={f}
-          value={local[f.key] ?? settings.values[f.key]}
-          onChange={(v) => {
-            setLocal((l) => ({ ...l, [f.key]: v }));
-            onSet(f.key, v);
-          }}
-        />
-      ))}
+      {settings.fields.map((f) => {
+        const value = local[f.key] ?? settings.values[f.key];
+        const pick = (v: number) => {
+          setLocal((l) => ({ ...l, [f.key]: v }));
+          onSet(f.key, v);
+        };
+        return f.options?.length ? (
+          <OptionPicker key={f.key} field={f} value={value} onChange={pick} />
+        ) : (
+          <Stepper key={f.key} field={f} value={value} onChange={pick} />
+        );
+      })}
     </>
+  );
+}
+
+function OptionPicker({ field, value, onChange }: { field: SettingField; value: number; onChange(value: number): void }) {
+  const options = field.options ?? [];
+  const active = clampSetting(field, value);
+  return (
+    <div class="menu-choice-field">
+      <span class="switch-label">
+        {field.label}
+        {field.hint && <span class="switch-hint">{field.hint}</span>}
+      </span>
+      <div class="setting-options" role="radiogroup" aria-label={field.label}>
+        {options.map((name, i) => {
+          const on = active === i;
+          return (
+            <button
+              key={name}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              class="setting-option"
+              onClick={() => onChange(i)}
+            >
+              {name}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

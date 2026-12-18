@@ -35,11 +35,20 @@ export interface RevealStageProps {
   class?: string;
 }
 
-function useAutoStep(startAt: number | undefined, interval: number | undefined, count: number, enabled: boolean): number {
+/**
+ * The server-clock step timer behind `RevealStage`, for a game that draws its own reveal
+ * (e.g. markers placed absolutely on a picture). Returns the index of the last visible item:
+ * -1 before `startAt`, then one more every `interval` ms, up to `count - 1`. Every device
+ * computes it from the server clock, so all stay in step with no extra messages.
+ * `startAt` omitted: counts from mount. `interval` omitted: everything is visible at once.
+ * `enabled: false` stops the timer (the value is then frozen).
+ */
+export function useRevealStep(startAt: number | undefined, interval: number | undefined, count: number, enabled = true): number {
   const clock = useServerClock();
   const mountedAt = useRef(clock.now());
   const origin = startAt ?? mountedAt.current;
-  const calc = () => (interval ? Math.min(count - 1, Math.floor((clock.now() - origin) / interval)) : count - 1);
+  const calc = () =>
+    interval ? Math.max(-1, Math.min(count - 1, Math.floor((clock.now() - origin) / interval))) : count - 1;
   const [step, setStep] = useState(calc);
   useEffect(() => {
     if (!enabled || !interval) return;
@@ -56,7 +65,7 @@ function useAutoStep(startAt: number | undefined, interval: number | undefined, 
 }
 
 export function RevealStage({ items, step, startAt, interval, layout = 'stack', onDone, sound, class: cls }: RevealStageProps) {
-  const auto = useAutoStep(startAt, interval, items.length, step === undefined);
+  const auto = useRevealStep(startAt, interval, items.length, step === undefined);
   const current = Math.min(items.length - 1, step ?? auto);
   const done = useRef(false);
   const clock = useServerClock();

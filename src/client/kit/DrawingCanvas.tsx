@@ -3,9 +3,12 @@
 // Two stacked canvases: `base` (underlay + finished strokes, redrawn on change) and
 // `live` (the stroke under the finger, redrawn each frame).
 import type { ComponentChildren } from 'preact';
+import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Eraser, Undo2 } from 'lucide-preact';
 import {
   countPoints,
+  eraseStrokes,
   MAX_DRAWING_POINTS,
   MAX_STROKE_POINTS,
   MAX_STROKES,
@@ -23,7 +26,7 @@ export const DEFAULT_WIDTHS = [6, 14, 32];
 export interface DrawingCanvasProps {
   /** Controlled strokes. Omit to let the canvas keep its own. */
   strokes?: Stroke[];
-  /** Every change (new stroke, undo). */
+  /** Every change (new stroke, erase, undo). */
   onChange?(strokes: Stroke[]): void;
   /** A stroke was finished. `all` includes it. */
   onStroke?(stroke: Stroke, all: Stroke[]): void;
@@ -38,14 +41,14 @@ export interface DrawingCanvasProps {
   widths?: number[];
   /** Max strokes this canvas accepts. */
   maxStrokes?: number;
-  /** One continuous stroke, then the canvas locks (no undo). Same as maxStrokes=1 without undo. */
+  /** One continuous stroke, then the canvas locks (no eraser, no undo). Same as maxStrokes=1 without them. */
   singleStroke?: boolean;
   disabled?: boolean;
   /** Read-only strokes drawn under the user's (other players' strokes, live or finished). */
   underlay?: readonly Stroke[];
   /** Paper color. Default '#fffdf7'. */
   paper?: string;
-  /** Show the palette / size / undo bar. Default true. */
+  /** Show the palette / size / eraser / undo bar. Default true. */
   tools?: boolean;
   /** Overlay content positioned over the canvas (e.g. stickers). Pointer events pass through
    *  unless the child sets pointer-events itself. */
@@ -58,6 +61,19 @@ export interface DrawingCanvasProps {
 const PROGRESS_MS = 50;
 /** Minimum spacing between kept points, virtual units (thins dense pointer input). */
 const MIN_STEP = 3;
+/** The eraser is wider than the brush of the same size button: a finger covers what it rubs. */
+const eraserRadius = (width: number) => 10 + width * 1.5;
+/** What Undo goes back to, keyed by the drawing itself so it outlives a remount of the canvas. */
+const undoTo = new WeakMap<Stroke[], Stroke[]>();
+
+interface Rub {
+  id: number;
+  x: number;
+  y: number;
+  /** The drawing when the finger went down, and as rubbed so far. */
+  from: Stroke[];
+  strokes: Stroke[];
+}
 
 export function DrawingCanvas(props: DrawingCanvasProps) {
   const {
@@ -75,16 +91,18 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
   const strokes = props.strokes ?? own;
   const [color, setColor] = useState(colors[0]);
   const [width, setWidth] = useState(widths[Math.min(1, widths.length - 1)]);
+  const [erasing, setErasing] = useState(false);
   const maxStrokes = singleStroke ? 1 : Math.min(props.maxStrokes ?? MAX_STROKES, MAX_STROKES);
   const pointsLeft = MAX_DRAWING_POINTS - countPoints(strokes);
   const full = strokes.length >= maxStrokes || pointsLeft < 2;
-  const locked = disabled || full;
+  const locked = disabled || (full && !erasing);
 
   const wrap = useRef<HTMLDivElement>(null);
   const base = useRef<HTMLCanvasElement>(null);
   const live = useRef<HTMLCanvasElement>(null);
   const scale = useRef(1); // canvas px per virtual unit
   const cur = useRef<{ id: number; s: Stroke; sent: number; lastFlush: number } | null>(null);
+  const rub = useRef<Rub | null>(null);
   const raf = useRef(0);
   const latest = useRef(props);
   latest.current = props;
@@ -102,7 +120,7 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
     if (!c || !ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
     for (const s of underlay ?? []) drawStroke(ctx, s, scale.current);
-    for (const s of strokesRef.current) drawStroke(ctx, s, scale.current);
+    for (const s of rub.current?.strokes ?? strokesRef.current) drawStroke(ctx, s, scale.current);
   };
 
   const redrawLive = () => {
@@ -112,6 +130,14 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
     if (!c || !ctx) return;
     ctx.clearRect(0, 0, c.width, c.height);
     if (cur.current) drawStroke(ctx, cur.current.s, scale.current);
+    if (rub.current) {
+      // The ring shows what the finger is rubbing out.
+      ctx.beginPath();
+      ctx.arc(rub.current.x * scale.current, rub.current.y * scale.current, eraserRadius(width) * scale.current, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(26, 16, 51, 0.55)';
+      ctx.lineWidth = 2 * Math.min(window.devicePixelRatio || 1, 3);
+      ctx.stroke();
+    }
     flushProgress(false);
   };
 
@@ -140,6 +166,16 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
   }, [aspect]);
 
   useEffect(redrawBase, [strokes, underlay]);
+
+  // touch-action stops scrolling, but iOS still starts a selection or magnifier from a touch unless
+  // the touch itself is cancelled. That needs a non-passive listener; pointer events still arrive.
+  useEffect(() => {
+    const el = live.current;
+    if (!el) return;
+    const stop = (e: Event) => e.preventDefault();
+    el.addEventListener('touchstart', stop, { passive: false });
+    return () => el.removeEventListener('touchstart', stop);
+  }, []);
 
   const toPoint = (e: PointerEvent): [number, number] => {
     const r = live.current!.getBoundingClientRect();
@@ -177,19 +213,47 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
     return true;
   };
 
+  /** Takes a finished change: remembers what came before for Undo and tells the game. */
+  const commit = (next: Stroke[], before: Stroke[]) => {
+    undoTo.set(next, before);
+    if (latest.current.strokes === undefined) setOwn(next);
+    strokesRef.current = next;
+    redrawBase();
+    latest.current.onChange?.(next);
+  };
+
+  const rubTo = (x: number, y: number) => {
+    const r = rub.current!;
+    const next = eraseStrokes(r.strokes, r.x, r.y, x, y, eraserRadius(width));
+    r.x = x;
+    r.y = y;
+    if (next === r.strokes) return;
+    r.strokes = next;
+    redrawBase();
+  };
+
   const onDown = (e: PointerEvent) => {
-    if (locked || cur.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (locked || cur.current || rub.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
     e.preventDefault();
     live.current!.setPointerCapture(e.pointerId);
     const [x, y] = toPoint(e);
+    if (erasing) {
+      rub.current = { id: e.pointerId, x, y, from: strokesRef.current, strokes: strokesRef.current };
+      rubTo(x, y);
+      return schedule();
+    }
     cur.current = { id: e.pointerId, s: { c: colors.includes(color) ? color : colors[0], w: width, p: [x, y] }, sent: 0, lastFlush: 0 };
     schedule();
   };
 
   const onMove = (e: PointerEvent) => {
+    const evs = (e.getCoalescedEvents?.() ?? []).length ? e.getCoalescedEvents() : [e];
+    if (rub.current?.id === e.pointerId) {
+      for (const ev of evs) rubTo(...toPoint(ev));
+      return schedule();
+    }
     const c = cur.current;
     if (!c || c.id !== e.pointerId) return;
-    const evs = (e.getCoalescedEvents?.() ?? []).length ? e.getCoalescedEvents() : [e];
     for (const ev of evs) {
       const [x, y] = toPoint(ev);
       if (!addPoint(x, y)) return finish(e);
@@ -198,6 +262,13 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
   };
 
   const finish = (e: PointerEvent) => {
+    const r = rub.current;
+    if (r?.id === e.pointerId) {
+      rub.current = null;
+      schedule();
+      if (r.strokes !== r.from) commit(r.strokes, r.from);
+      return;
+    }
     const c = cur.current;
     if (!c || c.id !== e.pointerId) return;
     flushProgress(true);
@@ -210,16 +281,15 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
     schedule();
     const stroke = c.s;
     const next = [...strokesRef.current, stroke];
-    if (latest.current.strokes === undefined) setOwn(next);
-    strokesRef.current = next;
-    redrawBase();
-    latest.current.onChange?.(next);
+    commit(next, strokesRef.current);
     latest.current.onStroke?.(stroke, next);
   };
 
+  const canUndo = strokes.length > 0 || undoTo.has(strokes);
   const undo = () => {
-    if (!strokes.length || singleStroke || disabled) return;
-    const next = strokes.slice(0, -1);
+    if (!canUndo || singleStroke || disabled) return;
+    // A drawing restored from a draft has no history: take off its last line.
+    const next = undoTo.get(strokes) ?? strokes.slice(0, -1);
     if (props.strokes === undefined) setOwn(next);
     props.onChange?.(next);
   };
@@ -246,17 +316,21 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
       {tools && (showPalette || showWidths || showUndo) && (
         <div class="k-draw-tools">
           {showPalette && (
-            <div class="k-draw-swatches" role="radiogroup" aria-label="Ink color">
+            // One row at any width: the swatches shrink to share it (--n, kit.css).
+            <div class="k-draw-swatches" role="radiogroup" aria-label="Ink color" style={{ '--n': colors.length } as JSX.CSSProperties}>
               {colors.map((c) => (
                 <button
                   key={c}
                   type="button"
                   role="radio"
-                  aria-checked={c === color}
+                  aria-checked={c === color && !erasing}
                   aria-label={`Color ${c}`}
-                  class={`k-swatch${c === color ? ' is-on' : ''}`}
+                  class={`k-swatch${c === color && !erasing ? ' is-on' : ''}`}
                   style={{ '--sw': c }}
-                  onClick={() => setColor(c)}
+                  onClick={() => {
+                    setColor(c);
+                    setErasing(false);
+                  }}
                 />
               ))}
             </div>
@@ -268,7 +342,7 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
                   key={w}
                   type="button"
                   aria-pressed={w === width}
-                  aria-label={`Brush ${w}`}
+                  aria-label={`${erasing ? 'Eraser' : 'Brush'} ${w}`}
                   class={`k-width${w === width ? ' is-on' : ''}`}
                   onClick={() => setWidth(w)}
                 >
@@ -276,14 +350,27 @@ export function DrawingCanvas(props: DrawingCanvasProps) {
                     style={{
                       width: `${Math.max(4, Math.min(28, w * 0.75))}px`,
                       height: `${Math.max(4, Math.min(28, w * 0.75))}px`,
-                      background: colors.includes(color) ? color : colors[0],
+                      background: erasing ? paper : colors.includes(color) ? color : colors[0],
                     }}
                   />
                 </button>
               ))}
             {showUndo && (
-              <button type="button" class="btn btn-s k-draw-undo" disabled={!strokes.length || disabled} onClick={undo}>
-                Undo
+              <button
+                type="button"
+                aria-pressed={erasing}
+                aria-label="Eraser"
+                title="Eraser"
+                class={`k-width${erasing ? ' is-on' : ''}`}
+                disabled={disabled}
+                onClick={() => setErasing(!erasing)}
+              >
+                <Eraser aria-hidden="true" strokeWidth={2.5} />
+              </button>
+            )}
+            {showUndo && (
+              <button type="button" class="btn btn-s k-draw-undo" aria-label="Undo" title="Undo" disabled={!canUndo || disabled} onClick={undo}>
+                <Undo2 aria-hidden="true" strokeWidth={2.5} />
               </button>
             )}
           </div>

@@ -8,7 +8,8 @@ import {
   type HostCmd,
   type ServerMsg,
 } from '../shared/protocol';
-import type { LastResult, Lobby, LobbyPlayer, Phase, PlayerInfo, RoomMode, Viewer } from '../shared/types';
+import type { CustomPack, LastResult, Lobby, LobbyPlayer, Phase, PlayerInfo, RoomMode, Viewer } from '../shared/types';
+import { packCounts, packError } from '../shared/pack';
 import { normalizeCode } from '../shared/roomCode';
 import { planSeats, readyCount } from '../shared/seating';
 import { clampSetting } from '../shared/settings';
@@ -20,6 +21,8 @@ import { Rng } from './rng';
 export const MAX_PLAYERS = 30;
 /** A disconnected player keeps everything; after this grace they count as gone (host passes, game told). */
 export const LEAVE_GRACE_MS = 30_000;
+/** A player who silently dropped this recently is still seated when the next game starts. */
+export const RECENT_DROP_MS = 10 * 60_000;
 export const BOT_TICK_MS = 600;
 const BOT_JITTER_MS = 600;
 const MAX_TIMER_FIRES_PER_CALL = 1000;
@@ -32,10 +35,10 @@ export const MAX_ASSETS_MSG_BYTES = 256 * 1024;
  * readable with Avatar's inkOn; no two are closer than 0.08 in OKLab (tests/engine.test.ts).
  */
 export const PLAYER_COLORS = [
-  '#ff5d5d', '#3fa7ff', '#ffe14d', '#7bd85a', '#d46bff', '#ffa028', '#2ec4b6', '#ff6bb5',
-  '#ccc6e7', '#8bf9ee', '#b68554', '#a08dce', '#ea9a9a', '#aedaa9', '#f2f2f2', '#adf764',
-  '#e29aea', '#64d9f7', '#54b65d', '#5498b6', '#f316f3', '#c27091', '#16f316', '#8db4ce',
-  '#16f3b1', '#6481f7', '#b6b654', '#d6fbb1', '#db57c1', '#fbcfb1',
+  '#ff4d4d', '#2ea3ff', '#ffe135', '#5cd647', '#d946ff', '#ff8c1a', '#00e5d4', '#f5f5f5',
+  '#3c9669', '#ffa5ff', '#a578a5', '#ff00a5', '#b4b4a5', '#b4783c', '#a5ff00', '#9678ff',
+  '#a5a500', '#f078b4', '#b4ffb4', '#b4d2ff', '#ffc396', '#3cb4b4', '#00b400', '#b4a5ff',
+  '#b4d278', '#00ff96', '#ff69f0', '#5a87c3', '#78ffff', '#d25ac3',
 ];
 
 export type ConnIdentity = Viewer;
@@ -71,6 +74,8 @@ interface Seat {
   score: number;
   /** Explicitly left, or disconnected past LEAVE_GRACE_MS. */
   away: boolean;
+  /** When the grace period ran out on a silent disconnect. Unset for a player who left or was kicked. */
+  droppedAt?: number;
 }
 
 interface GameRun {
@@ -103,6 +108,8 @@ export interface RoomSnapshot {
   selectedGameId: string | null;
   /** The host's picks, per game id and setting key. Kept across games so each remembers its own. */
   settings: Record<string, Record<string, number>>;
+  /** The host's custom pack per game id, kept for the life of the room (never on a server beyond it). */
+  packs: Record<string, CustomPack>;
   game: GameRun | null;
   /** key -> dueAt. Keys: `g:<game key>`, `bot`, `leave:<playerId|screen>`. Insertion order breaks ties. */
   timers: Record<string, number>;
@@ -158,6 +165,7 @@ export class Room {
       phase: 'lobby',
       selectedGameId: null,
       settings: {},
+      packs: {},
       game: null,
       timers: {},
       lastResult: null,
@@ -177,6 +185,7 @@ export class Room {
   static restore(snapshot: RoomSnapshot, deps: RoomDeps, assets?: Iterable<[string, unknown]>): Room {
     const room = new Room(deps, structuredClone(snapshot));
     room.s.settings ??= {}; // snapshots from before game settings
+    room.s.packs ??= {}; // snapshots from before custom packs
     room.s.recentActionIds ??= {};
     room.s.remoteId ??= null; // snapshots from before the phone remote
     for (const [id, data] of assets ?? []) room.assets.set(id, data);
@@ -284,6 +293,7 @@ export class Room {
       connected: seat.isBot || this.isConnected(seat.id),
       isHost: host?.kind === 'player' && host.id === seat.id,
       away: seat.away,
+      dropped: seat.away && seat.droppedAt !== undefined && this.deps.now() - seat.droppedAt < RECENT_DROP_MS,
     }));
     return {
       code: this.code,
@@ -296,6 +306,7 @@ export class Room {
       phase: this.s.phase,
       selectedGameId: this.s.selectedGameId,
       settings: this.lobbySettings(),
+      pack: this.lobbyPack(),
       currentGameId: this.s.game?.id ?? null,
       inGame: [...inGame],
       games: this.listedGames().map((g) => ({ ...g.manifest })),
@@ -314,6 +325,24 @@ export class Room {
       fields: def.settingsFields.map((f) => ({ ...f })),
       values: this.settingsFor(def),
     };
+  }
+
+  /** The selected game's pack slots and a summary (name, counts) of the pack in use, or null when it takes none. */
+  private lobbyPack(): Lobby['pack'] {
+    const def = this.s.selectedGameId ? this.deps.games[this.s.selectedGameId] : undefined;
+    if (!def?.packSlots?.length) return null;
+    const pack = this.packFor(def);
+    return {
+      gameId: def.manifest.id,
+      slots: def.packSlots.map((s) => ({ ...s, itemsPerEntry: { ...s.itemsPerEntry }, itemLabels: s.itemLabels && [...s.itemLabels] })),
+      active: pack ? { name: pack.name, counts: packCounts(pack) } : null,
+    };
+  }
+
+  /** The host's pack for this game if it still fits the game's slots, else null (built-in content). */
+  private packFor(def: AnyGame): CustomPack | null {
+    const pack = this.s.packs[def.manifest.id];
+    return pack && def.packSlots && !packError(pack, def.packSlots) ? pack : null;
   }
 
   /** `defaultSettings` overlaid with the host's picks for this game, each re-clamped to its field. */
@@ -444,6 +473,7 @@ export class Room {
     this.bind(connId, { kind: 'player', id: seat.id }, seat.token, now);
     if (seat.away) {
       seat.away = false;
+      delete seat.droppedAt;
       this.playerReturned(seat.id);
     }
   }
@@ -502,6 +532,7 @@ export class Room {
     const seat = this.seat(id);
     if (!seat) return;
     seat.away = true;
+    delete seat.droppedAt; // they chose to go: never seated as a sleeping phone
     this.playerGone(id); // before removal, so host passes to the next seat in order
     if (!keepSeat) {
       this.s.seats = this.s.seats.filter((p) => p !== seat);
@@ -588,6 +619,20 @@ export class Room {
         (this.s.settings[def.manifest.id] ??= {})[field.key] = clampSetting(field, cmd.value);
         return null;
       }
+      case 'setPack': {
+        if (this.s.phase === 'playing') return 'Change the pack between games';
+        const def = this.listedGames().find((g) => g.manifest.id === cmd.gameId);
+        if (!def?.packSlots?.length) return 'This game has no custom pack';
+        if (cmd.pack === null) {
+          delete this.s.packs[cmd.gameId];
+          return null;
+        }
+        if (cmd.pack.gameId !== cmd.gameId) return 'This pack was made for another game';
+        const problem = packError(cmd.pack, def.packSlots);
+        if (problem) return problem;
+        this.s.packs[cmd.gameId] = cmd.pack;
+        return null;
+      }
       case 'start':
         return this.start();
       case 'skip': {
@@ -653,7 +698,7 @@ export class Room {
     this.s.phase = 'playing';
     this.s.game = { id: def.manifest.id, startedAt, state: null, playerIds: players.map((p) => p.id), left: [] };
     const ok = this.callGame(() => {
-      this.s.game!.state = def.setup(this.ctx, players, this.settingsFor(def));
+      this.s.game!.state = def.setup(this.ctx, players, this.settingsFor(def), this.packFor(def)?.slots ?? null);
     });
     if (!ok) {
       // A crashed setup leaves no usable state: back to the lobby instead of a dead game.
@@ -666,6 +711,8 @@ export class Room {
     if (this.s.game!.endedAt !== undefined) {
       this.deps.gameEnded?.(def.manifest.id, players.length, startedAt, this.s.game!.endedAt);
     }
+    // A seated phone that is still asleep: the game never waits on it, and hello() brings it back in.
+    for (const seat of seats) if (seat.away) this.playerGone(seat.id);
     if (this.s.phase === 'playing' && seats.some((p) => p.isBot)) this.armBots();
     return null;
   }
@@ -706,6 +753,7 @@ export class Room {
         const seat = this.seat(id);
         if (seat && !this.isConnected(id)) {
           seat.away = true;
+          seat.droppedAt = this.deps.now();
           this.playerGone(id);
         }
       }

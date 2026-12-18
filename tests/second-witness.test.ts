@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import secondWitness, { type SWState, type SWView } from '../src/games/second-witness/logic';
-import { PROMPTS } from '../src/games/second-witness/content';
+import { PROMPTS, PROMPT_SETS } from '../src/games/second-witness/content';
 import { basePoints, normalize, pointsWhy } from '../src/games/second-witness/match';
-import { MATCH_MS, MAX_ANSWER_LEN, MAX_ROUNDS, POINTS, ROUNDS, WRITE_MS } from '../src/games/second-witness/rules';
+import { MATCH_MS, MAX_ANSWER_LEN, MAX_ROUNDS, POINTS, PROMPT_SET_LABELS, ROUNDS, WRITE_MS } from '../src/games/second-witness/rules';
 import { createHarness, findLeaks, recordViews, simulateGame, type RoomHarness, type TestClient } from '../src/core/testkit';
 
 describe('second-witness normalization', () => {
@@ -31,27 +31,48 @@ describe('second-witness normalization', () => {
 });
 
 describe('second-witness content pack', () => {
-  it('has no duplicate prompts after normalization', () => {
-    const keys = PROMPTS.map((p) => normalize(p.text));
-    const dupes = keys.filter((k, i) => keys.indexOf(k) !== i);
-    expect(dupes).toEqual([]);
+  it('defines General (default), Utah, Fantasy, Brandon Sanderson, and Christmas sets', () => {
+    expect(PROMPT_SETS.map((s) => [s.id, s.label])).toEqual([
+      ['general', 'General'],
+      ['utah', 'Utah'],
+      ['fantasy', 'Fantasy'],
+      ['sanderson', 'Brandon Sanderson'],
+      ['christmas', 'Christmas'],
+    ]);
+    expect(PROMPT_SETS.map((s) => s.label)).toEqual([...PROMPT_SET_LABELS]);
+    expect(secondWitness.defaultSettings.set).toBe(0);
+    expect(secondWitness.settingsFields!.find((f) => f.key === 'set')).toMatchObject({
+      min: 0,
+      max: PROMPT_SETS.length - 1,
+      step: 1,
+      options: [...PROMPT_SET_LABELS],
+    });
     expect(new Set(PROMPTS.map((p) => p.id)).size).toBe(PROMPTS.length);
   });
 
-  it('is big enough and has sample answers for bots', () => {
-    expect(PROMPTS.length).toBeGreaterThanOrEqual(120);
-    const withSamples = PROMPTS.filter((p) => p.samples.length > 0);
-    expect(withSamples.length).toBeGreaterThanOrEqual(40);
-    for (const p of PROMPTS) {
-      expect(p.text.trim(), p.id).not.toBe('');
-      if (p.samples.length) {
-        expect(p.samples.length, p.id).toBeGreaterThanOrEqual(3);
-        expect(p.samples.length, p.id).toBeLessThanOrEqual(6);
-        expect(new Set(p.samples.map(normalize)).size, p.id).toBe(p.samples.length);
-        for (const t of p.samples) expect(t.length <= MAX_ANSWER_LEN && normalize(t) !== '', `${p.id}: ${t}`).toBe(true);
+  for (const set of PROMPT_SETS) {
+    it(`${set.label} set has no duplicate prompts, enough prompts, and valid bot samples`, () => {
+      const keys = set.prompts.map((p) => normalize(p.text));
+      const dupes = keys.filter((k, i) => keys.indexOf(k) !== i);
+      expect(dupes, set.id).toEqual([]);
+      expect(new Set(set.prompts.map((p) => p.id)).size, set.id).toBe(set.prompts.length);
+
+      expect(set.prompts.length, set.id).toBeGreaterThanOrEqual(120);
+      const withSamples = set.prompts.filter((p) => p.samples.length > 0);
+      expect(withSamples.length, set.id).toBeGreaterThanOrEqual(40);
+      for (const p of set.prompts) {
+        expect(p.text.trim(), p.id).not.toBe('');
+        if (p.samples.length) {
+          expect(p.samples.length, p.id).toBeGreaterThanOrEqual(3);
+          expect(p.samples.length, p.id).toBeLessThanOrEqual(6);
+          expect(new Set(p.samples.map(normalize)).size, p.id).toBe(p.samples.length);
+          for (const t of p.samples) expect(t.length <= MAX_ANSWER_LEN && normalize(t) !== '', `${p.id}: ${t}`).toBe(true);
+        }
       }
-    }
-  });
+      expect(set.genericAnswers.length, set.id).toBeGreaterThanOrEqual(6);
+      for (const t of set.genericAnswers) expect(t.length <= MAX_ANSWER_LEN && normalize(t) !== '', `${set.id}: ${t}`).toBe(true);
+    });
+  }
 });
 
 describe('second-witness scoring table', () => {
@@ -91,7 +112,8 @@ function setup(n: number, seed = 1, rounds = 1): Env {
   return { h, ids: clients.map((c) => c.id), screen, clients, st: () => h.room.snapshot().game!.state as SWState };
 }
 
-const act = (e: Env, i: number, action: unknown) => e.h.room.runAction(e.ids[i], action);
+/** Stamps the current round, as a phone would; an action that carries its own `round` keeps it. */
+const act = (e: Env, i: number, action: object) => e.h.room.runAction(e.ids[i], { round: e.st().round, ...action });
 const submit = (e: Env, i: number, ...answers: string[]) => act(e, i, { type: 'submit', answers });
 const tap = (e: Env, i: number, word: number, on = true) => act(e, i, { type: 'match', word, on });
 const done = (e: Env, i: number, on = true) => act(e, i, { type: 'done', on });
@@ -217,6 +239,19 @@ describe('second-witness phases', () => {
     expect(result(f)!.scores[f.ids[2]]).toBe(0);
   });
 
+  it('drops an answer that arrives after its round has passed', () => {
+    const e = setup(3, 1, 2);
+    e.h.runUntil(() => e.st().phase === 'write' && e.st().round === 1);
+    submit(e, 0, 'river');
+    submit(e, 1, 'stone');
+    submit(e, 2, 'cloud');
+    e.h.runUntil(() => e.st().phase === 'write' && e.st().round === 2);
+    act(e, 0, { type: 'submit', round: 1, answers: ['late'] });
+    act(e, 1, { type: 'draft', round: 1, answers: ['late', ''] });
+    expect(e.st().answers).toEqual({});
+    expect(e.st().drafts).toEqual({});
+  });
+
   it('the backstop timer ends matching when someone never taps Done, keeping the points marked', () => {
     const e = setup(3);
     toMatch(e, [['x'], ['x'], ['y']]);
@@ -252,7 +287,7 @@ describe('second-witness rounds', () => {
     expect(new Set(prompts).size).toBe(ROUNDS);
     expect(e.st().phase).toBe('done');
     expect(Object.values(result(e)!.scores)).toEqual([3 * ROUNDS, 0, 0]);
-    expect(result(e)!.summary).toBe(`${ROUNDS} words found a second witness over ${ROUNDS} rounds`);
+    expect(result(e)!.summary).toBe(`${ROUNDS} words matched`);
   });
 
   it('starts each round clean: no answers, marks, Done or drafts carry over', () => {
@@ -272,6 +307,27 @@ describe('second-witness rounds', () => {
     for (let i = 0; i < 3; i++) e.h.step(); // nobody writes: each round ends at its writing timer
     expect(e.st().phase).toBe('done');
     expect(Object.values(result(e)!.scores)).toEqual([0, 0, 0]);
+  });
+
+  it('defaults to General and lets the host pick any prompt set', () => {
+    const defEnv = setup(3, 1, 2);
+    expect(defEnv.st().setId).toBe('general');
+    expect(screenView(defEnv).set).toBe('General');
+    expect(defEnv.st().promptIds.every((id) => id.startsWith('general:'))).toBe(true);
+
+    for (const [idx, set] of PROMPT_SETS.entries()) {
+      const h = createHarness({ seed: idx + 10 });
+      h.join('Screen', { role: 'screen' });
+      Array.from({ length: 3 }, (_, i) => h.join(`P${i + 1}`));
+      expect(h.room.runHostCommand({ type: 'selectGame', gameId: 'second-witness' })).toBeNull();
+      expect(h.room.runHostCommand({ type: 'setSetting', key: 'set', value: idx })).toBeNull();
+      expect(h.room.runHostCommand({ type: 'start' })).toBeNull();
+      const st = h.room.snapshot().game!.state as SWState;
+      const sv = secondWitness.view(st, { kind: 'screen' }) as SWView;
+      expect(st.setId).toBe(set.id);
+      expect(sv.set).toBe(set.label);
+      expect(st.promptIds.every((id) => id.startsWith(`${set.id}:`))).toBe(true);
+    }
   });
 });
 
@@ -298,9 +354,9 @@ describe('second-witness drafts', () => {
   });
 
   it('refuses drafts over the answer limit, like a real submit', () => {
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', answers: ['x'.repeat(MAX_ANSWER_LEN + 1)] }).success).toBe(false);
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', answers: ['a', 'b', 'c'] }).success).toBe(false);
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', answers: ['ok', ''] }).success).toBe(true);
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['x'.repeat(MAX_ANSWER_LEN + 1)] }).success).toBe(false);
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['a', 'b', 'c'] }).success).toBe(false);
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['ok', ''] }).success).toBe(true);
   });
 
   it('keeps a draft in nobody else\'s view', () => {

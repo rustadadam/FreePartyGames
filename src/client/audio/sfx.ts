@@ -1,6 +1,6 @@
 // Sound effects: short, cartoony cues that mark moments (a join, a reveal, time up), never a bed
 // of noise. Like the music, they play only on the room's audio device (the TV, or the host's
-// phone when there is no TV); `play` anywhere else does nothing.
+// phone when there is no TV); `play` anywhere else does nothing, unless it asks for `local`.
 //
 // Use from games and kit components through the kit, never Web Audio directly:
 //   sfx.play('reveal')                      a shared effect by name (SfxName below)
@@ -8,7 +8,7 @@
 //   play('caught')                            so the synth code ships in the game's chunk)
 //   useSfxCount(view.voted.length)          "someone answered" tick when a count goes up
 //   useSfxCue(view.phase, (p) => ...)       run a cue when a value changes (not on mount)
-//   useSfxHold(active)                      silence effects while active (Cave Rave songs)
+//   useSfxHold(active)                      silence effects while active
 //
 // The synth and the shared recipes (recipes.ts) are a lazy chunk, fetched only by the device that
 // becomes the room's audio device; every other phone skips it.
@@ -32,6 +32,11 @@ export interface PlayOpts {
   n?: number;
   /** Play even while a game holds effects (useSfxHold). For cues designed not to clash. */
   through?: boolean;
+  /**
+   * Play on this device even if it is not the room's audio device: for a cue meant for the one
+   * person holding the phone. Needs `sfx.armLocal()` first; the Sound effects setting still applies.
+   */
+  local?: boolean;
 }
 
 /** The shared effects, by name (recipes.ts; the table in docs/DESIGN.md, Sound). */
@@ -73,7 +78,7 @@ class Sfx {
   }
 
   run(recipe: Recipe, o: PlayOpts = {}): void {
-    if (!lib || !this.state.device || !this.state.enabled || (this.holds > 0 && !o.through)) return;
+    if (!lib || !(this.state.device || o.local) || !this.state.enabled || (this.holds > 0 && !o.through)) return;
     const ctx = audioCtx();
     const out = sfxOut();
     if (!ctx || !out || ctx.state !== 'running') return; // still waiting for a tap: drop, never queue
@@ -106,6 +111,12 @@ class Sfx {
       loadLib();
     }
     this.set({ device: on });
+  }
+
+  /** Gets this device ready for `local` cues. Call from a tap (browsers start audio only then). */
+  armLocal(): void {
+    bindUnlock();
+    loadLib();
   }
 
   setEnabled(on: boolean): void {

@@ -1,6 +1,7 @@
 // Wire protocol. Every inbound message is validated with these schemas at the boundary.
 import { z } from 'zod';
 import type { Lobby, Viewer } from './types';
+import { parsePack } from './pack';
 import { MAX_ASSET_REQ, MAX_BOTS_PER_REQUEST, MAX_ID_LENGTH, MAX_NAME_LENGTH, MAX_TOKEN_LENGTH, sanitizeName } from './limits';
 
 export * from './limits';
@@ -25,11 +26,20 @@ export const ManifestSchema = z
   })
   .strict();
 
+/** A custom pack: shape, hard caps (16 KB in all) and sanitising live in parsePack, shared with the client. */
+const PackSchema = z.unknown().transform((raw, ctx) => {
+  const pack = parsePack(raw);
+  if (!pack) ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'not a valid pack' });
+  return pack ?? z.NEVER;
+});
+
 // ---- client -> server ----
 
 export const HostCmdSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('selectGame'), gameId: Id }).strict(),
   z.object({ type: z.literal('setSetting'), key: Id, value: z.number().finite() }).strict(),
+  /** Use `pack` (or the built-in content, null) for this game's next games. Lobby only. */
+  z.object({ type: z.literal('setPack'), gameId: Id, pack: PackSchema.nullable() }).strict(),
   z.object({ type: z.literal('start') }).strict(),
   z.object({ type: z.literal('skip') }).strict(),
   z.object({ type: z.literal('kick'), playerId: Id }).strict(),
@@ -56,14 +66,6 @@ export const ClientMsgSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('assetReq'), ids: z.array(Id).max(MAX_ASSET_REQ) }).strict(),
   z.object({ type: z.literal('leave') }).strict(),
 ]);
-
-/**
- * Heartbeat. The client sends exactly HB_REQUEST; the Durable Object answers HB_RESPONSE at the
- * edge (setWebSocketAutoResponse) without waking, so the strings must stay byte-identical to
- * JSON.stringify of the messages. The engine answers `hb` the same way for local dev and tests.
- */
-export const HB_REQUEST = '{"type":"hb"}';
-export const HB_RESPONSE = '{"type":"hbAck"}';
 
 export type HostCmd = z.infer<typeof HostCmdSchema>;
 export type ClientMsg = z.infer<typeof ClientMsgSchema>;

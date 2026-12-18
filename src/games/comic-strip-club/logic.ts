@@ -1,7 +1,7 @@
 // Comic Strip Club. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 //
 // Flow: prompt round -> 3 drawing rounds (panel 1, 2, 3) -> reveal (strip by strip, server
-// clock driven) -> vote -> tally -> remix (bonus reveal, no vote) -> done.
+// clock driven) -> vote -> tally -> done.
 //
 // Chains. Player i (seat order) starts chain i by writing its prompt. In round r (0 = prompt,
 // 1..3 = panel r) player p works on chain (p - r) mod n. Each round is a shift of one seat, so:
@@ -16,14 +16,14 @@
 // every strip, so banning all of them would leave nothing to vote for.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { allPresent, armPhase, flushDrafts, markGone, markReturned, presentIds } from '../../core/phases';
 import { makeDrawing, type Stroke } from '../../shared/strokes';
 import { StrokesSchema } from '../../shared/strokeSchema';
-import type { Rng } from '../../core/rng';
-import type { SettingField } from '../../shared/types';
+import type { PackSlot, SettingField } from '../../shared/types';
 import { PREMISES } from './content';
 
-import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS } from './constants';
-export { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS };
+import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS, TALLY_HOLD_MS, rankStrips, tallyDelays } from './constants';
+export { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS, rankStrips, tallyDelays };
 
 /** Default lengths of the premise and panel rounds (the host can change them). */
 export const PROMPT_MS = 60_000;
@@ -34,7 +34,6 @@ const LEAD_MS = 2_500;
 /** Reveal: the prompt shows first, then a panel every STEP_MS, then a short hold. */
 export const STEP_MS = 2_400;
 export const STRIP_MS = 12_000;
-export const REMIX_STRIP_MS = 11_200;
 const VOTE_MS = 40_000;
 const TALLY_MS = 8_000;
 const POINTS_PER_VOTE = 100;
@@ -54,7 +53,7 @@ export const actionSchema = z.discriminatedUnion('type', [
 ]);
 export type CscAction = z.infer<typeof actionSchema>;
 
-export type Phase = 'prompt' | 'draw' | 'reveal' | 'vote' | 'tally' | 'remix' | 'done';
+export type Phase = 'prompt' | 'draw' | 'reveal' | 'vote' | 'tally' | 'done';
 
 export interface Panel {
   /** Player who drew it. */
@@ -72,11 +71,6 @@ export interface Chain {
   panels: Panel[];
 }
 
-export interface Remix {
-  title: string;
-  panels: Panel[];
-}
-
 export type Draft = { text: string } | { strokes: Stroke[] };
 
 export interface CscSettings {
@@ -84,17 +78,33 @@ export interface CscSettings {
   promptSeconds: number;
   /** Seconds to draw a panel. */
   drawSeconds: number;
+  /** Seconds to show each strip during the presentation. */
+  stripSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
-  { key: 'promptSeconds', label: 'Premise time', hint: 'To write the comic idea', min: 20, max: 120, step: 10, unit: 's' },
+  { key: 'promptSeconds', label: 'Premise time', hint: 'To dream up a comic idea', min: 20, max: 120, step: 10, unit: 's' },
   { key: 'drawSeconds', label: 'Drawing time', hint: 'Per panel', min: 30, max: 150, step: 15, unit: 's' },
+  { key: 'stripSeconds', label: 'Presentation time', hint: 'Per strip in the grand reveal', min: 6, max: 30, step: 2, unit: 's' },
 ];
 
+/** The host's own idea starters: they replace the built-in premises for "Give me an idea" and for a premise nobody wrote. */
+const packSlots: PackSlot[] = [
+  { key: 'premises', label: 'Comic ideas', hint: 'Used instead of the built-in ideas, for the dice and for anyone who runs out of time', minEntries: 6, maxEntries: 60, itemsPerEntry: { min: 1, max: 1 }, maxItemLength: MAX_PROMPT_CHARS },
+];
+
+/** Ideas the dice can show a phone: enough variety, small views. */
+const MAX_IDEAS_IN_VIEW = 20;
+
 export interface CscState {
+  /** The host's own comic ideas, shuffled, when a custom pack is in use; else null (the built-in premises). */
+  ideas: string[] | null;
   /** Length of the premise round and of each panel round, in ms. */
   promptMs: number;
   drawMs: number;
+  /** Length of each strip's reveal presentation, and time between its steps, in ms. */
+  stripMs: number;
+  stepMs: number;
   playerIds: string[];
   names: Record<string, string>;
   gone: string[];
@@ -114,8 +124,7 @@ export interface CscState {
   revealAt: number | null;
   votes: Record<string, string>;
   counts: Record<string, number>;
-  remix: Remix[];
-  remixAt: number | null;
+  tallyAt: number | null;
   scores: Record<string, number>;
   summary: string;
 }
@@ -158,6 +167,8 @@ export interface CscView {
   /** Length of the premise round and of each panel round, for the timer ring. */
   promptMs: number;
   drawMs: number;
+  /** The premise round only: the host's own comic ideas for the dice, or null for the built-in ones. */
+  ideas: string[] | null;
   players: string[];
   /** Players who have submitted this round. */
   done: string[];
@@ -170,36 +181,32 @@ export interface CscView {
   /** Who has voted (never for whom, until the tally). */
   voted: string[];
   counts: Record<string, number> | null;
-  remix: Remix[] | null;
-  remixAt: number | null;
-  remixStripMs: number;
-  stepMs: number;
+  /** Who voted for each strip (strip id -> voter player ids), revealed only from the tally on. */
+  voters: Record<string, string[]> | null;
+  tallyAt: number | null;
   scores: Record<string, number> | null;
 }
 
 // ---------- helpers ----------
 
-const present = (s: CscState) => s.playerIds.filter((p) => !s.gone.includes(p));
-const submittedAll = (s: CscState) => present(s).every((p) => p in s.inbox);
+const submittedAll = (s: CscState) => allPresent(s, (p) => p in s.inbox);
 
 function startRound(s: CscState, ctx: GameCtx): void {
   s.phase = s.round === 0 ? 'prompt' : 'draw';
   s.inbox = {};
   s.drafts = {};
   const ms = s.round === 0 ? s.promptMs : s.drawMs;
-  s.deadline = ctx.now() + ms;
   // Everyone gone: don't sit out the clock.
-  ctx.setTimer('round', present(s).length === 0 ? 500 : ms + GRACE_MS);
+  armPhase(s, ctx, ms, { key: 'round', timerMs: presentIds(s).length === 0 ? 500 : ms + GRACE_MS });
 }
 
 /** Anyone who never submitted but has autosaved work gets that work submitted for them. */
 function applyDrafts(s: CscState, ctx: GameCtx): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
-    if (id in s.inbox) continue;
+  flushDrafts(s, (id, d) => {
+    if (id in s.inbox) return;
     if (s.phase === 'prompt' && 'text' in d) s.inbox[id] = d.text;
     else if (s.phase === 'draw' && 'strokes' in d) s.inbox[id] = storePanel(ctx, d.strokes);
-  }
-  s.drafts = {};
+  });
 }
 
 const storePanel = (ctx: GameCtx, strokes: Stroke[]) => (strokes.length ? ctx.putAsset(makeDrawing(strokes, PANEL_ASPECT)) : null);
@@ -211,7 +218,7 @@ function endRound(s: CscState, ctx: GameCtx): void {
     s.chains = s.playerIds.map((id) => {
       const text = s.inbox[id];
       const auto = !text;
-      return { author: id, prompt: text ?? ctx.rng.pick(PREMISES), auto, panels: [] };
+      return { author: id, prompt: text ?? ctx.rng.pick(s.ideas ?? PREMISES), auto, panels: [] };
     });
   } else {
     s.chains.forEach((chain, c) => {
@@ -230,17 +237,16 @@ function startReveal(s: CscState, ctx: GameCtx): void {
   s.deadline = null;
   s.order = ctx.rng.shuffle(s.playerIds);
   s.revealAt = ctx.now() + LEAD_MS;
-  ctx.setTimer('reveal', LEAD_MS + s.order.length * STRIP_MS);
+  ctx.setTimer('reveal', LEAD_MS + s.order.length * s.stripMs);
 }
 
 function startVote(s: CscState, ctx: GameCtx): void {
   s.phase = 'vote';
   s.votes = {};
-  s.deadline = ctx.now() + VOTE_MS;
-  ctx.setTimer('vote', present(s).length === 0 ? 500 : VOTE_MS);
+  armPhase(s, ctx, VOTE_MS, { key: 'vote', timerMs: presentIds(s).length === 0 ? 500 : VOTE_MS });
 }
 
-const votersLeft = (s: CscState) => present(s).filter((p) => !(p in s.votes));
+const votersLeft = (s: CscState) => presentIds(s).filter((p) => !(p in s.votes));
 
 /** Distinct players who earn credit for a strip: the prompt's author and every non-blank panel. */
 export function contributors(chain: Chain): string[] {
@@ -270,6 +276,7 @@ export function earnedLines(s: Pick<CscState, 'chains' | 'counts'>, me: string):
 function startTally(s: CscState, ctx: GameCtx): void {
   s.phase = 'tally';
   s.deadline = null;
+  s.tallyAt = ctx.now();
   s.counts = Object.fromEntries(s.playerIds.map((id) => [id, 0]));
   for (const strip of Object.values(s.votes)) s.counts[strip]++;
   for (const chain of s.chains) {
@@ -278,39 +285,14 @@ function startTally(s: CscState, ctx: GameCtx): void {
   }
   const best = Math.max(...Object.values(s.counts));
   const top = s.chains.filter((c) => best > 0 && s.counts[c.author] === best);
-  s.summary = top.length ? `Favourite strip: "${top[0].prompt}"${top.length > 1 ? ` (and ${top.length - 1} more)` : ''}` : 'No votes were cast';
-  ctx.setTimer('tally', TALLY_MS);
-}
-
-/** Bonus strips: each slot's panel comes from a different chain where possible. Blank panels are never used. */
-export function buildRemixes(chains: readonly Chain[], rng: Rng, count: number): Remix[] {
-  const out: Remix[] = [];
-  for (let k = 0; k < count; k++) {
-    const used = new Set<number>();
-    const panels: Panel[] = [];
-    for (let slot = 0; slot < PANELS; slot++) {
-      const cands = chains.map((_, c) => c).filter((c) => chains[c].panels[slot]?.asset);
-      if (!cands.length) return out;
-      const fresh = cands.filter((c) => !used.has(c));
-      const pick = rng.pick(fresh.length ? fresh : cands);
-      used.add(pick);
-      panels.push(chains[pick].panels[slot]);
-    }
-    out.push({ title: `Remix ${k + 1}`, panels });
-  }
-  return out;
-}
-
-function startRemix(s: CscState, ctx: GameCtx): void {
-  const count = Math.min(4, Math.max(2, Math.ceil(s.playerIds.length / 3)));
-  s.remix = buildRemixes(s.chains, ctx.rng, count);
-  if (!s.remix.length) {
-    s.phase = 'done';
-    return;
-  }
-  s.phase = 'remix';
-  s.remixAt = ctx.now() + LEAD_MS;
-  ctx.setTimer('remix', LEAD_MS + s.remix.length * REMIX_STRIP_MS);
+  s.summary = !top.length
+    ? 'Not a single vote—everyone was too polite to choose!'
+    : top.length > 1
+      ? `${top.length} strips tied for crowd favourite!`
+      : `Crowd favourite: ${quote(top[0].prompt)}`;
+  const delays = tallyDelays(s.chains.length);
+  const revealSpan = delays.length ? delays[0] : 0;
+  ctx.setTimer('tally', Math.max(TALLY_MS, revealSpan + TALLY_HOLD_MS));
 }
 
 function sourceFor(s: CscState, player: string): Source | null {
@@ -327,21 +309,26 @@ function sourceFor(s: CscState, player: string): Source | null {
 export default defineGame<CscState, CscAction, CscSettings>({
   manifest: {
     id: 'comic-strip-club',
-    title: 'Comic Strip Club',
-    tagline: 'Write an idea, draw a panel, pass it on, and see what the strip becomes.',
+    title: 'Comic Chaos',
+    tagline: 'Start a silly story, draw one panel, and pass it down the table.',
     minPlayers: 3,
     maxPlayers: 20,
     screen: 'optional',
     estMinutes: 15,
   },
-  defaultSettings: { promptSeconds: PROMPT_MS / 1000, drawSeconds: DRAW_MS / 1000 },
+  defaultSettings: { promptSeconds: PROMPT_MS / 1000, drawSeconds: DRAW_MS / 1000, stripSeconds: STRIP_MS / 1000 },
   settingsFields,
+  packSlots,
   actionSchema,
 
-  setup(ctx, players, settings) {
+  setup(ctx, players, settings, pack) {
+    const stripMs = settings.stripSeconds * 1000;
     const s: CscState = {
+      ideas: pack?.premises?.length ? ctx.rng.shuffle(pack.premises.map((e) => e[0])) : null,
       promptMs: settings.promptSeconds * 1000,
       drawMs: settings.drawSeconds * 1000,
+      stripMs,
+      stepMs: Math.round(stripMs / (PANELS + 2)),
       playerIds: players.map((p) => p.id),
       names: Object.fromEntries(players.map((p) => [p.id, p.name])),
       gone: [],
@@ -355,8 +342,7 @@ export default defineGame<CscState, CscAction, CscSettings>({
       revealAt: null,
       votes: {},
       counts: {},
-      remix: [],
-      remixAt: null,
+      tallyAt: null,
       scores: Object.fromEntries(players.map((p) => [p.id, 0])),
       summary: '',
     };
@@ -392,20 +378,18 @@ export default defineGame<CscState, CscAction, CscSettings>({
     if (key === 'round' && (s.phase === 'prompt' || s.phase === 'draw')) endRound(s, ctx);
     else if (key === 'reveal' && s.phase === 'reveal') startVote(s, ctx);
     else if (key === 'vote' && s.phase === 'vote') startTally(s, ctx);
-    else if (key === 'tally' && s.phase === 'tally') startRemix(s, ctx);
-    else if (key === 'remix' && s.phase === 'remix') s.phase = 'done';
+    else if (key === 'tally' && s.phase === 'tally') s.phase = 'done';
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
-    s.gone.push(playerId);
+    if (!s.playerIds.includes(playerId) || !markGone(s, playerId)) return;
     // Their panels simply go in blank (and a missing prompt is auto-filled): never wait on them.
     if ((s.phase === 'prompt' || s.phase === 'draw') && submittedAll(s)) endRound(s, ctx);
     else if (s.phase === 'vote' && votersLeft(s).length === 0) startTally(s, ctx);
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): CscView {
@@ -416,14 +400,23 @@ export default defineGame<CscState, CscAction, CscSettings>({
           return { id, prompt: c.prompt, auto: c.auto, panels: c.panels };
         })
       : null;
-    const showTally = s.phase === 'tally' || s.phase === 'remix' || s.phase === 'done';
+    const showTally = s.phase === 'tally' || s.phase === 'done';
     const me = viewer.kind === 'player' ? viewer.id : null;
+    let voters: Record<string, string[]> | null = null;
+    if (showTally) {
+      voters = Object.fromEntries(s.playerIds.map((id) => [id, [] as string[]]));
+      for (const pid of s.playerIds) {
+        const pick = s.votes[pid];
+        if (pick && pick in voters) voters[pick].push(pid);
+      }
+    }
     return {
       phase: s.phase,
       round: s.round,
       deadline: s.deadline,
       promptMs: s.promptMs,
       drawMs: s.drawMs,
+      ideas: s.phase === 'prompt' && s.ideas ? s.ideas.slice(0, MAX_IDEAS_IN_VIEW) : null,
       players: s.playerIds,
       done: s.phase === 'prompt' || s.phase === 'draw' ? Object.keys(s.inbox) : [],
       gone: s.gone,
@@ -438,13 +431,11 @@ export default defineGame<CscState, CscAction, CscSettings>({
             }
           : null,
       strips,
-      reveal: s.phase === 'reveal' && s.revealAt !== null ? { startAt: s.revealAt, stepMs: STEP_MS, stripMs: STRIP_MS } : null,
+      reveal: s.phase === 'reveal' && s.revealAt !== null ? { startAt: s.revealAt, stepMs: s.stepMs, stripMs: s.stripMs } : null,
       voted: s.phase === 'vote' ? Object.keys(s.votes) : [],
       counts: showTally ? s.counts : null,
-      remix: s.phase === 'remix' || s.phase === 'done' ? s.remix : null,
-      remixAt: s.remixAt,
-      remixStripMs: REMIX_STRIP_MS,
-      stepMs: STEP_MS,
+      voters,
+      tallyAt: showTally ? s.tallyAt : null,
       scores: showTally ? s.scores : null,
     };
   },
@@ -483,15 +474,3 @@ export default defineGame<CscState, CscAction, CscSettings>({
     },
   },
 });
-
-/** Strips ranked by votes; ties share a place (1, 2, 2, 4). Stable, so equal votes keep their order. */
-export function rankStrips<T extends { id: string }>(strips: T[], counts: Record<string, number> | null | undefined): { strip: T; votes: number; place: number }[] {
-  const votes = (s: T) => counts?.[s.id] ?? 0;
-  const sorted = [...strips].sort((a, b) => votes(b) - votes(a));
-  return sorted.map((strip, i) => {
-    const v = votes(strip);
-    let first = i;
-    while (first > 0 && votes(sorted[first - 1]) === v) first--;
-    return { strip, votes: v, place: first + 1 };
-  });
-}
