@@ -18,6 +18,16 @@ This repo has all of the public source code for you to build your own games to p
 
 Phones keep their seat if they lock or drop off: reopen the link and you're back in the same seat with the same score.
 
+### Play over a video call
+
+Friends in different places can play together on a call (Zoom, Discord, Meet, anything that shares a screen).
+
+1. The host opens the site and taps **Use this screen as the TV**.
+2. On the call, share that browser tab, and turn on **share tab audio** so everyone hears the music and sound effects.
+3. Click the link under the room code to copy it, and paste it in the call chat. Everyone joins on their own phone and plays there; the shared tab is the big screen.
+
+Nothing to set up: it is the same room as playing in person. A QR code can't be scanned off a video call, which is why the full link is on the TV screen.
+
 ### The games
 
 - **Forgery**: everyone but the forger knows the secret word. Take turns adding one stroke each to a shared drawing, then vote out the forger.

@@ -1,6 +1,7 @@
 // Court of Curses: pure game logic (no DOM, no Cloudflare, no Math.random / Date.now).
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { addTo, isPresent, markGone, markReturned, presentIds } from '../../core/phases';
 import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
 import { RELIC_POOL, ROLES, type RelicIcon, type RoleId, type Team } from './relics';
@@ -548,10 +549,6 @@ function createRelic(s: CourtState, rng: Rng, pure: boolean, exclude: readonly s
 // Small helpers
 // ---------------------------------------------------------------------------
 
-function activePlayers(s: CourtState): string[] {
-  return s.playerIds.filter((id) => !s.gone.includes(id));
-}
-
 /** Roles whose power fires at the end of the Promenade and needs `tradeTarget` trades. */
 function hasBellPower(role: RoleId): boolean {
   return role === 'prince' || role === 'pretender' || role === 'appraiser' || role === 'herald';
@@ -648,10 +645,10 @@ function applyHandOver(s: CourtState, pid: string, relic: RelicInstance, usePowe
   } else if (usePower && canUsePower(s, pid)) {
     s.powerUsedThisRound.push(pid);
     if (role === 'defiler') {
-      if (relic.pure) s.stats.defiled[pid] = (s.stats.defiled[pid] ?? 0) + 1;
+      if (relic.pure) addTo(s.stats.defiled, pid, 1);
       setRelicPurity(relic, false);
     } else {
-      if (!relic.pure) s.stats.blessed[pid] = (s.stats.blessed[pid] ?? 0) + 1;
+      if (!relic.pure) addTo(s.stats.blessed, pid, 1);
       setRelicPurity(relic, true);
     }
   }
@@ -689,7 +686,7 @@ function finishPromenade(s: CourtState, ctx: GameCtx): void {
   s.pendingOffers = [];
   s.activeTrades = [];
 
-  const active = activePlayers(s);
+  const active = presentIds(s);
   const readsPure = (id: string, i: 0 | 1) => s.hands[id][i].readAsPure;
   const twoPure = active.filter((id) => readsPure(id, 0) && readsPure(id, 1));
   const twoCursed = active.filter((id) => !readsPure(id, 0) && !readsPure(id, 1));
@@ -857,7 +854,7 @@ function finishVeto(s: CourtState, ctx: GameCtx): void {
   const counts: Record<string, number> = {};
   for (const target of Object.values(s.vetoVotes)) {
     if (target !== 'skip' && s.gone.includes(target)) continue;
-    counts[target] = (counts[target] ?? 0) + 1;
+    addTo(counts, target, 1);
   }
 
   const skipVotes = counts['skip'] ?? 0;
@@ -918,12 +915,12 @@ function finishVeto(s: CourtState, ctx: GameCtx): void {
 }
 
 function allActiveIn(s: CourtState, list: string[]): boolean {
-  const act = activePlayers(s);
+  const act = presentIds(s);
   return act.length > 0 && act.every((id) => list.includes(id));
 }
 
 function allActiveKeys(s: CourtState, map: Record<string, unknown>): boolean {
-  const act = activePlayers(s);
+  const act = presentIds(s);
   return act.length > 0 && act.every((id) => id in map);
 }
 
@@ -1137,7 +1134,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
   },
 
   onAction(s, ctx, playerId, action) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (!isPresent(s, playerId)) return;
     if (action.round !== s.round) return;
 
     if (s.phase === 'promenade') {
@@ -1375,8 +1372,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
-    s.gone.push(playerId);
+    if (!s.playerIds.includes(playerId) || !markGone(s, playerId)) return;
     // Tell whoever was mid-trade or had an offer open with the leaver.
     const leftNotice = `${s.names[playerId]} left the court.`;
     for (const o of s.pendingOffers) {
@@ -1402,7 +1398,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): CourtView {

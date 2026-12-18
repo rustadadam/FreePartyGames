@@ -673,3 +673,12 @@
     animation: none;
   }
 }
+
+/* The keepsake button is a small secondary action: tucked to the end of its card, never the page's main one. */
+.cs-keep {
+  justify-self: end;
+  margin-left: auto;
+}
+.cs-your-card .cs-keep {
+  margin-top: var(--s2);
+}

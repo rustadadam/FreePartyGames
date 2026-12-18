@@ -1,268 +1,515 @@
 import { describe, expect, it } from 'vitest';
-import wikiWhat, { type WikiState, type WikiView } from '../src/games/wiki-what/logic';
-import { QUESTIONS } from '../src/games/wiki-what/content';
-import { MAX_EACH, bonusDelays, planQuestions } from '../src/games/wiki-what/rules';
+import wikiWhat, { BOT_FIBS, type WikiState, type WikiView } from '../src/games/wiki-what/logic';
+import { QUESTIONS, type Question } from '../src/games/wiki-what/content';
+import { BLANK, MAX_WRITERS, display, normalize } from '../src/games/wiki-what/rules';
 import { createHarness, findLeaks, recordViews } from '../src/core/testkit';
 
+/**
+ * Articles of the old pack's "Wars, feuds and history's odd moments", "Hoaxes, forgeries and tricks"
+ * and "2026-11-29 additions, round 2" sections (git show HEAD:src/games/wiki-what/content.ts before
+ * the 2026-12-18 rework). Library Liars uses them; this pack must not.
+ */
+const LIBRARY_LIARS_ARTICLES = [
+  'Great Emu War',
+  'Defenestrations of Prague',
+  'Pig War (1859)',
+  "War of Jenkins' Ear",
+  'War of the Bucket',
+  'Cadaver Synod',
+  'Dancing plague of 1518',
+  'Tanganyika laughter epidemic',
+  'Toledo War',
+  'Emperor Norton',
+  'Operation Mincemeat',
+  'Project Habakkuk',
+  'Project Pigeon',
+  'Bat bomb',
+  'Acoustic Kitty',
+  'Ghost Army',
+  'Great Stink',
+  'Great Molasses Flood',
+  'London Beer Flood',
+  'Year Without a Summer',
+  'Carrington Event',
+  'Roanoke Colony',
+  'Oak Island mystery',
+  'D. B. Cooper',
+  'Hiroo Onoda',
+  'Ping-pong diplomacy',
+  'Football War',
+  'Great Moon Hoax',
+  'Vespasian',
+  'Incitatus',
+  'Animal trial',
+  'Fred Lorz',
+  'Art competitions at the Summer Olympics',
+  'Wojtek (bear)',
+  'Mechanical Turk',
+  'Vasa (ship)',
+  'Tsar Bell',
+  'Cottingley Fairies',
+  'Piltdown Man',
+  'Cardiff Giant',
+  'Fiji mermaid',
+  'Spaghetti-tree hoax',
+  "Surgeon's Photograph",
+  'Pierre Brassau',
+  'Dihydrogen monoxide hoax',
+  'Atari video game burial',
+  'Fictitious entry',
+  'Trap street',
+  'Sandy Island (New Caledonia)',
+  'Bookland',
+  'Pizza farm',
+  'Gravity hill',
+  'Goat tower',
+  'Spite house',
+  'Blue Desert',
+  'Lake Retba',
+  'Mauritania Railway',
+  'Oklo',
+  'Villa Las Estrellas',
+  'Mawson Peak',
+  'McMurdo Dry Valleys',
+  'Marie Byrd Land',
+  'Gate Tower Building',
+  'Robot Building',
+  'Masuleh',
+  'Japan National Route 339',
+  'Aoshima, Ehime',
+  'Diomede Islands',
+  'Immovable Ladder',
+  'Karni Mata Temple',
+  'Living root bridge',
+  'Om Banna',
+  'Omsk Metro',
+  'Porcelain Palace',
+  'Rednaxela Terrace',
+  'San Serriffe',
+  'Shani Shingnapur',
+  'Thames Town',
+  'X-Seed 4000',
+  'Valeriepieris circle',
+  'Complaint tablet to Ea-nāṣir',
+  'Pope Benedict IX',
+  'Kottabos',
+  'Silbannacus',
+  'Phantom time conspiracy theory',
+  'Wise Men of Gotham',
+  'Glass delusion',
+  'Yasuke',
+  'Makassan contact with Australia',
+  'Louis Antoine, Duke of Angoulême',
+  'Heinrich Schliemann',
+  'Self-propelled barge T-36',
+  'Mathias Rust',
+  'Seattle windshield pitting epidemic',
+  'Great Canadian Maple Syrup Heist',
+  'Straw Hat Riot',
+  'Puyi',
+  'Emilio Palma',
+  "Andrew Johnson's drunken vice-presidential inaugural address",
+  'Aurê–Aurá language',
+  'Cia-Cia language',
+  'E-Prime',
+  'Ubykh language',
+  'Taito (kanji)',
+  'Mamihlapinatapai',
+  'Dze',
+  'Toynbee tiles',
+  'Yuri Knorozov',
+  'Scots Wikipedia',
+  'Tsundoku',
+  'Ugly Gerry',
+  'Squamish language',
+  'Yerkish',
+  'Legend of the Octopus',
+  'Haru Urara',
+  'Bottle-kicking',
+  'Fierljeppen',
+  'Welly wanging',
+  'Teddy bear toss',
+  'Eton wall game',
+  'Scorigami',
+  'Yukigassen',
+  'Steven Bradbury',
+  'Eddie Gaedel',
+  'Sidd Finch',
+  'Shizo Kanakuri',
+  'JamesOn Curry',
+  'Margaret Abbott',
+  'Taro Tsujimoto',
+  'Oorang Indians',
+  'Steagles',
+  'Washington Generals',
+  'Ali Dia',
+  'Stoolball',
+  'Eric Moussambani',
+];
+
+const words = (t: string) => normalize(t).split(' ').filter(Boolean);
+/** Is `needle` (as whole words) somewhere in `hay`? Plural endings are ignored. */
+function mentions(hay: string, needle: string): boolean {
+  const stem = (w: string) => w.replace(/s$/, '');
+  const h = hay.toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(Boolean).map(stem);
+  const n = needle.toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').split(' ').filter(Boolean).map(stem);
+  if (!n.length) return false;
+  for (let i = 0; i + n.length <= h.length; i++) if (n.every((w, j) => h[i + j] === w)) return true;
+  return false;
+}
+
 describe('wiki-what content pack', () => {
-  it('is a valid pack of at least 300 questions', () => {
-    expect(QUESTIONS.length).toBeGreaterThanOrEqual(300);
+  it('is a valid pack of at least 150 fill-in-the-blank rows', () => {
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(150);
     expect(new Set(QUESTIONS.map((q) => q.id)).size).toBe(QUESTIONS.length);
-    expect(new Set(QUESTIONS.map((q) => q.question.trim().toLowerCase())).size).toBe(QUESTIONS.length);
+    expect(new Set(QUESTIONS.map((q) => q.prompt.trim().toLowerCase())).size).toBe(QUESTIONS.length);
     for (const q of QUESTIONS) {
       expect(q.article.trim(), q.id).not.toBe('');
-      expect(q.question.trim(), q.id).not.toBe('');
-      expect(q.choices, q.id).toHaveLength(4);
-      expect(new Set(q.choices.map((c) => c.trim().toLowerCase())).size, q.id).toBe(4);
-      expect(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < 4, q.id).toBe(true);
-      // Fakes are written having seen only the question.
-      expect(q.question, q.id).not.toMatch(/which of these|of the following|\bNOT\b/);
+      // One blank, so the prompt makes sense on its own to someone who writes a fib.
+      expect(q.prompt.split(BLANK), q.id).toHaveLength(2);
+      expect(q.prompt, q.id).not.toMatch(/which of these|of the following|\bNOT\b/);
+      // The answer is short, and not named in the prompt.
+      expect(words(q.answer).length, q.id).toBeGreaterThanOrEqual(1);
+      expect(q.answer.trim().split(/\s+/).length, q.id).toBeLessThanOrEqual(5);
+      expect(mentions(q.prompt.replace(BLANK, ' '), q.answer), `${q.id}: answer named in the prompt`).toBe(false);
+      // Four distinct answers: the truth and three house fibs, none of them the truth by another spelling.
+      expect(q.fibs, q.id).toHaveLength(3);
+      const truth = new Set([q.answer, ...q.alts].map(normalize));
+      const fibs = q.fibs.map(normalize);
+      expect(new Set(fibs).size, q.id).toBe(3);
+      for (const f of fibs) expect(truth.has(f), `${q.id}: house fib reads like the truth`).toBe(false);
+      for (const f of q.fibs) expect(f.length, q.id).toBeLessThanOrEqual(40);
+      expect(q.alts.every((a) => a.trim()), q.id).toBe(true);
     }
+  });
+
+  it('uses no article that Library Liars takes', () => {
+    expect(LIBRARY_LIARS_ARTICLES.length).toBeGreaterThanOrEqual(100);
+    const mine = new Set(QUESTIONS.map((q) => q.article));
+    for (const a of LIBRARY_LIARS_ARTICLES) expect(mine.has(a), a).toBe(false);
+  });
+
+  it('never has a bot fib that reads like a real answer', () => {
+    for (const q of QUESTIONS) for (const f of BOT_FIBS) expect([q.answer, ...q.alts].map(normalize), `${q.id} ${f}`).not.toContain(normalize(f));
   });
 });
 
-describe('wiki-what question plan', () => {
-  it('gives every player the same number of fakes, three writers a question, at most 2 house fakes', () => {
-    for (let n = 3; n <= 20; n++) {
-      for (let target = 3; target <= 12; target++) {
-        const p = planQuestions(n, target);
-        expect(p.each).toBeGreaterThanOrEqual(1);
-        expect(p.each).toBeLessThanOrEqual(MAX_EACH);
-        expect(3 * p.questions).toBe(n * p.each + p.house);
-        expect(p.house).toBeLessThanOrEqual(2);
-        // A count that needs no house fakes is always used when one is as close to the target.
-        if (p.house) {
-          for (let k = 1; k <= MAX_EACH; k++) {
-            if ((n * k) % 3 === 0) expect(Math.abs((n * k) / 3 - target), `${n} players, target ${target}, ${k} each`).toBeGreaterThan(Math.abs(p.questions - target));
-          }
-        }
-      }
-    }
-    expect(planQuestions(6, 6)).toEqual({ each: 3, questions: 6, house: 0 });
-    expect(planQuestions(9, 6)).toEqual({ each: 2, questions: 6, house: 0 });
-    expect(planQuestions(20, 6)).toEqual({ each: 1, questions: 7, house: 1 });
+describe('wiki-what text rules', () => {
+  it('normalizes case, accents, punctuation, spaces, a leading article and a trailing s', () => {
+    expect(normalize('the emus.')).toBe(normalize('Emu'));
+    expect(normalize('  A   Pig!! ')).toBe(normalize('pigs'));
+    expect(normalize('Buñol')).toBe(normalize('bunol'));
+    expect(normalize('Fred & Ginger')).toBe(normalize('fred and ginger'));
+    expect(normalize('Emus')).not.toBe(normalize('Emu war'));
   });
 
-  it('deals each question to distinct writers, the same count for everyone', () => {
-    for (const players of [3, 4, 5, 8, 11, 20]) {
-      const h = start(players, players);
-      const s = h.st();
-      expect(s.writers).toHaveLength(s.qids.length);
-      for (const w of s.writers) {
-        expect(new Set(w).size).toBe(w.length);
-        expect(w.length).toBeGreaterThanOrEqual(2);
-      }
-      for (const id of h.ids) expect(s.writers.filter((w) => w.includes(id))).toHaveLength(s.each);
-      expect(s.writers.filter((w) => w.length < 3).length).toBeLessThanOrEqual(2);
-    }
+  it('shows every answer trimmed, single-spaced, capitalized and without one final full stop', () => {
+    expect(display('  tall   tale. ')).toBe('Tall tale');
+    expect(display('the Emus')).toBe('The Emus');
+    expect(display('Done...')).toBe('Done..');
   });
 });
 
-function start(n: number, seed: number) {
+function start(n: number, seed: number, settings: Record<string, number> = {}) {
   const h = createHarness({ seed });
   const ids = Array.from({ length: n }, (_, i) => h.join(`P${i + 1}`).id);
   h.room.runHostCommand({ type: 'selectGame', gameId: 'wiki-what' });
+  for (const [key, value] of Object.entries(settings)) h.room.runHostCommand({ type: 'setSetting', key, value });
   h.room.runHostCommand({ type: 'start' });
   const st = () => h.room.snapshot().game!.state as WikiState;
   const view = (id: string) => wikiWhat.view(st(), { kind: 'player', id }) as WikiView;
-  /** Every player writes every fake as `${id}-q${q}`. */
+  const screen = () => wikiWhat.view(st(), { kind: 'screen' }) as WikiView;
+  const row = (): Question => QUESTIONS.find((x) => x.id === st().qids[st().qi])!;
+  const write = (id: string, text: string) => h.room.runAction(id, { type: 'write', q: st().qi, text });
+  /** Every writer sends `${id} fib` (different for each writer). */
   const writeAll = () => {
-    for (const id of ids) {
-      st().writers.forEach((w, q) => {
-        if (w.includes(id)) h.room.runAction(id, { type: 'write', q, text: `${id}-q${q}` });
-      });
-    }
+    for (const id of [...st().writers]) write(id, `${id} fib`);
   };
-  return { h, ids, st, view, writeAll };
+  return { h, ids, st, view, screen, row, write, writeAll };
 }
+
+describe('wiki-what truth check', () => {
+  it('refuses the real answer and near-matches, and says so only to that writer', () => {
+    const { ids, st, view, screen, row, write } = start(4, 3);
+    const x = row();
+    const [a, b] = ids;
+    const tries = [x.answer, x.answer.toUpperCase(), `the ${x.answer.toLowerCase()}.`, `  ${x.answer}  `, ...x.alts];
+    for (const t of tries) {
+      write(a, t);
+      expect(st().fibs[a], t).toBeUndefined();
+      expect(view(a).you!.refused, t).toBe(true);
+      expect(view(a).you!.sent).toBe(false);
+    }
+    // Only the writer's own view carries the flag, and no view carries the answer.
+    expect(view(b).you!.refused).toBe(false);
+    for (const v of [view(a), view(b), screen()]) {
+      expect(JSON.stringify(v).toLowerCase()).not.toContain(x.answer.toLowerCase());
+      if (!x.prompt.includes(x.article)) expect(JSON.stringify(v)).not.toContain(x.article);
+    }
+    expect(st().phase).toBe('write');
+    write(a, 'A perfectly good fib');
+    expect(st().fibs[a]).toBe('A perfectly good fib');
+    expect(view(a).you!.refused).toBe(false);
+    expect(view(a).you!.sent).toBe(true);
+  });
+
+  it('drops a draft that matches the truth at the deadline and submits any other', () => {
+    const { h, ids, st, row } = start(4, 4);
+    const x = row();
+    const [a, b, c] = ids;
+    h.room.runAction(a, { type: 'draft', q: st().qi, text: x.answer });
+    h.room.runAction(b, { type: 'draft', q: st().qi, text: 'A draft about ducks' });
+    expect(st().phase).toBe('write');
+    h.runUntil(() => st().phase === 'guess');
+    expect(st().opts.flat().some((o) => o.by.includes(a))).toBe(false);
+    expect(st().opts.some((o) => o.by.includes(b) && o.text === 'A draft about ducks')).toBe(true);
+    expect(st().opts.some((o) => o.by.includes(c))).toBe(false);
+    // Nobody wrote the others, so house fibs fill the list up to four.
+    expect(st().opts.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('keeps a draft out of every other view and never counts it as done', () => {
+    const { ids, st, view, screen, h } = start(3, 8);
+    const [a, ...rest] = ids;
+    h.room.runAction(a, { type: 'draft', q: st().qi, text: 'ducks in a row' });
+    expect(view(a).you!.draft).toBe('ducks in a row');
+    for (const id of rest) expect(JSON.stringify(view(id))).not.toContain('ducks');
+    expect(JSON.stringify(screen())).not.toContain('ducks');
+    expect(screen().voted).toEqual([]);
+    expect(st().phase).toBe('write');
+  });
+});
+
+describe('wiki-what answers', () => {
+  it('merges fibs that read the same into one answer credited to every author', () => {
+    const { h, ids, st, view, write } = start(5, 5);
+    const [a, b, c, d, e] = ids;
+    write(a, 'Seven swans');
+    write(b, 'the seven swans.');
+    write(c, 'Another fib');
+    write(d, 'SEVEN   SWAN');
+    write(e, 'Yet another');
+    expect(st().phase).toBe('guess');
+    const merged = st().opts.filter((o) => o.by.length > 1);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].by.sort()).toEqual([a, b, d].sort());
+    expect(merged[0].text).toBe('Seven swans');
+    // Truth + 3 distinct fibs, no house fibs needed.
+    expect(st().opts).toHaveLength(4);
+    const i = st().opts.findIndex((o) => o.by.length > 1);
+    for (const id of [a, b, d]) expect(view(id).you!.own).toBe(i);
+    // No author of the shared answer can pick it.
+    h.room.runAction(b, { type: 'pick', q: st().qi, choice: i });
+    expect(st().picks[b]).toBeUndefined();
+    h.room.runAction(c, { type: 'pick', q: st().qi, choice: i });
+    h.room.runAction(e, { type: 'pick', q: st().qi, choice: i });
+    const truth = st().opts.findIndex((o) => o.truth);
+    for (const id of [a, b, d]) h.room.runAction(id, { type: 'pick', q: st().qi, choice: truth });
+    expect(st().phase).toBe('reveal');
+    for (const id of [a, b, d]) expect(st().points[id]).toBe(2 + 2);
+    expect(view(a).you!.note).toEqual([
+      { pts: 2, why: 'you found the truth' },
+      { pts: 2, why: 'your fib fooled 2 guests' },
+    ]);
+  });
+
+  it('lets a fib that matches a house fib stand in for it', () => {
+    const { h, st, row, write } = start(3, 6);
+    const x = row();
+    const [a, b] = st().writers;
+    write(a, x.fibs[0].toUpperCase());
+    write(b, 'Something else');
+    h.runUntil(() => st().phase === 'guess');
+    const texts = st().opts.map((o) => normalize(o.text));
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(texts).toHaveLength(4);
+    expect(st().opts.filter((o) => o.by.includes(a))).toHaveLength(1);
+  });
+
+  it('tops up to four answers with house fibs when nobody writes', () => {
+    const { h, st, row } = start(3, 7);
+    h.runUntil(() => st().phase === 'guess');
+    const x = row();
+    expect(st().opts).toHaveLength(4);
+    expect(st().opts.filter((o) => o.truth)).toHaveLength(1);
+    expect(st().opts.filter((o) => !o.truth).map((o) => o.text.toLowerCase()).sort()).toEqual(x.fibs.map((f) => display(f).toLowerCase()).sort());
+  });
+
+  it('shows the truth and the fibs in one style', () => {
+    const { st, view, write, ids, row } = start(3, 10);
+    const x = row();
+    write(ids[0], '  a   weird   fib. ');
+    write(ids[1], 'lower case fib');
+    write(ids[2], 'Another one');
+    const shown = view(ids[0]).options!;
+    expect(shown).toContain('A weird fib');
+    expect(shown).toContain('Lower case fib');
+    expect(shown).toContain(display(x.answer));
+    for (const t of shown) {
+      expect(t).toBe(t.trim());
+      expect(t).not.toMatch(/\s{2}|\.$/);
+      expect(t[0]).toBe(t[0].toUpperCase());
+    }
+    void st;
+  });
+});
+
+describe('wiki-what rules', () => {
+  it('scores +2 for the truth and +1 per other guest to a fib, and blocks picking your own', () => {
+    const { h, ids, st, view, writeAll } = start(4, 11);
+    writeAll();
+    expect(st().phase).toBe('guess');
+    const truth = st().opts.findIndex((o) => o.truth);
+    const fib = st().opts.findIndex((o) => o.by.length === 1);
+    const author = st().opts[fib].by[0];
+    expect(view(author).you!.own).toBe(fib);
+    h.room.runAction(author, { type: 'pick', q: st().qi, choice: fib });
+    expect(st().picks[author]).toBeUndefined();
+    const others = ids.filter((id) => id !== author);
+    for (const id of others.slice(0, 2)) h.room.runAction(id, { type: 'pick', q: st().qi, choice: fib });
+    h.room.runAction(others[2], { type: 'pick', q: st().qi, choice: truth });
+    h.room.runAction(author, { type: 'pick', q: st().qi, choice: truth });
+    expect(st().phase).toBe('reveal');
+    expect(st().points[author]).toBe(2 + 2);
+    expect(st().points[others[2]]).toBe(2);
+    expect(st().points[others[0]] ?? 0).toBe(0);
+    expect(view(author).you!.note).toEqual([
+      { pts: 2, why: 'you found the truth' },
+      { pts: 2, why: 'your fib fooled 2 guests' },
+    ]);
+    expect(view(others[0]).you!.note).toEqual([]);
+  });
+
+  it('plays write, guess and reveal for each question, then ends with no bonus phase', () => {
+    const { h, st } = start(3, 12, { questions: 3 });
+    const seen: string[] = [];
+    h.runUntil(() => {
+      const key = `${st().phase}${st().qi}`;
+      if (seen[seen.length - 1] !== key) seen.push(key);
+      return st().phase === 'done';
+    });
+    expect(seen).toEqual(['write0', 'guess0', 'reveal0', 'write1', 'guess1', 'reveal1', 'write2', 'guess2', 'reveal2', 'done2']);
+    expect(wikiWhat.result(st())).not.toBeNull();
+  });
+
+  it('ignores actions made on another question', () => {
+    const { h, ids, st } = start(3, 13, { questions: 3 });
+    const [late] = ids;
+    h.room.runAction(late, { type: 'write', q: 1, text: 'too early' });
+    expect(st().fibs[late]).toBeUndefined();
+    h.runUntil(() => st().phase === 'guess' && st().qi === 1);
+    const open = st().opts.findIndex((o) => !o.by.includes(late));
+    // Tapped on question 1, delivered (or resent after a reconnect) during question 2.
+    h.room.runAction(late, { type: 'pick', q: 0, choice: open });
+    expect(st().picks[late]).toBeUndefined();
+    h.room.runAction(late, { type: 'write', q: 0, text: 'too late' });
+    expect(st().fibs[late]).toBeUndefined();
+    h.room.runAction(late, { type: 'pick', q: 1, choice: open });
+    expect(st().picks[late]).toBe(open);
+  });
+
+  it('ends the write phase early when every writer has sent, and the guess phase when every guest has picked', () => {
+    const { h, ids, st, writeAll } = start(3, 14);
+    writeAll();
+    expect(st().phase).toBe('guess');
+    for (const id of ids) {
+      const open = st().opts.findIndex((o) => !o.by.includes(id));
+      h.room.runAction(id, { type: 'pick', q: st().qi, choice: open });
+    }
+    expect(st().phase).toBe('reveal');
+  });
+
+  it('never waits on a guest who left', () => {
+    const { h, ids, st, write } = start(4, 2);
+    const [a, b, c, last] = ids;
+    write(a, 'one');
+    write(b, 'two');
+    write(c, 'three');
+    expect(st().phase).toBe('write');
+    h.room.runHostCommand({ type: 'kick', playerId: last });
+    expect(st().phase).toBe('guess');
+    for (const id of [a, b]) h.room.runAction(id, { type: 'pick', q: st().qi, choice: st().opts.findIndex((o) => !o.by.includes(id)) });
+    expect(st().phase).toBe('guess');
+    h.room.runHostCommand({ type: 'kick', playerId: c });
+    expect(st().phase).toBe('reveal');
+  });
+
+  it('gives each question up to 8 writers and rotates them evenly', () => {
+    const { h, ids, st, view } = start(12, 15, { questions: 6 });
+    const count: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+    for (let q = 0; q < 6; q++) {
+      h.runUntil(() => st().phase === 'write' && st().qi === q);
+      expect(st().writers).toHaveLength(MAX_WRITERS);
+      expect(new Set(st().writers).size).toBe(MAX_WRITERS);
+      for (const id of st().writers) count[id]++;
+      const idle = ids.find((id) => !st().writers.includes(id))!;
+      expect(view(idle).you!.writer).toBe(false);
+      // Only the writers are waited on.
+      for (const id of st().writers) h.room.runAction(id, { type: 'write', q, text: `${id} fib` });
+      expect(st().phase).toBe('guess');
+      expect(st().opts).toHaveLength(MAX_WRITERS + 1);
+    }
+    expect(Math.max(...Object.values(count)) - Math.min(...Object.values(count))).toBeLessThanOrEqual(1);
+  });
+
+  it('honors the settings', () => {
+    const { st, screen } = start(3, 16, { questions: 4, revealSeconds: 18, writeSeconds: 30, guessSeconds: 15 });
+    expect(st().qids).toHaveLength(4);
+    expect(st().writeMs).toBe(30_000);
+    expect(screen().guessMs).toBe(15_000);
+    expect(screen().revealMs).toBe(18_000);
+  });
+});
 
 describe('wiki-what secrets', () => {
   for (const players of [3, 6, 11]) {
     for (const seed of [1, 2, 3]) {
-      it(`hides answers, authors and other fakes until their reveal (${players} players, seed ${seed})`, () => {
+      it(`hides answers, authors and other fibs until their phase (${players} players, seed ${seed})`, () => {
         const { records } = recordViews<WikiState>(wikiWhat, { players, seed, screen: true });
-        const qOf = (s: WikiState, qi: number) => QUESTIONS.find((x) => x.id === s.qids[qi])!;
+        const qOf = (s: WikiState) => QUESTIONS.find((x) => x.id === s.qids[s.qi])!;
 
-        // Write: no real answer, article or fact anywhere, and nobody else's fake.
+        // Write: no real answer, accepted spelling, article or fact anywhere, and nobody else's fib.
         const writeLeaks = findLeaks(records, (r) => {
           if (r.state.phase !== 'write') return null;
-          const mine = new Set(r.state.writers.flatMap((w, q) => (w.includes(r.viewerKey) ? [r.state.fakes[q][w.indexOf(r.viewerKey)]] : [])));
-          const others = r.state.fakes.flat().filter((t): t is string => t !== null && !mine.has(t));
-          const qs = r.state.qids.map((_, i) => qOf(r.state, i));
-          return { exact: [...qs.map((x) => x.choices[x.answer]), ...qs.map((x) => x.article), ...others], text: qs.flatMap((x) => (x.fact ? [x.fact] : [])) };
+          const x = qOf(r.state);
+          const others = Object.entries(r.state.fibs).filter(([id]) => id !== r.viewerKey).map(([, t]) => t);
+          return { exact: [x.answer, ...x.alts, x.article, ...others], text: x.fact ? [x.fact] : [] };
         });
         expect(writeLeaks).toEqual([]);
 
         // Guess: which answer is real and who wrote what stay out of every view, as do the source and fact.
         const guessLeaks = findLeaks(records, (r) => {
           if (r.state.phase !== 'guess') return null;
-          const x = qOf(r.state, r.state.qi);
-          // Some articles are named in the question or are the answer itself, which is public among the options.
+          const x = qOf(r.state);
+          // Some articles are named in the prompt or are the answer itself, which is public among the options.
           const art = x.article.toLowerCase();
-          const named = x.question.toLowerCase().includes(art) || r.state.opts[r.state.qi].some((o) => o.text.toLowerCase() === art);
+          const named = x.prompt.toLowerCase().includes(art) || r.state.opts.some((o) => o.text.toLowerCase() === art);
           return { exact: ['truth', 'by', 'pickers', ...(named ? [] : [x.article])], text: x.fact ? [x.fact] : [] };
         });
         expect(guessLeaks).toEqual([]);
 
-        // Each guess view is identical whoever else wrote which fake.
+        // Each guess view is identical whoever else wrote which fib.
         let compared = 0;
         for (const r of records) {
           if (r.state.phase !== 'guess') continue;
-          const opts = r.state.opts[r.state.qi];
-          const others = opts.map((o, i) => (o.by && o.by !== r.viewerKey ? i : -1)).filter((i) => i >= 0);
+          const opts = r.state.opts;
+          const others = opts.map((o, i) => (o.by.length && !o.by.includes(r.viewerKey) ? i : -1)).filter((i) => i >= 0);
           if (others.length < 2) continue;
           const alt: WikiState = structuredClone(r.state);
           const [a, b] = others;
-          [alt.opts[alt.qi][a].by, alt.opts[alt.qi][b].by] = [opts[b].by, opts[a].by];
+          [alt.opts[a].by, alt.opts[b].by] = [opts[b].by, opts[a].by];
           expect(JSON.stringify(wikiWhat.view(alt, r.viewer)), `${r.viewerKey} at step ${r.step}`).toBe(r.json);
           compared++;
         }
         expect(compared).toBeGreaterThan(0);
+
+        // Nobody's view names the truth before the reveal, in the options or in `you`.
+        for (const r of records) {
+          if (r.state.phase !== 'guess' && r.state.phase !== 'write') continue;
+          const v = r.view as WikiView;
+          expect(v.reveal).toBeNull();
+        }
       });
     }
   }
-});
-
-describe('wiki-what rules', () => {
-  it('scores +1 to an author per player fooled, nothing for the real answer, and blocks picking your own', () => {
-    const { h, ids, st, view, writeAll } = start(4, 5);
-    writeAll();
-    expect(st().phase).toBe('guess');
-    const opts = st().opts[0];
-    const truth = opts.findIndex((o) => o.truth);
-    const fake = opts.findIndex((o) => o.by !== null);
-    const author = opts[fake].by!;
-    expect(view(author).you!.own).toBe(fake);
-    h.room.runAction(author, { type: 'pick', q: st().qi, choice: fake }); // own fake: ignored
-    expect(st().picks[author]).toBeUndefined();
-    const others = ids.filter((id) => id !== author);
-    for (const id of others) h.room.runAction(id, { type: 'pick', q: st().qi, choice: fake });
-    h.room.runAction(author, { type: 'pick', q: st().qi, choice: truth });
-    expect(st().phase).toBe('reveal');
-    expect(st().points[author]).toBe(others.length);
-    expect(st().right[author]).toBe(1);
-    for (const id of others) expect(st().points[id] ?? 0).toBe(0);
-    expect(view(author).you!.note).toEqual([{ pts: others.length, why: `your fake fooled ${others.length} players` }]);
-    expect(view(others[0]).you!.note).toEqual([]);
-  });
-
-  it('ignores a pick that arrives after its question has closed', () => {
-    const { h, ids, st, writeAll } = start(4, 5);
-    writeAll();
-    const [late] = ids;
-    h.runUntil(() => st().phase === 'guess' && st().qi === 1);
-    const open = st().opts[1].findIndex((o) => o.by !== late);
-    // Tapped on question 1, delivered (or resent after a reconnect) during question 2.
-    h.room.runAction(late, { type: 'pick', q: 0, choice: open });
-    expect(st().picks[late]).toBeUndefined();
-    h.room.runAction(late, { type: 'pick', q: 1, choice: open });
-    expect(st().picks[late]).toBe(open);
-  });
-
-  it('keeps a fake that matches the real answer as its own, identical-looking option', () => {
-    const { h, ids, st } = start(3, 9);
-    const real = (q: number) => {
-      const x = QUESTIONS.find((y) => y.id === st().qids[q])!;
-      return x.choices[x.answer];
-    };
-    const [a] = ids;
-    st().writers.forEach((w, q) => {
-      for (const id of w) h.room.runAction(id, { type: 'write', q, text: id === a ? real(q) : `${id}-q${q}` });
-    });
-    const opts = st().opts[0];
-    expect(opts.filter((o) => o.text === real(0))).toHaveLength(2);
-    const copy = opts.findIndex((o) => o.by === a);
-    for (const id of ids.slice(1)) h.room.runAction(id, { type: 'pick', q: st().qi, choice: copy });
-    h.runUntil(() => st().phase === 'reveal');
-    expect(st().points[a]).toBe(2);
-    expect(st().right[ids[1]] ?? 0).toBe(0);
-  });
-
-  it('submits a half-typed fake at the deadline, never shows it to anyone else, and fills blanks with house fakes', () => {
-    const { h, ids, st, view } = start(5, 4);
-    const [a, b] = ids;
-    const q = st().writers.findIndex((w) => w.includes(a));
-    h.room.runAction(a, { type: 'draft', q, text: 'A draft about ducks' });
-    expect(st().phase).toBe('write');
-    expect(view(a).you!.write?.draft).toBe('A draft about ducks');
-    for (const id of ids.slice(1)) expect(JSON.stringify(view(id))).not.toContain('ducks');
-    expect(JSON.stringify(wikiWhat.view(st(), { kind: 'screen' }))).not.toContain('ducks');
-    h.runUntil(() => st().phase === 'guess');
-    expect(st().fakes[q][st().writers[q].indexOf(a)]).toBe('A draft about ducks');
-    expect(st().opts[q].some((o) => o.by === a && o.text === 'A draft about ducks')).toBe(true);
-    // Nobody else wrote anything: every other slot is a house fake, so every question still has four answers.
-    for (const o of st().opts) expect(o).toHaveLength(4);
-    expect(st().opts.flat().filter((o) => o.by === b)).toHaveLength(0);
-  });
-
-  it('a draft never counts as done and a leaver never stalls the writing', () => {
-    const { h, ids, st } = start(4, 2);
-    const [, , , last] = ids;
-    const q = st().writers.findIndex((w) => w.includes(last));
-    h.room.runAction(last, { type: 'draft', q, text: 'half' });
-    for (const id of ids.slice(0, 3)) {
-      st().writers.forEach((w, qi) => {
-        if (w.includes(id)) h.room.runAction(id, { type: 'write', q: qi, text: `${id}-${qi}` });
-      });
-    }
-    expect(st().phase).toBe('write');
-    h.room.runHostCommand({ type: 'kick', playerId: last });
-    expect(st().phase).toBe('guess');
-  });
-
-  it('gives 5/3/1 to the most right guesses, with ties sharing a place', () => {
-    const { h, ids, st, view, writeAll } = start(5, 6);
-    writeAll();
-    // Right picks wanted per player over the game: 3, 3, 2, 1, 0 (as far as the questions allow).
-    const want = [3, 3, 2, 1, 0].map((n) => Math.min(n, st().qids.length));
-    let qi = 0;
-    while (st().phase !== 'bonus') {
-      if (st().phase === 'guess') {
-        const opts = st().opts[st().qi];
-        const truth = opts.findIndex((o) => o.truth);
-        ids.forEach((id, i) => {
-          const wrong = opts.findIndex((o, j) => j !== truth && o.by !== id);
-          h.room.runAction(id, { type: 'pick', q: st().qi, choice: qi < want[i] ? truth : wrong });
-        });
-        qi++;
-      }
-      if (st().phase !== 'bonus') h.step();
-    }
-    const r = st().right;
-    const levels = [...new Set(ids.map((id) => r[id] ?? 0).filter((n) => n > 0))].sort((a, b) => b - a);
-    for (const id of ids) {
-      const n = r[id] ?? 0;
-      const expected = n > 0 ? ([5, 3, 1][levels.indexOf(n)] ?? 0) : 0;
-      expect(st().bonus[id] ?? 0, id).toBe(expected);
-      if (expected) expect(view(id).you!.note[0].pts).toBe(expected);
-    }
-    expect(st().bonus[ids[0]]).toBe(5);
-    expect(st().bonus[ids[1]]).toBe(5);
-    h.runUntil(() => st().phase === 'done');
-    expect(wikiWhat.result(st())!.scores[ids[0]]).toBe(st().points[ids[0]]);
-  });
-
-  it('honors revealSeconds and schedules bonus rows with 1000ms/1500ms podium cadence', () => {
-    const h = createHarness({ seed: 7 });
-    const ids = [1, 2, 3].map((n) => h.join(`P${n}`).id);
-    h.room.runHostCommand({ type: 'selectGame', gameId: 'wiki-what' });
-    h.room.runHostCommand({ type: 'setSetting', key: 'revealSeconds', value: 18 });
-    h.room.runHostCommand({ type: 'start' });
-    const s = h.room.snapshot().game!.state as WikiState;
-    for (const id of ids) {
-      s.writers.forEach((w, q) => {
-        if (w.includes(id)) h.room.runAction(id, { type: 'write', q, text: `${id}-${q}` });
-      });
-    }
-    const cur = h.room.snapshot().game!.state as WikiState;
-    for (const id of ids) {
-      const own = cur.opts[0].findIndex((o) => o.by === id);
-      const choice = cur.opts[0].findIndex((_, i) => i !== own);
-      h.room.runAction(id, { type: 'pick', q: cur.qi, choice });
-    }
-    const v = wikiWhat.view(h.room.snapshot().game!.state as WikiState, { kind: 'screen' }) as WikiView;
-    expect(v.phase).toBe('reveal');
-    expect(v.revealMs).toBe(18_000);
-    expect(bonusDelays(3)).toEqual([0, 1000, 2500]);
-  });
 });

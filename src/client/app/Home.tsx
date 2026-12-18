@@ -1,5 +1,6 @@
 // Home: the join ticket (code + name) is the hero; hosting sits below it.
 import { useState } from 'preact/hooks';
+import { Video } from 'lucide-preact';
 import { MAX_NAME_LENGTH, sanitizeName } from '../../shared/limits';
 import { CODE_LENGTH, isValidCode, normalizeCode } from '../../shared/roomCode';
 import type { Role } from '../../shared/types';
@@ -150,6 +151,10 @@ export function Home({ initialCode = '', onEnter }: { initialCode?: string; onEn
         </div>
         <p class="form-error" role="alert">
           {hostError}
+        </p>
+        <p class="host-remote">
+          <Video class="host-remote-icon" aria-hidden="true" strokeWidth={2.25} />
+          <span>Guests far away? Share the TV tab on your video call, with tab audio on so they hear the music.</span>
         </p>
       </section>
     </main>

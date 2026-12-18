@@ -8,14 +8,14 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
 2. **Set the manifest** in `logic.ts`: a unique kebab-case `id`, `title`, `tagline`, `minPlayers`, `maxPlayers`, `screen` (`'required' | 'optional' | 'none'`) and `estMinutes`. Leave out `hidden: true` (that flag only lists a game in dev builds). `maxPlayers` is your game's own cap (at most 30, the room size): `setup` never gets more players than that, and players over it spectate your game and get no view.
 3. **Write the logic** in `logic.ts`. It stays pure TypeScript: no DOM, no Cloudflare, no `Math.random` or `Date.now` (use `ctx.rng` and `ctx.now()`).
    - `actionSchema`: a strict zod schema for every action a phone can send. Nothing reaches `onAction` without passing it.
-   - `setup(ctx, players, settings)` returns the initial state. State must be plain JSON: it is snapshotted when the room hibernates.
+   - `setup(ctx, players, settings, pack)` returns the initial state. State must be plain JSON: it is snapshotted when the room hibernates.
    - `defaultSettings` and `settingsFields`: what the host may change in the lobby (see **Game settings** below).
    - `onAction(state, ctx, playerId, action)` and `onTimer(state, ctx, key)` mutate the state in place.
    - `onPlayerLeave` / `onPlayerReturn`: the game must never wait on a player who left. `onPlayerLeave` can arrive straight after `setup`, for a seated player whose phone is asleep, so anything `setup` hands out (a role, a turn) must cope with its owner being gone and maybe returning.
    - `view(state, viewer)` projects the state for one viewer (`{kind:'player', id}` or `{kind:'screen'}`). **Hide every secret here.** Keep views under 64 KB: reference drawings by asset id.
    - `result(state)` returns `null` until the game is over, then `{scores, summary?}`.
    - `bot.act(view, rng, me)` returns a legal action or `null`. Bots let one person test an 8-player game and let the contract test play your game.
-4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one.
+4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one. Where players make something worth showing (a drawing, a board, a dish), give the phone a small `KeepsakeButton` that shares it as a picture stamped with the site's address: write the game's picture in a `keepsake.ts` and let the kit do the footer and the sharing (**Keepsakes** in `docs/DESIGN.md`).
 5. **Register it** with one line in each registry:
    ```ts
    // src/games/registry.server.ts
@@ -54,6 +54,26 @@ Anything the host might want to tune (rounds, seconds per phase) is a setting. A
 4. **Nothing else.** Core sends the fields and current values to the lobby, validates and clamps the host's `setSetting` command, remembers each game's picks for the life of the room (they survive hibernation and the next game), and refuses changes while a game is running. The menu's **Game settings** section shows them to the host in the lobby and on the results screen.
 
 Keep to a few settings per game: the ones a group would plausibly change (length of the game, time pressure). Not every game needs them.
+
+## Custom packs
+
+A host may want their own prompts, words or questions. A game declares which lists it accepts (`packSlots`, next to `settingsFields`); the shell renders one editor for all games. A game never ships pack UI.
+
+1. **Declare the slots** in `logic.ts`:
+   ```ts
+   const packSlots: PackSlot[] = [
+     // Lines: one item per entry.
+     { key: 'prompts', label: 'Prompts', hint: 'Played instead of the built-in set', minEntries: 10, maxEntries: 60,
+       itemsPerEntry: { min: 1, max: 1 }, maxItemLength: 80 },
+     // Groups: a title, then its items (a category and its words).
+     { key: 'categories', label: 'Categories', minEntries: 6, maxEntries: 30,
+       itemsPerEntry: { min: 5, max: 13 }, maxItemLength: 30, itemLabels: ['Category', 'Word'] },
+   ];
+   export default defineGame({ packSlots, /* ... */ });
+   ```
+   `PackSlot` is in `src/shared/types.ts`. An entry is a `string[]`. A slot with `itemsPerEntry {1,1}` is a list of lines; any other slot is a list of groups (the first item is the title). Set `minEntries` so the game never runs short at its longest settings (Second Witness needs as many prompts as its most rounds); no pack may exceed 16 KB in all, and an item at most 120 characters (`src/shared/limits.ts`).
+2. **Read it in `setup(ctx, players, settings, pack)`**. `pack` is `Record<slotKey, string[][]>` or `null` (the built-in content). It only ever fits your slots: the room checks entry counts, items per entry and lengths. Decide whether custom entries replace the built-in content or mix with it, say so in the slot's `hint`, and copy what the game needs into the state (the UI cannot see the pack). If the UI needs some of it, put just that in the view (Comic Strip Club sends at most 20 ideas, in the premise round only). Bots get no pack: they play whatever the view shows, and fall back to generic answers for content they have no samples for.
+3. **Nothing else.** The host's menu shows a **Custom pack** section (phone only, between games) with the house pack, the packs saved on that device, and an editor: a name, one box per slot (a line per entry; for groups a title line, its items, and a blank line between groups), live counts, and Save and Share. A saved pack lives in the host's `localStorage`; Share makes a link `https://<site>/#pack=...` that carries the pack, compressed, in the fragment (so no server sees it). Opening one saves it on that device. Choosing a pack sends the host command `setPack {gameId, pack | null}`: zod-validated at the boundary (`PackSchema` in `src/shared/protocol.ts`, built on `parsePack` in `src/shared/pack.ts`), host-only, refused while a game runs, checked against your slots, and kept in the room's state (it survives hibernation and the next game) for the life of the room. The lobby only carries a summary (`Lobby.pack`: the slots, and the active pack's name and counts).
 
 ## Filling the phone
 
@@ -96,7 +116,25 @@ useDraft(text, (t) => send({ type: 'draft', text: t }), { deadline: view.deadlin
 - **Ignored when stale.** A draft that arrives after the player submitted, or in another phase, is ignored without error (like any stale action). Clear `drafts` when a phase begins.
 - **Latest wins.** Each draft replaces the player's previous one.
 
-The contract test's idle-player run never sends drafts; cover the timeout path in your game's own test (a draft, then `onTimer`, then check the submission exists and no view carried the draft). No shared helper is provided: the submit path differs per game, so the loop is two lines in each.
+The contract test's idle-player run never sends drafts; cover the timeout path in your game's own test (a draft, then `onTimer`, then check the submission exists and no view carried the draft). The loop itself is `flushDrafts` (see **Shared helpers**); the submit path stays your game's own.
+
+## Shared helpers
+
+`src/core/phases.ts` holds the bookkeeping nearly every game repeats. Pure TypeScript, so it runs in Node tests. Import what you need; nothing here changes the `GameDefinition` contract. Your state needs `playerIds: string[]` and `gone: string[]` for the presence helpers, and `deadline: number | null` for the timer helpers.
+
+| Helper | Use it when |
+| --- | --- |
+| `armPhase(s, ctx, ms, { key?, timerMs? })` | A phase starts. Clears and sets the timer (key `'phase'` by default) and sets `s.deadline = now + ms`. Pass `key` when `onTimer` switches on several keys. Pass `timerMs` when the timer should fire at another time than the deadline players see: a grace period (`ms + GRACE_MS`) or a short fuse when nobody is left (`500`). If you also keep the phase length for the timer ring, wrap it: call `armPhase`, then set `s.phaseMs = ms`. |
+| `disarmPhase(s, ctx, none, key?)` | The game ends. Clears the timer and sets `s.deadline` to `none` (`0` if your view sends `s.deadline \|\| null`, else `null`). |
+| `presentIds(s)` | The seated players who have not left, in seat order. |
+| `isPresent(s, id)` | The guard at the top of `onAction`: seated and not gone. |
+| `markGone(s, id)` / `markReturned(s, id)` | The body of `onPlayerLeave` / `onPlayerReturn`. `markGone` returns false when they had already left. |
+| `allPresent(s, done)` | The early-end check: every present player has submitted, voted or readied (`allPresent(s, (id) => id in s.inbox)`). True when nobody is present. |
+| `isStaleRound(current, claimed)` | Actions carry `round` and are ignored when it is not the current one. An action without `round` is never stale. |
+| `flushDrafts(s, submit, ids?)` | The phase ended on its timer: runs your own `submit(id, draft)` once per stored draft, then clears `s.drafts`. `submit` skips players who already submitted and drafts that fail validation. `ids` sets the order. |
+| `addTo(map, id, n)` | `map[id] += n`, starting from 0 (scores, tallies, counters). |
+
+What stays in your game: `startRound` / `endRound`, who counts as "done", and the submit path. Those differ per game, so they are not shared.
 
 ## What the contract test enforces
 
@@ -109,7 +147,8 @@ For every registered game, with and without a screen:
 - with every player idle, the game still ends on its own timers, so give every phase a deadline;
 - the game survives a snapshot and restore every few steps, with identical views afterwards;
 - stale or out-of-turn actions don't throw, and a player leaving mid-game doesn't stall it;
-- every settings field names a key of `defaultSettings`, every default fits its field, and the game still finishes with every setting at its minimum and at its maximum.
+- every settings field names a key of `defaultSettings`, every default fits its field, and the game still finishes with every setting at its minimum and at its maximum;
+- every pack slot is valid, the fullest generated pack fits the 16 KB cap, and bots finish the game with a generated pack at each slot's fewest and most entries (also at the largest settings, and across snapshot/restore) and with no pack.
 
 Don't weaken this test to get green. Fix the game.
 

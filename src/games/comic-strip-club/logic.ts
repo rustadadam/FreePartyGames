@@ -16,9 +16,10 @@
 // every strip, so banning all of them would leave nothing to vote for.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { allPresent, armPhase, flushDrafts, markGone, markReturned, presentIds } from '../../core/phases';
 import { makeDrawing, type Stroke } from '../../shared/strokes';
 import { StrokesSchema } from '../../shared/strokeSchema';
-import type { SettingField } from '../../shared/types';
+import type { PackSlot, SettingField } from '../../shared/types';
 import { PREMISES } from './content';
 
 import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS, TALLY_HOLD_MS, rankStrips, tallyDelays } from './constants';
@@ -87,7 +88,17 @@ const settingsFields: SettingField[] = [
   { key: 'stripSeconds', label: 'Presentation time', hint: 'Per strip in the grand reveal', min: 6, max: 30, step: 2, unit: 's' },
 ];
 
+/** The host's own idea starters: they replace the built-in premises for "Give me an idea" and for a premise nobody wrote. */
+const packSlots: PackSlot[] = [
+  { key: 'premises', label: 'Comic ideas', hint: 'Used instead of the built-in ideas, for the dice and for anyone who runs out of time', minEntries: 6, maxEntries: 60, itemsPerEntry: { min: 1, max: 1 }, maxItemLength: MAX_PROMPT_CHARS },
+];
+
+/** Ideas the dice can show a phone: enough variety, small views. */
+const MAX_IDEAS_IN_VIEW = 20;
+
 export interface CscState {
+  /** The host's own comic ideas, shuffled, when a custom pack is in use; else null (the built-in premises). */
+  ideas: string[] | null;
   /** Length of the premise round and of each panel round, in ms. */
   promptMs: number;
   drawMs: number;
@@ -156,6 +167,8 @@ export interface CscView {
   /** Length of the premise round and of each panel round, for the timer ring. */
   promptMs: number;
   drawMs: number;
+  /** The premise round only: the host's own comic ideas for the dice, or null for the built-in ones. */
+  ideas: string[] | null;
   players: string[];
   /** Players who have submitted this round. */
   done: string[];
@@ -176,27 +189,24 @@ export interface CscView {
 
 // ---------- helpers ----------
 
-const present = (s: CscState) => s.playerIds.filter((p) => !s.gone.includes(p));
-const submittedAll = (s: CscState) => present(s).every((p) => p in s.inbox);
+const submittedAll = (s: CscState) => allPresent(s, (p) => p in s.inbox);
 
 function startRound(s: CscState, ctx: GameCtx): void {
   s.phase = s.round === 0 ? 'prompt' : 'draw';
   s.inbox = {};
   s.drafts = {};
   const ms = s.round === 0 ? s.promptMs : s.drawMs;
-  s.deadline = ctx.now() + ms;
   // Everyone gone: don't sit out the clock.
-  ctx.setTimer('round', present(s).length === 0 ? 500 : ms + GRACE_MS);
+  armPhase(s, ctx, ms, { key: 'round', timerMs: presentIds(s).length === 0 ? 500 : ms + GRACE_MS });
 }
 
 /** Anyone who never submitted but has autosaved work gets that work submitted for them. */
 function applyDrafts(s: CscState, ctx: GameCtx): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
-    if (id in s.inbox) continue;
+  flushDrafts(s, (id, d) => {
+    if (id in s.inbox) return;
     if (s.phase === 'prompt' && 'text' in d) s.inbox[id] = d.text;
     else if (s.phase === 'draw' && 'strokes' in d) s.inbox[id] = storePanel(ctx, d.strokes);
-  }
-  s.drafts = {};
+  });
 }
 
 const storePanel = (ctx: GameCtx, strokes: Stroke[]) => (strokes.length ? ctx.putAsset(makeDrawing(strokes, PANEL_ASPECT)) : null);
@@ -208,7 +218,7 @@ function endRound(s: CscState, ctx: GameCtx): void {
     s.chains = s.playerIds.map((id) => {
       const text = s.inbox[id];
       const auto = !text;
-      return { author: id, prompt: text ?? ctx.rng.pick(PREMISES), auto, panels: [] };
+      return { author: id, prompt: text ?? ctx.rng.pick(s.ideas ?? PREMISES), auto, panels: [] };
     });
   } else {
     s.chains.forEach((chain, c) => {
@@ -233,11 +243,10 @@ function startReveal(s: CscState, ctx: GameCtx): void {
 function startVote(s: CscState, ctx: GameCtx): void {
   s.phase = 'vote';
   s.votes = {};
-  s.deadline = ctx.now() + VOTE_MS;
-  ctx.setTimer('vote', present(s).length === 0 ? 500 : VOTE_MS);
+  armPhase(s, ctx, VOTE_MS, { key: 'vote', timerMs: presentIds(s).length === 0 ? 500 : VOTE_MS });
 }
 
-const votersLeft = (s: CscState) => present(s).filter((p) => !(p in s.votes));
+const votersLeft = (s: CscState) => presentIds(s).filter((p) => !(p in s.votes));
 
 /** Distinct players who earn credit for a strip: the prompt's author and every non-blank panel. */
 export function contributors(chain: Chain): string[] {
@@ -309,11 +318,13 @@ export default defineGame<CscState, CscAction, CscSettings>({
   },
   defaultSettings: { promptSeconds: PROMPT_MS / 1000, drawSeconds: DRAW_MS / 1000, stripSeconds: STRIP_MS / 1000 },
   settingsFields,
+  packSlots,
   actionSchema,
 
-  setup(ctx, players, settings) {
+  setup(ctx, players, settings, pack) {
     const stripMs = settings.stripSeconds * 1000;
     const s: CscState = {
+      ideas: pack?.premises?.length ? ctx.rng.shuffle(pack.premises.map((e) => e[0])) : null,
       promptMs: settings.promptSeconds * 1000,
       drawMs: settings.drawSeconds * 1000,
       stripMs,
@@ -371,15 +382,14 @@ export default defineGame<CscState, CscAction, CscSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
-    s.gone.push(playerId);
+    if (!s.playerIds.includes(playerId) || !markGone(s, playerId)) return;
     // Their panels simply go in blank (and a missing prompt is auto-filled): never wait on them.
     if ((s.phase === 'prompt' || s.phase === 'draw') && submittedAll(s)) endRound(s, ctx);
     else if (s.phase === 'vote' && votersLeft(s).length === 0) startTally(s, ctx);
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): CscView {
@@ -406,6 +416,7 @@ export default defineGame<CscState, CscAction, CscSettings>({
       deadline: s.deadline,
       promptMs: s.promptMs,
       drawMs: s.drawMs,
+      ideas: s.phase === 'prompt' && s.ideas ? s.ideas.slice(0, MAX_IDEAS_IN_VIEW) : null,
       players: s.playerIds,
       done: s.phase === 'prompt' || s.phase === 'draw' ? Object.keys(s.inbox) : [],
       gone: s.gone,

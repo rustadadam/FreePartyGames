@@ -12,6 +12,7 @@ import royalDecree from './royal-decree/logic';
 import putItBack from './put-it-back/logic';
 import conspiracyBoard from './conspiracy-board/logic';
 import courtOfCurses from './court-of-curses/logic';
+import libraryLiars from './library-liars/logic';
 
 export const serverGames: GameRegistry = {
   [tapDuel.manifest.id]: tapDuel,
@@ -26,4 +27,5 @@ export const serverGames: GameRegistry = {
   [putItBack.manifest.id]: putItBack,
   [conspiracyBoard.manifest.id]: conspiracyBoard,
   [courtOfCurses.manifest.id]: courtOfCurses,
+  [libraryLiars.manifest.id]: libraryLiars,
 };

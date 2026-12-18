@@ -58,6 +58,48 @@ export interface SettingField {
   options?: string[];
 }
 
+/**
+ * One list of the host's own content a game accepts, such as Second Witness prompts. A game lists these as
+ * `packSlots`; the shell renders one editor for all of them, so no game ships pack UI.
+ * An entry is a list of strings: a "lines" slot has one item per entry (itemsPerEntry 1..1), a "groups"
+ * slot has a title and then its items (a Forgery category and its words).
+ */
+export interface PackSlot {
+  /** Key in `CustomPack.slots` and in the `pack` that `setup` receives. */
+  key: string;
+  /** Short name of the list, as the editor labels it ("Prompts"). */
+  label: string;
+  /** One line under the label: what the game does with it. */
+  hint?: string;
+  minEntries: number;
+  maxEntries: number;
+  /** Items in one entry, the title included. */
+  itemsPerEntry: { min: number; max: number };
+  /** Longest item, in characters (at most MAX_PACK_ITEM_LENGTH). */
+  maxItemLength: number;
+  /** What the first items of an entry are called ("Category", "Word"); the last label covers the rest. */
+  itemLabels?: string[];
+}
+
+/** A host's own content for one game. Lives on the host's device and in the link; the room keeps it only for its own life. */
+export interface CustomPack {
+  v: 1;
+  gameId: string;
+  name: string;
+  slots: Record<string, string[][]>;
+}
+
+/** What a game's `setup` receives: the pack's entries per slot key. */
+export type PackEntries = CustomPack['slots'];
+
+/** The selected game's pack slots and which pack is in use, as the lobby shows them. Never the pack itself. */
+export interface LobbyPack {
+  gameId: string;
+  slots: PackSlot[];
+  /** The pack the next game will use, or null for the built-in content. */
+  active: { name: string; counts: Record<string, number> } | null;
+}
+
 /** The selected game's settings, as the lobby shows them. */
 export interface LobbySettings {
   gameId: string;
@@ -100,6 +142,8 @@ export interface Lobby {
   selectedGameId: string | null;
   /** Host-editable settings of the selected game, or null when it has none. */
   settings: LobbySettings | null;
+  /** The selected game's custom-pack slots and active pack summary, or null when it takes none. */
+  pack: LobbyPack | null;
   /** Game being played (or whose results are showing). */
   currentGameId: string | null;
   /** Player ids seated in the current game. Players who joined later wait for the next one. */

@@ -18,6 +18,7 @@
 //    can still solve. A player who comes back mid-round sits out until the next deal.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { addTo, armPhase, disarmPhase, markGone, markReturned, presentIds } from '../../core/phases';
 import type { SettingField } from '../../shared/types';
 import { DEFAULT_WORD_SET, wordSetById } from './content';
 import { dealLetters, normalize, pickWords, planRound, sortLetters } from './deal';
@@ -119,19 +120,11 @@ export interface ASView {
   };
 }
 
-const present = (s: ASState): string[] => s.playerIds.filter((p) => !s.gone.includes(p));
-
-function arm(s: ASState, ctx: GameCtx, ms: number): void {
-  ctx.clearTimer('phase');
-  ctx.setTimer('phase', ms);
-  s.deadline = ctx.now() + ms;
-}
-
 function startRound(s: ASState, ctx: GameCtx): void {
   s.round++;
   s.phase = 'play';
   s.feedback = {};
-  const here = ctx.rng.shuffle(present(s));
+  const here = ctx.rng.shuffle(presentIds(s));
   const { sizes, length } = planRound(here.length, ctx.rng);
   const words = pickWords(wordSetById(s.wordSet).words, length, sizes.length, s.used, ctx.rng);
   const colors = ctx.rng.shuffle(GROUP_COLORS.map((_, i) => i));
@@ -147,7 +140,7 @@ function startRound(s: ASState, ctx: GameCtx): void {
     s.groups.push({ color: colors[g % colors.length], members, word, letters: dealLetters(word, members, ctx.rng), solvedIn: null, solvedBy: null, place: null, points: 0 });
     for (const m of members) s.groupOf[m] = g;
   });
-  arm(s, ctx, s.roundMs);
+  armPhase(s, ctx, s.roundMs);
   checkRoundOver(s, ctx);
 }
 
@@ -160,7 +153,7 @@ function checkRoundOver(s: ASState, ctx: GameCtx): void {
 
 function endRound(s: ASState, ctx: GameCtx): void {
   s.phase = 'reveal';
-  arm(s, ctx, REVEAL_MS);
+  armPhase(s, ctx, REVEAL_MS);
 }
 
 function solve(s: ASState, ctx: GameCtx, g: Group, by: string): void {
@@ -170,7 +163,7 @@ function solve(s: ASState, ctx: GameCtx, g: Group, by: string): void {
   g.solvedBy = by;
   g.solvedIn = Math.max(0, s.roundMs - (s.deadline - now));
   g.points = Math.max(1, Math.ceil((s.deadline - now) / 1000)) + (place === 1 ? FIRST_BONUS : 0);
-  for (const m of g.members) s.scores[m] = (s.scores[m] ?? 0) + g.points;
+  for (const m of g.members) addTo(s.scores, m, g.points);
   if (!s.best || g.solvedIn < s.best.ms) s.best = { color: g.color, word: g.word, ms: g.solvedIn };
 }
 
@@ -260,14 +253,13 @@ export default defineGame<ASState, ASAction, ASSettings>({
     else if (s.phase === 'reveal') {
       if (s.round >= s.rounds) {
         s.phase = 'done';
-        s.deadline = 0;
-        ctx.clearTimer('phase');
+        disarmPhase(s, ctx, 0);
       } else startRound(s, ctx);
     }
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.gone.includes(playerId)) s.gone.push(playerId);
+    markGone(s, playerId);
     if (s.phase !== 'play') return;
     const g = s.groups[s.groupOf[playerId] ?? -1];
     const mine = g?.letters[playerId] ?? [];
@@ -285,7 +277,7 @@ export default defineGame<ASState, ASAction, ASSettings>({
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((p) => p !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): ASView {

@@ -3,10 +3,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import { isValidCode, normalizeCode } from '../../shared/roomCode';
 import type { Role } from '../../shared/types';
+import { importFromLocation } from '../net/packs';
 import { RoomClient } from '../net/room';
 import { clearSession, loadSession } from '../net/session';
 import { telemetry } from '../net/telemetry';
 import { Home } from './Home';
+import { PackToast } from './PackToast';
 import { Room } from './Room';
 
 type Route = { kind: 'home'; code: string } | { kind: 'room'; client: RoomClient };
@@ -52,28 +54,43 @@ export function App() {
     };
   }, [route]);
 
+  // A link with #pack=... is a friend's custom pack: keep it on this device, clear the address bar, say so once.
+  const [arrived, setArrived] = useState<Awaited<ReturnType<typeof importFromLocation>>>(null);
+  useEffect(() => void importFromLocation().then(setArrived), []);
+
   const enter = (code: string, name: string, role: Role) => {
     if (location.pathname !== `/${code}`) history.pushState(null, '', `/${code}`);
     setRoute({ kind: 'room', client: new RoomClient(code, name, role, loadSession(code)?.token) });
   };
 
-  if (route.kind === 'home') return <Home initialCode={route.code} onEnter={enter} />;
+  const toast = <PackToast arrived={arrived} onClose={() => setArrived(null)} />;
+  if (route.kind === 'home') {
+    return (
+      <>
+        {toast}
+        <Home initialCode={route.code} onEnter={enter} />
+      </>
+    );
+  }
 
   const { client } = route;
   return (
-    <Room
-      client={client}
-      onExit={() => {
-        client.dispose();
-        if (client.state.ended !== 'replaced') clearSession(client.code);
-        history.pushState(null, '', '/');
-        setRoute({ kind: 'home', code: '' });
-      }}
-      onRejoin={() => {
-        client.dispose();
-        const saved = loadSession(client.code);
-        setRoute({ kind: 'room', client: new RoomClient(client.code, client.name, client.role, saved?.token) });
-      }}
-    />
+    <>
+      {toast}
+      <Room
+        client={client}
+        onExit={() => {
+          client.dispose();
+          if (client.state.ended !== 'replaced') clearSession(client.code);
+          history.pushState(null, '', '/');
+          setRoute({ kind: 'home', code: '' });
+        }}
+        onRejoin={() => {
+          client.dispose();
+          const saved = loadSession(client.code);
+          setRoute({ kind: 'room', client: new RoomClient(client.code, client.name, client.role, saved?.token) });
+        }}
+      />
+    </>
   );
 }

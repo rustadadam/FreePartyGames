@@ -1,9 +1,9 @@
-// Browser-only PNG exporter for the final Grand Conspiracy Board.
-// Renders mini corkboards for the Top 3 conspiracies, the central Mastermind Polaroid,
-// labelled red strings, red marker strokes, and the winning Grand Conspiracy.
+// Browser-only picture of the final Grand Conspiracy Board, for the kit's keepsake share.
+// Draws mini corkboards for the Top 3 conspiracies, the central Mastermind Polaroid,
+// labelled red strings, red marker strokes, and the winning Grand Conspiracy. The kit adds the
+// "Free Party Games" footer and does the sharing or download (src/client/kit/keepsake.ts).
 import type { AssetMap } from '../../client/gameModule';
-import type { Drawing } from '../../client/kit';
-import { STROKE_UNITS, type Stroke } from '../../client/kit';
+import { drawStrokesBox, wrapText as wrapLines, type Drawing, type KeepsakeSpec } from '../../client/kit';
 import { HOUSE_CARD_MAP, type CardShape } from './content';
 import type { CaseBoardView, EvidenceRef } from './logic';
 import { BOARD_UNITS, LEAD_SPOT, SUSPECT_NODE } from './rules';
@@ -127,47 +127,6 @@ function drawHouseShapes(ctx: CanvasRenderingContext2D, shapes: CardShape[], x: 
     ctx.restore();
   }
   ctx.restore();
-}
-
-function drawStrokesOnBox(ctx: CanvasRenderingContext2D, strokes: readonly Stroke[], x: number, y: number, size: number): void {
-  if (!strokes.length) return;
-  ctx.save();
-  ctx.translate(x, y);
-  const k = size / STROKE_UNITS;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.shadowColor = 'rgba(250, 246, 237, 0.85)';
-  ctx.shadowBlur = 4;
-  for (const s of strokes) {
-    if (s.p.length < 2) continue;
-    ctx.strokeStyle = s.c;
-    ctx.lineWidth = s.w * k;
-    ctx.beginPath();
-    ctx.moveTo(s.p[0] * k, s.p[1] * k);
-    for (let i = 2; i < s.p.length; i += 2) {
-      ctx.lineTo(s.p[i] * k, s.p[i + 1] * k);
-    }
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
-  const words = text.split(/\s+/);
-  const lines: string[] = [];
-  let line = '';
-  for (const w of words) {
-    const cand = line ? `${line} ${w}` : w;
-    if (ctx.measureText(cand).width <= maxWidth) {
-      line = cand;
-    } else {
-      if (line) lines.push(line);
-      line = w;
-      if (lines.length >= maxLines) break;
-    }
-  }
-  if (line && lines.length < maxLines) lines.push(line);
-  return lines;
 }
 
 async function drawEvidenceBox(
@@ -322,7 +281,13 @@ async function drawCaseCluster(
 
   if (c.markAsset) {
     const drawing = assets[c.markAsset] as Drawing | undefined;
-    if (drawing?.strokes) drawStrokesOnBox(ctx, drawing.strokes, bx, by, boardSize);
+    if (drawing?.strokes) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(250, 246, 237, 0.85)';
+      ctx.shadowBlur = 4;
+      drawStrokesBox(ctx, drawing.strokes, bx, by, boardSize, { aspect: 1 });
+      ctx.restore();
+    }
   }
 
   // Pinned parchment note card directly beneath the cluster
@@ -356,15 +321,18 @@ async function drawCaseCluster(
   return leadPin;
 }
 
-export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
-  const W = 1400;
-  const H = 920;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+/** The finale board as a keepsake picture (1400x920); the kit adds the footer and shares it. */
+export function boardKeepsake(input: ExportBoardInput): KeepsakeSpec {
+  return {
+    width: 1400,
+    height: 920,
+    filename: 'conspiracy-board.png',
+    title: 'My Grand Conspiracy Board',
+    draw: (ctx, W, H) => drawBoard(ctx, W, H, input),
+  };
+}
 
+async function drawBoard(ctx: CanvasRenderingContext2D, W: number, H: number, input: ExportBoardInput): Promise<void> {
   ctx.fillStyle = '#3b2519';
   ctx.fillRect(0, 0, W, H);
 
@@ -457,12 +425,4 @@ export async function exportBoardPng(input: ExportBoardInput): Promise<void> {
     ctx.fillText(ln, W / 2, 785 + idx * 34);
   });
   ctx.restore();
-
-  const url = canvas.toDataURL('image/png');
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'conspiracy-board.png';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
 }

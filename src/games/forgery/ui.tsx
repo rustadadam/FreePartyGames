@@ -4,7 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Ban, Check, Clock, Equal, Eye, EyeOff, Gavel, Pencil, Repeat2, Smartphone, Trophy, X } from 'lucide-preact';
-import { Avatar, DoneWall, DrawingCanvas, PlayerChip, PointsNote, PromptCard, RoleCard, RoundDots, RulesSheet, StrokeView, Timer, Vote, playerOf, sfx, u, useAssets, useDraft, useEphemeral, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
+import { Avatar, DoneWall, DrawingCanvas, KeepsakeButton, PlayerChip, PointsNote, PromptCard, RoleCard, RoundDots, RulesSheet, StrokeView, Timer, Vote, playerOf, sfx, u, useAssets, useDraft, useEphemeral, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
 import type { Drawing, Stroke } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
@@ -12,6 +12,7 @@ import type { Lobby } from '../../shared/types';
 import type { ForgeryAction, ForgeryView } from './logic';
 import { GUESS_WORDS, normalizeGuess, suggestWords } from './words';
 import { ASPECT, GUESS_MS, POINTS, REVEAL_MS, REVEAL_STEP_MS, ROLE_MS, STROKE_W, VOTE_MS, turnQueue } from './rules';
+import { forgeryKeepsake } from './keepsake';
 import { play } from './sfx';
 import './ui.css';
 
@@ -275,7 +276,7 @@ function Verdict({ view, lobby, me }: { view: V; lobby: Lobby; me?: string }) {
  * The reveal: shows who got votes first (most votes at the top), then reveals who the forger was
  * at the top with their large circle and whether they got away underneath, plus the secret word.
  */
-function RevealPanel({ view, lobby, me, big }: { view: V; lobby: Lobby; me?: string; big?: boolean }) {
+function RevealPanel({ view, lobby, me, big, keep }: { view: V; lobby: Lobby; me?: string; big?: boolean; keep?: ComponentChildren }) {
   const r = view.reveal;
   if (!r) return null;
   const hasVotes = !!view.result && Object.keys(view.result.tally).length > 0 && r.outcome !== 'void';
@@ -337,6 +338,7 @@ function RevealPanel({ view, lobby, me, big }: { view: V; lobby: Lobby; me?: str
               <PointsNote lines={view.mine} total={view.mine.length > 1 ? view.mine.reduce((n, l) => n + l.pts, 0) : undefined} />
             </div>
           )}
+          {keep && showWord && <div class="fg-keep fg-rise">{keep}</div>}
         </div>
       )}
       {hasVotes && (
@@ -473,6 +475,7 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
   const isForger = view.you?.role === 'forger';
   // With a TV connected the phone shows only what is yours: the canvas, tally and order live there.
   const shared = !lobby.screenConnected;
+  const roundStrokes = useRoundStrokes(view);
 
   // The role card is the whole page: nothing else competes with it, and nobody draws yet.
   if (view.phase === 'role') {
@@ -539,7 +542,22 @@ function Player({ view, send, me, lobby }: PlayerProps<V, ForgeryAction>) {
       </>
     );
   } else {
-    body = <RevealPanel view={view} lobby={lobby} me={me} />;
+    const r = view.reveal;
+    body = (
+      <RevealPanel
+        view={view}
+        lobby={lobby}
+        me={me}
+        keep={
+          r && (
+            <KeepsakeButton
+              label="Share this drawing"
+              make={() => forgeryKeepsake({ strokes: roundStrokes, category: view.category, word: r.word, forger: nameOf(lobby, r.forger), outcome: r.outcome })}
+            />
+          )
+        }
+      />
+    );
   }
 
   return (

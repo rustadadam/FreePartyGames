@@ -718,6 +718,47 @@
   justify-content: center;
   padding-right: 0;
 }
+.k-role-body {
+  margin: var(--s3) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--t-m);
+  font-weight: 400;
+  line-height: 1.35;
+}
+/* Hold to peek: a face-down card, held to turn it over. Both faces fill the same box. */
+.k-role-peek {
+  display: grid;
+  width: 100%;
+  min-height: min(44dvh, 380px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.k-role-peek > .k-prompt {
+  min-height: 100%;
+}
+.k-role-back {
+  justify-items: center;
+  gap: var(--s4);
+}
+.k-role-back svg {
+  width: 56px;
+  height: 56px;
+}
+.k-role-back-text {
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
 .k-role-detail {
   margin: 0;
   font-size: var(--t-m);
@@ -768,4 +809,46 @@
 }
 .k-points-l {
   font-size: var(--t-m);
+}
+
+/* ---- KeepsakeButton: a small secondary action, never the screen's main one ---- */
+.k-keep {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  transition:
+    transform var(--d-fast) var(--ease-out),
+    color var(--d-fast),
+    border-color var(--d-fast);
+}
+.k-keep:active {
+  transform: scale(0.92);
+}
+.k-keep-icon {
+  width: 20px;
+  height: 20px;
+}
+.k-keep.is-busy .k-keep-icon {
+  animation: k-keep-spin 0.9s linear infinite;
+}
+.k-keep.is-failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+@keyframes k-keep-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-keep.is-busy .k-keep-icon {
+    animation: none;
+  }
 }

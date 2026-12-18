@@ -264,13 +264,14 @@ says which game this is. Draw it with CSS or SVG in the game's folder; keep it t
 | Forgery (`forgery`) | Gallery red `#FF4F4F` | Gilt `#E9B949` | `#221A33` | The gallery frame: the shared canvas sits in a double frame with a brass name plate. The reveal stamps a gilt wax seal reading FORGED on the forger's punch. |
 | Comic Chaos (`comic-strip-club`) | Process cyan `#36C5F4` | Process yellow `#FFE14D` | `#1C1A3A` | Halftone dots and thick ink gutters: panels are white paper (`#FFFDF7`) in 3-up strips with 6px ink (`#14101F`) gutters; prompts sit in speech-tail captions. |
 | Cracked Cookbook (`cracked-cookbook`) | Chestnut `#C28458` | Basil `#6CCB5F` | `#2A1A2E` | The recipe card and tape: drawings sit on index cards with a torn masking-tape corner; props become die-cut stickers (white 4px outline, soft drop shadow) on a gingham plate; the cook only places stickers and names the dish. |
-| Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] [4]`, the real answer is cited in `--font-mono` under a hairline, and at the reveal every fake gets a "HEARSAY" rubber stamp, tilted in its top-right corner, in `--accent-2`. Each card names the fake's author and shows who fell for it as a row of punches (avatars). Your own fake shows dashed and locked while guessing. |
+| Wiki-what (`wiki-what`) | Hyperlink `#7AA2FF` | Citation earth `#C58B5A` | `#17183A` | The footnote: answers carry superscript markers `[1] [2] [3] ...` (up to nine), the prompt's blank is a gap with an accent rule under it, the real answer is cited in `--font-mono` under a hairline once it has landed, and at the reveal every fib gets a "HEARSAY" rubber stamp, tilted, in `--accent-2`. Each card names the fib's author (overlapping punches when several guests wrote the same fib) and shows who fell for it as a row of punches (avatars); a house fib shows a shelf of books. With five or more answers the TV reveal becomes a two- or three-column grid. Your own fib shows dashed and locked while guessing. |
 | Second Witness (`second-witness`) | Royal gold `#FFD447` | Verdigris `#63D2BD` | `#261820` | The gold plate: the prompt is a chapter heading ("Chapter 42") engraved on a riveted gold plate, your own answers are numbered like verses ("42:1", "42:2") on plates of their own, a word you tapped as matched turns verdigris with a check mark (an untapped plate stays gold), and a temple silhouette sits faintly behind the prompt. |
 | Alphabet Soup (`alphabet-soup`) | Herb `#4CD468` | Cranberry `#D9475B` | `#2A1A1F` | The bowl: your letters float as bobbing noodle tiles in your group's color above a bowl's rim; on the TV each group is a bowl outline that fills with its color when the group solves. Group colors (Red, Blue, Yellow, Green, Purple, Teal, Pink) live in `rules.ts` and always come with their name. |
 | Royal Decree (`royal-decree`) | Orchid `#E58BFF` | Marquee gold `#FFD447` | `#2A1240` | The sceptre: it marks whoever holds it. On the holder's phone the whole page is one gesture pad that flashes as the sceptre lands, with one huge symbol per move and a draining bar; a traced shape shows as a dashed guide with the finger's line over it. Matching tiles use four inks (red, blue, yellow, white), each also named in the decree. Spelling uses the same tiles with one letter each, dimmed once tapped. A knocked-out guest's comeback chance is the golden sceptre: the card and pad turn gold (`--accent-2`). On the TV each card stands green or red with the result, drains a time bar along its bottom edge, and echoes the holder's finger (a ripple, a swipe streak, a traced line) and tiles. |
 | Put It Back (`put-it-back`) | Mustard `#E3AE1C` | Ketchup `#F26A4B` | Oak hall `#2B1D16` | The owner's paintings of King Mustard's court, shown whole at 4:3. Objects are coloured coin discs (an icon on a filled disc with a white rim, a thin dark edge and a shadow) so they read on the busy art and on plain white; a colour is always named ("Blue key"). Rings carry a light and a dark edge. Mustard is darker and more ochre than the gold of Second Witness and the shell's `--crown`: the King's robe, not the crown. Contrast: accent 8.9:1 on `--night`, 7.7:1 on `--velvet`, 6.6:1 on `--surface-2`; `--accent-ink` on accent 8.8:1; ketchup 5.2:1 on `--velvet`. |
 | Conspiracy Board (`conspiracy-board`) | Manila kraft `#E8BE78` | Thread crimson `#FF6370` | Corkroom `#28181C` | The pinned Polaroid on cork: square photos sit inside warm white Polaroid frames (`#FAF6ED`) with a thicker bottom chin, a torn strip of manila tape or crimson pushpin at the top edge, and SVG crimson string connecting pinned cards across a toasted corkboard (`#3B2519`). Red-marker circles and arrows are drawn in `--accent-2` / `#C81E32` directly over the photo (with a soft light/dark halo so strokes read on any photo), and reveals slam a tilted rectangular Operation Stamp in crimson ink onto the corner. Contrast: accent 10.3:1 on `--night`, 9.0:1 on `--velvet`, 9.7:1 on `--stage`; `--accent-ink` (`#221408`) on accent 10.3:1; `--accent-2` 6.2:1 on `--night`, 5.4:1 on `--velvet`, 4.96:1 on cork. |
 | Court of Curses (`court-of-curses`) | Relic jade `#48D1B5` | Curse rose `#FF6B8B` | Vault slate `#181A2E` | The brass-tagged vault relic: each heirloom sits on an antique brass-riveted tag with a crisp icon, and the TV balances twin opposing Royal Vault scales (Pure Jade vs. Cursed Rose). Contrast: accent 10.8:1 on `--night`, 9.4:1 on `--velvet`, 10.4:1 on `--stage`; `--accent-ink` (`#08241E`) on accent 10.4:1; `--accent-2` 6.7:1 on `--night`, 6.4:1 on `--stage`. |
+| Library Liars (`library-liars`) | Candle orange `#FF9A3D` | Ribbon lilac `#B9A4FF` | Reading-room green `#16241F` | The ribbon bookmark: the article's title sits on a book cover (a double gold-orange rule on reading-room green) with a lilac swallowtail ribbon hanging from its top edge. The stand's card is the article title, as big as the card allows (longer titles step down), on both faces; face down it adds only a fingertip glyph to hold, held it adds the briefing (the Scholar) or a mask and "Bluff" (a bluffer). On the TV a book sits on each stand avatar in `brief`, and in `ask` one big question bubble leads the voters' large DoneWall dots. At the reveal a tile not yet unmasked shows "?", a bluffer gets a big slanted "Bluffed" rubber stamp in `--danger`, and the Scholar gets the ribbon dropped from the top of their tile, with the briefing and "Source: Wikipedia, ..." under the tiles. Contrast: accent 8.5:1 on `--night`, 7.4:1 on `--velvet`, 7.6:1 on `--stage`; `--accent-ink` (`#2A1500`) on accent 8.2:1; `--accent-2` 8.4:1 on `--night`, 7.5:1 on `--stage`; the stamp's `--danger` 6.3:1 on `--stage`. |
 | Tap Duel (`tap-duel`, dev template) | Raffle (default) | Marquee (default) | Velvet | None: it is the plain reference. |
 
 If a game's final id differs from the table, rename the selector in `tokens.css`; don't add a
@@ -281,7 +282,7 @@ second one.
 Everything below is exported from `src/client/kit/index.ts`:
 
 ```ts
-import { Timer, Vote, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
+import { Timer, Vote, KeepsakeButton, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
 ```
 
 Kit styles load once with the shell; a game never imports kit CSS. Preview every component
@@ -368,12 +369,12 @@ button (from `lucide-preact`) when the text overflows `lines` (default 1). Use `
 all UI icons across every game (e.g. `ChevronUp` / `ChevronDown` for vertical text collapse/expand,
 `Maximize2` / `X` for media preview expand/close).
 
-**`<RoleCard eyebrow? role detail? deadline? total? />`**: the full-page private card that opens a
+**`<RoleCard eyebrow? role body? peek? back? detail? deadline? total? />`**: the full-page private card that opens a
 round of a hidden-role game (principle 8). `role` is the big call ("You are the Forger"), `eyebrow`
 the small line above it ("Round 2 · your role"), `detail` one plain line under the card (the word, or
 what to do). `deadline` (server ms) + `total` (ms) draw a quiet progress bar so the player sees it
 moves on by itself. There is deliberately no tone or style prop: every role renders with the same
-layout, size and colors, so keep each role's text a similar length. Games add a 5-second `role` phase
+layout, size and colors, so keep each role's text a similar length. `body` puts smaller text inside the card under the role (a briefing). `peek` lays the card face down and shows its face only while it is held (a finger or Space); nothing of the face is in the page while it is down, and `back` (default: a lock) is the same for every role. Library Liars uses `peek` for the stand during questioning. Games add a 5-second `role` phase
 and render this in it; the TV shows a neutral "Check your phone" instead. Forgery is the reference
 use: detail `Category: X · Word: Y` for artists and `Category: X · Word: none` for the forger, so both
 cards have the same structure.
@@ -433,8 +434,50 @@ Exports `DEFAULT_COLORS` and `DEFAULT_WIDTHS`.
 (`true` = 1.2 s, or total ms) draws the strokes on in order, which is good for reveals.
 `paper="transparent"` for stickers.
 
+**`<KeepsakeButton make label class? />`**: the share button for a keepsake (see **Keepsakes** below).
+A 44 px outlined circle, icon only (share on phones that can share files, download elsewhere),
+with a busy spinner, a check when done and a red mark if drawing failed. It never throws into the
+UI. Always a small secondary action: tuck it at the end of a card or in the dock, never as the
+screen's main button, and never give it a text label (the `label` is its accessible name: say what
+is shared, "Share this strip").
+
 **`<QR value size? ecc? fg? bg? label? />`**: QR code as SVG from the in-house encoder
 (`kit/qrEncode.ts`: byte mode, v1-10, verified against a decoder). No external service.
+
+### Keepsakes
+
+Things players made are the best way the site spreads: a picture dropped into a group chat with
+the site's address on it. `src/client/kit/keepsake.ts` does everything except the game's own
+picture:
+
+```ts
+import { KeepsakeButton, drawStrokesBox, wrapText, type KeepsakeSpec } from '../../client/kit';
+
+// In the game's keepsake.ts (client only): describe the picture, the kit does the rest.
+const spec: KeepsakeSpec = {
+  width: 1200, height: 900,            // the picture; the kit adds the footer below it
+  filename: 'my-thing.png', title: 'Something from My Game',
+  draw: (ctx, w, h) => { drawStrokesBox(ctx, drawing, 40, 40, w - 80); /* ... */ },
+};
+<KeepsakeButton label="Share this thing" make={() => spec} />
+```
+
+- **The stamp.** Every keepsake ends with the same footer: a ticket stub (perforated tear line,
+  raffle-pink punch) with "Free Party Games" in the display face and `location.host` in mono, so
+  the address is right on any deploy. Draw above it; do not add your own site name.
+- **Sharing.** The PNG goes to the system share sheet when `navigator.canShare({ files })` allows
+  it (phones), otherwise it downloads. Closing the share sheet is not an error.
+- **Helpers.** `drawStrokesBox(ctx, drawingOrStrokes, x, y, w, { aspect?, paper? })` draws a vector
+  drawing with the same smoothing as `StrokeView` and returns its height; `wrapText(ctx, text, maxW, maxLines)`
+  wraps with an ellipsis; `renderKeepsake(spec)` returns the PNG `Blob`; `makeKeepsake(spec)` renders then
+  shares or downloads; `canShareFiles()`, `keepsakeHost()`.
+- **Fonts.** Set `ctx.font = keepsakeFont('display' | 'body' | 'mono', px)` so the picture uses the
+  shell's faces (Fraunces, Atkinson, Martian Mono). `KeepsakeButton` loads them before it calls
+  `make`, so measuring text there is accurate; call `loadKeepsakeFonts()` yourself if you measure elsewhere.
+- **Where.** On the phone, at the moment the thing is finished and only from the data already in the
+  view and assets (a strip in the tally and in "who applauded your strips", never on the vote screen; the drawing at the Forgery reveal; a dish at the
+  Cookbook reveal, the Conspiracy board at the finale). If the TV shows it, the phone still gets the
+  button: phones are what share. Never behind a TV-only view.
 
 ### Hooks
 
@@ -464,7 +507,9 @@ rejoins mid-game in Safari stays silent until someone taps it.
 
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
 `lucide-preact`) opens one panel, top to bottom: **Game settings** (the host, between games, when
-the selected game declares `settingsFields`: a stepper per field), **Sound** (the **Music** and
+the selected game declares `settingsFields`: a stepper per field), **Custom pack** (the host's
+phone only, when the game declares `packSlots`: the house pack, packs saved on the device, and a
+full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Sound** (the **Music** and
 **Sound effects** switches, only on the audio device) and the device's room actions (phone: share,
 skip ahead, end game, leave room; TV: skip ahead and end game, for the host). The gear sits in the
 phone header, top-right of the TV lobby, and at the end of the TV's footer rail in a game, where the
@@ -538,6 +583,7 @@ sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 | Royal Decree | `land` (two bells: the sceptre lands), `obey` (the chain is obeyed), `hit` (a life lost), `out` (knocked out: a falling wah-wah-wah), `golden` (the golden sceptre: a snare roll into a shimmer), `revive` (a life won back), `boom` (the duel reveal) |
 | Put It Back | `drop` (objects land on the painting), `catch` (a ring catches the true spot at the reveal), `miss` (a marker that missed every ring) |
 | Court of Curses | `trade` (wax-seal chime), `offering` (vault latch), `veto` (gavel slam), `disgrace` (shattering seal), `verdict` (court trumpet) |
+| Library Liars | `bell` (questioning opens: a desk bell), `bluffed` (a bluffer is unmasked: a rubber stamp), `scholar` (the Scholar and the true story: a book opening, a warm chord) |
 
 ### Stroke format (`src/shared/strokes.ts`, `src/shared/strokeSchema.ts`)
 

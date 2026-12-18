@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 
+// Public site origin for the og:image URL in index.html (see docs/DEPLOY.md). Unset means a relative path.
+process.env.VITE_SITE_URL ??= '';
+
 // FPG_WORKER_PORT points the dev proxy at another wrangler port (the browser sim starts its own).
 const worker = `localhost:${process.env.FPG_WORKER_PORT ?? 8787}`;
 

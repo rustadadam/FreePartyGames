@@ -4,6 +4,7 @@
 // Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { disarmPhase, markReturned } from '../../core/phases';
 import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
 import { drawPuzzle, type Puzzle } from './puzzles';
@@ -382,8 +383,7 @@ function settle(s: RDState, ctx: GameCtx, passer: string | null): void {
 function startPlay(s: RDState, ctx: GameCtx): void {
   s.phase = 'play';
   s.playAt = ctx.now();
-  s.deadline = null;
-  ctx.clearTimer('phase');
+  disarmPhase(s, ctx, null);
   settle(s, ctx, null);
 }
 
@@ -555,7 +555,7 @@ export default defineGame<RDState, RDAction, RDSettings>({
   // Back before the game got going: take your place again.
   onPlayerReturn(s, _ctx, playerId) {
     if ((s.phase !== 'rehearsal' && s.phase !== 'countdown') || !s.gone.includes(playerId)) return;
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
     s.outOrder = s.outOrder.filter((id) => id !== playerId);
     s.lives[playerId] = s.startLives;
   },

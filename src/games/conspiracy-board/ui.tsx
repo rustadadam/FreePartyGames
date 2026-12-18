@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   Check,
-  Download,
   Lock,
   Plus,
   Shuffle,
@@ -11,6 +10,7 @@ import {
 } from 'lucide-preact';
 import {
   DoneWall,
+  KeepsakeButton,
   LookUp,
   PlayerChip,
   PointsNote,
@@ -44,7 +44,7 @@ import type {
   EvidenceRef,
   PlacedClue,
 } from './logic';
-import { exportBoardPng } from './exportBoard';
+import { boardKeepsake } from './exportBoard';
 import { compressEvidencePhoto } from './photo';
 import {
   CASE_VOTE_MS,
@@ -1008,25 +1008,6 @@ function FinaleView({
   const theories = grand.theories ?? [];
   const canon = theories.find((t) => t.id === grand.canonId) ?? theories[0];
   const authorName = canon?.by ? (playerOf(lobby, canon.by)?.name ?? 'Royal Court') : 'Royal Court';
-  const [saving, setSaving] = useState(false);
-
-  const onSavePng = async () => {
-    if (saving || !canon) return;
-    setSaving(true);
-    try {
-      await exportBoardPng({
-        masterPhoto: canon.photo,
-        masterLabel: canon.label,
-        topCases: view.topCases,
-        canonTheory: canon.text,
-        canonAuthor: authorName,
-        assets,
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   if (screen) {
     return (
       <section class="cb-screen cb-finale-screen">
@@ -1079,10 +1060,21 @@ function FinaleView({
       )}
       <PointsNote lines={view.you?.earned ?? []} />
       <div class="cb-dock">
-        <button type="button" class="btn btn-block" disabled={saving || !canon} onClick={() => void onSavePng()}>
-          <Download aria-hidden="true" size={20} />
-          <span>{saving ? 'Rendering…' : 'Save photo'}</span>
-        </button>
+        {canon && (
+          <KeepsakeButton
+            label="Share the board"
+            make={() =>
+              boardKeepsake({
+                masterPhoto: canon.photo,
+                masterLabel: canon.label,
+                topCases: view.topCases,
+                canonTheory: canon.text,
+                canonAuthor: authorName,
+                assets,
+              })
+            }
+          />
+        )}
       </div>
     </section>
   );

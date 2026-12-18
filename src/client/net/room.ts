@@ -1,7 +1,8 @@
 // One WebSocket connection to a room, with hello/rejoin, reconnect backoff,
 // the server clock, the asset cache and ephemeral fan-out. UI reads `state`
 // through subscribe(); it never touches the socket.
-import { HB_REQUEST, HB_RESPONSE, type ClientMsgInput, type ErrorCode, type HostCmd, type ServerMsg } from '../../shared/protocol';
+import { HB_REQUEST, HB_RESPONSE } from '../../shared/limits';
+import type { ClientMsgInput, ErrorCode, HostCmd, ServerMsg } from '../../shared/protocol';
 import type { Lobby, Role, Viewer } from '../../shared/types';
 import { ActionOutbox } from './actionOutbox';
 import { assetCache } from './assets';

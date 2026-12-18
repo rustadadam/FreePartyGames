@@ -177,6 +177,13 @@
   --stage: #181a2e;
 }
 
+[data-game='library-liars'] {
+  --accent: #ff9a3d;
+  --accent-ink: #2a1500;
+  --accent-2: #b9a4ff;
+  --stage: #16241f;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --d-fast: 0ms;

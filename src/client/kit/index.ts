@@ -2,6 +2,21 @@
 // Props are documented in docs/DESIGN.md (Kit). Styles load once with the shell.
 export { Avatar, inkOn, initialOf, type AvatarProps } from './Avatar';
 export { DrawingCanvas, DEFAULT_COLORS, DEFAULT_WIDTHS, type DrawingCanvasProps } from './DrawingCanvas';
+export { KeepsakeButton, type KeepsakeButtonProps } from './KeepsakeButton';
+export {
+  SITE_NAME,
+  canShareFiles,
+  deliverKeepsake,
+  drawStrokesBox,
+  keepsakeFont,
+  keepsakeHost,
+  loadKeepsakeFonts,
+  makeKeepsake,
+  renderKeepsake,
+  wrapText,
+  type KeepsakeResult,
+  type KeepsakeSpec,
+} from './keepsake';
 export { StrokeView, type StrokeViewProps } from './StrokeView';
 export { Timer, type TimerProps } from './Timer';
 export { Vote, type VoteOption, type VoteProps } from './Vote';

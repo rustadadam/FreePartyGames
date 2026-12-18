@@ -19,6 +19,7 @@
 
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { addTo, armPhase, disarmPhase, flushDrafts, isPresent, markGone, markReturned, presentIds } from '../../core/phases';
 import { makeDrawing, type Stroke } from '../../shared/strokes';
 import { StrokesSchema } from '../../shared/strokeSchema';
 import type { SettingField } from '../../shared/types';
@@ -390,17 +391,15 @@ export interface CbView {
 
 // ---------- Pure state helpers ----------
 
-const present = (s: CbState): string[] => s.playerIds.filter((id) => !s.gone.includes(id));
-
+/** Arms the phase timer for `ms`; the deadline players see is `deadlineMs` from now (default `ms`), or none (null). */
 function arm(s: CbState, ctx: GameCtx, ms: number, deadlineMs: number | null = ms): void {
-  ctx.clearTimer('phase');
-  ctx.setTimer('phase', ms);
-  s.deadline = deadlineMs === null ? null : ctx.now() + deadlineMs;
+  armPhase(s, ctx, deadlineMs ?? 0, { timerMs: ms });
+  if (deadlineMs === null) s.deadline = null;
 }
 
 /** Arms a timed phase: the timer runs GRACE_MS past the deadline the players see, so a last tap still lands. */
 function armTimed(s: CbState, ctx: GameCtx, ms: number): void {
-  arm(s, ctx, present(s).length === 0 ? 500 : ms + GRACE_MS, ms);
+  arm(s, ctx, presentIds(s).length === 0 ? 500 : ms + GRACE_MS, ms);
 }
 
 function quoteShort(text: string, max = 28): string {
@@ -470,11 +469,11 @@ function caseRanksNeeded(s: CbState, playerId: string): number {
 }
 
 function caseVotersLeft(s: CbState): string[] {
-  return present(s).filter((id) => caseRanksNeeded(s, id) > 0 && !(id in s.caseVotes));
+  return presentIds(s).filter((id) => caseRanksNeeded(s, id) > 0 && !(id in s.caseVotes));
 }
 
 function grandVotersLeft(s: CbState): string[] {
-  return present(s).filter((id) => !(id in s.grandVotes));
+  return presentIds(s).filter((id) => !(id in s.grandVotes));
 }
 
 function caseBoardToView(c: CaseBoard, showMeta: boolean, topRank: number | null, voters: string[] | null): CaseBoardView {
@@ -523,10 +522,9 @@ function startDropPerson(s: CbState, ctx: GameCtx): void {
 
 /** A typed but unlocked name is kept: it becomes the card's label unless the player locked one in. */
 function applyDropDrafts(s: CbState, phase: 'drop-person' | 'drop-item'): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
+  flushDrafts(s, (id, d) => {
     if (d.round === 0 && d.phase === phase && d.text && !(id in s.labels)) s.labels[id] = d.text.trim().slice(0, MAX_LABEL_CHARS);
-  }
-  s.drafts = {};
+  });
 }
 
 function endDropPersonStartItem(s: CbState, ctx: GameCtx): void {
@@ -635,7 +633,7 @@ function ensureSuspectPaths(placed: PlacedClue[], rawEdges: BoardEdge[]): BoardE
 }
 
 function applyConnectDrafts(s: CbState, ctx: GameCtx): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
+  flushDrafts(s, (id, d) => {
     if (d.round === 1 && d.phase === 'connect' && d.placed && d.placed.length > 0) {
       const c = s.cases.find((x) => x.builder === id);
       if (c && c.placed.length === 0) {
@@ -644,8 +642,7 @@ function applyConnectDrafts(s: CbState, ctx: GameCtx): void {
         c.placedAuto = false;
       }
     }
-  }
-  s.drafts = {};
+  });
 }
 
 function endConnectStartWrite(s: CbState, ctx: GameCtx): void {
@@ -673,13 +670,12 @@ function endConnectStartWrite(s: CbState, ctx: GameCtx): void {
 }
 
 function applyWriteDrafts(s: CbState): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
+  flushDrafts(s, (id, d) => {
     if (d.round === 1 && d.phase === 'write' && d.text && !(id in s.writeInbox)) {
       const clean = d.text.trim().slice(0, MAX_STORY_CHARS);
       if (clean) s.writeInbox[id] = clean;
     }
-  }
-  s.drafts = {};
+  });
 }
 
 /** The story is fixed here (drafts first, then the fallback lines) so the same player can circle its proof. */
@@ -707,12 +703,11 @@ function endWriteStartMark(s: CbState, ctx: GameCtx): void {
 }
 
 function applyMarkDrafts(s: CbState, ctx: GameCtx): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
+  flushDrafts(s, (id, d) => {
     if (d.round === 1 && d.phase === 'mark' && d.strokes && d.strokes.length > 0 && !(id in s.markInbox)) {
       s.markInbox[id] = ctx.putAsset(makeDrawing(d.strokes, 1));
     }
-  }
-  s.drafts = {};
+  });
 }
 
 function startCaseVote(s: CbState, ctx: GameCtx): void {
@@ -729,7 +724,7 @@ function startCaseVote(s: CbState, ctx: GameCtx): void {
   const lead = 400;
   s.revealAt = ctx.now() + lead;
   const totalShow = lead + s.caseOrder.length * boardShowMs(s.caseOrder.length);
-  arm(s, ctx, present(s).length === 0 ? 500 : totalShow, null);
+  arm(s, ctx, presentIds(s).length === 0 ? 500 : totalShow, null);
 }
 
 function startCaseVoteInput(s: CbState, ctx: GameCtx): void {
@@ -774,7 +769,7 @@ function resolveCaseVote(s: CbState, ctx: GameCtx): void {
 
   s.earned = {};
   const addLine = (pid: string, pts: number, why: string) => {
-    s.scores[pid] = (s.scores[pid] ?? 0) + pts;
+    addTo(s.scores, pid, pts);
     (s.earned[pid] ??= []).push({ pts, why });
   };
 
@@ -804,7 +799,7 @@ function resolveCaseVote(s: CbState, ctx: GameCtx): void {
   s.topCaseIds = ranked.slice(0, MAX_TOP_CASES).map((c) => c.id);
 
   s.sub = 'tally';
-  arm(s, ctx, present(s).length === 0 ? 500 : CASE_TALLY_MS, null);
+  arm(s, ctx, presentIds(s).length === 0 ? 500 : CASE_TALLY_MS, null);
 }
 
 function startGrandPick(s: CbState, ctx: GameCtx): void {
@@ -829,7 +824,7 @@ function startGrandPick(s: CbState, ctx: GameCtx): void {
   s.round = 2;
   s.sub = null;
   s.revealAt = null;
-  arm(s, ctx, present(s).length === 0 ? 500 : GRAND_PICK_MS, GRAND_PICK_MS);
+  arm(s, ctx, presentIds(s).length === 0 ? 500 : GRAND_PICK_MS, GRAND_PICK_MS);
 }
 
 function startGrandWrite(s: CbState, ctx: GameCtx): void {
@@ -848,13 +843,12 @@ function startGrandWrite(s: CbState, ctx: GameCtx): void {
 }
 
 function applyGrandDrafts(s: CbState): void {
-  for (const [id, d] of Object.entries(s.drafts)) {
+  flushDrafts(s, (id, d) => {
     if (d.round === 2 && d.phase === 'grand-write' && d.text && !(id in s.grandInbox)) {
       const clean = d.text.trim().slice(0, MAX_STORY_CHARS);
       if (clean) s.grandInbox[id] = clean;
     }
-  }
-  s.drafts = {};
+  });
 }
 
 function startGrandVote(s: CbState, ctx: GameCtx): void {
@@ -880,7 +874,7 @@ function startGrandVote(s: CbState, ctx: GameCtx): void {
   const lead = 400;
   s.revealAt = ctx.now() + lead;
   const totalShow = lead + s.grandTheories.length * grandShowMs(s.grandTheories.length);
-  arm(s, ctx, present(s).length === 0 ? 500 : totalShow, null);
+  arm(s, ctx, presentIds(s).length === 0 ? 500 : totalShow, null);
 }
 
 function startGrandVoteInput(s: CbState, ctx: GameCtx): void {
@@ -904,7 +898,7 @@ function resolveGrandVote(s: CbState, ctx: GameCtx): void {
     const votes = s.grandCounts[t.id] ?? 0;
     if (votes > 0 && !t.auto) {
       const pts = votes * GRAND_PTS_PER_VOTE;
-      s.scores[t.id] = (s.scores[t.id] ?? 0) + pts;
+      addTo(s.scores, t.id, pts);
       s.earned[t.id] = [
         {
           pts,
@@ -922,13 +916,12 @@ function resolveGrandVote(s: CbState, ctx: GameCtx): void {
   s.phase = 'finale';
   s.sub = null;
   s.revealAt = null;
-  arm(s, ctx, present(s).length === 0 ? 500 : FINALE_MS, FINALE_MS);
+  arm(s, ctx, presentIds(s).length === 0 ? 500 : FINALE_MS, FINALE_MS);
 }
 
 function finishGame(s: CbState, ctx: GameCtx): void {
   s.phase = 'done';
-  s.deadline = null;
-  ctx.clearTimer('phase');
+  disarmPhase(s, ctx, null);
 }
 
 // ---------- GameDefinition ----------
@@ -994,7 +987,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
   },
 
   onAction(s, ctx, playerId, a) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (!isPresent(s, playerId)) return;
 
     if (a.type === 'draft') {
       if (a.round !== s.round || a.phase !== s.phase) return;
@@ -1035,7 +1028,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         if (!s.slots[playerId]) return;
         if (a.label !== undefined) s.labels[playerId] = a.label;
         s.locked.push(playerId);
-        const active = present(s);
+        const active = presentIds(s);
         if (active.length > 0 && active.every((id) => s.locked.includes(id))) {
           if (s.phase === 'drop-person') endDropPersonStartItem(s, ctx);
           else endDropItemStartConnect(s, ctx);
@@ -1050,7 +1043,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         c.edges = a.edges.map(([x, y]) => normalizeEdge(x, y));
         c.placedAuto = false;
         delete s.drafts[playerId];
-        const active = present(s);
+        const active = presentIds(s);
         if (active.length > 0 && active.every((id) => (s.cases.find((x) => x.builder === id)?.placed.length ?? 0) > 0)) {
           endConnectStartWrite(s, ctx);
         }
@@ -1060,7 +1053,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         if (s.phase !== 'write' || a.round !== 1 || playerId in s.writeInbox) return;
         s.writeInbox[playerId] = a.text;
         delete s.drafts[playerId];
-        const active = present(s);
+        const active = presentIds(s);
         if (active.length > 0 && active.every((id) => id in s.writeInbox)) {
           endWriteStartMark(s, ctx);
         }
@@ -1070,7 +1063,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         if (s.phase !== 'mark' || a.round !== 1 || playerId in s.markInbox) return;
         s.markInbox[playerId] = a.strokes.length ? ctx.putAsset(makeDrawing(a.strokes, 1)) : null;
         delete s.drafts[playerId];
-        const active = present(s);
+        const active = presentIds(s);
         if (active.length > 0 && active.every((id) => id in s.markInbox)) {
           startCaseVote(s, ctx);
         }
@@ -1094,7 +1087,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         if (s.phase !== 'grand-pick' || a.round !== 2 || playerId in s.picks) return;
         if (!castOf(s.topCases).some((m) => m.id === a.choice)) return;
         s.picks[playerId] = a.choice;
-        const active = present(s);
+        const active = presentIds(s);
         if (active.length > 0 && active.every((id) => id in s.picks)) startGrandWrite(s, ctx);
         return;
       }
@@ -1102,7 +1095,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         if (s.phase !== 'grand-write' || a.round !== 2 || playerId in s.grandInbox) return;
         s.grandInbox[playerId] = a.text;
         delete s.drafts[playerId];
-        const active = present(s);
+        const active = presentIds(s);
         if (active.length > 0 && active.every((id) => id in s.grandInbox)) {
           startGrandVote(s, ctx);
         }
@@ -1148,9 +1141,8 @@ export default defineGame<CbState, CbAction, CbSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
-    s.gone.push(playerId);
-    const active = present(s);
+    if (!s.playerIds.includes(playerId) || !markGone(s, playerId)) return;
+    const active = presentIds(s);
     if (active.length === 0) {
       if (s.phase !== 'done') arm(s, ctx, 500, null);
       return;
@@ -1177,7 +1169,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): CbView {

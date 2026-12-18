@@ -131,6 +131,47 @@
   overflow-wrap: anywhere;
 }
 
+.ticket-url-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 0;
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: inherit;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  text-align: center;
+}
+
+/* On one line when it fits; otherwise the address and then "/CODE" with the copy mark, never a break mid-word. */
+.ticket-url-host {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ticket-url-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  white-space: nowrap;
+}
+
+.ticket-url-copy:active {
+  background: rgb(34 20 58 / 0.1);
+}
+
+.ticket-url-icon {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
 .ticket-stub {
   position: relative;
   z-index: 2;
@@ -356,6 +397,23 @@ button.host-option:active:not(:disabled) {
 .host-option-body {
   color: var(--muted);
   font-size: var(--t-s);
+}
+
+.host-remote {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  padding: 0 var(--s2);
+  color: var(--muted);
+  font-size: var(--t-s);
+}
+
+.host-remote-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  color: var(--accent);
 }
 
 .host-option-form {
@@ -1215,15 +1273,11 @@ button.host-option:active:not(:disabled) {
   width: calc(30 * var(--u));
 }
 
-.screen-howto {
-  max-width: 34ch;
+/* The link is the way in for guests who cannot scan (a video call): as big as the letter allows.
+   Martian Mono is about 0.6em per character, so --chars (set by Ticket) sizes it to one line. */
+.screen-lobby-ticket .ticket-url {
+  font-size: clamp(var(--t-s), calc(86cqi / (var(--chars, 24) * 0.6)), var(--t-m));
   text-align: center;
-  color: var(--muted);
-  font-size: var(--t-s);
-}
-
-.screen-howto strong {
-  color: var(--text);
 }
 
 .screen-lobby-side {
@@ -1571,10 +1625,6 @@ button.host-option:active:not(:disabled) {
 
   .screen-lobby.is-crowded .screen-lobby-ticket .ticket-stub .k-qr {
     width: calc(15 * var(--u));
-  }
-
-  .screen-howto {
-    max-width: none;
   }
 
   .screen-lobby-side {
@@ -2177,4 +2227,180 @@ button.host-option:active:not(:disabled) {
   display: grid;
   gap: var(--s3);
   width: 100%;
+}
+/* ---- Custom packs: the menu's pack list, the editor sheet, and the "pack arrived" line ---- */
+.pack-list {
+  display: grid;
+}
+.pack-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.pack-pick {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+}
+.pack-pick:disabled {
+  opacity: 0.5;
+}
+.pack-tick {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+.pack-tick.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.pack-tick svg {
+  width: 70%;
+  height: 70%;
+}
+.pack-edit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--muted);
+  touch-action: manipulation;
+}
+.pack-edit svg {
+  width: 50%;
+  height: 50%;
+}
+
+.pack-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--bg);
+  padding-top: var(--safe-t);
+}
+.pack-head {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s3);
+  padding: var(--s3) calc(var(--gutter) + var(--safe-r)) var(--s3) calc(var(--gutter) + var(--safe-l));
+  border-bottom: 1px solid var(--line);
+}
+.pack-back {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  touch-action: manipulation;
+}
+.pack-back svg {
+  width: 55%;
+  height: 55%;
+}
+.pack-title {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--s1);
+}
+.pack-body {
+  display: grid;
+  align-content: start;
+  gap: var(--s5);
+  padding: var(--s4) calc(var(--gutter) + var(--safe-r)) var(--s4) calc(var(--gutter) + var(--safe-l));
+  overflow-y: auto;
+}
+.pack-slot {
+  display: grid;
+  gap: var(--s2);
+}
+.pack-slot-label {
+  font-size: var(--t-m);
+  font-weight: 700;
+}
+.pack-text {
+  min-height: 36dvh;
+  padding: var(--s3) var(--s4);
+  line-height: 1.4;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.pack-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+}
+.pack-count.is-ok {
+  color: var(--ok);
+}
+.pack-dock {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) calc(var(--gutter) + var(--safe-r)) calc(var(--s3) + var(--safe-b)) calc(var(--gutter) + var(--safe-l));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.pack-note {
+  margin: 0;
+  font-size: var(--t-s);
+}
+.pack-note.is-problem {
+  color: var(--muted);
+}
+.pack-link {
+  min-height: 44px;
+  font-size: var(--t-s);
+}
+.pack-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s3);
+}
+.pack-toast {
+  position: fixed;
+  top: calc(var(--safe-t) + var(--s3));
+  right: calc(var(--gutter) + var(--safe-r));
+  left: calc(var(--gutter) + var(--safe-l));
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4);
+  border: 2px solid var(--highlight);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.6);
+  font-size: var(--t-s);
+}
+.pack-toast p {
+  flex: 1;
+  margin: 0;
+}
+.pack-toast-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
 }

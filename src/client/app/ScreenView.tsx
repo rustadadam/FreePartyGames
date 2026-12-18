@@ -18,10 +18,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
     return (
       <main class={`view-screen screen-lobby${lobby.players.length > DENSE_WALL ? ' is-crowded' : ''}`}>
         <div class="screen-lobby-ticket">
-          <Ticket code={lobby.code} maxPlayers={lobby.maxPlayers} />
-          <p class="screen-howto">
-            Join on your phone: scan the code, or visit <strong>{location.host}</strong> and enter <strong>{lobby.code}</strong>.
-          </p>
+          <Ticket code={lobby.code} maxPlayers={lobby.maxPlayers} copyLink />
         </div>
         <div class="screen-lobby-side">
           <section class="screen-who" aria-labelledby="who-title">

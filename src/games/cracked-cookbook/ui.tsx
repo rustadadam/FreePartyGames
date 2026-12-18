@@ -9,6 +9,7 @@ import {
   DEFAULT_COLORS,
   DoneWall,
   DrawingCanvas,
+  KeepsakeButton,
   LookUp,
   PlayerChip,
   PointsNote,
@@ -33,6 +34,7 @@ import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { CookAction, CookView, DishResult, DishView, FavoriteProp, PointsLine, Sticker } from './logic';
 import { MAX_STICKERS, NAME_MAX, PROP_PTS, RANK_SLOTS, STICKER_BASE_PCT, TITLE_MAX, VOTE_MS, ceremonyDelays, controlSpots } from './rules';
+import { dishKeepsake, withOutline } from './keepsake';
 import { play } from './sfx';
 import './ui.css';
 
@@ -42,17 +44,6 @@ const INK = DEFAULT_COLORS.filter((c) => c.toLowerCase() !== '#ffffff');
 const ORDINAL = ['1st', '2nd', '3rd'];
 
 // ------------------------------------------------------------------ shared bits
-
-const outlined = new WeakMap<Drawing, Drawing>();
-/** A copy of the drawing with a fat white underlay: the die-cut sticker edge. */
-function withOutline(d: Drawing): Drawing {
-  let o = outlined.get(d);
-  if (!o) {
-    o = { ...d, strokes: [...d.strokes.map((s) => ({ ...s, c: '#ffffff', w: s.w + 26 })), ...d.strokes] };
-    outlined.set(d, o);
-  }
-  return o;
-}
 
 function Art({ asset, assets, outline, label }: { asset: string | null | undefined; assets: AssetMap; outline?: boolean; label: string }) {
   const d = asset ? (assets[asset] as Drawing | undefined) : undefined;
@@ -661,6 +652,17 @@ function SideBonusStamp({ res, lobby, screen }: { res: DishResult; lobby: Lobby;
   );
 }
 
+/** The small share button for one dish: a picture of the plate and its recipe card. Phones only. */
+function DishKeepsake({ dish, lobby, pantry, assets }: { dish: DishView; lobby: Lobby; pantry: Pantry; assets: AssetMap }) {
+  return (
+    <KeepsakeButton
+      class="cc-keep"
+      label={`Share ${dish.title || 'this dish'}`}
+      make={() => dishKeepsake({ dish, pantry, assets, cook: playerOf(lobby, dish.by)?.name ?? 'someone' })}
+    />
+  );
+}
+
 function DishCeremonyCard({
   dish,
   res,
@@ -684,6 +686,7 @@ function DishCeremonyCard({
         <h2 class="cc-dish-title">{dish.title}</h2>
         <PlayerChip lobby={lobby} id={dish.by ?? ''} size={screen ? u(4.2) : '28px'} />
         {!voterIds.length && <p class="g-muted cc-no-votes">No votes</p>}
+        {!screen && <DishKeepsake dish={dish} lobby={lobby} pantry={pantry} assets={assets} />}
       </div>
       <SideBonusStamp res={res} lobby={lobby} screen={screen} />
       {!screen && voterIds.length > 0 && <VoterPunches ids={voterIds} lobby={lobby} screen={false} />}
@@ -698,7 +701,7 @@ function MyPoints({ lines, size }: { lines: PointsLine[]; size?: 'm' | 'l' }) {
 }
 
 /** What players voted for your dish (shown on phone once that dish lands in the TV ceremony). */
-function YourDishVotes({ view, lobby }: { view: CookView; lobby: Lobby }) {
+function YourDishVotes({ view, lobby, assets }: { view: CookView; lobby: Lobby; assets: AssetMap }) {
   const { order, isShown, allShown } = useCeremonySchedule(view);
   const you = view.you!;
   const r = view.reveal;
@@ -719,6 +722,7 @@ function YourDishVotes({ view, lobby }: { view: CookView; lobby: Lobby }) {
           ) : (
             <p class="g-muted">No votes on your dish this time—a hidden gem!</p>
           )}
+          <DishKeepsake dish={ownDish} lobby={lobby} pantry={view.pantry} assets={assets} />
         </div>
       )}
     </div>
@@ -853,7 +857,7 @@ function Player({ view, send, lobby, assets: _shared }: PlayerProps<CookView, Co
   return (
     <section class="cc-phone">
       {lobby.screenConnected ? (
-        <YourDishVotes view={view} lobby={lobby} />
+        <YourDishVotes view={view} lobby={lobby} assets={assets} />
       ) : (
         <RevealBoard view={view} assets={assets} lobby={lobby} screen={false} closer={<MyPoints lines={you.points} />} />
       )}

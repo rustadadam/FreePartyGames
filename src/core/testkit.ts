@@ -3,7 +3,7 @@
 // GameDefinition with bots while asserting the contract.
 import type { HostCmd, ServerMsg, ServerMsgOf } from '../shared/protocol';
 import { MAX_VIEW_BYTES } from '../shared/protocol';
-import type { GameResult, Lobby, Viewer } from '../shared/types';
+import type { CustomPack, GameResult, Lobby, PackSlot, Viewer } from '../shared/types';
 import { serverGames } from '../games/registry.server';
 import { Room, type RoomDeps } from './engine';
 import { Rng } from './rng';
@@ -196,6 +196,11 @@ export interface SimulateOptions {
   staleActions?: boolean;
   /** Before the start, set every settings field of the game to its smallest or largest value (via the host command). */
   settings?: 'min' | 'max';
+  /**
+   * Before the start, give the room a custom pack (via the host command): a generated pack with every slot at
+   * its fewest or most entries (longest items at 'max'), or a ready-made one. Needs a game with `packSlots`.
+   */
+  pack?: 'min' | 'max' | CustomPack;
   /** Called with every view computed for every viewer (see recordViews). */
   onView?(record: ViewRecord): void;
 }
@@ -226,6 +231,26 @@ export interface SimulateReport {
   views: number;
   maxViewBytes: number;
   harness: RoomHarness;
+}
+
+/**
+ * A valid pack for `slots`: each slot at its fewest (`min`) or most (`max`) entries, entries with the fewest or
+ * most items, items as short as possible or filling `maxItemLength`. Every entry is distinct.
+ */
+export function fakePack(slots: PackSlot[], gameId: string, size: 'min' | 'max'): CustomPack {
+  const pick = <T>(lo: T, hi: T): T => (size === 'min' ? lo : hi);
+  const out: Record<string, string[][]> = {};
+  for (const slot of slots) {
+    const count = pick(slot.minEntries, slot.maxEntries);
+    const items = pick(slot.itemsPerEntry.min, slot.itemsPerEntry.max);
+    out[slot.key] = Array.from({ length: count }, (_, i) =>
+      Array.from({ length: items }, (_, j) => {
+        const stem = `${slot.label} ${i + 1} ${String.fromCharCode(97 + (j % 26))}`.toLowerCase();
+        return size === 'min' ? stem.slice(0, slot.maxItemLength) : `${stem} ${'x'.repeat(slot.maxItemLength)}`.slice(0, slot.maxItemLength);
+      }),
+    );
+  }
+  return { v: 1, gameId, name: `Test ${size}`, slots: out };
 }
 
 /** Wraps a game so every view and action is checked against the contract. */
@@ -299,6 +324,10 @@ export function simulateGame(def: AnyGame, opts: SimulateOptions): SimulateRepor
   cmd({ type: 'selectGame', gameId: id });
   if (opts.settings) {
     for (const f of def.settingsFields ?? []) cmd({ type: 'setSetting', key: f.key, value: opts.settings === 'min' ? f.min : f.max });
+  }
+  if (opts.pack) {
+    if (!def.packSlots?.length) throw new Error(`${id} has no packSlots`);
+    cmd({ type: 'setPack', gameId: id, pack: typeof opts.pack === 'string' ? fakePack(def.packSlots, id, opts.pack) : opts.pack });
   }
   cmd({ type: 'start' });
   const playerIds = [...h.lobby().inGame];

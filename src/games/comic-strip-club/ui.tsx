@@ -7,6 +7,7 @@ import {
   DoneWall,
   DrawingCanvas,
   ExpandableText,
+  KeepsakeButton,
   LookUp,
   PointsNote,
   RevealStage,
@@ -31,6 +32,7 @@ import type { Lobby } from '../../shared/types';
 import type { CscAction, CscView, Panel, Source, StripView } from './logic';
 import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS, rankStrips, tallyDelays } from './constants';
 import { PREMISES } from './content';
+import { stripKeepsake } from './keepsake';
 import { play } from './sfx';
 import './ui.css';
 
@@ -232,7 +234,7 @@ function VoterList({ ids, lobby, screen }: { ids: readonly string[]; lobby: Lobb
 }
 
 /** Phone view (when a TV is connected): shows who voted for each strip you worked on, synced with the TV reveal. */
-function YourVotes({ view, lobby, me }: { view: CscView; lobby: Lobby; me: string }) {
+function YourVotes({ view, lobby, me, assets }: { view: CscView; lobby: Lobby; me: string; assets: AssetMap }) {
   const { ranked, isShown, allShown } = useTallySchedule(view);
   const mine = ranked
     .map((entry, idx) => ({ ...entry, idx }))
@@ -266,6 +268,7 @@ function YourVotes({ view, lobby, me }: { view: CscView; lobby: Lobby; me: strin
               <p class="cs-your-prompt">{strip.prompt}</p>
               <p class="cs-your-role">You {did.join(' and ')}</p>
               <VoterList ids={voters} lobby={lobby} screen={false} />
+              <StripKeepsake strip={strip} assets={assets} lobby={lobby} />
             </li>
           );
         })}
@@ -302,6 +305,7 @@ function Tally({ view, assets, lobby, screen }: { view: CscView; assets: AssetMa
             </span>
             <Strip strip={strip} assets={assets} compact={screen} />
             <VoterList ids={voters} lobby={lobby} screen={screen} />
+            {!screen && <StripKeepsake strip={strip} assets={assets} lobby={lobby} />}
           </li>
         );
       })}
@@ -323,6 +327,7 @@ function PromptStep({ view, send, lobby }: { view: CscView; send(a: CscAction): 
   const [text, setText] = useState('');
   const sent = !!view.you?.submitted;
   const clean = text.trim();
+  const ideas = view.ideas ?? PREMISES;
   useDraft(text, (t) => send({ type: 'draft', text: t.trim() }), { deadline: view.deadline, enabled: !sent });
   return (
     <section class="cs-page cs-prompt">
@@ -341,7 +346,7 @@ function PromptStep({ view, send, lobby }: { view: CscView; send(a: CscAction): 
           onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}
         />
         {!sent && (
-          <button type="button" class="cs-dice" aria-label="Give me an idea" onClick={() => setText(PREMISES[Math.floor(Math.random() * PREMISES.length)])}>
+          <button type="button" class="cs-dice" aria-label="Give me an idea" onClick={() => setText(ideas[Math.floor(Math.random() * ideas.length)])}>
             <Dices aria-hidden="true" />
           </button>
         )}
@@ -424,6 +429,11 @@ function DrawStep({ view, send, assets, lobby }: { view: CscView; send(a: CscAct
   );
 }
 
+/** The small share button for one strip: a picture of the premise and its three panels. Phones only. */
+function StripKeepsake({ strip, assets, lobby }: { strip: StripView; assets: AssetMap; lobby: Lobby }) {
+  return <KeepsakeButton class="cs-keep" label="Share this strip" make={() => stripKeepsake(strip.prompt, strip.panels, assets, lobby)} />;
+}
+
 function VoteStep({ view, send, assets, me }: { view: CscView; send(a: CscAction): void; assets: AssetMap; me: string }) {
   const options = (view.strips ?? []).map((s) => {
     const own = s.id === me;
@@ -478,7 +488,7 @@ function Player({ view, send, me, assets: _a, lobby }: PlayerProps<CscView, CscA
         return <VoteStep view={view} send={send} assets={assets} me={me} />;
       case 'tally':
       default:
-        return screenOn ? <YourVotes view={view} lobby={lobby} me={me} /> : <section class="cs-body"><Tally view={view} assets={assets} lobby={lobby} screen={false} /></section>;
+        return screenOn ? <YourVotes view={view} lobby={lobby} me={me} assets={assets} /> : <section class="cs-body"><Tally view={view} assets={assets} lobby={lobby} screen={false} /></section>;
     }
   })();
   // Where this player's points came from: theirs only, on the tally page once the reveal finishes.

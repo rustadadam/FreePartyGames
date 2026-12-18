@@ -4,6 +4,7 @@
 // Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { addTo, allPresent, armPhase, isPresent, isStaleRound, markGone, markReturned, presentIds } from '../../core/phases';
 import type { Rng } from '../../core/rng';
 import { sanitizeName } from '../../shared/limits';
 import { StrokesSchema } from '../../shared/strokeSchema';
@@ -318,7 +319,7 @@ export function tally(
   const scores: Record<string, number> = {};
   const lines: Record<string, PointsLine[]> = {};
   const add = (id: string, pts: number, why: string) => {
-    scores[id] = (scores[id] ?? 0) + pts;
+    addTo(scores, id, pts);
     (lines[id] ??= []).push({ pts, why });
   };
   dishes.forEach((d, i) => {
@@ -348,14 +349,11 @@ export function tally(
 
 // ---------------------------------------------------------------- flow
 
-const activeIds = (s: CookState) => s.playerIds.filter((id) => !s.gone.includes(id));
-
 function enter(s: CookState, ctx: GameCtx, phase: CookPhase, ms: number): void {
   s.phase = phase;
-  s.deadline = ctx.now() + ms;
+  armPhase(s, ctx, ms);
   s.submitted = [];
   s.drafts = emptyDrafts();
-  ctx.setTimer('phase', ms);
 }
 
 function startDraw(s: CookState, ctx: GameCtx, round: number): void {
@@ -399,7 +397,7 @@ function endCook(s: CookState, ctx: GameCtx): void {
 
 function endVote(s: CookState, ctx: GameCtx): void {
   const { scores, detail, lines } = tally(s.dishes, s.props, s.ranks, s.names);
-  for (const [id, n] of Object.entries(scores)) s.scores[id] = (s.scores[id] ?? 0) + n;
+  for (const [id, n] of Object.entries(scores)) addTo(s.scores, id, n);
   s.detail = detail;
   s.lines = lines;
   s.order = s.dishes.map((_, i) => i).sort((a, b) => detail[b].pts - detail[a].pts || a - b);
@@ -414,8 +412,7 @@ function endVote(s: CookState, ctx: GameCtx): void {
 
 /** Moves on early once everyone still present has submitted. */
 function maybeAdvance(s: CookState, ctx: GameCtx): void {
-  const present = activeIds(s);
-  if (!present.every((id) => s.submitted.includes(id))) return;
+  if (!allPresent(s, (id) => s.submitted.includes(id))) return;
   if (s.phase === 'draw') endDraw(s, ctx);
   else if (s.phase === 'cook') endCook(s, ctx);
   else if (s.phase === 'vote') endVote(s, ctx);
@@ -463,7 +460,7 @@ function submitRank(s: CookState, id: string, ranking: number[], partialOk: bool
 
 /** The phase ran out: whoever has a draft and has not submitted gets their latest draft submitted. */
 function submitDrafts(s: CookState, ctx: GameCtx): void {
-  for (const id of activeIds(s)) {
+  for (const id of presentIds(s)) {
     if (s.submitted.includes(id)) continue;
     if (s.phase === 'draw') {
       const d = s.drafts.props[id];
@@ -564,14 +561,14 @@ export default defineGame<CookState, CookAction, CookSettings>({
   },
 
   onAction(s, ctx, playerId, a) {
-    if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
+    if (!isPresent(s, playerId)) return;
     // Stale (already submitted, or wrong phase): ignored without error.
     if (s.submitted.includes(playerId)) return;
 
     if (a.type === 'draft') {
       // A draft never counts as done and never changes a view; the latest one wins.
       if (s.phase === 'draw' && a.strokes) {
-        if (a.round !== undefined && a.round !== s.round) return;
+        if (isStaleRound(s.round, a.round)) return;
         s.drafts.props[playerId] = { strokes: a.strokes, name: a.name ?? '' };
       } else if (s.phase === 'cook' && a.stickers) {
         s.drafts.dishes[playerId] = { stickers: a.stickers, title: a.title ?? '' };
@@ -583,7 +580,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
 
     if (a.type === 'prop') {
       if (s.phase !== 'draw') return;
-      if (a.round !== undefined && a.round !== s.round) return;
+      if (isStaleRound(s.round, a.round)) return;
       submitProp(s, ctx, playerId, a.strokes, a.name);
     } else if (a.type === 'dish') {
       if (s.phase !== 'cook') return;
@@ -607,12 +604,12 @@ export default defineGame<CookState, CookAction, CookSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.gone.includes(playerId)) s.gone.push(playerId);
+    markGone(s, playerId);
     maybeAdvance(s, ctx);
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): CookView {
@@ -620,7 +617,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
     const revealed = s.phase === 'reveal' || s.phase === 'done';
     const showDishes = s.phase === 'vote' || revealed;
     const open = s.phase === 'draw' || s.phase === 'cook' || s.phase === 'vote';
-    const waiting = open ? activeIds(s).filter((id) => !s.submitted.includes(id)) : [];
+    const waiting = open ? presentIds(s).filter((id) => !s.submitted.includes(id)) : [];
     return {
       phase: s.phase,
       round: s.round,
@@ -629,7 +626,7 @@ export default defineGame<CookState, CookAction, CookSettings>({
       drawMs: s.drawMs,
       cookMs: s.cookMs,
       pantry: s.props.map((p, i) => ({ id: i, asset: p.asset, name: p.name, ...(revealed ? { by: p.by } : {}) })),
-      active: activeIds(s),
+      active: presentIds(s),
       waiting,
       orders: s.phase === 'cook' ? s.playerIds.map((id) => s.meals[id] ?? '').filter(Boolean).sort() : null,
       // Who cooked a dish stays hidden until the reveal.

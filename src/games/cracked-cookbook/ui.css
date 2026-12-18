@@ -948,3 +948,9 @@
   font-size: calc(2 * var(--u));
   font-weight: 500;
 }
+
+/* The keepsake button is a small secondary action: tucked to the end, never the page's main one. */
+.cc-keep {
+  justify-self: end;
+  margin-left: auto;
+}

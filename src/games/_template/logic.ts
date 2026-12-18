@@ -2,6 +2,8 @@
 // Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now (use ctx.rng / ctx.now).
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+// Shared helpers (src/core/phases.ts). A game with a phase deadline also uses armPhase / disarmPhase / flushDrafts: see docs/ADDING_A_GAME.md.
+import { addTo, allPresent, isPresent, markGone, markReturned } from '../../core/phases';
 import type { SettingField } from '../../shared/types';
 
 export const actionSchema = z.object({ type: z.literal('tap') }).strict();
@@ -62,7 +64,7 @@ function startRound(s: TapState, ctx: GameCtx): void {
 function endRound(s: TapState, ctx: GameCtx, winner: string | null): void {
   s.phase = 'reveal';
   s.winner = winner;
-  if (winner) s.scores[winner] = (s.scores[winner] ?? 0) + 1;
+  if (winner) addTo(s.scores, winner, 1);
   ctx.clearTimer('go');
   ctx.clearTimer('timeout');
   ctx.setTimer('next', REVEAL_MS);
@@ -70,7 +72,7 @@ function endRound(s: TapState, ctx: GameCtx, winner: string | null): void {
 
 /** True when nobody present can still win this round. */
 function nobodyLeft(s: TapState): boolean {
-  return s.playerIds.every((id) => s.gone.includes(id) || s.lockedOut.includes(id));
+  return allPresent(s, (id) => s.lockedOut.includes(id));
 }
 
 export default defineGame<TapState, TapAction, TapSettings>({
@@ -106,7 +108,7 @@ export default defineGame<TapState, TapAction, TapSettings>({
   },
 
   onAction(s, ctx, playerId) {
-    if (s.gone.includes(playerId) || s.lockedOut.includes(playerId)) return;
+    if (!isPresent(s, playerId) || s.lockedOut.includes(playerId)) return;
     if (s.phase === 'wait') {
       s.lockedOut.push(playerId); // false start
       if (nobodyLeft(s)) endRound(s, ctx, null);
@@ -129,12 +131,12 @@ export default defineGame<TapState, TapAction, TapSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.gone.includes(playerId)) s.gone.push(playerId);
+    markGone(s, playerId);
     if ((s.phase === 'wait' || s.phase === 'go') && nobodyLeft(s)) endRound(s, ctx, null);
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): TapView {

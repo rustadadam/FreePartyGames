@@ -12,6 +12,7 @@
 // the server while anyone is placing, and markers stay private until the reveal.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { addTo, armPhase, disarmPhase, flushDrafts, markGone, markReturned, presentIds } from '../../core/phases';
 import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
 import { BACKGROUNDS, COLOR_NAMES, ICONS, objectName, type BackgroundId, type IconId } from './content';
@@ -166,7 +167,6 @@ export interface PIBView {
   };
 }
 
-const present = (s: PIBState): string[] => s.playerIds.filter((p) => !s.gone.includes(p));
 const multOf = (s: PIBState): number => (s.round >= s.rounds ? LAST_ROUND_MULT : 1);
 
 const wantedCount = (players: number, round: number): number =>
@@ -251,10 +251,9 @@ function deal(s: PIBState, ctx: GameCtx): void {
   s.target = Object.fromEntries(ctx.rng.shuffle(s.playerIds).map((p, i) => [p, indexOfWanted[i % wanted]]));
 }
 
+/** Arms the phase timer and remembers its length for the view's timer ring. */
 function arm(s: PIBState, ctx: GameCtx, ms: number): void {
-  ctx.clearTimer('phase');
-  ctx.setTimer('phase', ms);
-  s.deadline = ctx.now() + ms;
+  armPhase(s, ctx, ms);
   s.phaseMs = ms;
 }
 
@@ -277,11 +276,13 @@ function startPlace(s: PIBState, ctx: GameCtx): void {
 /** Placing is over: score every marker and start the reveal. */
 function endPlace(s: PIBState, ctx: GameCtx): void {
   // A marker placed but never set down counts, with the safest ring.
-  for (const p of s.playerIds) {
-    const draft = s.drafts[p];
-    if (!s.markers[p] && draft) s.markers[p] = { ...draft, ring: 'wide' };
-  }
-  s.drafts = {};
+  flushDrafts(
+    s,
+    (p, draft) => {
+      if (!s.markers[p]) s.markers[p] = { ...draft, ring: 'wide' };
+    },
+    s.playerIds,
+  );
   const mult = multOf(s);
   const scored = s.playerIds.flatMap((id) => {
     const marker = s.markers[id];
@@ -292,8 +293,8 @@ function endPlace(s: PIBState, ctx: GameCtx): void {
   });
   s.landings = scored.sort((a, b) => b.dist - a.dist).map((x) => x.landing);
   for (const l of s.landings) {
-    s.scores[l.id] = (s.scores[l.id] ?? 0) + l.pts;
-    if (l.dead) s.deadOns[l.id] = (s.deadOns[l.id] ?? 0) + 1;
+    addTo(s.scores, l.id, l.pts);
+    if (l.dead) addTo(s.deadOns, l.id, 1);
   }
   s.phase = 'reveal';
   s.stepMs = revealStepMs(s.landings.length);
@@ -308,12 +309,11 @@ function endReveal(s: PIBState, ctx: GameCtx): void {
     return;
   }
   s.phase = 'done';
-  s.deadline = 0;
-  ctx.clearTimer('phase');
+  disarmPhase(s, ctx, 0);
 }
 
 function checkPlaced(s: PIBState, ctx: GameCtx): void {
-  const here = present(s);
+  const here = presentIds(s);
   if (s.phase === 'place' && here.length > 0 && here.every((p) => s.markers[p])) endPlace(s, ctx);
 }
 
@@ -394,12 +394,12 @@ export default defineGame<PIBState, PIBAction, PIBSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.gone.includes(playerId)) s.gone.push(playerId);
+    markGone(s, playerId);
     checkPlaced(s, ctx);
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): PIBView {

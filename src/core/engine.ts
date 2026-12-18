@@ -8,7 +8,8 @@ import {
   type HostCmd,
   type ServerMsg,
 } from '../shared/protocol';
-import type { LastResult, Lobby, LobbyPlayer, Phase, PlayerInfo, RoomMode, Viewer } from '../shared/types';
+import type { CustomPack, LastResult, Lobby, LobbyPlayer, Phase, PlayerInfo, RoomMode, Viewer } from '../shared/types';
+import { packCounts, packError } from '../shared/pack';
 import { normalizeCode } from '../shared/roomCode';
 import { planSeats, readyCount } from '../shared/seating';
 import { clampSetting } from '../shared/settings';
@@ -107,6 +108,8 @@ export interface RoomSnapshot {
   selectedGameId: string | null;
   /** The host's picks, per game id and setting key. Kept across games so each remembers its own. */
   settings: Record<string, Record<string, number>>;
+  /** The host's custom pack per game id, kept for the life of the room (never on a server beyond it). */
+  packs: Record<string, CustomPack>;
   game: GameRun | null;
   /** key -> dueAt. Keys: `g:<game key>`, `bot`, `leave:<playerId|screen>`. Insertion order breaks ties. */
   timers: Record<string, number>;
@@ -162,6 +165,7 @@ export class Room {
       phase: 'lobby',
       selectedGameId: null,
       settings: {},
+      packs: {},
       game: null,
       timers: {},
       lastResult: null,
@@ -181,6 +185,7 @@ export class Room {
   static restore(snapshot: RoomSnapshot, deps: RoomDeps, assets?: Iterable<[string, unknown]>): Room {
     const room = new Room(deps, structuredClone(snapshot));
     room.s.settings ??= {}; // snapshots from before game settings
+    room.s.packs ??= {}; // snapshots from before custom packs
     room.s.recentActionIds ??= {};
     room.s.remoteId ??= null; // snapshots from before the phone remote
     for (const [id, data] of assets ?? []) room.assets.set(id, data);
@@ -301,6 +306,7 @@ export class Room {
       phase: this.s.phase,
       selectedGameId: this.s.selectedGameId,
       settings: this.lobbySettings(),
+      pack: this.lobbyPack(),
       currentGameId: this.s.game?.id ?? null,
       inGame: [...inGame],
       games: this.listedGames().map((g) => ({ ...g.manifest })),
@@ -319,6 +325,24 @@ export class Room {
       fields: def.settingsFields.map((f) => ({ ...f })),
       values: this.settingsFor(def),
     };
+  }
+
+  /** The selected game's pack slots and a summary (name, counts) of the pack in use, or null when it takes none. */
+  private lobbyPack(): Lobby['pack'] {
+    const def = this.s.selectedGameId ? this.deps.games[this.s.selectedGameId] : undefined;
+    if (!def?.packSlots?.length) return null;
+    const pack = this.packFor(def);
+    return {
+      gameId: def.manifest.id,
+      slots: def.packSlots.map((s) => ({ ...s, itemsPerEntry: { ...s.itemsPerEntry }, itemLabels: s.itemLabels && [...s.itemLabels] })),
+      active: pack ? { name: pack.name, counts: packCounts(pack) } : null,
+    };
+  }
+
+  /** The host's pack for this game if it still fits the game's slots, else null (built-in content). */
+  private packFor(def: AnyGame): CustomPack | null {
+    const pack = this.s.packs[def.manifest.id];
+    return pack && def.packSlots && !packError(pack, def.packSlots) ? pack : null;
   }
 
   /** `defaultSettings` overlaid with the host's picks for this game, each re-clamped to its field. */
@@ -595,6 +619,20 @@ export class Room {
         (this.s.settings[def.manifest.id] ??= {})[field.key] = clampSetting(field, cmd.value);
         return null;
       }
+      case 'setPack': {
+        if (this.s.phase === 'playing') return 'Change the pack between games';
+        const def = this.listedGames().find((g) => g.manifest.id === cmd.gameId);
+        if (!def?.packSlots?.length) return 'This game has no custom pack';
+        if (cmd.pack === null) {
+          delete this.s.packs[cmd.gameId];
+          return null;
+        }
+        if (cmd.pack.gameId !== cmd.gameId) return 'This pack was made for another game';
+        const problem = packError(cmd.pack, def.packSlots);
+        if (problem) return problem;
+        this.s.packs[cmd.gameId] = cmd.pack;
+        return null;
+      }
       case 'start':
         return this.start();
       case 'skip': {
@@ -660,7 +698,7 @@ export class Room {
     this.s.phase = 'playing';
     this.s.game = { id: def.manifest.id, startedAt, state: null, playerIds: players.map((p) => p.id), left: [] };
     const ok = this.callGame(() => {
-      this.s.game!.state = def.setup(this.ctx, players, this.settingsFor(def));
+      this.s.game!.state = def.setup(this.ctx, players, this.settingsFor(def), this.packFor(def)?.slots ?? null);
     });
     if (!ok) {
       // A crashed setup leaves no usable state: back to the lobby instead of a dead game.

@@ -594,3 +594,10 @@
   padding: 0;
   list-style: none;
 }
+
+/* The keepsake button closes the reveal: small, at the end of the line. */
+.fg-keep {
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}

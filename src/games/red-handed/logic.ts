@@ -2,6 +2,7 @@
 // Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now (use ctx.rng / ctx.now).
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
+import { addTo, allPresent, armPhase, disarmPhase, markGone, markReturned } from '../../core/phases';
 import type { Rng } from '../../core/rng';
 import type { SettingField } from '../../shared/types';
 import {
@@ -223,10 +224,6 @@ export function calcStepPotAdd(
   return Math.max(nextStep + 2, Math.round(mean + z * stdDev)) + calcStepBaseAdd(nextStep, totalPlayers);
 }
 
-function presentIds(s: RHState): string[] {
-  return s.playerIds.filter((id) => !s.gone.includes(id));
-}
-
 function activePresentIds(s: RHState): string[] {
   return s.playerIds.filter((id) => !s.gone.includes(id) && s.status[id] === 'active');
 }
@@ -242,10 +239,9 @@ function eligibleBystanderExists(s: RHState): boolean {
   );
 }
 
+/** Arms the phase timer and remembers its length for the view's timer ring. */
 function setPhaseTimer(s: RHState, ctx: GameCtx, ms: number): void {
-  ctx.clearTimer('phase');
-  ctx.setTimer('phase', ms);
-  s.deadline = ctx.now() + ms;
+  armPhase(s, ctx, ms);
   s.phaseTotalMs = ms;
 }
 
@@ -525,7 +521,7 @@ function resolveStep(s: RHState, ctx: GameCtx): void {
     sharePerBailer = Math.floor(potBeforeSplit / bailedNow.length);
     remainder = potBeforeSplit - sharePerBailer * bailedNow.length;
     for (const id of bailedNow) {
-      s.scores[id] = (s.scores[id] ?? 0) + sharePerBailer;
+      addTo(s.scores, id, sharePerBailer);
     }
     s.pot = remainder;
   }
@@ -690,7 +686,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
     if (action.type === 'ready') {
       if (s.phase !== 'roundEnd') return;
       if (!s.ready.includes(playerId)) s.ready.push(playerId);
-      if (presentIds(s).every((id) => s.ready.includes(id))) {
+      if (allPresent(s, (id) => s.ready.includes(id))) {
         startRound(s, ctx);
       }
     }
@@ -707,8 +703,7 @@ export default defineGame<RHState, RHAction, RHSettings>({
     } else if (s.phase === 'ledger') {
       if (s.round >= s.rounds) {
         s.phase = 'done';
-        s.deadline = null;
-        ctx.clearTimer('phase');
+        disarmPhase(s, ctx, null);
       } else {
         s.phase = 'roundEnd';
         s.ready = [];
@@ -720,19 +715,19 @@ export default defineGame<RHState, RHAction, RHSettings>({
   },
 
   onPlayerLeave(s, ctx, playerId) {
-    if (!s.gone.includes(playerId)) s.gone.push(playerId);
+    markGone(s, playerId);
     if (s.phase === 'decide') {
       if (s.status[playerId] === 'active' && s.choices[playerId] === undefined) {
         s.choices[playerId] = 'bail';
       }
       maybeAdvanceDecide(s, ctx);
-    } else if (s.phase === 'roundEnd' && presentIds(s).every((id) => s.ready.includes(id))) {
+    } else if (s.phase === 'roundEnd' && allPresent(s, (id) => s.ready.includes(id))) {
       startRound(s, ctx);
     }
   },
 
   onPlayerReturn(s, _ctx, playerId) {
-    s.gone = s.gone.filter((id) => id !== playerId);
+    markReturned(s, playerId);
   },
 
   view(s, viewer): RHView {

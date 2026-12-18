@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHarness, findLeaks, recordViews } from '../src/core/testkit';
+import { createHarness, findLeaks, recordViews, type TestClient } from '../src/core/testkit';
 import { Room, LEAVE_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
@@ -9,6 +9,7 @@ import { planSeats, readyCount } from '../src/shared/seating';
 import { serverGames } from '../src/games/registry.server';
 import { inkOn } from '../src/client/kit/Avatar';
 import { Rng } from '../src/core/rng';
+import type { CustomPack, PackEntries, PackSlot } from '../src/shared/types';
 
 const GAME = 'tap-duel';
 
@@ -558,6 +559,72 @@ describe('game settings', () => {
     expect(h.lobby().settings!.values.set).toBe(2);
     h.send(host, { type: 'host', cmd: { type: 'start' } });
     expect((h.room.snapshot().game!.state as { setId: string }).setId).toBe('fantasy');
+  });
+});
+
+
+describe('custom packs', () => {
+  const slots: PackSlot[] = [{ key: 'words', label: 'Words', minEntries: 2, maxEntries: 4, itemsPerEntry: { min: 1, max: 1 }, maxItemLength: 10 }];
+  const seen: Array<PackEntries | null> = [];
+  const packGame: AnyGame = {
+    ...tapDuel,
+    packSlots: slots,
+    setup: (ctx, players, settings, pack) => {
+      seen.push(pack ?? null);
+      return tapDuel.setup(ctx, players, settings, pack);
+    },
+  };
+  const pack = (over: Partial<CustomPack> = {}): CustomPack => ({ v: 1, gameId: GAME, name: 'Mine', slots: { words: [['one'], ['two'], ['three']] }, ...over });
+  const room = () => {
+    const h = createHarness({ games: { [GAME]: packGame } });
+    const host = h.join('Host');
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    return { h, host, rest: [h.join('P1')] };
+  };
+  const set = (h: ReturnType<typeof room>['h'], who: TestClient, p: unknown) => h.send(who, { type: 'host', cmd: { type: 'setPack', gameId: GAME, pack: p } });
+
+  it('the lobby carries the slots and only a summary of the pack', () => {
+    const { h, host } = room();
+    expect(h.lobby().pack).toEqual({ gameId: GAME, slots, active: null });
+    set(h, host, pack());
+    expect(h.lobby().pack!.active).toEqual({ name: 'Mine', counts: { words: 3 } });
+    expect(JSON.stringify(h.lobby())).not.toContain('three');
+    expect(createHarness().lobby().pack).toBeNull(); // no game picked
+  });
+
+  it('is host-only, checked against the game\'s slots, and refused while a game runs', () => {
+    const { h, host, rest } = room();
+    set(h, rest[0], pack());
+    expect(rest[0].last('error')?.code).toBe('not_host');
+    for (const bad of [pack({ slots: { words: [['one']] } }), pack({ slots: { words: [['x'.repeat(11)], ['b']] } }), pack({ gameId: 'other-game' }), pack({ slots: { words: [['a'], ['b']], extra: [['c']] } })]) {
+      set(h, host, bad);
+      expect(host.last('error')?.code, JSON.stringify(bad)).toBe('bad_command');
+    }
+    set(h, host, { v: 1, nonsense: true }); // not even a pack: refused at the boundary
+    expect(host.last('error')?.code).toBe('bad_message');
+    set(h, host, pack({ name: '\u0007 Tidy  name ' }));
+    expect(h.lobby().pack!.active!.name).toBe('Tidy name');
+    h.send(host, { type: 'host', cmd: { type: 'setPack', gameId: 'no-such-game', pack: null } });
+    expect(host.last('error')?.code).toBe('bad_command');
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    set(h, host, null);
+    expect(host.last('error')?.code).toBe('bad_command');
+    expect(h.lobby().pack).not.toBeNull();
+  });
+
+  it('survives hibernation and reaches setup; null goes back to the built-in content', () => {
+    const { h, host } = room();
+    set(h, host, pack());
+    h.restart();
+    expect(h.lobby().pack!.active).toEqual({ name: 'Mine', counts: { words: 3 } });
+    seen.length = 0;
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(seen).toEqual([{ words: [['one'], ['two'], ['three']] }]);
+    h.send(host, { type: 'host', cmd: { type: 'returnToLobby' } });
+    set(h, host, null);
+    expect(h.lobby().pack!.active).toBeNull();
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(seen.at(-1)).toBeNull();
   });
 });
 
