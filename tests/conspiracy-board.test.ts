@@ -11,7 +11,6 @@ import {
   PERSON_CARDS,
 } from '../src/games/conspiracy-board/content';
 import {
-  EDGE_LABELS,
   GRAND_PTS_PER_VOTE,
   MAX_DATA_URL_CHARS,
   MAX_LABEL_CHARS,
@@ -23,8 +22,6 @@ import {
   controlSpots,
   grandShowMs,
   isConnectedToSuspect,
-  placeEdgeTags,
-  tagLines,
 } from '../src/games/conspiracy-board/rules';
 import { contentId } from '../src/core/hash';
 import { Rng } from '../src/core/rng';
@@ -80,19 +77,19 @@ function toConnect(f: ReturnType<typeof fakeCtx>, s: CbState, n: number) {
   }
 }
 
-const twoClues = (label = 0) => ({
+const twoClues = () => ({
   placed: [
     { idx: 0, x: 250, y: 700, s: 1, r: -4 },
     { idx: 1, x: 750, y: 700, s: 1, r: 4 },
   ],
   edges: [
-    [SUSPECT_NODE, 0, label],
-    [0, 1, label],
-  ] as Array<[number, number, number]>,
+    [SUSPECT_NODE, 0],
+    [0, 1],
+  ] as Array<[number, number]>,
 });
 
 describe('conspiracy-board content and timing', () => {
-  it('has enough cards, bot lines up to the limit (some 140+), 16 distinct string phrases and a 4-player minimum', () => {
+  it('has enough cards, bot lines within the 80-character limit and a 4-player minimum', () => {
     expect(game.manifest.minPlayers).toBe(4);
     expect(PERSON_CARDS.length).toBeGreaterThanOrEqual(12);
     expect(ITEM_CARDS.length).toBeGreaterThanOrEqual(24);
@@ -100,13 +97,7 @@ describe('conspiracy-board content and timing', () => {
     expect(new Set(HOUSE_CARDS.map((c) => c.label)).size).toBe(HOUSE_CARDS.length);
     for (const lines of [BOT_LEAK_HEADLINES, BOT_GRAND_STORIES]) {
       for (const l of lines) expect(l.length).toBeLessThanOrEqual(MAX_STORY_CHARS);
-      expect(lines.filter((l) => l.length >= 140).length).toBeGreaterThanOrEqual(5);
-    }
-    expect(EDGE_LABELS).toHaveLength(16);
-    expect(new Set(EDGE_LABELS).size).toBe(16);
-    for (const l of EDGE_LABELS) {
-      expect(l.length).toBeLessThanOrEqual(MAX_LABEL_CHARS);
-      expect(tagLines(l).length).toBeLessThanOrEqual(2); // a tag is one or two lines, wrapped between words
+      expect(lines.filter((l) => l.length >= 60).length).toBeGreaterThanOrEqual(5);
     }
   });
 
@@ -120,14 +111,6 @@ describe('conspiracy-board content and timing', () => {
       expect(boardShowMs(n + 1)).toBeLessThanOrEqual(boardShowMs(n));
       expect(grandShowMs(n + 1)).toBeLessThanOrEqual(grandShowMs(n));
     }
-  });
-
-  it('places the tags of strings leaving one card apart from each other', () => {
-    const at: Record<number, { x: number; y: number }> = { [-1]: { x: 500, y: 195 }, 0: { x: 195, y: 655 }, 1: { x: 500, y: 725 }, 2: { x: 805, y: 655 } };
-    const spots = placeEdgeTags([[-1, 0, 8], [-1, 1, 14], [-1, 2, 15]], (n) => at[n] ?? null);
-    for (let i = 0; i < 3; i++)
-      for (let j = i + 1; j < 3; j++) expect(Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.y - spots[j]!.y)).toBeGreaterThan(120);
-    expect(placeEdgeTags([[-1, 5, 0]], () => null)).toEqual([null]);
   });
 
   it('keeps a selected card\'s three buttons apart, off the card and inside the board', () => {
@@ -275,14 +258,13 @@ describe('conspiracy-board secrets and views', () => {
 });
 
 describe('conspiracy-board strings, drafts and phase order', () => {
-  it('gives every string a validated label index', () => {
+  it('validates strings as plain pairs', () => {
     const base = { type: 'connectBoard', round: 1, placed: twoClues().placed };
-    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0, 15], [0, 1, 0]] }).success).toBe(true);
-    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0, 16], [0, 1, 0]] }).success).toBe(false);
-    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0, -1], [0, 1, 0]] }).success).toBe(false);
-    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0], [0, 1]] }).success).toBe(false);
+    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0], [0, 1]] }).success).toBe(true);
+    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0, 1], [0, 1, 0]] }).success).toBe(false);
+    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 2], [0, 1]] }).success).toBe(false);
     // Linking the same two cards twice is not a second string.
-    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0, 1], [0, SUSPECT_NODE, 2], [0, 1, 0]] }).success).toBe(false);
+    expect(game.actionSchema.safeParse({ ...base, edges: [[SUSPECT_NODE, 0], [0, SUSPECT_NODE], [0, 1]] }).success).toBe(false);
   });
 
   it('accepts a zero-edge connect draft and repairs it; a final submit still needs one string', () => {
@@ -300,12 +282,12 @@ describe('conspiracy-board strings, drafts and phase order', () => {
     expect(c.placedAuto).toBe(false);
     expect(c.placed).toHaveLength(2);
     expect(isConnectedToSuspect([0, 1], c.edges)).toBe(true);
-    for (const e of c.edges) expect(e[2]).toBeGreaterThanOrEqual(0);
-    for (const e of c.edges) expect(e[2]).toBeLessThan(EDGE_LABELS.length);
-    // The untouched boards were auto-built with labelled strings too.
+    expect(c.edges.every((e) => e.length === 2)).toBe(true);
+    // The untouched boards were auto-built with plain strings too.
     const auto = s.cases.find((x) => x.builder === 'p1')!;
     expect(auto.placedAuto).toBe(true);
-    expect(auto.edges.every((e) => e[2] >= 0 && e[2] < EDGE_LABELS.length)).toBe(true);
+    expect(isConnectedToSuspect(auto.placed.map((p) => p.idx), auto.edges)).toBe(true);
+    expect(MAX_STORY_CHARS).toBe(80);
   });
 
   it('keeps a typed but unlocked name when a drop timer ends, and never shows drafts', () => {
@@ -339,9 +321,9 @@ describe('conspiracy-board strings, drafts and phase order', () => {
     const s = game.setup(f.ctx, roster(4), game.defaultSettings);
     f.setState(s);
     toConnect(f, s, 4);
-    for (const p of ids(4)) game.onAction(s, f.ctx, p, { type: 'connectBoard', round: 1, ...twoClues(3) });
+    for (const p of ids(4)) game.onAction(s, f.ctx, p, { type: 'connectBoard', round: 1, ...twoClues() });
     expect(s.phase).toBe('write');
-    expect(s.cases[0].edges[0]).toEqual([SUSPECT_NODE, 0, 3]);
+    expect(s.cases[0].edges[0]).toEqual([SUSPECT_NODE, 0]);
 
     const v0 = game.view(s, { kind: 'player', id: 'p0' }) as CbView;
     expect(v0.you?.writeTask).not.toBeNull();

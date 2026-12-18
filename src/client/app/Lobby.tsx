@@ -12,7 +12,7 @@ import { useGameModule } from './useGameModule';
 
 /** Avatar size for a wall of `n` players: shrinks in steps so 30 fit (screen: --u, phone: px). */
 export function wallSize(n: number, kind: 'screen' | 'phone'): string {
-  const steps = kind === 'screen' ? ([[6, 10], [8, 9], [14, 7.5], [22, 6.2]] as const) : ([[12, 48], [20, 42]] as const);
+  const steps = kind === 'screen' ? ([[5, 8.5], [6, 8], [8, 7], [22, 6.2]] as const) : ([[12, 48], [20, 42]] as const);
   const last = kind === 'screen' ? 5.4 : 38;
   const size = steps.find(([upTo]) => n <= upTo)?.[1] ?? last;
   return kind === 'screen' ? u(size) : `${size}px`;
@@ -237,7 +237,8 @@ export function SelectedGame({ lobby, seating, rules }: { lobby: Lobby; seating?
         </div>
       )}
       <span class="selected-meta">
-        {playersLabel(g)} · about {g.estMinutes} min
+        {playersLabel(g)} · {rules ? 'about ' : ''}
+        {g.estMinutes} min
       </span>
       {seating && seatingNote(lobby) && <span class="selected-seating">{seatingNote(lobby)}</span>}
     </section>

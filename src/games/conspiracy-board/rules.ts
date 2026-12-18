@@ -15,7 +15,7 @@ export const GRAND_VOTE_MS = 25_000;
 export const FINALE_MS = 10_000;
 
 export const MAX_LABEL_CHARS = 28;
-export const MAX_STORY_CHARS = 160;
+export const MAX_STORY_CHARS = 80;
 
 export const MAX_DATA_URL_CHARS = 52_000;
 export const TARGET_DATA_URL_CHARS = 45_000;
@@ -42,53 +42,17 @@ export const CASE_RANK_WEIGHTS = [3, 2, 1] as const;
 export const CASE_RANK_PTS = [150, 100, 50] as const;
 export const GRAND_PTS_PER_VOTE = 200;
 
-/** A string between two cards: `[a, b, labelIndex]`, where the label reads "A <label> B". */
-export type BoardEdge = [number, number, number];
+/** A string between two cards, as a canonical pair (`a < b`). */
+export type BoardEdge = [number, number];
 
-/** What the graph helpers read of a string: its two ends (the label is ignored). */
-export type EdgeEnds = readonly [number, number, ...number[]];
-
-/** Short, silly, wholesome phrases that read as "A ___ B". A string stores only its index. */
-export const EDGE_LABELS = [
-  'owes money to',
-  'secretly married to',
-  'borrowed socks from',
-  'writes fan mail to',
-  'is scared of',
-  'bakes pies for',
-  'swapped hats with',
-  'hides cake from',
-  'was rescued by',
-  'rents rooms to',
-  'loses chess to',
-  'sings songs to',
-  'lends a brolly to',
-  'sends late cards to',
-  'is the twin of',
-  'tells bad jokes to',
-] as const;
-export const EDGE_LABEL_COUNT = EDGE_LABELS.length;
-/** Longest line, in characters, a tag wraps to. Every phrase fits two lines at this width (tested). */
-export const TAG_LINE_CHARS = 10;
-
-/** Word-wraps a tag phrase the way its paper does: only between words. */
-export function tagLines(text: string, cap = TAG_LINE_CHARS): string[] {
-  const lines: string[] = [];
-  for (const word of text.split(' ')) {
-    const last = lines[lines.length - 1];
-    if (last !== undefined && last.length + 1 + word.length <= cap) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  }
-  return lines;
-}
-
-export const edgeLabelText = (i: number): string => EDGE_LABELS[mod(i, EDGE_LABEL_COUNT)];
+/** What the graph helpers read of a string: its two ends. */
+export type EdgeEnds = readonly [number, number];
 
 export const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
-/** Canonical undirected edge (`a < b`) carrying its label index. */
-export function normalizeEdge(a: number, b: number, label = 0): BoardEdge {
-  return a < b ? [a, b, label] : [b, a, label];
+/** Canonical undirected edge (`a < b`). */
+export function normalizeEdge(a: number, b: number): BoardEdge {
+  return a < b ? [a, b] : [b, a];
 }
 
 /**
@@ -139,52 +103,6 @@ export const grandShowMs = (count: number): number => showEase(count, 8_000, 6_0
 /** Within one showcase slot: the story lands at 1.2 s, the red marks (the punchline) a little past halfway. */
 export const SHOW_STORY_AT_MS = 1_200;
 export const showMarksAtMs = (stepMs: number): number => Math.round(stepMs * 0.58);
-
-/**
- * Where each string's paper tag sits, in board units (0..BOARD_UNITS), or null when an end is missing.
- * A tag goes 60% of the way from the busier end (the suspect on a tie) toward the far end, so strings
- * leaving one card do not pile their tags in one spot, then is nudged so no two tags overlap.
- * `fontU` is the tag text size in board units.
- */
-export function placeEdgeTags(
-  edges: ReadonlyArray<readonly [number, number, number]>,
-  anchor: (node: number) => { x: number; y: number } | null,
-  fontU = 30,
-): Array<{ x: number; y: number } | null> {
-  const deg = new Map<number, number>();
-  for (const [a, b] of edges) {
-    deg.set(a, (deg.get(a) ?? 0) + 1);
-    deg.set(b, (deg.get(b) ?? 0) + 1);
-  }
-  const boxes: Array<{ x: number; y: number; w: number; h: number }> = [];
-  return edges.map(([a, b, label]) => {
-    const pa = anchor(a);
-    const pb = anchor(b);
-    if (!pa || !pb) return null;
-    const da = deg.get(a) ?? 0;
-    const db = deg.get(b) ?? 0;
-    const fromA = da !== db ? da > db : a === SUSPECT_NODE || b !== SUSPECT_NODE;
-    const [from, to] = fromA ? [pa, pb] : [pb, pa];
-    const x0 = from.x + (to.x - from.x) * 0.6;
-    const y0 = from.y + (to.y - from.y) * 0.6;
-    const wrapped = tagLines(edgeLabelText(label));
-    const lines = wrapped.length;
-    const w = Math.max(...wrapped.map((l) => l.length)) * fontU * 0.52 + fontU * 0.9;
-    const h = lines * fontU * 1.1 + fontU * 0.6;
-    const hit = (x: number, y: number) => boxes.some((o) => Math.abs(o.x - x) < (o.w + w) / 2 && Math.abs(o.y - y) < (o.h + h) / 2);
-    let best = { x: Math.min(BOARD_UNITS - w / 2, Math.max(w / 2, x0)), y: y0 };
-    for (let k = 0; k < 8; k++) {
-      const dy = Math.ceil(k / 2) * (h + 4) * (k % 2 === 1 ? 1 : -1);
-      const y = Math.min(BOARD_UNITS - h / 2, Math.max(h / 2, y0 + dy));
-      if (!hit(best.x, y)) {
-        best = { x: best.x, y };
-        break;
-      }
-    }
-    boxes.push({ ...best, w, h });
-    return best;
-  });
-}
 
 /** Selected card geometry (percent of the board): a card is about 1.3 times taller than wide. */
 export const CLUE_ASPECT = 1.3;

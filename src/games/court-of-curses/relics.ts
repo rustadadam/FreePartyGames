@@ -10,22 +10,13 @@ export interface RelicTemplate {
 
 export type Team = 'loyalists' | 'usurpers';
 
-export type RoleId =
-  | 'prince'
-  | 'blesser'
-  | 'wizard'
-  | 'appraiser'
-  | 'medium'
-  | 'defiler'
-  | 'illusionist'
-  | 'spy'
-  | 'hypnotist';
+export type RoleId = 'prince' | 'pretender' | 'blesser' | 'appraiser' | 'defiler' | 'illusionist' | 'herald';
 
 export interface RoleMeta {
   id: RoleId;
   name: string;
-  team: Team;
-  readsAs: 'Clear' | 'Shadow';
+  /** The Herald can be seated on either side; the real team of every player lives in the game state. */
+  team: Team | 'either';
   /** Similar length across all roles so RoleCard looks identical at a glance. */
   cardDetail: string;
   summary: string;
@@ -36,73 +27,54 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     id: 'prince',
     name: 'The Crowned Prince',
     team: 'loyalists',
-    readsAs: 'Shadow',
-    cardDetail: 'Pure deposits count ×2. Sense reads you as Shadow. If Vetoed, Usurpers win.',
-    summary: 'Pure relics you deposit count as 2. You read as Shadow. If Vetoed, Usurpers win.',
+    cardDetail: 'After each Promenade, learn who holds two Pure relics and who holds two Cursed.',
+    summary:
+      'After each Promenade you learn who holds two Pure relics and who holds two Cursed, by how they read. Your Pure offerings count double. If you are Vetoed, the Usurpers win.',
+  },
+  pretender: {
+    id: 'pretender',
+    name: 'The Pretender',
+    team: 'usurpers',
+    cardDetail: 'After each Promenade, learn who holds two Pure relics and who holds two Cursed.',
+    summary:
+      'After each Promenade you learn who holds two Pure relics and who holds two Cursed, by how they read. Your Cursed offerings count double. You may claim to be the Prince.',
   },
   blesser: {
     id: 'blesser',
     name: 'The Blesser',
     team: 'loyalists',
-    readsAs: 'Clear',
-    cardDetail: 'Fill your Sense Bar to turn 1 Cursed relic you traded away Pure.',
-    summary: 'When your Sense Bar fills, 1 random Cursed relic you traded away turns Pure.',
-  },
-  wizard: {
-    id: 'wizard',
-    name: 'The Court Wizard',
-    team: 'loyalists',
-    readsAs: 'Clear',
-    cardDetail: 'Fill your Sense Bar to count the Pure and Cursed relics you got.',
-    summary: 'When your Sense Bar fills, learn how many Pure and Cursed relics you received.',
+    cardDetail: 'Once a round, bless a relic as you hand it over. It turns Pure.',
+    summary: 'Once a round, when you hand a relic over in a trade, you may bless it. It turns Pure and reads Pure.',
   },
   appraiser: {
     id: 'appraiser',
     name: 'The Royal Appraiser',
     team: 'loyalists',
-    readsAs: 'Clear',
-    cardDetail: 'Fill your Sense Bar to check whether 1 received relic is Pure or Cursed.',
-    summary: 'When your Sense Bar fills, learn the status of 1 random named relic you received.',
-  },
-  medium: {
-    id: 'medium',
-    name: 'The Relic Medium',
-    team: 'loyalists',
-    readsAs: 'Clear',
-    cardDetail: 'Fill your Sense Bar to learn if your final received relic is Pure or Cursed.',
-    summary: 'When your Sense Bar fills, learn the status of the final relic you received.',
+    cardDetail: 'After each Promenade, learn how the last relic you received reads.',
+    summary: 'After each Promenade you learn whether the last relic you received reads Pure or Cursed.',
   },
   defiler: {
     id: 'defiler',
     name: 'The Defiler',
     team: 'usurpers',
-    readsAs: 'Shadow',
-    cardDetail: 'Every relic you trade away turns Cursed. Sense reads you as Shadow.',
-    summary: 'Every relic you trade away turns Cursed. You read as Shadow.',
+    cardDetail: 'Every relic you hand over in a trade turns Cursed.',
+    summary: 'Every relic you hand over in a trade turns Cursed, and stays Cursed in its new hands.',
   },
   illusionist: {
     id: 'illusionist',
     name: 'The Illusionist',
     team: 'usurpers',
-    readsAs: 'Clear',
-    cardDetail: 'Sense reads you as Clear, and relics you trade away read Pure to Loyalists.',
-    summary: 'You read as Clear. Any relic you trade away reads as Pure to Loyalist info roles.',
+    cardDetail: 'Relics you hand over read Pure. You hear when one fools a Loyalist.',
+    summary:
+      'Relics you hand over read Pure to every Loyalist reading. You learn which relic fooled a Loyalist, and who holds it.',
   },
-  spy: {
-    id: 'spy',
-    name: 'The Spy',
-    team: 'usurpers',
-    readsAs: 'Shadow',
-    cardDetail: 'Fill your Sense Bar to learn the exact role of 1 trade partner.',
-    summary: 'When your Sense Bar fills, learn the exact role of 1 random trade partner.',
-  },
-  hypnotist: {
-    id: 'hypnotist',
-    name: 'The Hypnotist',
-    team: 'usurpers',
-    readsAs: 'Shadow',
-    cardDetail: 'Fill your Sense Bar to learn the shuffled roles of all your trade partners.',
-    summary: 'When your Sense Bar fills, learn the shuffled roles of all your trade partners.',
+  herald: {
+    id: 'herald',
+    name: 'The Herald',
+    team: 'either',
+    cardDetail: 'After each Promenade, check one trade partner: did they hand you a relic true to their side?',
+    summary:
+      'After each Promenade you pick up one random trade partner and learn whether the relic they handed you matches their side: Pure from a Loyalist, Cursed from a Usurper.',
   },
 };
 
@@ -155,4 +127,52 @@ export const RELIC_POOL: readonly RelicTemplate[] = [
   { name: 'The Candlewick Crown', icon: 'flame' },
   { name: 'The Parchment Map', icon: 'scroll' },
   { name: 'The Gilt Aegis', icon: 'shield' },
+  { name: 'The Wassail Horn', icon: 'goblet' },
+  { name: 'The Honeyed Chalice', icon: 'goblet' },
+  { name: "The Lord's Soup Tureen", icon: 'goblet' },
+  { name: 'The Tin Teacup', icon: 'goblet' },
+  { name: 'The Cider Quaich', icon: 'goblet' },
+  { name: "Queen Marigold's Punchbowl", icon: 'goblet' },
+  { name: 'The Rusted Postern Key', icon: 'key' },
+  { name: 'The Bell-Tower Key', icon: 'key' },
+  { name: 'The Pantry Skeleton Key', icon: 'key' },
+  { name: "The Warden's Latch", icon: 'key' },
+  { name: 'The Cellar Key of Tuesdays', icon: 'key' },
+  { name: 'The Twisted Bolt', icon: 'key' },
+  { name: 'The Smoky Topaz', icon: 'gem' },
+  { name: 'The Lavender Beryl', icon: 'gem' },
+  { name: 'The Wedding Garnet', icon: 'gem' },
+  { name: 'The Sunken Pearl', icon: 'gem' },
+  { name: 'The Moss Agate', icon: 'gem' },
+  { name: "The Cat's-Eye Button", icon: 'gem' },
+  { name: 'The Everburning Taper', icon: 'flame' },
+  { name: 'The Kitchen Cinder', icon: 'flame' },
+  { name: 'The Gloomy Brazier', icon: 'flame' },
+  { name: "The Dragon's Pilot Light", icon: 'flame' },
+  { name: "The Hearthkeeper's Spark", icon: 'flame' },
+  { name: 'The Smouldering Censer', icon: 'flame' },
+  { name: 'The Unpaid Tax Roll', icon: 'scroll' },
+  { name: 'The Treaty of Soft Cheeses', icon: 'scroll' },
+  { name: 'The Gossip Ledger', icon: 'scroll' },
+  { name: 'The Royal Grocery List', icon: 'scroll' },
+  { name: 'The Sealed Petition', icon: 'scroll' },
+  { name: "The Minstrel's Songbook", icon: 'scroll' },
+  { name: 'The Dented Pavise', icon: 'shield' },
+  { name: "The Duchess's Fan Shield", icon: 'shield' },
+  { name: 'The Kettle Lid of Valor', icon: 'shield' },
+  { name: 'The Moat Badge', icon: 'shield' },
+  { name: "The Gatekeeper's Targe", icon: 'shield' },
+  { name: 'The Lion Hatchment', icon: 'shield' },
+  { name: 'The Tardy Sandglass', icon: 'hourglass' },
+  { name: 'The Banquet Timer', icon: 'hourglass' },
+  { name: 'The Moon-Dial', icon: 'hourglass' },
+  { name: 'The Cuckoo Clockwork', icon: 'hourglass' },
+  { name: 'The Midnight Pendulum', icon: 'hourglass' },
+  { name: 'The Sleepy Chronometer', icon: 'hourglass' },
+  { name: 'The Tin Diadem', icon: 'crown' },
+  { name: 'The Ribboned Circlet', icon: 'crown' },
+  { name: 'The Laurel of Larks', icon: 'crown' },
+  { name: 'The Dented Coronet', icon: 'crown' },
+  { name: 'The Pageant Tiara', icon: 'crown' },
+  { name: 'The Moth-Eaten Crown', icon: 'crown' },
 ];

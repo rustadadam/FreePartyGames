@@ -1238,6 +1238,7 @@ button.host-option:active:not(:disabled) {
 .screen-h {
   display: flex;
   align-items: baseline;
+  white-space: nowrap;
   gap: calc(1.5 * var(--u));
   margin-bottom: calc(1.6 * var(--u));
   font-size: var(--t-l);
@@ -1288,16 +1289,16 @@ button.host-option:active:not(:disabled) {
 /* TV picker: title-only chips. The Next-up card carries the tagline, so games and a wall of
    players fit one screen. When the room is not crowded, chips and Start grow to fill the stage. */
 .screen-host .picker-compact {
-  grid-template-columns: repeat(auto-fill, minmax(calc(27.5 * var(--u)), 1fr));
-  gap: calc(1.4 * var(--u));
+  grid-template-columns: repeat(auto-fill, minmax(calc(22 * var(--u)), 1fr));
+  gap: calc(1.2 * var(--u));
 }
 
 .view-screen .picker-compact .picker-card {
-  padding: calc(1.6 * var(--u)) calc(2.2 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(1.8 * var(--u));
 }
 
 .view-screen .picker-compact .picker-title {
-  font-size: calc(3 * var(--u));
+  font-size: calc(2.6 * var(--u));
 }
 
 .picker-compact .picker-tag,
@@ -1341,27 +1342,34 @@ button.host-option:active:not(:disabled) {
   margin-top: calc(1.2 * var(--u));
 }
 
-/* Title and players on one line, the tagline (the one-line summary) full width under them. */
-.is-crowded .selected {
-  grid-template-columns: minmax(0, 1fr) auto;
+/* Title and players on one line, the tagline (the one-line summary) full width under them.
+   Also the Next-up card under host controls: the picked chip above already says what is next. */
+.is-crowded .selected,
+.screen-host ~ .selected {
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   column-gap: calc(2 * var(--u));
   row-gap: calc(0.6 * var(--u));
   padding: calc(1.4 * var(--u)) calc(3 * var(--u));
 }
 
-.is-crowded .selected-meta {
+.is-crowded .selected-meta,
+.screen-host ~ .selected .selected-meta {
   grid-row: 1;
   grid-column: 2;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .is-crowded .selected-tag,
-.is-crowded .selected-seating {
+.is-crowded .selected-seating,
+.screen-host ~ .selected .selected-tag {
   grid-column: 1 / -1;
 }
 
 .is-crowded .selected>.eyebrow,
-.is-crowded .selected-rules {
+.is-crowded .selected-rules,
+.screen-host ~ .selected>.eyebrow {
   display: none;
 }
 
@@ -1408,7 +1416,11 @@ button.host-option:active:not(:disabled) {
 }
 
 .screen-h-note {
+  min-width: 0;
   margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-family: var(--font-body);
   font-size: var(--t-s);
@@ -1431,20 +1443,22 @@ button.host-option:active:not(:disabled) {
 
 /* TV Next-up: the name and the one-line tagline, couch-sized. The story lives in How to play. */
 .view-screen .selected-tagline .selected-title {
-  font-size: var(--t-xl);
+  font-size: calc(5.4 * var(--u));
   line-height: 1.05;
 }
 
 .view-screen .selected-tagline .selected-tag {
-  font-size: var(--t-l);
+  font-size: calc(3.4 * var(--u));
   line-height: 1.2;
 }
 
-.view-screen.is-crowded .selected-tagline .selected-title {
+.view-screen.is-crowded .selected-tagline .selected-title,
+.view-screen .screen-host ~ .selected-tagline .selected-title {
   font-size: var(--t-l);
 }
 
-.view-screen.is-crowded .selected-tagline .selected-tag {
+.view-screen.is-crowded .selected-tagline .selected-tag,
+.view-screen .screen-host ~ .selected-tagline .selected-tag {
   font-size: var(--t-m);
 }
 
@@ -1453,7 +1467,12 @@ button.host-option:active:not(:disabled) {
   .screen-lobby {
     grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
     gap: 3vw;
-    padding: calc(3.2 * var(--u)) 3vw;
+    padding: calc(2.6 * var(--u)) 3vw;
+  }
+
+  .screen-lobby.is-crowded {
+    padding-top: calc(2.6 * var(--u));
+    padding-bottom: calc(2.6 * var(--u));
   }
 
   .menu-tv-corner {
@@ -1461,16 +1480,22 @@ button.host-option:active:not(:disabled) {
     right: 3vw;
   }
 
-  .screen-lobby-side {
-    gap: calc(1.6 * var(--u));
+  .screen-lobby-side,
+  .is-crowded .screen-lobby-side {
+    gap: calc(1.2 * var(--u));
   }
 
-  .screen-h {
-    margin-bottom: calc(1 * var(--u));
+  .screen-h,
+  .is-crowded .screen-h {
+    margin-bottom: calc(0.6 * var(--u));
+  }
+
+  .view-screen .wall-grid {
+    gap: calc(1.4 * var(--u)) 1.2vw;
   }
 
   .view-screen .picker-compact .picker-card {
-    padding: calc(1.2 * var(--u)) calc(1.8 * var(--u));
+    padding: calc(1 * var(--u)) calc(1.6 * var(--u));
   }
 
   .is-crowded .screen-host .picker-compact {

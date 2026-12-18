@@ -57,13 +57,11 @@ const GREY = '#9aa5b1';
 const ROLE_ORDER: RoleId[] = [
   'prince',
   'blesser',
-  'wizard',
   'appraiser',
-  'medium',
+  'herald',
+  'pretender',
   'defiler',
   'illusionist',
-  'spy',
-  'hypnotist',
 ];
 
 const ROUND_STEPS = [
@@ -105,12 +103,18 @@ function RelicGlyph({ icon, size = 26 }: { icon: RelicIcon; size?: number }) {
 function RoleClueGlyph({ kind }: { kind: RoleClue['kind'] }) {
   const props = { size: 17, strokeWidth: 2.2, 'aria-hidden': true as const };
   switch (kind) {
-    case 'blesser': return <Sparkles {...props} />;
-    case 'wizard': return <Scale {...props} />;
-    case 'appraiser':
-    case 'medium': return <Gem {...props} />;
-    case 'spy':
-    case 'hypnotist': return <Eye {...props} />;
+    case 'list': return <Scale {...props} />;
+    case 'appraiser': return <Gem {...props} />;
+    case 'herald': return <Eye {...props} />;
+  }
+}
+
+function clueText(clue: RoleClue, lobby: Lobby): string {
+  const names = (ids: string[]) => (ids.length ? ids.map((id) => nameOf(lobby, id)).join(', ') : 'nobody');
+  switch (clue.kind) {
+    case 'list': return `Two Pure: ${names(clue.twoPure)}. Two Cursed: ${names(clue.twoCursed)}.`;
+    case 'appraiser': return `${clue.relic.name} (from ${nameOf(lobby, clue.partnerId)}) reads ${clue.readsPure ? 'Pure' : 'Cursed'}.`;
+    case 'herald': return `${nameOf(lobby, clue.partnerId)} handed you ${clue.relic.name}: ${clue.match ? 'true to their side' : 'not true to their side'}.`;
   }
 }
 
@@ -148,7 +152,7 @@ function phaseDoneInfo(view: V): { label: string; done: string[] } | null {
 }
 
 function RolesListContent({ loyalistCount, usurperCount }: { loyalistCount?: number; usurperCount?: number }) {
-  const loyalists = ROLE_ORDER.filter((id) => ROLES[id].team === 'loyalists');
+  const loyalists = ROLE_ORDER.filter((id) => ROLES[id].team !== 'usurpers');
   const usurpers = ROLE_ORDER.filter((id) => ROLES[id].team === 'usurpers');
 
   const renderGroup = (title: string, ids: RoleId[], isLoyal: boolean) => (
@@ -164,10 +168,6 @@ function RolesListContent({ loyalistCount, usurperCount }: { loyalistCount?: num
             <li key={id} class="cc-roles-item">
               <div class="cc-roles-item-top">
                 <strong>{r.name}</strong>
-                <span class={`cc-read-badge ${r.readsAs === 'Clear' ? 'is-clear' : 'is-shadow'}`}>
-                  {r.readsAs === 'Clear' ? <ShieldCheck size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
-                  {r.readsAs}
-                </span>
               </div>
               <p>{r.summary}</p>
             </li>
@@ -251,8 +251,7 @@ function hasHistory(you: PlayerViewData): boolean {
   return (
     you.tradeLog.length > 0 ||
     you.vaultReceipts.length > 0 ||
-    you.roundClues.length > 0 ||
-    you.heldRounds.length > 0
+    you.roundClues.length > 0
   );
 }
 
@@ -261,7 +260,6 @@ function collectHistoryRounds(you: PlayerViewData): number[] {
   for (const t of you.tradeLog) rounds.add(t.round);
   for (const v of you.vaultReceipts) rounds.add(v.round);
   for (const c of you.roundClues) rounds.add(c.round);
-  for (const r of you.heldRounds) rounds.add(r);
   return [...rounds].sort((a, b) => b - a);
 }
 
@@ -320,7 +318,6 @@ function HistoryModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose
         <div class="cc-hist-list">
           {rounds.map((r) => {
             const receipt = you.vaultReceipts.find((v) => v.round === r) ?? null;
-            const held = !receipt && you.heldRounds.includes(r);
             const clue = you.roundClues.find((c) => c.round === r) ?? null;
             const trades = you.tradeLog.filter((t) => t.round === r);
 
@@ -348,11 +345,6 @@ function HistoryModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose
                         <span>Cursed</span>
                       </span>
                     )
-                  ) : held ? (
-                    <span class="cc-hist-outcome is-held">
-                      <Lock size={13} aria-hidden="true" />
-                      <span>Held</span>
-                    </span>
                   ) : r === view.round ? (
                     <span class="cc-hist-outcome is-live">In progress</span>
                   ) : null}
@@ -371,40 +363,12 @@ function HistoryModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose
                   </div>
                 )}
 
-                {clue && (
+                {clue?.clue && (
                   <div class="cc-hist-clue">
-                    <span
-                      class={`cc-shadow-pill${
-                        clue.shadowSense === 0
-                          ? ' is-clear'
-                          : clue.shadowSense === null
-                            ? ' is-muted'
-                            : ''
-                      }`}
-                    >
-                      {clue.shadowSense === null ? (
-                        <>
-                          <EyeOff size={14} aria-hidden="true" />
-                          <span>Sense unfilled</span>
-                        </>
-                      ) : clue.shadowSense === 0 ? (
-                        <>
-                          <ShieldCheck size={14} aria-hidden="true" />
-                          <span>0 Shadows · Clear</span>
-                        </>
-                      ) : (
-                        <>
-                          <Eye size={14} aria-hidden="true" />
-                          <span>{clue.shadowSense} Shadow{clue.shadowSense > 1 ? 's' : ''}</span>
-                        </>
-                      )}
-                    </span>
-                    {clue.roleClue && (
-                      <p class="cc-hist-clue-text">
-                        <RoleClueGlyph kind={clue.roleClue.kind} />
-                        <span>{clue.roleClue.text}</span>
-                      </p>
-                    )}
+                    <p class="cc-hist-clue-text">
+                      <RoleClueGlyph kind={clue.clue.kind} />
+                      <span>{clueText(clue.clue, lobby)}</span>
+                    </p>
                   </div>
                 )}
 
@@ -537,12 +501,6 @@ function CourtModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose: 
               <span class="cc-recap-pill is-cursed">
                 <Skull size={14} aria-hidden="true" /> +{sum.cursedAdded} Cursed
               </span>
-              <span class="cc-recap-pill">
-                <Archive size={14} aria-hidden="true" /> {sum.depositedCount} Deposited
-              </span>
-              <span class="cc-recap-pill">
-                <Lock size={14} aria-hidden="true" /> {sum.heldCount} Held
-              </span>
             </div>
           </div>
         )}
@@ -591,32 +549,13 @@ function CourtModal({ view, lobby, onClose }: { view: V; lobby: Lobby; onClose: 
   );
 }
 
-function SenseLedger({
-  shadowSense,
-  roleClue,
-}: {
-  shadowSense: number;
-  roleClue: RoleClue | null;
-}) {
+function SenseLedger({ clue, lobby }: { clue: RoleClue; lobby: Lobby }) {
   return (
-    <div class={`cc-sense-ledger${shadowSense === 0 ? ' is-clear' : ''}`}>
-      <div class="cc-sense-ledger-head">
-        <span class="eyebrow">Shadow Sense</span>
-        <span class={`cc-shadow-pill${shadowSense === 0 ? ' is-clear' : ''}`}>
-          {shadowSense === 0 ? <ShieldCheck size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
-          <span>
-            {shadowSense === 0
-              ? '0 Shadows · All Clear'
-              : `${shadowSense} Shadow${shadowSense > 1 ? 's' : ''} among traders`}
-          </span>
-        </span>
-      </div>
-      {roleClue && (
-        <p class="cc-clue-line">
-          <RoleClueGlyph kind={roleClue.kind} />
-          <span>{roleClue.text}</span>
-        </p>
-      )}
+    <div class="cc-sense-ledger">
+      <p class="cc-clue-line">
+        <RoleClueGlyph kind={clue.kind} />
+        <span>{clueText(clue, lobby)}</span>
+      </p>
     </div>
   );
 }
@@ -632,7 +571,8 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   const [pickedRelic, setPickedRelic] = useState<0 | 1 | null>(null);
   const [partnerCode, setPartnerCode] = useState('');
   const [dismissedErrorSeq, setDismissedErrorSeq] = useState(0);
-  const [offeringPick, setOfferingPick] = useState<0 | 1 | 'hold' | null>(null);
+  const [inspecting, setInspecting] = useState(false);
+  const [offeringPick, setOfferingPick] = useState<0 | 1 | null>(null);
 
   useEffect(() => {
     setOfferingPick(null);
@@ -799,7 +739,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     }
 
     // 1b. Normal Promenade: clear top instruction, code + Sense pips, incoming request, hand strip, code entry
-    const senseDone = you.tradesThisRound >= view.senseTarget;
+    const senseDone = you.tradesThisRound >= view.tradeTarget;
     const isReady = view.promenadeReady.includes(me);
     const cleanCode = partnerCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
     const incoming = you.incomingOffers[0] ?? null;
@@ -827,11 +767,11 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
           </div>
           <div
             class="cc-sense-meter"
-            aria-label={`Sense Bar: ${Math.min(you.tradesThisRound, view.senseTarget)} of ${view.senseTarget} trades`}
+            aria-label={`Sense Bar: ${Math.min(you.tradesThisRound, view.tradeTarget)} of ${view.tradeTarget} trades`}
           >
             <Eye size={16} class={senseDone ? 'cc-sense-eye is-ready' : 'cc-sense-eye'} aria-hidden="true" />
             <div class="cc-sense-dots">
-              {Array.from({ length: view.senseTarget }, (_, i) => (
+              {Array.from({ length: view.tradeTarget }, (_, i) => (
                 <span key={i} class={`cc-sense-dot${i < you.tradesThisRound ? ' is-filled' : ''}`}>
                   {i < you.tradesThisRound && <Check size={12} strokeWidth={3} aria-hidden="true" />}
                 </span>
@@ -959,8 +899,8 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   if (view.phase === 'offering') {
     const submitted = you.myChoice !== null;
     const offeredRelic =
-      submitted && you.myChoice !== 'hold' && you.myChoice !== null
-        ? you.hand[you.myChoice]
+      submitted && you.myChoice?.kind === 'deposit'
+        ? you.hand[you.myChoice.index]
         : null;
 
     return (
@@ -986,9 +926,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                 <span>Awaiting Vault tally…</span>
               </span>
             </div>
-            {you.shadowSense !== null && (
-              <SenseLedger shadowSense={you.shadowSense} roleClue={you.roleClue} />
-            )}
+            {you.clue && <SenseLedger clue={you.clue} lobby={lobby} />}
             {!lobby.screenConnected && (
               <DoneWall
                 lobby={lobby}
@@ -1002,14 +940,14 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
         ) : (
           <>
             <p class="cc-instruction">Offer 1 relic or Hold</p>
-            {you.shadowSense !== null ? (
-              <SenseLedger shadowSense={you.shadowSense} roleClue={you.roleClue} />
-            ) : (
+            {you.clue ? (
+              <SenseLedger clue={you.clue} lobby={lobby} />
+            ) : you.powerLocked ? (
               <span class="cc-shadow-pill is-muted">
                 <EyeOff size={15} aria-hidden="true" />
-                <span>Sense unfilled ({you.tradesThisRound}/{view.senseTarget})</span>
+                <span>Power locked ({you.tradesThisRound}/{view.tradeTarget})</span>
               </span>
-            )}
+            ) : null}
             <div class="cc-relics">
               {([0, 1] as const).map((idx) => (
                 <button
@@ -1025,11 +963,11 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
             </div>
             <button
               type="button"
-              class={`cc-hold-btn${offeringPick === 'hold' ? ' is-selected' : ''}`}
-              onClick={() => setOfferingPick('hold')}
+              class={`cc-hold-btn${inspecting ? ' is-selected' : ''}`}
+              onClick={() => setInspecting((x) => !x)}
             >
-              <Lock size={17} aria-hidden="true" />
-              <span>Hold both relics</span>
+              <Eye size={17} aria-hidden="true" />
+              <span>Inspect a relic instead</span>
             </button>
             <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
             <div class="cc-dock">
@@ -1037,10 +975,17 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
                 type="button"
                 class="btn btn-primary btn-block"
                 disabled={offeringPick === null}
-                onClick={() => offeringPick !== null && send({ type: 'deposit', round: view.round, choice: offeringPick })}
+                onClick={() =>
+                  offeringPick !== null &&
+                  send(
+                    inspecting
+                      ? { type: 'inspect', round: view.round, relicIndex: offeringPick }
+                      : { type: 'deposit', round: view.round, choice: offeringPick },
+                  )
+                }
               >
-                {offeringPick === 'hold'
-                  ? 'Confirm Hold'
+                {inspecting && offeringPick !== null
+                  ? `Inspect ${you.hand[offeringPick].name}`
                   : offeringPick !== null
                     ? `Deposit ${you.hand[offeringPick].name}`
                     : 'Choose an offering'}
@@ -1057,7 +1002,6 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     const isReady = view.audienceReady.includes(me);
     const sum = view.lastOffering;
     const thisRoundReceipt = you.vaultReceipts.find((r) => r.round === view.round) ?? null;
-    const thisRoundHeld = !thisRoundReceipt && you.heldRounds.includes(view.round);
     return (
       <div class="cc-phone g-fill">
         {header}
@@ -1086,14 +1030,6 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
               )}
             </span>
           </div>
-        ) : thisRoundHeld ? (
-          <div class="cc-vault-card is-held">
-            <div class="cc-vault-crest">
-              <Lock size={32} class="cc-relic-icon" aria-hidden="true" />
-            </div>
-            <span class="eyebrow">You held both relics</span>
-            <p class="cc-vault-title">Nothing entered the Vault</p>
-          </div>
         ) : null}
 
         <div>
@@ -1106,19 +1042,11 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
               <span class="cc-recap-pill is-cursed">
                 <Skull size={14} aria-hidden="true" /> +{sum.cursedAdded} Cursed
               </span>
-              <span class="cc-recap-pill">
-                <Archive size={14} aria-hidden="true" /> {sum.depositedCount} Deposited
-              </span>
-              <span class="cc-recap-pill">
-                <Lock size={14} aria-hidden="true" /> {sum.heldCount} Held
-              </span>
             </div>
           )}
         </div>
 
-        {you.shadowSense !== null && (
-          <SenseLedger shadowSense={you.shadowSense} roleClue={you.roleClue} />
-        )}
+        {you.clue && <SenseLedger clue={you.clue} lobby={lobby} />}
 
         <HistoryButton view={view} onOpen={() => setHistoryOpen(true)} />
 
@@ -1358,16 +1286,6 @@ function Screen({ view, lobby }: ScreenProps<V>) {
                 <Skull size={u(2.8)} aria-hidden="true" />
                 <strong>+{sum.cursedAdded}</strong>
                 <span>Cursed</span>
-              </div>
-              <div class="cc-tv-stat">
-                <Archive size={u(2.8)} aria-hidden="true" />
-                <strong>{sum.depositedCount}</strong>
-                <span>Deposited</span>
-              </div>
-              <div class="cc-tv-stat">
-                <Lock size={u(2.8)} aria-hidden="true" />
-                <strong>{sum.heldCount}</strong>
-                <span>Held</span>
               </div>
             </div>
           )}

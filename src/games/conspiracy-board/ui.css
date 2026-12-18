@@ -400,69 +400,6 @@
   border-width: 2px;
 }
 
-/* A paper tag at each string's midpoint, sized from the board so it reads on a phone and the TV. */
-.cb-edge-tag {
-  position: absolute;
-  z-index: 1;
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: none;
-  pointer-events: none;
-}
-
-.cb-edge-tag.is-live {
-  min-width: 44px;
-  min-height: 40px;
-  pointer-events: auto;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.cb-edge-paper {
-  width: max-content;
-  max-width: 19cqw;
-  padding: 0.7cqw 1.3cqw;
-  background: var(--cb-paper);
-  color: var(--cb-ink);
-  border: 1px solid color-mix(in srgb, var(--cb-ink) 35%, transparent);
-  border-radius: 2px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
-  font-family: var(--font-display);
-  font-size: max(9px, 3cqw);
-  font-weight: 700;
-  line-height: 1.05;
-  text-align: center;
-  overflow-wrap: normal;
-  word-break: normal;
-  transform: rotate(-2deg);
-}
-
-.cb-edge-tag.is-live .cb-edge-paper {
-  outline: 2px dashed color-mix(in srgb, var(--cb-marker) 70%, transparent);
-  outline-offset: 1px;
-}
-
-/* Tiny thumbnails (the phone's vote cards, small TV boards) would only show smudges. */
-@container (max-width: 219px) {
-  .cb-edge-tag {
-    display: none;
-  }
-}
-
-/* The editor on a small board keeps only the string just tapped and the selected card's strings. */
-@container (max-width: 299px) {
-  .cb-edge-tag.is-live:not(.is-focus) {
-    display: none;
-  }
-
-  .cb-edge-tag.is-live.is-focus {
-    z-index: 6;
-  }
-}
-
 /* ---- Step 3: Cracked Cookbook Connect Board ---- */
 .cb-connect-wrap {
   width: min(100%, max(220px, calc(var(--fill-h, 640px) - 275px)));
@@ -496,11 +433,6 @@
   outline-offset: 4px;
   border-radius: 4px;
   pointer-events: auto;
-  cursor: pointer;
-}
-
-.cb-edge-hit {
-  pointer-events: stroke;
   cursor: pointer;
 }
 
@@ -747,21 +679,24 @@
 
 /* ---- Step 4B: Write Conspiracy ---- */
 .cb-write-preview {
-  width: min(68vw, 240px);
+  /* The board is the main thing: the biggest square the page leaves, after the head, line, box and button. */
+  width: min(100%, max(200px, calc(var(--fill-h, 640px) - 268px)));
   margin-inline: auto;
 }
 
+/* The story is a line or two (80 characters): a small box, about two and a half lines tall. */
 .cb-field {
   display: grid;
-  height: clamp(92px, calc(var(--vvh, 100dvh) * 0.18), 145px);
+  height: calc(2.5 * 1.25 * 16px + 2 * var(--s2) + 4px);
 }
 
 .cb-textarea {
   height: 100%;
   min-height: 0;
+  padding: var(--s2) var(--s3);
   resize: none;
-  font-size: var(--t-m);
-  line-height: 1.3;
+  font-size: 16px;
+  line-height: 1.25;
   background: var(--cb-paper);
   color: var(--cb-ink);
   border: 2px solid var(--accent);
@@ -793,7 +728,7 @@
 
 .cb-rank-card {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) auto;
+  grid-template-columns: 100px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s3);
   width: 100%;
@@ -822,8 +757,9 @@
   background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 }
 
+/* Pictures over words: the story is a line or two, so the board gets the room. */
 .cb-rank-mini-board {
-  width: 74px;
+  width: 100px;
 }
 
 .cb-rank-mini-board .cb-chin,
@@ -946,7 +882,7 @@
 
 .cb-gv-card {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
+  grid-template-columns: 88px minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--s3);
   width: 100%;
@@ -1063,6 +999,15 @@
 .cb-master-preview {
   width: min(46vw, 170px);
   margin-inline: auto;
+}
+
+/* On the Grand write page the Mastermind photo takes what the small box leaves (less the Top 3 strip when no TV shows it). */
+.cb-master-write .cb-master-preview {
+  width: min(100%, max(150px, calc((var(--fill-h, 640px) - 250px) / 1.15)));
+}
+
+.cb-master-write:has(.cb-top-strip) .cb-master-preview {
+  width: min(100%, max(130px, calc((var(--fill-h, 640px) - 370px) / 1.15)));
 }
 
 .cb-finale-lookup {
@@ -1221,7 +1166,12 @@
   }
 
   .cb-write-page .cb-field,
-  .cb-master-write .cb-field,
+  .cb-master-write .cb-field {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: center;
+  }
+
   .cb-finale-phone .k-points {
     grid-column: 2;
     grid-row: 3;
@@ -1244,11 +1194,13 @@
   }
 
   .cb-write-preview {
-    width: min(100%, 245px);
+    width: min(100%, calc(var(--fill-h) - 12px));
   }
 
-  .cb-master-preview {
-    width: min(100%, 175px);
+  .cb-master-preview,
+  .cb-master-write .cb-master-preview,
+  .cb-master-write:has(.cb-top-strip) .cb-master-preview {
+    width: min(100%, calc((var(--fill-h) - 12px) / 1.15));
   }
 }
 
@@ -1289,6 +1241,18 @@
   gap: calc(2.5 * var(--u));
 }
 
+/* The web screens give the stage to the pictures: a smaller clock. */
+.cb-finale-screen .k-timer,
+.cb-master-screen .k-timer {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+}
+
+.cb-finale-screen .k-timer-num,
+.cb-master-screen .k-timer-num {
+  font-size: calc(2.6 * var(--u));
+}
+
 .cb-screen-title {
   margin: 0;
   font-size: var(--t-l);
@@ -1317,6 +1281,7 @@
 }
 
 .cb-screen .cb-board-canvas .cb-stamp {
+  white-space: nowrap;
   font-size: calc(1.1 * var(--u));
   padding: calc(0.15 * var(--u)) calc(0.5 * var(--u));
   border-width: calc(0.2 * var(--u));
@@ -1336,7 +1301,7 @@
   grid-template-rows: auto minmax(0, 1fr);
 }
 
-/* The board is the punchline (strings, tags, red marks): it takes the stage's full height on the
+/* The board is the punchline (strings, red marks): it takes the stage's full height on the
    left; the story is a narrower column on the right. Portrait/square frames stack instead. */
 .cb-show-case-screen {
   display: grid;
@@ -1490,7 +1455,13 @@
 
 .cb-tally-win-board {
   position: relative;
-  width: calc(25 * var(--u));
+  width: min(100%, calc(32 * var(--u)));
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .cb-tally-win-board {
+    width: min(100%, calc(26 * var(--u)));
+  }
 }
 
 .cb-tally-story {
@@ -1528,13 +1499,15 @@
 }
 
 /* Round 2 Grand Conspiracy TV Police Board */
+/* Opens on a close-up of the Mastermind, centred (held 1.5 s), then eases out to the whole web (1.5 s). */
 @keyframes cb-police-zoom {
   0%,
-  36% {
-    transform: scale(1.82);
+  50% {
+    transform: translateY(calc(-50% + var(--web-master-h) / 2)) scale(2.5);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
   }
   100% {
-    transform: scale(1);
+    transform: none;
   }
 }
 
@@ -1545,23 +1518,36 @@
   min-height: 0;
   overflow: hidden;
   border-radius: calc(1.2 * var(--u));
+  container-type: size;
 }
 
 .cb-web-board {
+  /* Pictures first: big boards, a big Mastermind, small notes. */
+  --web-board: min(calc(32 * var(--u)), calc(100cqh - var(--web-master-h) - 12 * var(--u)));
+  --web-master: calc(14 * var(--u));
+  --web-master-h: calc(var(--web-master) * 1.4);
   position: relative;
   display: grid;
   grid-template-rows: auto auto;
-  gap: calc(1.6 * var(--u));
-  align-content: center;
+  gap: calc(1.2 * var(--u));
+  align-content: space-between;
   justify-items: center;
   min-height: 0;
   width: 100%;
   height: 100%;
-  transform-origin: 50% 90%;
+  /* The centre of the Mastermind: the zoom is a close-up on it. */
+  transform-origin: 50% calc(100% - var(--web-master-h) / 2);
+}
+
+/* A squarer frame has taller notes (three lines), so the boards give a little back. */
+@media (max-aspect-ratio: 3/2) {
+  .cb-web-board {
+    --web-board: min(calc(28 * var(--u)), calc(100cqh - var(--web-master-h) - 12 * var(--u)));
+  }
 }
 
 .cb-web-board.is-zoom-reveal {
-  animation: cb-police-zoom 2.3s var(--ease-out) both;
+  animation: cb-police-zoom 3s both;
 }
 
 .cb-web-strings {
@@ -1579,20 +1565,20 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: start;
   justify-items: center;
-  gap: calc(2 * var(--u));
+  gap: calc(1.5 * var(--u));
   width: 100%;
 }
 
 .cb-web-cluster {
   display: grid;
-  gap: calc(0.8 * var(--u));
+  gap: calc(0.6 * var(--u));
   justify-items: center;
   width: 100%;
-  max-width: calc(54 * var(--u));
+  max-width: calc(46 * var(--u));
 }
 
 .cb-web-cluster-board {
-  width: calc(12 * var(--u));
+  width: min(100%, var(--web-board));
 }
 
 .cb-web-cluster-board .cb-chin,
@@ -1605,7 +1591,7 @@
 .cb-note-card {
   position: relative;
   width: 100%;
-  padding: calc(1 * var(--u)) calc(1.4 * var(--u));
+  padding: calc(0.7 * var(--u)) calc(1.1 * var(--u));
   background: var(--cb-paper);
   color: var(--cb-ink);
   border: calc(0.2 * var(--u)) solid color-mix(in srgb, var(--cb-ink) 28%, transparent);
@@ -1624,34 +1610,40 @@
   flex: none;
 }
 
-/* The whole story, never clamped: a 160-character line is at most about five lines here. */
+/* The whole story, never clamped: an 80-character line is two or three lines here. */
 .cb-note-text {
   margin: 0;
   font-family: var(--font-display);
-  font-size: calc(2.4 * var(--u));
+  font-size: var(--t-s);
   font-weight: 700;
-  line-height: 1.12;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .cb-web-center {
   z-index: 3;
-  width: calc(10 * var(--u));
+  width: var(--web-master);
+  align-self: end;
 }
 
 .cb-web-center .cb-stamp {
-  top: calc(0.4 * var(--u));
+  top: calc(-0.8 * var(--u));
   right: calc(-3 * var(--u));
   max-width: none;
   white-space: nowrap;
+}
+
+.cb-web-center:has(.cb-center-placeholder) {
+  width: calc(22 * var(--u));
 }
 
 .cb-center-placeholder {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
-  padding: calc(1.6 * var(--u));
+  height: var(--web-master-h);
+  padding: calc(1 * var(--u));
+  overflow-wrap: anywhere;
   border-radius: calc(1 * var(--u));
   border: calc(0.35 * var(--u)) dashed var(--accent);
   background: color-mix(in srgb, var(--cb-cork-grain) 80%, transparent);
@@ -1694,7 +1686,7 @@
   align-items: center;
   justify-content: space-between;
   gap: calc(2.5 * var(--u));
-  padding: calc(1.6 * var(--u)) calc(2.4 * var(--u));
+  padding: calc(1 * var(--u)) calc(2.4 * var(--u));
   border-radius: calc(1.4 * var(--u));
   background: var(--cb-paper);
   color: var(--cb-ink);
@@ -1702,7 +1694,7 @@
 }
 
 .cb-finale-screen .cb-canon-quote {
-  font-size: calc(2.6 * var(--u));
+  font-size: var(--t-m);
   text-align: left;
 }
 

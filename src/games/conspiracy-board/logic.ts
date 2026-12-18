@@ -3,8 +3,8 @@
 // Connected 2-Vote Corkboard Flow (4 to 12 players):
 //   0A. drop-person — Snap a person in the room (or deal a Suspect card) + name them.
 //   0B. drop-item   — Snap an object (or deal an Item card) + title it.
-//   1A. connect     — Arrange 1 other person + 2 items around someone else's Lead Suspect; every string carries a label.
-//   1B. write       — The next seat sees the unmarked board and writes a 1-2 sentence conspiracy.
+//   1A. connect     — Arrange 1 other person + 2 items around someone else's Lead Suspect.
+//   1B. write       — The next seat sees the unmarked board and writes a one or two line conspiracy.
 //   1C. mark        — The same player reads the finished story and circles the proof in red on the board.
 //   1D. case-vote   — Vote 1: TV showcase (board, story, then marks) -> ranked Top-3 vote -> Top 3 advance, rest cleared.
 //   2A. grand-pick  — Round 2A: pick the Mastermind from the people on the Top 3 boards.
@@ -39,7 +39,6 @@ import {
   CONNECT_MS,
   DEFAULT_CLUE_SPOTS,
   DROP_MS,
-  EDGE_LABEL_COUNT,
   FINALE_MS,
   GRACE_MS,
   GRAND_PICK_MS,
@@ -131,7 +130,7 @@ const PlacedClueSchema = z
 
 const PlacedListSchema = z.array(PlacedClueSchema).min(1).max(MAX_HAND_CARDS);
 const NodeIdxSchema = z.number().int().min(SUSPECT_NODE).max(MAX_HAND_CARDS - 1);
-const EdgeSchema = z.tuple([NodeIdxSchema, NodeIdxSchema, z.number().int().min(0).max(EDGE_LABEL_COUNT - 1)]);
+const EdgeSchema = z.tuple([NodeIdxSchema, NodeIdxSchema]);
 const EdgesSchema = z.array(EdgeSchema).min(1).max(MAX_EDGES);
 /** A draft may hold no strings yet: it is repaired (suspect bridges) when the phase ends. */
 const EdgesDraftSchema = z.array(EdgeSchema).max(MAX_EDGES);
@@ -502,7 +501,6 @@ function expectedStep(phase: Phase): 'person' | 'item' | null {
   return null;
 }
 
-const randomLabel = (rng: GameCtx['rng']): number => rng.int(0, EDGE_LABEL_COUNT - 1);
 
 /** Bots lean on the 140+ character lines so the simulator sees how long stories fit. */
 function botLine(rng: GameCtx['rng'], lines: readonly string[]): string {
@@ -615,15 +613,15 @@ function endDropItemStartConnect(s: CbState, ctx: GameCtx): void {
   armTimed(s, ctx, s.connectMs);
 }
 
-/** Dedupes the strings, drops broken ones and bridges every unreachable clue to the suspect (random label). */
-function ensureSuspectPaths(placed: PlacedClue[], rawEdges: BoardEdge[], rng: GameCtx['rng']): BoardEdge[] {
+/** Dedupes the strings, drops broken ones and bridges every unreachable clue to the suspect. */
+function ensureSuspectPaths(placed: PlacedClue[], rawEdges: BoardEdge[]): BoardEdge[] {
   const placedIdxs = placed.map((p) => p.idx);
   const valid = new Set<number>([SUSPECT_NODE, ...placedIdxs]);
   const out: BoardEdge[] = [];
   const seen = new Set<string>();
-  for (const [a, b, label] of rawEdges) {
+  for (const [a, b] of rawEdges) {
     if (a === b || !valid.has(a) || !valid.has(b)) continue;
-    const norm = normalizeEdge(a, b, label);
+    const norm = normalizeEdge(a, b);
     const key = `${norm[0]}:${norm[1]}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -631,7 +629,7 @@ function ensureSuspectPaths(placed: PlacedClue[], rawEdges: BoardEdge[], rng: Ga
   }
   const reached = reachableClueIndices(placedIdxs, out);
   for (const idx of placedIdxs) {
-    if (!reached.has(idx)) out.push(normalizeEdge(SUSPECT_NODE, idx, randomLabel(rng)));
+    if (!reached.has(idx)) out.push(normalizeEdge(SUSPECT_NODE, idx));
   }
   return out;
 }
@@ -642,7 +640,7 @@ function applyConnectDrafts(s: CbState, ctx: GameCtx): void {
       const c = s.cases.find((x) => x.builder === id);
       if (c && c.placed.length === 0) {
         c.placed = d.placed;
-        c.edges = ensureSuspectPaths(d.placed, d.edges ?? [], ctx.rng);
+        c.edges = ensureSuspectPaths(d.placed, d.edges ?? []);
         c.placedAuto = false;
       }
     }
@@ -659,8 +657,8 @@ function endConnectStartWrite(s: CbState, ctx: GameCtx): void {
         { idx: 1, ...DEFAULT_CLUE_SPOTS[1] },
       ];
       c.edges = [
-        [SUSPECT_NODE, 0, randomLabel(ctx.rng)],
-        [0, 1, randomLabel(ctx.rng)],
+        [SUSPECT_NODE, 0],
+        [0, 1],
       ];
       c.placedAuto = true;
     }
@@ -1049,7 +1047,7 @@ export default defineGame<CbState, CbAction, CbSettings>({
         const c = s.cases.find((x) => x.builder === playerId);
         if (!c || c.placed.length > 0) return;
         c.placed = a.placed;
-        c.edges = a.edges.map(([x, y, label]) => normalizeEdge(x, y, label));
+        c.edges = a.edges.map(([x, y]) => normalizeEdge(x, y));
         c.placedAuto = false;
         delete s.drafts[playerId];
         const active = present(s);
@@ -1350,10 +1348,10 @@ export default defineGame<CbState, CbAction, CbSettings>({
           s: DEFAULT_CLUE_SPOTS[pos].s,
           r: DEFAULT_CLUE_SPOTS[pos].r,
         }));
-        const edges: BoardEdge[] = [normalizeEdge(SUSPECT_NODE, chosen[0], randomLabel(rng))];
+        const edges: BoardEdge[] = [normalizeEdge(SUSPECT_NODE, chosen[0])];
         for (let i = 1; i < chosen.length; i++) {
           const parent = rng.int(0, 1) === 0 ? SUSPECT_NODE : chosen[i - 1];
-          edges.push(normalizeEdge(parent, chosen[i], randomLabel(rng)));
+          edges.push(normalizeEdge(parent, chosen[i]));
         }
         return { type: 'connectBoard', round: 1, placed, edges };
       }

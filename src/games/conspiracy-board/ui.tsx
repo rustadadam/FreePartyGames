@@ -34,7 +34,6 @@ import {
   EvidenceMedia,
   EvidencePhoto,
   ZoomMarkBoard,
-  randomEdgeLabel,
   type LiveClue,
 } from './board';
 import type {
@@ -368,7 +367,7 @@ function ConnectStep({ view, send, assets, lobby }: { view: CbView; send(a: CbAc
     const spot = DEFAULT_CLUE_SPOTS[placed.length % DEFAULT_CLUE_SPOTS.length];
     play('pin');
     setPlaced([...placed, { idx, x: spot.x, y: spot.y, s: spot.s, r: spot.r, z: ++nextZ.current }]);
-    setEdges([...edges, normalizeEdge(SUSPECT_NODE, idx, randomEdgeLabel())]);
+    setEdges([...edges, normalizeEdge(SUSPECT_NODE, idx)]);
   };
 
   return (
@@ -457,7 +456,7 @@ function WriteStep({ view, send, assets, lobby }: { view: CbView; send(a: CbActi
         <RoundDots round={1} rounds={2} noun="Round" />
         <Timer deadline={view.deadline} total={view.writeMs} />
       </div>
-      <p class="cb-instruct">Write the conspiracy behind this board.</p>
+      <p class="cb-instruct">Write the conspiracy in a line or two.</p>
       {task && (
         <div class="cb-write-preview">
           <CaseBoardStage lead={task.lead} hand={task.hand} placed={task.placed} edges={task.edges} assets={assets} />
@@ -808,7 +807,7 @@ function GrandWriteStep({ view, send, assets, lobby }: { view: CbView; send(a: C
         <RoundDots round={2} rounds={2} noun="Round" />
         <Timer deadline={view.deadline} total={view.writeMs} />
       </div>
-      <p class="cb-instruct">Tie all 3 conspiracies to {pick?.label ?? 'your Mastermind'}.</p>
+      <p class="cb-instruct">Tie all 3 conspiracies to {pick?.label ?? 'your Mastermind'} in a line or two.</p>
       {pick && (
         <div class="cb-master-preview">
           <EvidenceMedia evidence={pick.photo} assets={assets} caption={pick.label} stamp="MASTERMIND" pin="pin" />
@@ -1078,7 +1077,7 @@ function GrandBoardWeb({
       <div class={`cb-web-board${zoomReveal ? ' is-zoom-reveal' : ''}`}>
         <svg class="cb-web-strings" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {topCases.map((c, i) => (
-            <line key={c.id} x1={50} y1={72} x2={xs[i]} y2={15} stroke="var(--cb-string)" stroke-width="0.55" />
+            <line key={c.id} x1={50} y1={80} x2={xs[i]} y2={22} stroke="var(--cb-string)" stroke-width="0.55" />
           ))}
         </svg>
         <div class="cb-web-top-row" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
@@ -1394,10 +1393,10 @@ function Rules() {
       story="King Mustard's soup has vanished again, and the whole court is whispering. Snap your friends as suspects, pin the clues to the corkboard, tie red strings between them, and write the conspiracy that fits. Only the best three reach the grand finale, where one Mastermind is blamed for them all."
       how={[
         'Snap: take a photo of a friend in the room and name them, then snap a clue and title it. Shuffle deals a royal card instead.',
-        'Connect: pin a suspect, a friend and two clues to the cork, then tie strings between them. Tap a string’s tag to change what it says. Link two cards again to cut the string.',
-        'Write and mark: write the conspiracy behind another player’s board, then circle the proof in red.',
+        'Connect: pin a suspect, a friend and two clues to the cork, then tie red strings between them. Link two cards again to cut the string.',
+        'Write and mark: write the conspiracy behind another player’s board in a line or two, then circle the proof in red.',
         'Vote 1: rank your favorite conspiracies. The top 3 move on.',
-        'Mastermind: pick who is behind all 3, write the Grand Conspiracy, then vote for the best one.',
+        'Mastermind: pick who is behind all 3, write the Grand Conspiracy in a line or two, then vote for the best one.',
       ]}
       scoring={[
         'Vote 1: +150 for a 1st choice, +100 for a 2nd and +50 for a 3rd, to both the board’s builder and its writer.',
