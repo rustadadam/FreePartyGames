@@ -77,14 +77,16 @@ function rig(s: CourtState, pid: string, i: 0 | 1, pure: boolean, readAsPure = p
   r.illusionistId = null;
 }
 
-function swap(g: Game, a: string, b: string, ia: 0 | 1 = 0, ib: 0 | 1 = 0, bless: { a?: boolean; b?: boolean } = {}) {
+type Power = 'bless' | 'curse';
+
+function swap(g: Game, a: string, b: string, ia: 0 | 1 = 0, ib: 0 | 1 = 0, power: { a?: Power; b?: Power } = {}) {
   const { s, act } = g;
   act(a, { type: 'offerTrade', round: s.round, toId: b });
   const offer = s.pendingOffers.find((o) => o.fromId === a && o.toId === b)!;
   act(b, { type: 'respondTrade', round: s.round, offerId: offer.id, accept: true });
   const trade = s.activeTrades.find((t) => t.aId === a && t.bId === b)!;
-  act(a, { type: 'pickTradeRelic', round: s.round, tradeId: trade.id, relicIndex: ia, ...(bless.a ? { bless: true } : {}) });
-  act(b, { type: 'pickTradeRelic', round: s.round, tradeId: trade.id, relicIndex: ib, ...(bless.b ? { bless: true } : {}) });
+  act(a, { type: 'pickTradeRelic', round: s.round, tradeId: trade.id, relicIndex: ia, ...(power.a ? { [power.a]: true } : {}) });
+  act(b, { type: 'pickTradeRelic', round: s.round, tradeId: trade.id, relicIndex: ib, ...(power.b ? { [power.b]: true } : {}) });
 }
 
 /** The relic `pid` got in their last trade this round (still in hand). */
@@ -140,6 +142,24 @@ describe('setup, roles and teams', () => {
     expect([...heraldSides].sort()).toEqual(['loyalists', 'usurpers']);
   });
 
+  it('always deals a Defiler, and the Herald never takes the only one, the Prince or the Pretender', () => {
+    for (let n = 5; n <= 25; n++) {
+      const ids = Array.from({ length: n }, (_, i) => `p${i}`);
+      let heralds = 0;
+      for (let seed = 1; seed <= 40; seed++) {
+        const { roles, teams } = assignRoles(ids, new Rng(seed * 31 + n));
+        const list = Object.values(roles);
+        expect(list.filter((r) => r === 'defiler').length).toBeGreaterThanOrEqual(1);
+        expect(list.filter((r) => r === 'prince')).toHaveLength(1);
+        expect(list.filter((r) => r === 'pretender')).toHaveLength(1);
+        expect(ids.filter((id) => teams[id] === 'usurpers')).toHaveLength(usurperCountFor(n));
+        if (n < 8) expect(list).not.toContain('illusionist'); // the Illusionist joins from 8 players
+        heralds += list.filter((r) => r === 'herald').length;
+      }
+      expect(heralds > 0).toBe(n >= 7);
+    }
+  });
+
   it('deals each player one Pure and one Cursed relic, with 80+ unique names and the trade minimum by size', () => {
     expect(RELIC_POOL.length).toBeGreaterThanOrEqual(80);
     expect(new Set(RELIC_POOL.map((r) => r.name)).size).toBe(RELIC_POOL.length);
@@ -187,24 +207,66 @@ describe('trading', () => {
     expect(g.view('p2').you!.canBless).toBe(true);
     expect(g.view('p3').you!.canBless).toBe(false);
 
-    swap(g, 'p2', 'p9', 0, 0, { a: true });
+    swap(g, 'p2', 'p9', 0, 0, { a: 'bless' });
     expect(lastReceived(s, 'p9')).toMatchObject({ pure: true, readAsPure: true });
     expect(g.view('p2').you!.canBless).toBe(false);
 
-    swap(g, 'p2', 'p8', 1, 0, { a: true }); // second bless in one round is ignored
+    swap(g, 'p2', 'p8', 1, 0, { a: 'bless' }); // second bless in one round is ignored
     expect(lastReceived(s, 'p8')).toMatchObject({ pure: false, readAsPure: false });
 
     rig(s, 'p3', 0, false);
-    swap(g, 'p3', 'p8', 0, 0, { a: true }); // a non-Blesser asking to bless changes nothing
+    swap(g, 'p3', 'p8', 0, 0, { a: 'bless' }); // a non-Blesser asking to bless changes nothing
     expect(lastReceived(s, 'p8').pure).toBe(false);
   });
 
-  it('Defiler hands over Cursed relics; the Illusionist hands over relics that read Pure', () => {
+  it('lets the Defiler curse once a round, only by choice, and only the Defiler', () => {
+    const g = cast();
+    const { s, act } = g;
+    for (const i of [0, 1] as const) rig(s, 'p4', i, true);
+    expect(g.view('p4').you!.canCurse).toBe(true);
+    expect(g.view('p4').you!.canBless).toBe(false);
+    expect(g.view('p2').you!.canCurse).toBe(false);
+
+    swap(g, 'p4', 'p7', 0, 0); // no choice, no curse
+    expect(lastReceived(s, 'p7')).toMatchObject({ pure: true, readAsPure: true });
+    expect(g.view('p4').you!.canCurse).toBe(true);
+
+    // A cancelled trade does not spend it.
+    act('p4', { type: 'offerTrade', round: 1, toId: 'p8' });
+    act('p8', { type: 'respondTrade', round: 1, offerId: s.pendingOffers[0].id, accept: true });
+    const open = s.activeTrades[0];
+    act('p4', { type: 'pickTradeRelic', round: 1, tradeId: open.id, relicIndex: 0, curse: true });
+    act('p4', { type: 'cancelTrade', round: 1 });
+    expect(g.view('p4').you!.canCurse).toBe(true);
+
+    swap(g, 'p4', 'p9', 1, 0, { a: 'curse' });
+    expect(lastReceived(s, 'p9')).toMatchObject({ pure: false, readAsPure: false, illusionistId: null });
+    expect(s.stats.defiled.p4).toBe(1);
+    expect(g.view('p4').you!.canCurse).toBe(false);
+
+    rig(s, 'p4', 0, true);
+    swap(g, 'p4', 'p3', 0, 0, { a: 'curse' }); // a second curse in one round is ignored
+    expect(lastReceived(s, 'p3')).toMatchObject({ pure: true });
+
+    rig(s, 'p7', 0, true);
+    swap(g, 'p7', 'p8', 0, 0, { a: 'curse' }); // a non-Defiler asking to curse changes nothing
+    expect(lastReceived(s, 'p8').pure).toBe(true);
+
+    g.timer('promenade');
+    finishRound(g);
+    g.timer('audience');
+    g.timer('veto');
+    g.timer('veto-reveal');
+    expect(g.view('p4').you!.canCurse).toBe(true); // a fresh round
+  });
+
+  it('curses a relic an Illusionist had marked, and the Illusionist hands over relics that read Pure', () => {
     const g = cast();
     const { s } = g;
-    rig(s, 'p4', 0, true);
-    swap(g, 'p4', 'p7', 0, 0);
-    expect(lastReceived(s, 'p7')).toMatchObject({ pure: false, readAsPure: false });
+    rig(s, 'p4', 0, false, true);
+    s.hands.p4[0].illusionistId = 'p5';
+    swap(g, 'p4', 'p7', 0, 0, { a: 'curse' });
+    expect(lastReceived(s, 'p7')).toMatchObject({ pure: false, readAsPure: false, illusionistId: null });
 
     rig(s, 'p5', 0, false);
     swap(g, 'p5', 'p8', 0, 0);
@@ -234,6 +296,27 @@ describe('trading', () => {
     expect(mine.partnerId).toBe('p8');
     expect(mine.got).toEqual(theirs.gave);
     expect(mine.gave).toEqual(theirs.got);
+  });
+
+  it('tells a trade partner when the trade is called off or the other side leaves', () => {
+    const g = cast();
+    const { s, act } = g;
+    const open = (from: string, to: string) => {
+      act(from, { type: 'offerTrade', round: 1, toId: to });
+      act(to, { type: 'respondTrade', round: 1, offerId: s.pendingOffers.find((o) => o.fromId === from)!.id, accept: true });
+    };
+    open('p7', 'p8');
+    act('p7', { type: 'cancelTrade', round: 1 });
+    expect(s.activeTrades).toHaveLength(0);
+    expect(g.view('p8').you!.notice?.text).toBe('P7 called off the trade.');
+
+    open('p7', 'p8');
+    game.onPlayerLeave!(s, g.ctx, 'p8');
+    expect(g.view('p7').you!.notice?.text).toBe('P8 left the court.');
+
+    act('p2', { type: 'offerTrade', round: 1, toId: 'p3' });
+    game.onPlayerLeave!(s, g.ctx, 'p3');
+    expect(g.view('p2').you!.notice?.text).toBe('P3 left the court.');
   });
 
   it('ignores stale rounds and refuses Ready below the trade minimum', () => {
@@ -309,8 +392,8 @@ describe('the bell: end-of-Promenade information', () => {
       rig(s, 'p8', 0, true);
       rig(s, 'p8', 1, true); // a Loyalist handing over Pure: true
       rig(s, 'p4', 0, true);
-      rig(s, 'p4', 1, true); // the Defiler hands over Cursed: true to a Usurper
-      for (const q of ['p7', 'p4', 'p8']) swap(g, 'p6', q);
+      rig(s, 'p4', 1, true); // the Defiler hands over a Pure relic he curses: Cursed, true to a Usurper
+      for (const q of ['p7', 'p4', 'p8']) swap(g, 'p6', q, 0, 0, q === 'p4' ? { b: 'curse' } : {});
       g.timer('promenade');
       const clue = s.roleClues.p6!;
       expect(clue.kind).toBe('herald');
@@ -466,6 +549,7 @@ describe('Illusionist feedback', () => {
     for (const q of ['p7', 'p8', 'p6']) swap(g, 'p3', q);
     rig(s, 'p5', 0, false);
     swap(g, 'p5', 'p8', 0, 0); // p8 now holds the Illusionist's Cursed relic, reading Pure
+    rig(s, 'p5', 0, false); // (the first swap brought p8's relic into that hand)
     swap(g, 'p5', 'p3', 0, 0); // and the Appraiser's last relic is another of them
     const p8Relic = lastReceived(s, 'p8');
     const p3Relic = lastReceived(s, 'p3');

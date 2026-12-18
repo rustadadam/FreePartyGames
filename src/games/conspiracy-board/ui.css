@@ -678,16 +678,57 @@
 }
 
 /* ---- Step 4B: Write Conspiracy ---- */
-.cb-write-preview {
-  /* The board is the main thing: the biggest square the page leaves, after the head, line, box and button. */
-  width: min(100%, max(200px, calc(var(--fill-h, 640px) - 268px)));
-  margin-inline: auto;
+/* The two write pages: the picture takes every pixel the head, line, box and button leave, and the box and button sit at the foot.
+   The page is as tall as the phone is without its keyboard (--cb-rest-h, measured by useRestingPhone), never the shrunken
+   visual viewport, so the keyboard does not squeeze the picture: the page scrolls instead. */
+.cb-write-page,
+.cb-master-write {
+  /* The body's portrait padding, written out: the shell tightens --phone-pad-* once a keyboard makes the viewport short and wide. */
+  --cb-fill-h: calc(var(--cb-rest-h, var(--vvh, 100dvh)) - var(--phone-top) - 2 * var(--s3) - var(--safe-b));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(200px, 1fr) auto auto;
+  min-height: var(--cb-fill-h);
 }
 
-/* The story is a line or two (80 characters): a small box, about two and a half lines tall. */
+.cb-master-write:has(.cb-top-strip) {
+  grid-template-rows: auto auto minmax(140px, 1fr) auto auto auto;
+}
+
+/* Held sideways, the shell's tighter landscape padding applies for good. */
+.cb-write-page.is-wide,
+.cb-master-write.is-wide {
+  --cb-fill-h: calc(var(--cb-rest-h, var(--vvh, 100dvh)) - var(--phone-top) - var(--phone-pad-t) - var(--phone-pad-b));
+}
+
+.cb-write-preview,
+.cb-master-write .cb-master-preview {
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  /* The cell is the container: the picture is the biggest square (or Polaroid) that fits it. */
+  container-type: size;
+}
+
+/* The board is the page: it may run out into the side padding, leaving 6px to the screen edge. */
+.cb-write-preview {
+  width: auto;
+  margin-inline: calc(6px - var(--gutter));
+}
+
+.cb-write-preview > .cb-board-canvas {
+  width: min(100cqw, 100cqh);
+}
+
+.cb-master-write .cb-master-preview > .cb-polaroid {
+  width: min(100cqw, 100cqh / 1.15);
+}
+
+/* The story is a line or two (80 characters): a compact box, two lines tall. */
 .cb-field {
   display: grid;
-  height: calc(2.5 * 1.25 * 16px + 2 * var(--s2) + 4px);
+  height: calc(2 * 1.25 * 16px + 2 * var(--s2) + 4px);
 }
 
 .cb-textarea {
@@ -695,6 +736,8 @@
   min-height: 0;
   padding: var(--s2) var(--s3);
   resize: none;
+  /* The browser's own textarea font is monospace, which turns 80 characters into three lines. */
+  font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.25;
   background: var(--cb-paper);
@@ -1001,15 +1044,6 @@
   margin-inline: auto;
 }
 
-/* On the Grand write page the Mastermind photo takes what the small box leaves (less the Top 3 strip when no TV shows it). */
-.cb-master-write .cb-master-preview {
-  width: min(100%, max(150px, calc((var(--fill-h, 640px) - 250px) / 1.15)));
-}
-
-.cb-master-write:has(.cb-top-strip) .cb-master-preview {
-  width: min(100%, max(130px, calc((var(--fill-h, 640px) - 370px) / 1.15)));
-}
-
 .cb-finale-lookup {
   flex: 1;
   display: grid;
@@ -1118,8 +1152,8 @@
   }
 
   .cb-drop,
-  .cb-write-page,
-  .cb-master-write,
+  .cb-write-page.is-wide,
+  .cb-master-write.is-wide,
   .cb-finale-phone {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
@@ -1131,23 +1165,23 @@
   }
 
   .cb-drop .cb-head,
-  .cb-write-page .cb-head,
-  .cb-master-write .cb-head,
+  .cb-write-page.is-wide .cb-head,
+  .cb-master-write.is-wide .cb-head,
   .cb-finale-phone .cb-head {
     grid-column: 2;
     grid-row: 1;
   }
 
   .cb-drop .cb-instruct,
-  .cb-write-page .cb-instruct,
-  .cb-master-write .cb-instruct {
+  .cb-write-page.is-wide .cb-instruct,
+  .cb-master-write.is-wide .cb-instruct {
     grid-column: 2;
     grid-row: 2;
   }
 
   .cb-drop .cb-single-slot,
-  .cb-write-page .cb-write-preview,
-  .cb-master-write .cb-master-preview,
+  .cb-write-page.is-wide .cb-write-preview,
+  .cb-master-write.is-wide .cb-master-preview,
   .cb-finale-phone .cb-finale-lookup,
   .cb-finale-phone .cb-canon-card {
     grid-column: 1;
@@ -1161,12 +1195,12 @@
     grid-row: 3;
   }
 
-  .cb-master-write .cb-top-strip {
+  .cb-master-write.is-wide .cb-top-strip {
     display: none;
   }
 
-  .cb-write-page .cb-field,
-  .cb-master-write .cb-field {
+  .cb-write-page.is-wide .cb-field,
+  .cb-master-write.is-wide .cb-field {
     grid-column: 2;
     grid-row: 3;
     align-self: center;
@@ -1180,8 +1214,8 @@
   }
 
   .cb-drop .cb-dock,
-  .cb-write-page .cb-dock,
-  .cb-master-write .cb-dock,
+  .cb-write-page.is-wide .cb-dock,
+  .cb-master-write.is-wide .cb-dock,
   .cb-finale-phone .cb-dock {
     grid-column: 2;
     grid-row: 4;
@@ -1193,14 +1227,41 @@
     width: min(100%, 195px);
   }
 
-  .cb-write-preview {
-    width: min(100%, calc(var(--fill-h) - 12px));
+  /* The write pages (held sideways, .is-wide): the picture on the left, sized to the phone without its keyboard (--cb-fill-h), the box and button on the right. */
+  .cb-write-page.is-wide,
+  .cb-master-write.is-wide,
+  .cb-master-write.is-wide:has(.cb-top-strip) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-rows: auto auto 1fr auto;
+    min-height: var(--cb-fill-h);
   }
 
-  .cb-master-preview,
-  .cb-master-write .cb-master-preview,
-  .cb-master-write:has(.cb-top-strip) .cb-master-preview {
+  .cb-write-page.is-wide .cb-write-preview,
+  .cb-master-write.is-wide .cb-master-preview {
+    container-type: normal;
+    display: block;
+  }
+
+  .cb-write-page.is-wide .cb-write-preview {
+    width: min(100%, calc(var(--cb-fill-h) - 12px));
+    margin-inline: 0;
+  }
+
+  .cb-write-page.is-wide .cb-write-preview > .cb-board-canvas {
+    width: 100%;
+  }
+
+  .cb-master-preview {
     width: min(100%, calc((var(--fill-h) - 12px) / 1.15));
+  }
+
+  .cb-master-write.is-wide .cb-master-preview,
+  .cb-master-write.is-wide:has(.cb-top-strip) .cb-master-preview {
+    width: min(100%, calc((var(--cb-fill-h) - 12px) / 1.15));
+  }
+
+  .cb-master-write.is-wide .cb-master-preview > .cb-polaroid {
+    width: 100%;
   }
 }
 
@@ -1503,11 +1564,21 @@
 @keyframes cb-police-zoom {
   0%,
   50% {
-    transform: translateY(calc(-50% + var(--web-master-h) / 2)) scale(2.5);
+    transform: translateY(calc(50% - var(--web-master-top))) scale(2.5);
     animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
   }
   100% {
     transform: none;
+  }
+}
+
+/* When the notes hang below the frame, the camera keeps moving down until they are in view (--web-pan is measured). */
+@keyframes cb-web-pan {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(calc(-1 * var(--web-pan) - 1.2 * var(--u)));
   }
 }
 
@@ -1523,9 +1594,11 @@
 
 .cb-web-board {
   /* Pictures first: big boards, a big Mastermind, small notes. */
-  --web-board: min(calc(32 * var(--u)), calc(100cqh - var(--web-master-h) - 12 * var(--u)));
+  --web-board: min(calc(32 * var(--u)), calc(100cqh - var(--web-master-h) - 13.5 * var(--u)));
   --web-master: calc(14 * var(--u));
   --web-master-h: calc(var(--web-master) * 1.4);
+  /* The Mastermind hangs from the top edge, with room for its pin above the photo. */
+  --web-master-top: calc(var(--web-master-h) / 2 + 1.5 * var(--u));
   position: relative;
   display: grid;
   grid-template-rows: auto auto;
@@ -1536,18 +1609,30 @@
   width: 100%;
   height: 100%;
   /* The centre of the Mastermind: the zoom is a close-up on it. */
-  transform-origin: 50% calc(100% - var(--web-master-h) / 2);
+  transform-origin: 50% var(--web-master-top);
 }
 
 /* A squarer frame has taller notes (three lines), so the boards give a little back. */
 @media (max-aspect-ratio: 3/2) {
   .cb-web-board {
-    --web-board: min(calc(28 * var(--u)), calc(100cqh - var(--web-master-h) - 12 * var(--u)));
+    --web-board: min(calc(28 * var(--u)), calc(100cqh - var(--web-master-h) - 13.5 * var(--u)));
   }
 }
 
 .cb-web-board.is-zoom-reveal {
   animation: cb-police-zoom 3s both;
+}
+
+/* No zoom (tally, picking): a beat to read the top, then the pan. */
+.cb-web-board.is-panning {
+  animation: cb-web-pan 1.5s cubic-bezier(0.45, 0, 0.2, 1) 1.5s forwards;
+}
+
+/* After the zoom's 3 s and a beat's rest. */
+.cb-web-board.is-zoom-reveal.is-panning {
+  animation:
+    cb-police-zoom 3s both,
+    cb-web-pan 1.5s cubic-bezier(0.45, 0, 0.2, 1) 3.5s forwards;
 }
 
 .cb-web-strings {
@@ -1557,6 +1642,17 @@
   height: 100%;
   pointer-events: none;
   z-index: 1;
+}
+
+.cb-web-string {
+  stroke: var(--cb-string);
+  stroke-width: calc(0.4 * var(--u));
+}
+
+/* Where a string meets the Mastermind card: a pin, centred on the point. */
+.cb-web-anchor {
+  z-index: 4;
+  transform: translate(-50%, -50%);
 }
 
 .cb-web-top-row {
@@ -1623,7 +1719,8 @@
 .cb-web-center {
   z-index: 3;
   width: var(--web-master);
-  align-self: end;
+  align-self: start;
+  margin-top: calc(1.5 * var(--u));
 }
 
 .cb-web-center .cb-stamp {
@@ -1709,7 +1806,13 @@
   .cb-stamp,
   .cb-show-case-screen,
   .cb-grand-showcase,
-  .cb-web-board.is-zoom-reveal {
+  .cb-web-board.is-zoom-reveal,
+  .cb-web-board.is-panning,
+  .cb-web-board.is-zoom-reveal.is-panning {
     animation: none;
+  }
+
+  .cb-web-board.is-panning {
+    transform: translateY(calc(-1 * var(--web-pan) - 1.2 * var(--u)));
   }
 }

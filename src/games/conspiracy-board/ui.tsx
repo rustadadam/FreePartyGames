@@ -1,6 +1,6 @@
 // Conspiracy Board UI. Motif: pinned Polaroids on toasted cork connected by labelled crimson string,
 // red-marker circles/arrows over evidence, and tilted crimson Operation Stamps.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
   Check,
   Download,
@@ -439,11 +439,51 @@ function ConnectStep({ view, send, assets, lobby }: { view: CbView; send(a: CbAc
   );
 }
 
+/**
+ * The phone as it is without its keyboard, so a page can size its picture once and keep it. A virtual keyboard
+ * shrinks the viewport (and can make an upright phone look wider than tall), and anything sized from that would
+ * squeeze the picture. The size is held while a text box has focus (unless the phone turns) and re-read when focus leaves.
+ */
+function useRestingPhone(): { style: Record<string, string>; wide: boolean } {
+  const read = () => ({ h: Math.round(window.visualViewport?.height ?? window.innerHeight), w: window.innerWidth });
+  const [rest, setRest] = useState(read);
+  useEffect(() => {
+    const typing = () => {
+      const el = document.activeElement;
+      return el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement;
+    };
+    let width = window.innerWidth;
+    let timer = 0;
+    const update = () => {
+      const turned = window.innerWidth !== width;
+      width = window.innerWidth;
+      if (turned || !typing()) setRest(read());
+    };
+    // Focus leaving a text box: the keyboard is closing, so wait for the viewport to settle.
+    const onFocusOut = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(update, 250);
+    };
+    const vv = window.visualViewport;
+    window.addEventListener('resize', update);
+    vv?.addEventListener('resize', update);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', update);
+      vv?.removeEventListener('resize', update);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+  return { style: { '--cb-rest-h': `${rest.h}px` }, wide: rest.w > rest.h };
+}
+
 function WriteStep({ view, send, assets, lobby }: { view: CbView; send(a: CbAction): void; assets: AssetMap; lobby: Lobby }) {
   const [text, setText] = useState('');
   const sent = !!view.you?.submitted;
   const task = view.you?.writeTask;
   const clean = text.trim();
+  const rest = useRestingPhone();
 
   useDraft(clean, (t) => send({ type: 'draft', round: 1, phase: 'write', text: t }), {
     deadline: view.deadline,
@@ -451,7 +491,7 @@ function WriteStep({ view, send, assets, lobby }: { view: CbView; send(a: CbActi
   });
 
   return (
-    <section class="cb-page cb-write-page">
+    <section class={`cb-page cb-write-page${rest.wide ? ' is-wide' : ''}`} style={rest.style}>
       <div class="cb-head">
         <RoundDots round={1} rounds={2} noun="Round" />
         <Timer deadline={view.deadline} total={view.writeMs} />
@@ -795,6 +835,7 @@ function GrandWriteStep({ view, send, assets, lobby }: { view: CbView; send(a: C
   const sent = !!view.you?.submitted;
   const clean = text.trim();
   const pick = view.you?.pick;
+  const rest = useRestingPhone();
 
   useDraft(clean, (t) => send({ type: 'draft', round: 2, phase: 'grand-write', text: t }), {
     deadline: view.deadline,
@@ -802,7 +843,7 @@ function GrandWriteStep({ view, send, assets, lobby }: { view: CbView; send(a: C
   });
 
   return (
-    <section class="cb-page cb-master-write">
+    <section class={`cb-page cb-master-write${rest.wide ? ' is-wide' : ''}`} style={rest.style}>
       <div class="cb-head">
         <RoundDots round={2} rounds={2} noun="Round" />
         <Timer deadline={view.deadline} total={view.writeMs} />
@@ -1055,6 +1096,40 @@ function gridDims(n: number): { cols: number; rows: number } {
   return { cols: Math.max(1, Math.ceil(n / rows)), rows };
 }
 
+type Pt = { x: number; y: number };
+
+/** Which edge of the Mastermind card each board's string leaves from: the sides for one or two boards, the bottom for the middle of three. */
+function stringSides(n: number): Array<'left' | 'bottom' | 'right'> {
+  return n >= 3 ? ['left', 'bottom', 'right'] : n === 2 ? ['left', 'right'] : ['left'];
+}
+
+/**
+ * The strings' endpoints in the board's layout pixels. Rects are read live, then divided by the board's
+ * current scale and taken from its origin, so the zoom and the pan (which only scale and translate) cancel out.
+ */
+function measureWeb(board: HTMLElement, center: HTMLElement, row: HTMLElement) {
+  const b = board.getBoundingClientRect();
+  const k = board.offsetWidth > 0 ? b.width / board.offsetWidth : 1;
+  const at = (x: number, y: number): Pt => ({ x: (x - b.left) / k, y: (y - b.top) / k });
+  const card = (center.firstElementChild ?? center).getBoundingClientRect();
+  const clusters = Array.from(row.querySelectorAll<HTMLElement>('.cb-web-cluster-board'));
+  const sides = stringSides(clusters.length);
+  const strings = clusters.map((el, i): [Pt, Pt] => {
+    const side = sides[i];
+    const from =
+      side === 'left'
+        ? at(card.left, card.top + card.height / 2)
+        : side === 'right'
+          ? at(card.right, card.top + card.height / 2)
+          : at(card.left + card.width / 2, card.bottom);
+    // The suspect's pin, or the top of the board if it has none.
+    const pin = el.querySelector('.cb-board-lead .cb-pin')?.getBoundingClientRect();
+    const r = pin ?? el.getBoundingClientRect();
+    return [from, at(r.left + r.width / 2, pin ? r.top + r.height / 2 : r.top)];
+  });
+  return { w: board.offsetWidth, h: board.offsetHeight, strings };
+}
+
 function GrandBoardWeb({
   topCases,
   center,
@@ -1071,16 +1146,59 @@ function GrandBoardWeb({
   zoomReveal?: boolean;
 }) {
   const cols = Math.max(1, topCases.length);
-  const xs = cols === 1 ? [50] : cols === 2 ? [25, 75] : [16.67, 50, 83.33];
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
+  // How far the notes hang below the viewport (px), so the camera can keep panning down to them.
+  const [pan, setPan] = useState(0);
+  // The strings, in the board's own layout pixels: [from the Mastermind card, to a board's pin].
+  const [web, setWeb] = useState<{ w: number; h: number; strings: Array<[Pt, Pt]> } | null>(null);
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const board = boardRef.current;
+    const row = rowRef.current;
+    const center = centerRef.current;
+    if (!viewport || !board || !row || !center) return;
+    // Layout offsets, not bounding boxes: the zoom animation scales the board and would skew those.
+    const measure = () => {
+      setPan(Math.max(0, Math.ceil(row.offsetTop + row.offsetHeight - viewport.clientHeight)));
+      setWeb(measureWeb(board, center, row));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(viewport);
+    ro.observe(row);
+    ro.observe(center);
+    return () => ro.disconnect();
+  }, [topCases.length, center === null]);
+  const cls = ['cb-web-board', zoomReveal && 'is-zoom-reveal', pan > 0 && 'is-panning'].filter(Boolean).join(' ');
   return (
-    <div class="cb-web-viewport">
-      <div class={`cb-web-board${zoomReveal ? ' is-zoom-reveal' : ''}`}>
-        <svg class="cb-web-strings" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          {topCases.map((c, i) => (
-            <line key={c.id} x1={50} y1={80} x2={xs[i]} y2={22} stroke="var(--cb-string)" stroke-width="0.55" />
-          ))}
-        </svg>
-        <div class="cb-web-top-row" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div class="cb-web-viewport" ref={viewportRef}>
+      <div class={cls} ref={boardRef} style={pan > 0 ? { '--web-pan': `${pan}px` } : undefined}>
+        {web && (
+          <>
+            <svg class="cb-web-strings" viewBox={`0 0 ${web.w} ${web.h}`} aria-hidden="true">
+              {web.strings.map(([from, to], i) => (
+                <line key={i} class="cb-web-string" x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
+              ))}
+            </svg>
+            {web.strings.map(([from], i) => (
+              <span key={i} class="cb-pin cb-web-anchor" style={{ left: `${from.x}px`, top: `${from.y}px` }} aria-hidden="true" />
+            ))}
+          </>
+        )}
+        <div class="cb-web-center" ref={centerRef}>
+          {center ? (
+            <EvidenceMedia evidence={center.photo} assets={assets} caption={center.label} stamp={stamp} pin="pin" />
+          ) : (
+            <div class="cb-center-placeholder">
+              <span class="cb-pin" aria-hidden="true" />
+              <span>WHO IS THE MASTERMIND?</span>
+            </div>
+          )}
+        </div>
+        <div class="cb-web-top-row" ref={rowRef} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
           {topCases.map((c, i) => (
             <div key={c.id} class="cb-web-cluster">
               <div class="cb-web-cluster-board">
@@ -1101,16 +1219,6 @@ function GrandBoardWeb({
               </div>
             </div>
           ))}
-        </div>
-        <div class="cb-web-center">
-          {center ? (
-            <EvidenceMedia evidence={center.photo} assets={assets} caption={center.label} stamp={stamp} pin="pin" />
-          ) : (
-            <div class="cb-center-placeholder">
-              <span class="cb-pin" aria-hidden="true" />
-              <span>WHO IS THE MASTERMIND?</span>
-            </div>
-          )}
         </div>
       </div>
     </div>

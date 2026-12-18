@@ -27,7 +27,7 @@
     }
   ],
   "vars": {
-    "DEV_BOTS": "1"
+    "DEV_BOTS": "0"
   },
   "migrations": [
     {

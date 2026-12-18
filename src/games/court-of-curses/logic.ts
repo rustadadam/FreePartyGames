@@ -44,6 +44,8 @@ export const actionSchema = z.discriminatedUnion('type', [
     relicIndex: z.union([z.literal(0), z.literal(1)]),
     /** Only the Blesser, once a round: bless the relic being handed over. Ignored otherwise. */
     bless: z.boolean().optional(),
+    /** Only the Defiler, once a round: curse the relic being handed over. Ignored otherwise. */
+    curse: z.boolean().optional(),
   }).strict(),
   z.object({
     type: z.literal('cancelTrade'),
@@ -116,8 +118,9 @@ interface ActiveTrade {
   bId: string;
   aRelicIndex: 0 | 1 | null;
   bRelicIndex: 0 | 1 | null;
-  aBless: boolean;
-  bBless: boolean;
+  /** The Blesser's bless or the Defiler's curse, asked for with this pick. */
+  aPower: boolean;
+  bPower: boolean;
 }
 
 /** A relic as it was at hand-over, after every power applied. */
@@ -246,7 +249,8 @@ export interface CourtState {
   offerErrors: Record<string, { seq: number; text: string }>;
   notices: Record<string, { seq: number; text: string }>;
   lastTrades: Record<string, { seq: number; partnerId: string; gave: PublicRelic; got: PublicRelic }>;
-  blessedThisRound: string[];
+  /** Players whose once-a-round hand-over power (bless or curse) is spent this round. */
+  powerUsedThisRound: string[];
   promenadeReady: string[];
   offerChoices: Record<string, OfferChoice>;
   audienceReady: string[];
@@ -302,6 +306,8 @@ export interface PlayerView {
   lastTrade: { seq: number; partnerId: string; gave: PublicRelic; got: PublicRelic } | null;
   /** The Blesser may bless the relic they hand over now. */
   canBless: boolean;
+  /** The Defiler may curse the relic they hand over now. */
+  canCurse: boolean;
   /** A role with an end-of-Promenade power that did not reach `tradeTarget` trades this round. */
   powerLocked: boolean;
   /** This round's end-of-Promenade information (from the Offering on). Null for roles without one, or when locked. */
@@ -383,36 +389,50 @@ export function tradeTargetFor(n: number): number {
 }
 
 /**
- * Vault targets: [players, Pure points the Loyalists need, Cursed points the Usurpers need].
- * Tuned with a balance simulation against this file (Loyalists about 50% with no Vetoes, 15+ points
- * better with perfect Vetoes, 4 to 5 rounds). Sizes in between are interpolated.
+ * Vault targets by room size: [Pure points the Loyalists need, Cursed points the Usurpers need].
+ * Tuned with a balance simulation against this file, run at every size from 5 to 25 with 2,500 to 3,000
+ * games per cell. The Usurpers always hold the Pretender and a Defiler (who curses the first Pure relic he
+ * hands over each round), offer a Cursed relic in about 60% of rounds and blend in otherwise; the Blesser
+ * blesses; Loyalists offer a relic they know reads Pure and Inspect about 30% of the time when they know
+ * nothing. Aim: with no Vetoes the Loyalists win about 45% of games (40 to 50), perfect Vetoes (always a
+ * real Usurper, never the Prince) add at least 15 points, and a game lasts 4 to 5 rounds. Result: 41 to 48%
+ * with no Vetoes (51% at 8, where one target point moves it between 38% and 51%), perfect Vetoes add 28 to 43
+ * points, games last 4.3 to 4.9 rounds (up to 5.3 with perfect Vetoes). Results move several points per
+ * target point, so the table is not smooth: each size was set by its own runs.
+ * A per-size table, because the Usurper count steps (2n/5 rounded down).
  */
-const VAULT_ANCHORS: readonly (readonly [number, number, number])[] = [
-  [5, 11, 16],
-  [6, 13, 17],
-  [7, 16, 17],
-  [8, 12, 25],
-  [10, 14, 33],
-  [12, 19, 35],
-  [16, 22, 48],
-  [20, 24, 60],
-  [25, 30, 78],
-];
+const VAULT_TARGETS: Record<number, readonly [number, number]> = {
+  5: [11, 13],
+  6: [14, 14],
+  7: [16, 15],
+  8: [17, 17],
+  9: [19, 17],
+  10: [20, 23],
+  11: [22, 23],
+  12: [25, 24],
+  13: [26, 26],
+  14: [27, 26],
+  15: [29, 33],
+  16: [30, 32],
+  17: [32, 32],
+  18: [33, 34],
+  19: [36, 36],
+  20: [37, 42],
+  21: [39, 42],
+  22: [41, 42],
+  23: [43, 46],
+  24: [44, 45],
+  25: [45, 53],
+};
 
 export function vaultTargetsFor(n: number): { pureTarget: number; cursedTarget: number } {
-  const first = VAULT_ANCHORS[0];
-  const last = VAULT_ANCHORS[VAULT_ANCHORS.length - 1];
-  if (n <= first[0]) return { pureTarget: first[1], cursedTarget: first[2] };
-  if (n >= last[0]) return { pureTarget: last[1], cursedTarget: last[2] };
-  const hi = VAULT_ANCHORS.findIndex((a) => a[0] >= n);
-  const [n0, p0, c0] = VAULT_ANCHORS[hi - 1];
-  const [n1, p1, c1] = VAULT_ANCHORS[hi];
-  const t = (n - n0) / (n1 - n0);
-  return { pureTarget: Math.round(p0 + (p1 - p0) * t), cursedTarget: Math.round(c0 + (c1 - c0) * t) };
+  const [pureTarget, cursedTarget] = VAULT_TARGETS[Math.min(25, Math.max(5, Math.round(n)))];
+  return { pureTarget, cursedTarget };
 }
 
 const LOYAL_FILLERS: RoleId[] = ['blesser', 'appraiser'];
-const USURPER_FILLERS: RoleId[] = ['defiler', 'illusionist'];
+/** Extra Usurper seats beyond the Pretender and the one Defiler every court has, in dealing order. */
+const USURPER_EXTRAS: RoleId[] = ['illusionist', 'defiler'];
 
 /** Assigns roles and teams for `n` players (`5..25`). */
 export function assignRoles(
@@ -427,18 +447,22 @@ export function assignRoles(
   const loyalCycle = rng.shuffle(LOYAL_FILLERS);
   for (let i = 0; loyal.length < lCount; i++) loyal.push(loyalCycle[i % loyalCycle.length]);
 
-  const usurper: RoleId[] = ['pretender'];
-  const usurperCycle = rng.shuffle(USURPER_FILLERS);
-  for (let i = 0; usurper.length < uCount; i++) usurper.push(usurperCycle[i % usurperCycle.length]);
+  // Every court has a Defiler: the Usurpers are the Pretender, a Defiler, then Illusionist, Defiler, ...
+  const usurper: RoleId[] = ['pretender', 'defiler'];
+  for (let i = 0; usurper.length < uCount; i++) usurper.push(USURPER_EXTRAS[i % USURPER_EXTRAS.length]);
 
-  // The Herald: sometimes, from seven players, replacing one filler on a random side.
+  // The Herald: sometimes, from seven players, replacing one filler on a random side. Never the Prince, the
+  // Pretender or the court's only Defiler; a side with no seat to take hands the Herald to the other side.
   if (n >= 7 && rng.chance(0.5)) {
-    const sides: [Team, RoleId[]][] = rng.shuffle([
-      ['loyalists', loyal],
-      ['usurpers', usurper],
-    ] as [Team, RoleId[]][]);
-    const side = sides.find(([, list]) => list.length > 1);
-    if (side) side[1][rng.int(1, side[1].length - 1)] = 'herald';
+    const seatsFor = (list: RoleId[]) =>
+      list.flatMap((role, i) => {
+        if (role === 'prince' || role === 'pretender') return [];
+        if (role === 'defiler' && list.filter((r) => r === 'defiler').length < 2) return [];
+        return [i];
+      });
+    const sides = rng.shuffle([loyal, usurper]).map((list) => ({ list, seats: seatsFor(list) }));
+    const side = sides.find((x) => x.seats.length > 0);
+    if (side) side.list[rng.pick(side.seats)] = 'herald';
   }
 
   const seats = rng.shuffle([
@@ -590,7 +614,7 @@ function startRoundPromenade(s: CourtState, ctx: GameCtx): void {
   s.offerErrors = {};
   s.notices = {};
   s.lastTrades = {};
-  s.blessedThisRound = [];
+  s.powerUsedThisRound = [];
   s.promenadeReady = [];
   s.offerChoices = {};
   s.audienceReady = [];
@@ -599,23 +623,37 @@ function startRoundPromenade(s: CourtState, ctx: GameCtx): void {
   ctx.setTimer('promenade', s.promenadeMs);
 }
 
-/** Powers that fire as a relic is handed over, in order: Defiler or Illusionist by role, then the Blesser's choice. */
-function applyHandOver(s: CourtState, pid: string, relic: RelicInstance, bless: boolean): void {
+/** Roles with a once-a-round hand-over power that the player chooses to use: Blesser (bless) and Defiler (curse). */
+function hasHandOverChoice(role: RoleId): boolean {
+  return role === 'blesser' || role === 'defiler';
+}
+
+function canUsePower(s: CourtState, pid: string): boolean {
+  return hasHandOverChoice(s.roles[pid]) && !s.powerUsedThisRound.includes(pid);
+}
+
+/** Turns a relic Pure (bless) or Cursed (curse): the truth and the reading both, with any Illusionist mark cleared. */
+function setRelicPurity(relic: RelicInstance, pure: boolean): void {
+  relic.pure = pure;
+  relic.readAsPure = pure;
+  relic.illusionistId = null;
+}
+
+/** Powers that fire as a relic is handed over: the Illusionist's by role, the Blesser's and Defiler's by choice. */
+function applyHandOver(s: CourtState, pid: string, relic: RelicInstance, usePower: boolean): void {
   const role = s.roles[pid];
-  if (role === 'defiler') {
-    if (relic.pure) s.stats.defiled[pid] = (s.stats.defiled[pid] ?? 0) + 1;
-    relic.pure = false;
-    relic.readAsPure = false;
-    relic.illusionistId = null;
-  } else if (role === 'illusionist') {
+  if (role === 'illusionist') {
     relic.readAsPure = true;
     relic.illusionistId = pid;
-  } else if (role === 'blesser' && bless && !s.blessedThisRound.includes(pid)) {
-    s.blessedThisRound.push(pid);
-    if (!relic.pure) s.stats.blessed[pid] = (s.stats.blessed[pid] ?? 0) + 1;
-    relic.pure = true;
-    relic.readAsPure = true;
-    relic.illusionistId = null;
+  } else if (usePower && canUsePower(s, pid)) {
+    s.powerUsedThisRound.push(pid);
+    if (role === 'defiler') {
+      if (relic.pure) s.stats.defiled[pid] = (s.stats.defiled[pid] ?? 0) + 1;
+      setRelicPurity(relic, false);
+    } else {
+      if (!relic.pure) s.stats.blessed[pid] = (s.stats.blessed[pid] ?? 0) + 1;
+      setRelicPurity(relic, true);
+    }
   }
 }
 
@@ -959,7 +997,8 @@ function playerView(s: CourtState, pid: string): PlayerView {
     offerError: s.phase === 'promenade' ? (s.offerErrors[pid] ?? null) : null,
     notice: s.phase === 'promenade' ? (s.notices[pid] ?? null) : null,
     lastTrade: s.phase === 'promenade' ? (s.lastTrades[pid] ?? null) : null,
-    canBless: s.phase === 'promenade' && role === 'blesser' && !s.blessedThisRound.includes(pid),
+    canBless: s.phase === 'promenade' && role === 'blesser' && canUsePower(s, pid),
+    canCurse: s.phase === 'promenade' && role === 'defiler' && canUsePower(s, pid),
     powerLocked: hasBellPower(role) && roundTrades.length < s.tradeTarget,
     clue: clueVisible ? (s.roleClues[pid] ?? null) : null,
     myChoice: s.offerChoices[pid] ?? null,
@@ -1061,7 +1100,7 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
       offerErrors: {},
       notices: {},
       lastTrades: {},
-      blessedThisRound: [],
+      powerUsedThisRound: [],
       promenadeReady: [],
       offerChoices: {},
       audienceReady: [],
@@ -1144,6 +1183,11 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         delete s.offerErrors[playerId];
         delete s.notices[playerId];
         s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId);
+        const ending = s.activeTrades.find((t) => t.aId === playerId || t.bId === playerId);
+        if (ending) {
+          const partner = ending.aId === playerId ? ending.bId : ending.aId;
+          setNotice(s, partner, `${s.names[playerId]} called off the trade.`);
+        }
         s.activeTrades = s.activeTrades.filter((t) => t.aId !== playerId && t.bId !== playerId);
         return;
       }
@@ -1162,7 +1206,11 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
           s.offerErrors[playerId] = { seq: s.nextOfferId++, text: `${s.names[offer.fromId]} stepped out.` };
           return;
         }
-        if (isInActiveTrade(s, playerId) || isInActiveTrade(s, offer.fromId)) return;
+        if (isInActiveTrade(s, playerId)) return;
+        if (isInActiveTrade(s, offer.fromId)) {
+          setNotice(s, playerId, `${s.names[offer.fromId]} is busy trading.`);
+          return;
+        }
 
         const alreadyTraded = s.roundTrades.some(
           (t) => (t.aId === offer.fromId && t.bId === playerId) || (t.aId === playerId && t.bId === offer.fromId),
@@ -1187,8 +1235,8 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
           bId: playerId,
           aRelicIndex: null,
           bRelicIndex: null,
-          aBless: false,
-          bBless: false,
+          aPower: false,
+          bPower: false,
         });
         return;
       }
@@ -1199,13 +1247,16 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         );
         if (idx === -1) return;
         const trade = s.activeTrades[idx];
-        const bless = !!action.bless && s.roles[playerId] === 'blesser' && !s.blessedThisRound.includes(playerId);
+        // Only the player's own power counts: a Blesser's `bless`, a Defiler's `curse`; spent powers are ignored.
+        const role = s.roles[playerId];
+        const asked = role === 'blesser' ? action.bless : role === 'defiler' ? action.curse : false;
+        const usePower = !!asked && canUsePower(s, playerId);
         if (trade.aId === playerId) {
           trade.aRelicIndex = action.relicIndex;
-          trade.aBless = bless;
+          trade.aPower = usePower;
         } else {
           trade.bRelicIndex = action.relicIndex;
-          trade.bBless = bless;
+          trade.bPower = usePower;
         }
 
         if (trade.aRelicIndex === null || trade.bRelicIndex === null) return;
@@ -1216,8 +1267,8 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
         const relicA = handA[trade.aRelicIndex];
         const relicB = handB[trade.bRelicIndex];
 
-        applyHandOver(s, trade.aId, relicA, trade.aBless);
-        applyHandOver(s, trade.bId, relicB, trade.bBless);
+        applyHandOver(s, trade.aId, relicA, trade.aPower);
+        applyHandOver(s, trade.bId, relicB, trade.bPower);
 
         handA[trade.aRelicIndex] = relicB;
         handB[trade.bRelicIndex] = relicA;
@@ -1326,6 +1377,16 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
   onPlayerLeave(s, ctx, playerId) {
     if (!s.playerIds.includes(playerId) || s.gone.includes(playerId)) return;
     s.gone.push(playerId);
+    // Tell whoever was mid-trade or had an offer open with the leaver.
+    const leftNotice = `${s.names[playerId]} left the court.`;
+    for (const o of s.pendingOffers) {
+      if (o.fromId === playerId) setNotice(s, o.toId, leftNotice);
+      else if (o.toId === playerId) setNotice(s, o.fromId, leftNotice);
+    }
+    for (const t of s.activeTrades) {
+      if (t.aId === playerId) setNotice(s, t.bId, leftNotice);
+      else if (t.bId === playerId) setNotice(s, t.aId, leftNotice);
+    }
     s.pendingOffers = s.pendingOffers.filter((o) => o.fromId !== playerId && o.toId !== playerId);
     s.activeTrades = s.activeTrades.filter((t) => t.aId !== playerId && t.bId !== playerId);
 
@@ -1422,6 +1483,8 @@ export default defineGame<CourtState, CourtAction, CourtSettings>({
             tradeId: you.activeTrade.id,
             relicIndex: index,
             ...(you.canBless && rng.chance(0.6) ? { bless: true } : {}),
+            // The Defiler curses about half the time, and likelier when the relic he hands over is Pure.
+            ...(you.canCurse && rng.chance(you.hand[index].mark === 'pure' ? 0.7 : 0.3) ? { curse: true } : {}),
           };
         }
 

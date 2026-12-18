@@ -29,7 +29,7 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     team: 'loyalists',
     cardDetail: 'After each Promenade, learn who holds two Pure relics and who holds two Cursed.',
     summary:
-      'After each Promenade you learn who holds two Pure relics and who holds two Cursed, by how they read. Your Pure offerings count double. If you are Vetoed, the Usurpers win.',
+      'After each Promenade you learn who holds two Pure relics and who holds two Cursed, by how they show. Your Pure offerings count double. If you are Vetoed, the Usurpers win.',
   },
   pretender: {
     id: 'pretender',
@@ -37,42 +37,42 @@ export const ROLES: Record<RoleId, RoleMeta> = {
     team: 'usurpers',
     cardDetail: 'After each Promenade, learn who holds two Pure relics and who holds two Cursed.',
     summary:
-      'After each Promenade you learn who holds two Pure relics and who holds two Cursed, by how they read. Your Cursed offerings count double. You may claim to be the Prince.',
+      "After each Promenade you learn who holds two Pure relics and who holds two Cursed, by how they show. Your Cursed offerings count double. If you're Vetoed, your Cursed offerings burn.",
   },
   blesser: {
     id: 'blesser',
     name: 'The Blesser',
     team: 'loyalists',
     cardDetail: 'Once a round, bless a relic as you hand it over. It turns Pure.',
-    summary: 'Once a round, when you hand a relic over in a trade, you may bless it. It turns Pure and reads Pure.',
+    summary: 'Once a round, when you hand a relic over in a trade, you may bless it. It turns Pure and shows Pure.',
   },
   appraiser: {
     id: 'appraiser',
     name: 'The Royal Appraiser',
     team: 'loyalists',
-    cardDetail: 'After each Promenade, learn how the last relic you received reads.',
-    summary: 'After each Promenade you learn whether the last relic you received reads Pure or Cursed.',
+    cardDetail: 'After each Promenade, learn how the last relic you received shows.',
+    summary: 'After each Promenade you learn whether the last relic you received shows Pure or Cursed.',
   },
   defiler: {
     id: 'defiler',
     name: 'The Defiler',
     team: 'usurpers',
-    cardDetail: 'Every relic you hand over in a trade turns Cursed.',
-    summary: 'Every relic you hand over in a trade turns Cursed, and stays Cursed in its new hands.',
+    cardDetail: 'Once a round, curse a relic as you hand it over. It turns Cursed.',
+    summary: 'Once a round, when you hand a relic over in a trade, you may curse it. It turns Cursed and shows Cursed.',
   },
   illusionist: {
     id: 'illusionist',
     name: 'The Illusionist',
     team: 'usurpers',
-    cardDetail: 'Relics you hand over read Pure. You hear when one fools a Loyalist.',
+    cardDetail: 'Relics you hand over show Pure. You hear when one fools a Loyalist.',
     summary:
-      'Relics you hand over read Pure to every Loyalist reading. You learn which relic fooled a Loyalist, and who holds it.',
+      'Relics you hand over show Pure to every Loyalist who looks. You learn which relic fooled a Loyalist, and who holds it.',
   },
   herald: {
     id: 'herald',
     name: 'The Herald',
     team: 'either',
-    cardDetail: 'After each Promenade, check one trade partner: did they hand you a relic true to their side?',
+    cardDetail: 'After each Promenade, check one partner: was their relic true to their side?',
     summary:
       'After each Promenade you pick up one random trade partner and learn whether the relic they handed you matches their side: Pure from a Loyalist, Cursed from a Usurper.',
   },
