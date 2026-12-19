@@ -1,7 +1,8 @@
 // npm run sim / npm run sim:quick: the browser party simulator. Starts `wrangler dev` (shared
 // lifecycle with smoke) and a Vite dev server in front of it, then plays rooms in headless
 // Chromium: one TV page (screen mode, the host) plus N phone pages, each in its own context.
-// Phones run their game's bot.act() (?autopilot=1); the TV skips once each phase is captured.
+// Phones run their game's bot.act() (?autopilot=1&hold=1: each pauses on a new phase or `sub` step until
+// it is captured); the TV skips once each phase is captured.
 // At every new phase it resizes the TV and phone 1 through the viewports, checks the layout and
 // takes screenshots; it checks console errors, the "hit a snag" boundary and lobby sync all along,
 // and runs the chaos checks once. Output: sim-out/index.html + per-game contact sheets.
@@ -59,7 +60,8 @@ const CHAOS_CAP_MS = num('SIM_CHAOS_CAP_MS', 60_000);
 const OUT = resolve(ROOT, env('SIM_OUT') ?? 'sim-out');
 /** Settle time after a phase change before checks and screenshots (chunk load, entry animations). */
 const SETTLE_MS = 700;
-const RESULTS_SETTLE_MS = 2_500;
+/** Longest wait for the results page's entry animations (podium, winner, ranking) to finish. */
+const RESULTS_SETTLE_CAP_MS = 8_000;
 const WIDE_CODE_TRIES = 12;
 /** After a resize, before checking and shooting. */
 const RESIZE_MS = 200;
@@ -76,6 +78,25 @@ function fail(f: Failure): void {
 }
 
 // ---------- capture ----------
+
+/** Waits until every finite CSS animation on the page has finished (or `capMs` passes). */
+async function animationsDone(page: SimPage['page'], capMs: number): Promise<void> {
+  await page
+    .evaluate(
+      (cap) =>
+        Promise.race([
+          Promise.all(
+            document
+              .getAnimations()
+              .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+              .map((a) => a.finished.catch(() => undefined)),
+          ),
+          new Promise((r) => setTimeout(r, cap)),
+        ]).then(() => undefined),
+      capMs,
+    )
+    .catch(() => undefined);
+}
 
 /** Resizes one page through the viewports: layout checks and a screenshot at each. */
 async function sweep(game: string, phase: string, page: SimPage, sizes: Size[], home: Size, rep: GameReport): Promise<void> {
@@ -94,8 +115,9 @@ async function sweep(game: string, phase: string, page: SimPage, sizes: Size[], 
 /** Pauses the autopilot, lets the phase settle, checks every page and sweeps the TV and phone 1. */
 async function capture(game: string, phase: string, party: Party, rep: GameReport, shots: boolean): Promise<void> {
   await party.autopilot(false);
-  // The results podium rises over ~2 s; let it land before shooting.
-  await sleep(phase.startsWith('results') ? RESULTS_SETTLE_MS : SETTLE_MS);
+  // The results podium rises over ~3.5 s (1st place last); let every page's rise land before shooting.
+  if (phase.startsWith('results')) await Promise.all(party.pages.map((p) => animationsDone(p.page, RESULTS_SETTLE_CAP_MS)));
+  await sleep(SETTLE_MS);
   const [tv, ...phones] = await Promise.all(party.pages.map((p) => p.state()));
   for (const [i, s] of phones.entries()) {
     const label = party.phones[i].label;
@@ -125,7 +147,7 @@ async function capture(game: string, phase: string, party: Party, rep: GameRepor
 
 async function phaseKey(party: Party): Promise<{ key: string; phase: string | null }> {
   const s = await party.tv.state();
-  return { key: `${s.phase ?? '?'}${s.viewPhase ? `/${s.viewPhase}` : ''}`, phase: s.phase };
+  return { key: `${s.phase ?? '?'}${s.viewPhase ? `/${s.viewPhase}` : ''}${s.viewSub ? `/${s.viewSub}` : ''}`, phase: s.phase };
 }
 
 /**
@@ -221,7 +243,8 @@ async function playItem(browser: Browser, measure: Page, app: string, api: strin
             seen.add(key);
             console.log(`  phase ${key}`);
             await capture(item, key, party, rep, shots);
-          }
+            since = Date.now(); // the bots get their full dwell after the captures, not what is left of it
+          } else await party.autopilot(true); // phones pause themselves on each new step (hold=1)
           if (phase === 'results') break;
           if (phase === 'playing' && chaosHere.length && !chaosDone) {
             await doChaos();
@@ -230,6 +253,7 @@ async function playItem(browser: Browser, measure: Page, app: string, api: strin
           continue;
         }
         if (phase === 'playing' && Date.now() - since > DWELL_MS) {
+          await party.autopilot(true);
           await party.host({ type: 'skip' });
           since = Date.now();
         }

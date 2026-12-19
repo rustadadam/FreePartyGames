@@ -1,0 +1,630 @@
+/* Royal Decree. Tokens only (docs/DESIGN.md); motif: the royal sceptre. */
+
+/* ---- the gesture pad ---- */
+.rd-turn,
+.rd-arm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.rd-turn {
+  height: var(--fill-h);
+}
+.rd-skip-btn {
+  border-color: var(--accent-2);
+  background: var(--surface);
+  color: var(--text);
+}
+.rd-pad {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  overflow: hidden;
+  border: 4px solid var(--line);
+  border-radius: var(--r-l);
+  background: var(--stage);
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.rd-pad.is-live {
+  border-color: var(--accent);
+}
+.rd-pad.is-freeze {
+  border-color: var(--chalk);
+  background: color-mix(in srgb, var(--chalk) 14%, var(--stage));
+}
+.rd-pad.is-failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.rd-ask {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s4);
+  text-align: center;
+  pointer-events: none;
+}
+.rd-drain {
+  position: absolute;
+  inset: auto 0 0;
+  height: 14px;
+  background: var(--accent-2);
+  transform-origin: left;
+  pointer-events: none;
+}
+/* The sceptre lands: the whole pad flashes (the signal every phone can give). */
+.rd-flash .rd-pad {
+  animation: rd-flash 600ms ease-out;
+}
+@keyframes rd-flash {
+  from {
+    background: var(--accent);
+  }
+}
+/* The golden sceptre: a knocked-out guest's chance to come back. */
+.rd-golden .rd-pad {
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 14%, var(--stage));
+}
+.rd-flash.rd-golden .rd-pad {
+  animation-name: rd-flash-gold;
+  animation-duration: 900ms;
+}
+@keyframes rd-flash-gold {
+  from {
+    background: var(--accent-2);
+  }
+}
+/* How the chain ended, while it stands: a green flash, or a red shake. */
+.rd-turn .rd-pad.is-obeyed {
+  border-color: var(--ok);
+  color: var(--ok);
+  animation: rd-obeyed 500ms ease-out;
+}
+.rd-turn .rd-pad.is-failed {
+  animation: rd-shake 450ms ease-out;
+}
+@keyframes rd-obeyed {
+  from {
+    background: color-mix(in srgb, var(--ok) 45%, var(--stage));
+  }
+}
+@keyframes rd-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: translateX(-3%);
+  }
+  40%,
+  80% {
+    transform: translateX(3%);
+  }
+}
+@keyframes rd-pop {
+  50% {
+    transform: scale(1.06);
+  }
+}
+@keyframes rd-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---- move symbols ---- */
+.rd-symbol {
+  --rd-size: min(46vw, 26vh);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--rd-size);
+  height: var(--rd-size);
+  color: var(--accent);
+}
+.rd-symbol svg {
+  width: 100%;
+  height: 100%;
+}
+.rd-taps {
+  display: flex;
+  gap: calc(var(--rd-size) * 0.07);
+}
+.rd-taps i {
+  width: calc(var(--rd-size) * 0.28);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rd-ring {
+  width: 80%;
+  aspect-ratio: 1;
+  border: calc(var(--rd-size) * 0.1) solid currentColor;
+  border-radius: 50%;
+  background: radial-gradient(circle, currentColor 32%, transparent 34%);
+}
+.rd-word {
+  font-family: var(--font-display);
+  font-size: var(--t-xl);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+.rd-sceptre {
+  width: 2.4em;
+  height: 6em;
+  color: var(--accent-2);
+}
+
+/* ---- the traced line and the matching tiles ---- */
+.rd-trail {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.rd-tiles {
+  --rd-tile: min(36vw, 17vh);
+  display: grid;
+  grid-template-columns: repeat(2, var(--rd-tile));
+  gap: var(--s3);
+}
+.rd-tiles-3 {
+  --rd-tile: min(25vw, 17vh);
+  grid-template-columns: repeat(3, var(--rd-tile));
+}
+.rd-tile {
+  display: grid;
+  place-items: center;
+  width: var(--rd-tile);
+  height: var(--rd-tile);
+  padding: calc(var(--rd-tile) * 0.16);
+  border: 3px solid var(--line);
+  border-radius: var(--r-m);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: calc(var(--rd-tile) * 0.5);
+  line-height: 1;
+  pointer-events: auto;
+}
+.rd-tile svg {
+  width: 100%;
+  height: 100%;
+}
+/* A letter already spelled with. */
+.rd-tile.is-used {
+  border-color: var(--accent);
+  opacity: 0.35;
+}
+.rd-ink-red {
+  color: var(--rd-red);
+}
+.rd-ink-blue {
+  color: var(--rd-blue);
+}
+.rd-ink-yellow {
+  color: var(--rd-yellow);
+}
+.rd-ink-white {
+  color: var(--rd-white);
+}
+
+/* ---- lives and chain dots ---- */
+.rd-lives {
+  display: inline-flex;
+  gap: 4px;
+}
+.rd-lives svg {
+  width: 1.3em;
+  height: 1.3em;
+  color: var(--muted);
+}
+.rd-lives svg.is-full {
+  color: var(--danger);
+  fill: currentColor;
+}
+/* The heart that just broke swells red and empties; one won back pops in gold. */
+.rd-lives svg.is-breaking {
+  animation: rd-break 750ms ease-out;
+}
+@keyframes rd-break {
+  0%,
+  35% {
+    color: var(--danger);
+    fill: var(--danger);
+  }
+  35% {
+    transform: scale(1.7) rotate(-14deg);
+  }
+}
+.rd-lives svg.is-gaining {
+  animation: rd-gain 800ms ease-out;
+}
+@keyframes rd-gain {
+  0% {
+    transform: scale(0);
+  }
+  0%,
+  60% {
+    color: var(--accent-2);
+    fill: var(--accent-2);
+  }
+  60% {
+    transform: scale(1.6);
+  }
+}
+.rd-steps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.rd-steps i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+.rd-steps i.is-done {
+  background: var(--accent);
+}
+.rd-steps i.is-now {
+  border-color: var(--accent-2);
+  background: var(--accent-2);
+}
+
+/* ---- waiting and jesting ---- */
+.view-phone .rd-center {
+  min-height: var(--fill-h);
+}
+.rd-wait .rd-lives {
+  font-size: var(--t-xl);
+}
+.rd-holders {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s4);
+}
+.rd-holders li {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  font-size: var(--t-s);
+}
+.rd-mark {
+  display: grid;
+  place-items: center;
+  width: 2.4em;
+  height: 2.4em;
+}
+.rd-mark.is-ok {
+  color: var(--ok);
+}
+.rd-mark.is-miss {
+  color: var(--danger);
+}
+.rd-owed .rd-sceptre {
+  width: 4em;
+  height: 10em;
+}
+
+/* ---- duel ---- */
+.rd-reveal {
+  justify-items: center;
+  text-align: center;
+}
+.rd-royal {
+  font-family: var(--font-display);
+  font-size: var(--t-mega);
+  line-height: 1;
+  color: var(--accent-2);
+}
+.rd-fighter {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+}
+.rd-winners {
+  justify-content: center;
+}
+
+/* ---- TV ---- */
+.rd-screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(1.5 * var(--u));
+  min-height: 0;
+  height: 100%;
+}
+.rd-screen .rd-symbol {
+  --rd-size: calc(12 * var(--u));
+}
+.rd-screen .rd-word {
+  font-size: var(--t-l);
+}
+.rd-screen .rd-sceptre {
+  width: calc(3 * var(--u));
+  height: calc(7.5 * var(--u));
+}
+.rd-screen .rd-steps i {
+  width: calc(1.4 * var(--u));
+  height: calc(1.4 * var(--u));
+}
+.rd-screen .rd-reveal {
+  gap: calc(1.5 * var(--u));
+}
+.rd-screen .rd-royal {
+  font-size: calc(12 * var(--u));
+}
+.rd-spots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--u));
+}
+.rd-spot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  width: calc(26 * var(--u));
+  padding: calc(1.5 * var(--u));
+  overflow: hidden;
+  border: calc(0.5 * var(--u)) solid var(--accent);
+  border-radius: var(--r-l);
+  background: var(--stage);
+  text-align: center;
+  font-size: var(--t-m);
+}
+/* While a finished chain stands: green and a pop, or red and a shake. */
+.rd-spot.is-obeyed {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--stage));
+  animation: rd-pop 400ms ease-out;
+}
+.rd-spot.is-missed {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 16%, var(--stage));
+  animation: rd-shake 450ms ease-out;
+}
+.rd-spot.is-obeyed .rd-symbol {
+  color: var(--ok);
+}
+.rd-spot.is-missed .rd-symbol {
+  color: var(--danger);
+}
+.rd-spot.rd-golden {
+  border-color: var(--accent-2);
+  background: color-mix(in srgb, var(--accent-2) 16%, var(--stage));
+  box-shadow: 0 0 calc(4 * var(--u)) color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+.rd-golden-tag {
+  color: var(--accent-2);
+}
+/* The TV's echo of the holder's finger: a ripple where it touched, a swipe's streak, a traced line. */
+.rd-echo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rd-ripple {
+  position: absolute;
+  width: calc(7 * var(--u));
+  aspect-ratio: 1;
+  margin: calc(-3.5 * var(--u)) 0 0 calc(-3.5 * var(--u));
+  border: calc(0.6 * var(--u)) solid var(--accent-2);
+  border-radius: 50%;
+  animation: rd-ripple 650ms ease-out forwards;
+}
+@keyframes rd-ripple {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.rd-echo svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: calc(0.8 * var(--u));
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: rd-fade 500ms ease-in 400ms forwards;
+}
+.rd-echo polyline {
+  vector-effect: non-scaling-stroke;
+}
+.rd-trace {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--accent-2);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The holder's tiles, small, with each tap lit. */
+.rd-screen .rd-tiles {
+  --rd-tile: calc(var(--rd-size) * 0.46);
+  gap: calc(var(--rd-size) * 0.06);
+}
+.rd-screen .rd-tiles-3 {
+  --rd-tile: calc(var(--rd-size) * 0.3);
+}
+.rd-screen .rd-tile {
+  border-width: calc(0.3 * var(--u));
+}
+.rd-tile.is-hit {
+  border-color: var(--accent-2);
+  box-shadow: 0 0 0 calc(0.5 * var(--u)) var(--accent-2);
+  animation: rd-pop 300ms ease-out;
+}
+/* The time left for this move, as on the holder's phone. */
+.rd-drain-tv {
+  height: calc(1.2 * var(--u));
+  animation-name: rd-drain;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+@keyframes rd-drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+.rd-big .rd-spot {
+  width: calc(50 * var(--u));
+  font-size: var(--t-l);
+}
+.rd-big .rd-symbol {
+  --rd-size: calc(26 * var(--u));
+}
+.rd-big .rd-word {
+  font-size: var(--t-xl);
+}
+/* Four or more sceptres: each holder is a strip (punch, symbol, decree). Lives are on the wall. */
+.rd-many .rd-spot {
+  display: grid;
+  grid-template-columns: calc(9 * var(--u)) auto minmax(0, 1fr);
+  grid-template-areas:
+    'who symbol word'
+    'who symbol dots';
+  align-content: center;
+  column-gap: calc(1 * var(--u));
+  width: calc(36 * var(--u));
+  padding: calc(0.8 * var(--u));
+}
+.rd-many .rd-who {
+  grid-area: who;
+}
+.rd-many .rd-symbol {
+  --rd-size: calc(9 * var(--u));
+  grid-area: symbol;
+}
+.rd-many .rd-word {
+  grid-area: word;
+  align-self: end;
+  font-size: var(--t-m);
+}
+.rd-many .rd-steps {
+  grid-area: dots;
+  align-self: start;
+}
+.rd-many .rd-spot > .rd-lives,
+.rd-many .rd-sceptre {
+  display: none;
+}
+/* More than six (the host can ask for up to ten): the symbol says it without the word. */
+.rd-lots .rd-spot {
+  grid-template-columns: calc(9 * var(--u)) auto;
+  grid-template-areas:
+    'who symbol'
+    'who dots';
+  justify-content: center;
+  width: calc(23 * var(--u));
+  padding-block: calc(0.3 * var(--u));
+}
+.rd-lots .rd-word {
+  display: none;
+}
+.rd-lots .rd-symbol {
+  --rd-size: calc(7 * var(--u));
+}
+/* A matching decree is a sentence, not a word: smaller type and symbol, so it still fits. */
+.rd-screen .rd-spot-ask .rd-word {
+  font-size: var(--t-m);
+}
+.rd-screen .rd-big .rd-spot-ask .rd-word {
+  font-size: var(--t-l);
+}
+.rd-big .rd-spot-ask .rd-symbol {
+  --rd-size: calc(20 * var(--u));
+}
+.rd-screen .rd-many .rd-spot-ask .rd-word {
+  font-size: var(--t-s);
+}
+.rd-who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+}
+.rd-wall {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(1 * var(--u)) calc(1.5 * var(--u));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-s);
+}
+.rd-wall li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: calc(9 * var(--u));
+  padding: calc(0.2 * var(--u)) calc(0.5 * var(--u));
+  border: calc(0.3 * var(--u)) solid transparent;
+  border-radius: var(--r-m);
+}
+.rd-wall li.is-holding {
+  border-color: var(--accent);
+}
+.rd-wall li.is-golden {
+  border-color: var(--accent-2);
+}
+.rd-wall li.is-out {
+  opacity: 0.35;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .rd-symbol {
+    --rd-size: 30vh;
+  }
+  .rd-tiles,
+  .rd-tiles-3 {
+    --rd-tile: 24vh;
+    grid-template-columns: repeat(4, var(--rd-tile));
+  }
+  .rd-tiles-3 {
+    grid-template-columns: repeat(3, var(--rd-tile));
+  }
+  .rd-turn .rd-pad,
+  .rd-turn .rd-ask {
+    gap: var(--s2);
+  }
+}

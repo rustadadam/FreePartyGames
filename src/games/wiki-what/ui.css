@@ -4,26 +4,29 @@
 }
 .ww-head {
   align-items: center;
+  flex-wrap: nowrap;
 }
-.ww-score {
-  font-family: var(--font-mono);
-  font-size: var(--t-s);
-  color: var(--muted);
+.ww-lead-row {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  font-size: var(--t-m);
 }
-.ww-score b {
-  color: var(--accent);
-  font-size: var(--t-l);
+.ww-lead-row .k-rounds {
+  flex-wrap: nowrap;
+}
+.ww-trophy {
+  width: 1.6em;
+  height: 1.6em;
+  color: var(--highlight);
 }
 .ww-instruct {
   margin: 0;
   font-size: var(--t-m);
   font-weight: 700;
 }
-.ww-lede {
-  margin: 0;
-  font-size: var(--t-m);
-  color: var(--muted);
-  text-align: center;
+.ww-instruct.is-refused {
+  color: var(--highlight);
 }
 .ww-q {
   display: grid;
@@ -33,7 +36,17 @@
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--t-l);
-  line-height: 1.15;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+/* The blank in the prompt: a gap with a line under it. */
+.ww-blank {
+  display: inline-block;
+  min-width: 3.2em;
+  height: 0.9em;
+  margin: 0 0.12em;
+  border-bottom: 0.1em solid var(--accent);
+  vertical-align: baseline;
 }
 .ww-q-l {
   padding: calc(3 * var(--u)) calc(4 * var(--u));
@@ -42,7 +55,23 @@
   border: 2px solid var(--line);
 }
 .ww-q-l .ww-q-text {
-  font-size: calc(5.2 * var(--u));
+  font-size: calc(4.4 * var(--u));
+  line-height: 1.2;
+}
+.ww-q-l.ww-q-s {
+  padding: calc(1.2 * var(--u)) calc(2.4 * var(--u));
+}
+.ww-q-l.ww-q-s .ww-q-text {
+  font-size: calc(3.4 * var(--u));
+}
+/* The phone's prompt strip: small, so the answers get the room. */
+.ww-q-p {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-m);
+}
+.ww-q-p .ww-q-text {
+  font-size: 16px;
+  line-height: 1.3;
 }
 /* Footnote: hairline, then the citation in mono. */
 .ww-cite {
@@ -57,18 +86,29 @@
   font-family: var(--font-body);
   color: var(--text);
 }
-.ww-mark {
-  font-family: var(--font-mono);
-  font-weight: 500;
+/* The footnote number: a tag in the accent colour, easy to find at a glance. */
+.ww-badge {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.8em;
+  height: 1.8em;
+  padding: 0 0.3em;
+  border: 0.12em solid var(--accent);
+  border-radius: 0.4em;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--accent);
+  font-family: var(--font-mono);
   font-size: 0.8em;
-  align-self: flex-start;
+  font-weight: 700;
+  line-height: 1;
 }
 
-/* ---- write: the input docked at the bottom ---- */
+/* ---- write: the input docked at the bottom, and the one bright thing on the page ---- */
 .ww-dock {
   display: grid;
-  gap: var(--s2);
+  gap: var(--s3);
   position: sticky;
   bottom: 0;
   z-index: 5;
@@ -76,26 +116,47 @@
   padding: var(--s5) var(--gutter) calc(var(--safe-b) + var(--s3));
   background: linear-gradient(to bottom, transparent, var(--bg) 35%);
 }
-.ww-input {
-  font-size: var(--t-m);
+:root.is-kb-open .ww-dock {
+  position: static;
+  padding-top: var(--s3);
+}
+.ww-dock .ww-input {
+  min-height: 64px;
+  border: 3px solid var(--accent);
+  background: var(--text);
+  color: var(--night);
+  font-size: 22px;
+  font-weight: 700;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.ww-dock .ww-input::placeholder {
+  color: color-mix(in srgb, var(--night) 50%, transparent);
+  font-weight: 400;
+}
+.ww-dock .ww-input:focus-visible {
+  border-color: var(--highlight);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--highlight) 40%, transparent);
+}
+.ww-next {
+  gap: var(--s2);
+}
+.ww-next svg {
+  width: 1.3em;
+  height: 1.3em;
 }
 
-/* ---- guess: four answers ---- */
+/* ---- guess: the answers ---- */
 .ww-choices {
   display: grid;
   gap: var(--s3);
-}
-.ww-choices-l {
-  grid-template-columns: 1fr 1fr;
-  gap: calc(2 * var(--u));
 }
 .ww-choice {
   position: relative;
   display: flex;
   align-items: center;
   gap: var(--s3);
-  min-height: var(--tap, 56px);
-  padding: var(--s4);
+  min-height: 52px;
+  padding: var(--s2) var(--s4);
   border: 2px solid var(--line);
   border-radius: var(--r-m);
   background: var(--surface);
@@ -109,43 +170,50 @@
 .ww-choice:active:not(:disabled) {
   transform: translateY(2px);
 }
+.ww-choice .ww-badge {
+  font-size: 15px;
+}
 .ww-choice-text {
   flex: 1;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .ww-choice:disabled {
   opacity: 1;
 }
+.ww-choice-icon {
+  flex: none;
+  width: 1.4em;
+  height: 1.4em;
+}
+/* Seven answers or more: tighter, so the list stays near one page (rows stay 48px or more). */
+.ww-choices.is-many {
+  gap: var(--s2);
+}
+.ww-choices.is-many .ww-choice {
+  min-height: 48px;
+  padding: var(--s1) var(--s3);
+  font-size: 16px;
+}
+/* The one highlighted state: your pick. */
 .ww-choice.is-mine {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  border-width: 3px;
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
 }
-/* Your own fake: there, but out of play. */
+.ww-choice.is-mine .ww-choice-icon {
+  color: var(--accent);
+}
+/* Your own fib: there, but out of play. */
 .ww-choice.is-own {
   border-style: dashed;
   background: transparent;
   color: var(--muted);
-}
-/* A sticker on the card's top corner: "Your pick" or "Your fake". */
-.ww-tag {
-  position: absolute;
-  top: calc(-1 * var(--s2));
-  right: var(--s3);
-  padding: 0 var(--s2);
-  border-radius: var(--r-s);
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-family: var(--font-mono);
-  font-size: var(--t-s);
-  font-weight: 700;
-  line-height: 1.5;
-}
-.is-own .ww-tag {
-  background: var(--surface-2);
-  color: var(--muted);
+  opacity: 0.6;
 }
 
-/* ---- reveal: fakes stamped [citation needed], the real answer cited ---- */
+/* ---- reveal: fibs stamped HEARSAY, the real answer cited ---- */
 .ww-reveal {
   display: grid;
   gap: var(--s3);
@@ -154,43 +222,91 @@
   gap: var(--s3);
 }
 .ww-card {
-  position: relative;
   display: grid;
-  gap: var(--s1);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'lead text end';
+  align-items: center;
+  column-gap: var(--s3);
+  row-gap: var(--s1);
   padding: var(--s3) var(--s4);
   border: 2px solid var(--line);
   border-radius: var(--r-m);
   background: var(--surface);
 }
+.ww-card.is-fib {
+  grid-template-areas:
+    'lead text end'
+    '. stamp .';
+  border-left: 6px solid var(--accent-2);
+}
 .ww-card p {
   margin: 0;
 }
+.ww-card > .ww-lead {
+  grid-area: lead;
+}
 .ww-card-text {
+  grid-area: text;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
   font-size: var(--t-m);
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
-.ww-card-by {
-  font-size: var(--t-s);
+.ww-card > .ww-count,
+.ww-card > .ww-card-who {
+  grid-area: end;
+}
+.ww-lead {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.ww-lead-real {
+  background: var(--ok);
+  color: var(--night);
+}
+.ww-lead-house {
+  background: var(--surface-2);
   color: var(--muted);
 }
-/* Who picked it: a row of punches. */
-.ww-card-who {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s1);
-  min-height: 28px;
+.ww-lead svg {
+  width: 62%;
+  height: 62%;
+}
+/* Several authors of one fib: their punches overlap, the first on top. */
+.ww-lead.ww-authors {
+  display: inline-flex;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+}
+.ww-authors > * + * {
+  margin-left: -0.5em;
+}
+/* How many fell for it: a symbol and a number. */
+.ww-count {
+  display: inline-flex;
   align-items: center;
-}
-.ww-none {
-  font-size: var(--t-s);
+  gap: var(--s1);
+  font-family: var(--font-mono);
+  font-size: var(--t-m);
+  font-weight: 700;
   color: var(--muted);
 }
-/* The rubber stamp on every fake: tilted in the top-right corner, a little worn. */
+.ww-count svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+/* The rubber stamp on every fib: tilted, a little worn, inside the card (never on its edge). */
 .ww-stamp {
-  position: absolute;
-  top: calc(-1 * var(--s1));
-  right: var(--s3);
+  grid-area: stamp;
+  justify-self: start;
+  margin: var(--s1) 0 var(--s1) var(--s1);
   padding: 0.1em 0.5em;
   border: 2px solid var(--accent-2);
   border-radius: var(--r-s);
@@ -198,20 +314,12 @@
   color: var(--accent-2);
   font-family: var(--font-mono);
   font-size: var(--t-s);
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1.4;
-  transform: rotate(8deg);
-  opacity: 0.92;
+  transform: rotate(-3deg);
   pointer-events: none;
-}
-/* Room above the answer for the stamp, so long answers never run under it on a narrow phone. */
-.ww-card.is-fake {
-  padding-top: calc(var(--s3) + 1.3em);
-}
-.ww-card.is-fake {
-  border-left: 6px solid var(--accent-2);
 }
 .ww-card.is-truth {
   border-color: var(--ok);
@@ -221,61 +329,68 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.ww-real {
-  font-family: var(--font-mono);
-  color: var(--ok);
-  font-weight: 700;
-}
 
-/* ---- bonus ---- */
-.ww-ranks {
+/* A phone with a TV: the verdict, your pick, and where the points came from. */
+.ww-mine {
   display: grid;
-  gap: var(--s2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  align-content: center;
+  gap: var(--s4);
+  min-height: 45vh;
 }
-.ww-ranks li {
+.ww-pick-verdict {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
+  justify-items: center;
   gap: var(--s3);
-  padding: var(--s2) var(--s3);
+}
+.ww-picked-card {
+  width: 100%;
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3) var(--s4);
+  border: 2px solid var(--line);
   border-radius: var(--r-m);
   background: var(--surface);
+  text-align: center;
 }
-.ww-ranks li.is-you {
-  outline: 2px solid var(--accent);
+.ww-picked-card.is-truth {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
 }
-.ww-rank-name {
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.ww-rank-right {
-  font-family: var(--font-mono);
-  font-size: var(--t-s);
-  color: var(--muted);
-}
-.ww-rank-pts {
-  font-family: var(--font-mono);
-  color: var(--highlight);
-  font-size: var(--t-l);
-}
-
-.ww-pills {
+.ww-picked-text {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-.g-center .ww-pills {
+  align-items: center;
   justify-content: center;
+  gap: 0.5em;
+  margin: 0;
+  font-size: var(--t-l);
+  font-weight: 700;
+  overflow-wrap: break-word;
 }
-.ww-pill {
-  opacity: 0.35;
-  transition: opacity var(--d-fast, 150ms);
+.ww-verdict {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
 }
-.ww-pill.is-in {
-  opacity: 1;
+.ww-verdict svg {
+  width: 60%;
+  height: 60%;
+}
+.ww-verdict.is-right {
+  background: var(--ok);
+  color: var(--night);
+}
+.ww-verdict.is-wrong {
+  background: color-mix(in srgb, var(--danger) 22%, var(--surface));
+  color: var(--danger);
+  border: 3px solid var(--danger);
+}
+.ww-verdict.is-missed {
+  background: var(--surface);
+  color: var(--muted);
+  border: 3px solid var(--line);
 }
 
 /* ---- the TV ---- */
@@ -286,39 +401,200 @@
   display: grid;
   align-content: center;
   gap: calc(2.4 * var(--u));
+  min-height: 0;
 }
-.ww-screen .ww-choice {
-  font-size: calc(3.6 * var(--u));
-  padding: calc(2.4 * var(--u)) calc(2.6 * var(--u));
+.ww-stage-write {
+  gap: calc(4 * var(--u));
+  justify-items: center;
 }
-.ww-screen .ww-lede {
-  font-size: var(--t-m);
+.ww-stage-write .ww-q {
+  width: 100%;
 }
-.ww-reveal.is-l .k-reveal {
-  grid-template-columns: 1fr 1fr;
+/* Reveal: the prompt compact above, the answers in the middle, the source pinned below. */
+.ww-stage-reveal {
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+  gap: calc(1.6 * var(--u));
+  padding-top: calc(1.2 * var(--u));
+}
+/* Guess: prompt, answers at couch size, and who has picked. */
+.ww-stage-guess {
+  align-content: center;
   gap: calc(2 * var(--u));
 }
-.ww-reveal.is-l .ww-card {
-  padding: calc(2 * var(--u)) calc(2.6 * var(--u));
-  gap: calc(0.8 * var(--u));
+.ww-stage-guess .k-done {
+  justify-self: center;
+}
+.ww-choices-l {
+  grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+  gap: calc(2 * var(--u));
+}
+.ww-screen .ww-choice {
+  gap: calc(2 * var(--u));
+  min-height: calc(13 * var(--u));
+  padding: calc(2.4 * var(--u)) calc(3 * var(--u));
+  border-radius: var(--r-l);
+  font-size: calc(4.6 * var(--u));
+  line-height: 1.12;
+}
+.ww-screen .ww-choice .ww-badge {
+  font-size: 0.8em;
+}
+.ww-screen .ww-choices-l.is-some {
+  gap: calc(1.6 * var(--u));
+}
+.ww-screen .ww-choices-l.is-some .ww-choice {
+  min-height: calc(11 * var(--u));
+  padding: calc(1.8 * var(--u)) calc(2.4 * var(--u));
+  font-size: calc(3.7 * var(--u));
+}
+.ww-screen .ww-choices-l.is-many {
+  gap: calc(1.4 * var(--u));
+}
+.ww-screen .ww-choices-l.is-many .ww-choice {
+  min-height: calc(9 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(2 * var(--u));
+  font-size: calc(3 * var(--u));
+}
+/* Many answers and some of them long: the smallest couch type. */
+.ww-screen .ww-choices-l.is-dense {
+  gap: calc(1.2 * var(--u));
+}
+.ww-screen .ww-choices-l.is-dense .ww-choice {
+  min-height: calc(8 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.6 * var(--u));
+  font-size: calc(2.5 * var(--u));
+}
+/* Reveal: full-width answer bars when there are few, a grid when there are many. */
+.ww-reveal.is-l {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: calc(1.2 * var(--u));
+  min-height: 0;
+}
+.ww-reveal.is-l .k-reveal {
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
+  align-content: start;
+  gap: calc(1 * var(--u));
+  min-height: 0;
+}
+.ww-reveal.is-l .k-reveal-item {
+  min-width: 0;
+}
+.ww-reveal.is-l .ww-card,
+.ww-reveal.is-l .ww-card.is-fib {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'lead text end stamp';
+  column-gap: calc(2.2 * var(--u));
+  padding: calc(1 * var(--u)) calc(2.4 * var(--u));
+  border-radius: var(--r-l);
+  height: 100%;
 }
 .ww-reveal.is-l .ww-card-text {
   font-size: calc(3.6 * var(--u));
+  line-height: 1.15;
 }
 .ww-reveal.is-l .ww-card-who {
-  min-height: calc(4.6 * var(--u));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: calc(0.6 * var(--u));
+  max-width: calc(48 * var(--u));
 }
-.ww-reveal.is-l .ww-card-by,
-.ww-reveal.is-l .ww-none,
-.ww-reveal.is-l .ww-stamp,
+.ww-reveal.is-l .ww-stamp {
+  margin: 0;
+  border: 0;
+  padding: 0.15em 0.6em;
+  background: var(--accent-2);
+  color: var(--night);
+  font-size: calc(2.6 * var(--u));
+  transform: rotate(-4deg);
+}
+/* The real answer stands out bigger than the fibs without crowding the source off the bottom. */
+.ww-reveal.is-l .ww-card.is-truth {
+  padding: calc(1.4 * var(--u)) calc(2.6 * var(--u));
+  border-width: calc(0.4 * var(--u));
+}
+.ww-reveal.is-l .ww-card.is-truth .ww-card-text {
+  font-size: calc(4.4 * var(--u));
+}
+/* Two or three columns: each card is a small stack, the stamp tucked bottom right. */
+.ww-reveal.is-l.cols-2 .ww-card,
+.ww-reveal.is-l.cols-3 .ww-card,
+.ww-reveal.is-l.cols-2 .ww-card.is-fib,
+.ww-reveal.is-l.cols-3 .ww-card.is-fib {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'lead text text'
+    'end end stamp';
+  align-items: start;
+  column-gap: calc(1.2 * var(--u));
+  row-gap: calc(0.4 * var(--u));
+  padding: calc(0.8 * var(--u)) calc(1.4 * var(--u));
+}
+.ww-reveal.is-l.cols-2 .ww-card-text {
+  font-size: calc(3.2 * var(--u));
+}
+.ww-reveal.is-l.cols-3 .ww-card-text {
+  font-size: calc(2.9 * var(--u));
+  line-height: 1.12;
+}
+.ww-reveal.is-l.cols-2 .ww-card.is-truth .ww-card-text {
+  font-size: calc(3.6 * var(--u));
+}
+.ww-reveal.is-l.cols-3 .ww-card.is-truth .ww-card-text {
+  font-size: calc(3.2 * var(--u));
+}
+.ww-reveal.is-l.cols-2 .ww-card .ww-card-who,
+.ww-reveal.is-l.cols-3 .ww-card .ww-card-who {
+  justify-content: flex-start;
+  align-self: center;
+  max-width: none;
+  min-height: calc(3.4 * var(--u));
+}
+.ww-reveal.is-l.cols-2 .ww-stamp {
+  font-size: calc(2.1 * var(--u));
+}
+.ww-reveal.is-l.cols-3 .ww-stamp {
+  font-size: calc(1.8 * var(--u));
+}
+.ww-reveal.is-l.cols-3 .ww-card.is-truth {
+  padding: calc(0.8 * var(--u)) calc(1.4 * var(--u));
+}
+/* Long answers: a notch smaller, so the grid and the source line still fit. */
+.ww-reveal.is-l.is-long .ww-card-text {
+  font-size: calc(3.2 * var(--u));
+}
+.ww-reveal.is-l.is-long .ww-card.is-truth .ww-card-text {
+  font-size: calc(3.8 * var(--u));
+}
+.ww-reveal.is-l.is-long.cols-2 .ww-card-text {
+  font-size: calc(2.7 * var(--u));
+}
+.ww-reveal.is-l.is-long.cols-2 .ww-card.is-truth .ww-card-text {
+  font-size: calc(3 * var(--u));
+}
+.ww-reveal.is-l.is-long.cols-3 .ww-card-text {
+  font-size: calc(1.9 * var(--u));
+}
+.ww-reveal.is-l.is-long.cols-3 .ww-card.is-truth .ww-card-text {
+  font-size: calc(2.1 * var(--u));
+}
+.ww-reveal.is-l.is-long.cols-3 .ww-card,
+.ww-reveal.is-l.is-long.cols-3 .ww-card.is-fib {
+  padding: calc(0.6 * var(--u)) calc(1.2 * var(--u));
+  row-gap: calc(0.2 * var(--u));
+}
+.ww-reveal.is-l.is-long.cols-3 .ww-card .ww-card-who {
+  min-height: calc(2.8 * var(--u));
+}
 .ww-screen .ww-cite {
-  font-size: var(--t-s);
+  font-size: calc(2.4 * var(--u));
+  line-height: 1.25;
 }
-.ww-bonus.is-l {
-  width: min(100%, calc(120 * var(--u)));
-}
-.ww-bonus.is-l .ww-ranks li {
-  padding: calc(1.4 * var(--u)) calc(2 * var(--u));
-  font-size: var(--t-m);
+@media (max-aspect-ratio: 6/5) {
+  .ww-reveal.is-l .ww-card-who {
+    max-width: calc(30 * var(--u));
+  }
 }

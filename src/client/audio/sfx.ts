@@ -1,6 +1,6 @@
 // Sound effects: short, cartoony cues that mark moments (a join, a reveal, time up), never a bed
 // of noise. Like the music, they play only on the room's audio device (the TV, or the host's
-// phone when there is no TV); `play` anywhere else does nothing.
+// phone when there is no TV); `play` anywhere else does nothing, unless it asks for `local`.
 //
 // Use from games and kit components through the kit, never Web Audio directly:
 //   sfx.play('reveal')                      a shared effect by name (SfxName below)
@@ -8,12 +8,12 @@
 //   play('caught')                            so the synth code ships in the game's chunk)
 //   useSfxCount(view.voted.length)          "someone answered" tick when a count goes up
 //   useSfxCue(view.phase, (p) => ...)       run a cue when a value changes (not on mount)
-//   useSfxHold(active)                      silence effects while active (Cave Rave songs)
+//   useSfxHold(active)                      silence effects while active
 //
 // The synth and the shared recipes (recipes.ts) are a lazy chunk, fetched only by the device that
 // becomes the room's audio device; every other phone skips it.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { audioCtx, bindUnlock, duck, sfxOut } from './engine';
+import { audioCtx, bindUnlock, duck, running, sfxOut } from './engine';
 import type { KIT } from './recipes';
 import { pentatonic, semis } from './scale';
 import type { Recipe } from './synth';
@@ -32,6 +32,11 @@ export interface PlayOpts {
   n?: number;
   /** Play even while a game holds effects (useSfxHold). For cues designed not to clash. */
   through?: boolean;
+  /**
+   * Play on this device even if it is not the room's audio device: for a cue meant for the one
+   * person holding the phone. Needs `sfx.armLocal()` first; the Sound effects setting still applies.
+   */
+  local?: boolean;
 }
 
 /** The shared effects, by name (recipes.ts; the table in docs/DESIGN.md, Sound). */
@@ -53,16 +58,19 @@ function loadLib(): void {
 // ---------- engine ----------
 
 const STORE_KEY = 'fpg:sfx';
+const VOICES_KEY = 'fpg:voices';
 
 export interface SfxState {
   /** This device plays the room's audio. */
   device: boolean;
   /** The Sound effects setting (saved per device). */
   enabled: boolean;
+  /** The Voices setting: a game's spoken lines (clips.ts), saved per device. Needs Sound effects on too. */
+  voices: boolean;
 }
 
 class Sfx {
-  state: SfxState = { device: false, enabled: readEnabled() };
+  state: SfxState = { device: false, enabled: readOn(STORE_KEY), voices: readOn(VOICES_KEY) };
   private holds = 0;
   private last = new Map<Recipe, number>();
   private listeners = new Set<() => void>();
@@ -73,10 +81,10 @@ class Sfx {
   }
 
   run(recipe: Recipe, o: PlayOpts = {}): void {
-    if (!lib || !this.state.device || !this.state.enabled || (this.holds > 0 && !o.through)) return;
+    if (!lib || !this.allowed(o)) return;
     const ctx = audioCtx();
     const out = sfxOut();
-    if (!ctx || !out || ctx.state !== 'running') return; // still waiting for a tap: drop, never queue
+    if (!ctx || !out) return;
     const t = ctx.currentTime + 0.01 + Math.max(0, o.delay ?? 0) / 1000;
     const prev = this.last.get(recipe);
     if (prev !== undefined && Math.abs(t - prev) * 1000 < (recipe.gap ?? 60)) return;
@@ -99,6 +107,15 @@ class Sfx {
     if (recipe.duck) duck(recipe.duck, 0.3, t - ctx.currentTime);
   }
 
+  /**
+   * Whether an effect may sound on this device now: it is the audio device (or the play is
+   * `local`), the Sound effects setting is on, no hold is active (unless `through`) and the
+   * browser has started audio (until a tap it drops cues, never queues them). Shared with clips.ts.
+   */
+  allowed(o: Pick<PlayOpts, 'local' | 'through'> = {}): boolean {
+    return (this.state.device || !!o.local) && this.state.enabled && (this.holds === 0 || !!o.through) && running();
+  }
+
   setDevice(on: boolean): void {
     if (on === this.state.device) return;
     if (on) {
@@ -108,13 +125,20 @@ class Sfx {
     this.set({ device: on });
   }
 
+  /** Gets this device ready for `local` cues. Call from a tap (browsers start audio only then). */
+  armLocal(): void {
+    bindUnlock();
+    loadLib();
+  }
+
   setEnabled(on: boolean): void {
-    try {
-      localStorage.setItem(STORE_KEY, on ? '1' : '0');
-    } catch {
-      /* private mode: the choice lasts for this page only */
-    }
+    saveOn(STORE_KEY, on);
     this.set({ enabled: on });
+  }
+
+  setVoices(on: boolean): void {
+    saveOn(VOICES_KEY, on);
+    this.set({ voices: on });
   }
 
   hold(): () => void {
@@ -135,11 +159,20 @@ class Sfx {
   }
 }
 
-function readEnabled(): boolean {
+/** A device setting saved under `key`: on unless turned off. */
+function readOn(key: string): boolean {
   try {
-    return localStorage.getItem(STORE_KEY) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
+  }
+}
+
+function saveOn(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    /* private mode: the choice lasts for this page only */
   }
 }
 

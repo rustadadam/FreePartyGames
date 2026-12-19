@@ -16,3 +16,4 @@ jobs:
       - run: npm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VITE_SITE_URL: ${{ vars.SITE_URL }}

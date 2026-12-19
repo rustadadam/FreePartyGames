@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { createHarness, findLeaks, recordViews } from '../src/core/testkit';
-import { Room, LEAVE_GRACE_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
+import { createHarness, findLeaks, recordViews, type TestClient } from '../src/core/testkit';
+import { Room, LEAVE_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
 import { CODE_ALPHABET, generateCode, isValidCode, normalizeCode } from '../src/shared/roomCode';
-import { HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES } from '../src/shared/protocol';
-import { planSeats } from '../src/shared/seating';
+import { HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, ClientMsgSchema, type HostCmd } from '../src/shared/protocol';
+import { planSeats, readyCount } from '../src/shared/seating';
+import { serverGames } from '../src/games/registry.server';
 import { inkOn } from '../src/client/kit/Avatar';
 import { Rng } from '../src/core/rng';
+import type { CustomPack, PackEntries, PackSlot } from '../src/shared/types';
 
 const GAME = 'tap-duel';
 
@@ -106,6 +108,18 @@ describe('joining and reconnecting', () => {
     const names = h.lobby().players.map((p) => p.name);
     expect(names).toEqual(['Ann Lee', 'ann lee 2']);
     expect(a.id).not.toBe(b.id);
+  });
+
+  it('caps nicknames at MAX_NAME_LENGTH (12) in protocol and deduplication', () => {
+    expect(MAX_NAME_LENGTH).toBe(12);
+    expect(ClientMsgSchema.safeParse({ type: 'hello', code: 'ABCD', name: 'Adamondiahman', role: 'player' }).success).toBe(false);
+    expect(ClientMsgSchema.safeParse({ type: 'hello', code: 'ABCD', name: 'Adamondiahma', role: 'player' }).success).toBe(true);
+    const h = createHarness();
+    h.join('TwelveChars!');
+    h.join('TwelveChars!');
+    const names = h.lobby().players.map((p) => p.name);
+    expect(names).toEqual(['TwelveChars!', 'TwelveChar 2']);
+    for (const n of names) expect(n.length).toBeLessThanOrEqual(MAX_NAME_LENGTH);
   });
 });
 
@@ -532,6 +546,86 @@ describe('game settings', () => {
     h.send(host, { type: 'host', cmd: { type: 'returnToLobby' } });
     expect(h.lobby().settings!.values.rounds).toBe(5);
   });
+
+  it('choice settings (options) default to 0, clamp to option indices, and reach setup', () => {
+    const { h, host } = hostPlayerRoom(2);
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: 'second-witness' } });
+    const field = h.lobby().settings!.fields.find((f) => f.key === 'set')!;
+    expect(field.options).toEqual(['General', 'Utah', 'Fantasy', 'Brandon Sanderson', 'Christmas']);
+    expect(h.lobby().settings!.values.set).toBe(0);
+    h.send(host, { type: 'host', cmd: { type: 'setSetting', key: 'set', value: 99 } });
+    expect(h.lobby().settings!.values.set).toBe(4);
+    h.send(host, { type: 'host', cmd: { type: 'setSetting', key: 'set', value: 2 } });
+    expect(h.lobby().settings!.values.set).toBe(2);
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect((h.room.snapshot().game!.state as { setId: string }).setId).toBe('fantasy');
+  });
+});
+
+
+describe('custom packs', () => {
+  const slots: PackSlot[] = [{ key: 'words', label: 'Words', minEntries: 2, maxEntries: 4, itemsPerEntry: { min: 1, max: 1 }, maxItemLength: 10 }];
+  const seen: Array<PackEntries | null> = [];
+  const packGame: AnyGame = {
+    ...tapDuel,
+    packSlots: slots,
+    setup: (ctx, players, settings, pack) => {
+      seen.push(pack ?? null);
+      return tapDuel.setup(ctx, players, settings, pack);
+    },
+  };
+  const pack = (over: Partial<CustomPack> = {}): CustomPack => ({ v: 1, gameId: GAME, name: 'Mine', slots: { words: [['one'], ['two'], ['three']] }, ...over });
+  const room = () => {
+    const h = createHarness({ games: { [GAME]: packGame } });
+    const host = h.join('Host');
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    return { h, host, rest: [h.join('P1')] };
+  };
+  const set = (h: ReturnType<typeof room>['h'], who: TestClient, p: unknown) => h.send(who, { type: 'host', cmd: { type: 'setPack', gameId: GAME, pack: p } });
+
+  it('the lobby carries the slots and only a summary of the pack', () => {
+    const { h, host } = room();
+    expect(h.lobby().pack).toEqual({ gameId: GAME, slots, active: null });
+    set(h, host, pack());
+    expect(h.lobby().pack!.active).toEqual({ name: 'Mine', counts: { words: 3 } });
+    expect(JSON.stringify(h.lobby())).not.toContain('three');
+    expect(createHarness().lobby().pack).toBeNull(); // no game picked
+  });
+
+  it('is host-only, checked against the game\'s slots, and refused while a game runs', () => {
+    const { h, host, rest } = room();
+    set(h, rest[0], pack());
+    expect(rest[0].last('error')?.code).toBe('not_host');
+    for (const bad of [pack({ slots: { words: [['one']] } }), pack({ slots: { words: [['x'.repeat(11)], ['b']] } }), pack({ gameId: 'other-game' }), pack({ slots: { words: [['a'], ['b']], extra: [['c']] } })]) {
+      set(h, host, bad);
+      expect(host.last('error')?.code, JSON.stringify(bad)).toBe('bad_command');
+    }
+    set(h, host, { v: 1, nonsense: true }); // not even a pack: refused at the boundary
+    expect(host.last('error')?.code).toBe('bad_message');
+    set(h, host, pack({ name: '\u0007 Tidy  name ' }));
+    expect(h.lobby().pack!.active!.name).toBe('Tidy name');
+    h.send(host, { type: 'host', cmd: { type: 'setPack', gameId: 'no-such-game', pack: null } });
+    expect(host.last('error')?.code).toBe('bad_command');
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    set(h, host, null);
+    expect(host.last('error')?.code).toBe('bad_command');
+    expect(h.lobby().pack).not.toBeNull();
+  });
+
+  it('survives hibernation and reaches setup; null goes back to the built-in content', () => {
+    const { h, host } = room();
+    set(h, host, pack());
+    h.restart();
+    expect(h.lobby().pack!.active).toEqual({ name: 'Mine', counts: { words: 3 } });
+    seen.length = 0;
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(seen).toEqual([{ words: [['one'], ['two'], ['three']] }]);
+    h.send(host, { type: 'host', cmd: { type: 'returnToLobby' } });
+    set(h, host, null);
+    expect(h.lobby().pack!.active).toBeNull();
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(seen.at(-1)).toBeNull();
+  });
 });
 
 
@@ -666,6 +760,7 @@ describe('30 players in the room', () => {
     }
     h.clock.advance(LEAVE_GRACE_MS + 1);
     h.room.fireDueTimers();
+    h.clock.advance(RECENT_DROP_MS);
     h.room.runHostCommand({ type: 'start' });
     const second = h.lobby().inGame;
     expect(second).toHaveLength(18);
@@ -674,7 +769,7 @@ describe('30 players in the room', () => {
 });
 
 describe('planSeats', () => {
-  const mk = (id: string, o: Partial<{ isBot: boolean; isHost: boolean; connected: boolean; away: boolean }> = {}) => ({
+  const mk = (id: string, o: Partial<{ isBot: boolean; isHost: boolean; connected: boolean; away: boolean; dropped: boolean }> = {}) => ({
     id,
     isBot: false,
     isHost: false,
@@ -710,5 +805,53 @@ describe('planSeats', () => {
     expect(ids(planSeats(ps, 3).seated)).toEqual(['bot', 'h1', 'h2']);
     expect(ids(planSeats(ps, 4).seated)).toEqual(['grace', 'bot', 'h1', 'h2']);
     expect(ids(planSeats(ps, 9).watching)).toEqual([]);
+  });
+
+  it('seats the recently dropped last, without counting them toward the minimum', () => {
+    const asleep = mk('asleep', { away: true, dropped: true, connected: false });
+    const ps = [asleep, mk('grace', { connected: false }), mk('h1'), mk('h2')];
+    expect(ids(planSeats(ps, 9).seated)).toEqual(['asleep', 'grace', 'h1', 'h2']);
+    expect(ids(planSeats(ps, 3).watching)).toEqual(['asleep']);
+    expect(readyCount(ps)).toBe(2);
+  });
+});
+
+describe('a phone that fell asleep before Start', () => {
+  /** A full enough room of `gameId` (host, bots, one sleeper); the sleeper's phone has dropped past the grace period. */
+  function sleeperRoom(gameId: string) {
+    const h = createHarness();
+    const screen = h.join('TV', { role: 'screen' });
+    const sleeper = h.join('Sleepy');
+    const host = (cmd: HostCmd) => expect(h.room.runHostCommand(cmd)).toBeNull();
+    host({ type: 'selectGame', gameId });
+    host({ type: 'addBots', count: serverGames[gameId].manifest.minPlayers });
+    const token = sleeper.welcome()!.token;
+    sleeper.disconnect();
+    h.clock.advance(LEAVE_GRACE_MS + 1);
+    h.room.fireDueTimers();
+    return { h, screen, sleeper, token, start: () => host({ type: 'start' }) };
+  }
+
+  it.each(Object.keys(serverGames))('%s seats them, plays on without them, and lets them back in', (gameId) => {
+    const { h, sleeper, token, start } = sleeperRoom(gameId);
+    start();
+    expect(h.lobby().inGame).toContain(sleeper.id);
+    const back = h.join('Sleepy', { token });
+    expect(back.id).toBe(sleeper.id);
+    expect(back.view()).not.toBeNull();
+    h.runUntil(() => h.lobby().phase === 'results');
+  });
+
+  it.each(Object.keys(serverGames))('%s finishes if they never come back', (gameId) => {
+    const { h, start } = sleeperRoom(gameId);
+    start();
+    h.runUntil(() => h.lobby().phase === 'results');
+  });
+
+  it('does not seat someone who has been gone a long while', () => {
+    const { h, sleeper, start } = sleeperRoom(GAME);
+    h.clock.advance(RECENT_DROP_MS);
+    start();
+    expect(h.lobby().inGame).not.toContain(sleeper.id);
   });
 });

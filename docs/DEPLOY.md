@@ -14,9 +14,21 @@ Wrangler prints a `https://free-party-games.<your-subdomain>.workers.dev` URL. O
 
 The first deploy applies the `v1` migration in `wrangler.jsonc`, which creates the `RoomDO` class with SQLite storage. Keep that migration as it is; add new migrations below it if the class ever changes.
 
+## Link previews (set the site address)
+
+Room links are texted around, so the home page carries Open Graph and Twitter tags and a 1200x630 preview image of the royal letter (`public/og-image.png`). Most chat apps only accept an **absolute** image address, and the hostname isn't known until the first deploy. Once you have it, build with:
+
+```sh
+VITE_SITE_URL=https://free-party-games.<your-subdomain>.workers.dev npm run deploy
+```
+
+(no trailing slash). Vite substitutes it into `index.html` for `og:image` and `twitter:image`; `vite.config.ts` defaults it to empty, and no `.env` file is needed (`.env` is git-ignored). Left unset, the tags use the relative path `/og-image.png`, which works locally but not for most scrapers. Every room link shows the same preview: per-room previews would need Worker routing and are not built.
+
+The preview image and the app icons (`favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`) are generated and committed. Re-render them with `npm run brand` after changing the palette in `tokens.css` or the letter's look (it uses Playwright's Chromium and renders the real letter from `src/client/styles`; `public/favicon.svg` is the hand-drawn source of the icons). The web app manifest is `public/manifest.webmanifest`.
+
 ## Deploying from GitHub (optional)
 
-`.github/workflows/deploy.yml` runs only when started by hand (**Actions → Deploy → Run workflow**). It needs one repo secret:
+`.github/workflows/deploy.yml` runs only when started by hand (**Actions → Deploy → Run workflow**). It needs one repo secret (and, for link previews, one optional repo variable `SITE_URL`, the site address from the section above):
 
 1. In Cloudflare, create an API token from the **Edit Cloudflare Workers** template.
 2. In GitHub, add it under **Settings → Secrets and variables → Actions** as `CLOUDFLARE_API_TOKEN`.

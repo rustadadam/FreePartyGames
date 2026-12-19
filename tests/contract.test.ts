@@ -8,6 +8,9 @@ import { MAX_VIEW_BYTES } from '../src/shared/protocol';
 import { simulateGame } from '../src/core/testkit';
 import { clampSetting } from '../src/shared/settings';
 import { MAX_PLAYERS } from '../src/core/engine';
+import { entriesError } from '../src/shared/pack';
+import { MAX_PACK_BYTES, MAX_PACK_ENTRIES, MAX_PACK_ITEMS_PER_ENTRY, MAX_PACK_ITEM_LENGTH } from '../src/shared/limits';
+import { fakePack } from '../src/core/testkit';
 
 const SEEDS = [1, 2, 3];
 const MAX_STEPS = 50_000;
@@ -43,6 +46,47 @@ for (const [id, def] of Object.entries(serverGames)) {
         expect(clampSetting(f, defaults[f.key] as number), `${f.key} default is outside its field`).toBe(defaults[f.key]);
       }
     });
+
+    if (def.packSlots?.length) {
+      it('pack slots are valid and a game never runs short at their minimum', () => {
+        const keys = def.packSlots!.map((s) => s.key);
+        expect(new Set(keys).size).toBe(keys.length);
+        for (const s of def.packSlots!) {
+          expect(s.label.length, s.key).toBeGreaterThan(0);
+          expect(s.minEntries, s.key).toBeGreaterThanOrEqual(1);
+          expect(s.maxEntries, s.key).toBeGreaterThanOrEqual(s.minEntries);
+          expect(s.maxEntries, s.key).toBeLessThanOrEqual(MAX_PACK_ENTRIES);
+          expect(s.itemsPerEntry.min, s.key).toBeGreaterThanOrEqual(1);
+          expect(s.itemsPerEntry.max, s.key).toBeGreaterThanOrEqual(s.itemsPerEntry.min);
+          expect(s.itemsPerEntry.max, s.key).toBeLessThanOrEqual(MAX_PACK_ITEMS_PER_ENTRY);
+          expect(s.maxItemLength, s.key).toBeLessThanOrEqual(MAX_PACK_ITEM_LENGTH);
+          for (const size of ['min', 'max'] as const) {
+            const pack = fakePack([s], id, size);
+            expect(entriesError(pack.slots[s.key], s), `${s.key} ${size}`).toBeNull();
+            // The fullest pack must fit the 16 KB cap the room enforces, with every slot full.
+            expect(new TextEncoder().encode(JSON.stringify(fakePack(def.packSlots!, id, size))).length).toBeLessThanOrEqual(MAX_PACK_BYTES);
+          }
+        }
+      });
+
+      for (const size of ['min', 'max'] as const) {
+        it(`bots finish with a pack at its ${size === 'min' ? 'fewest' : 'most'} entries, with every setting at its largest`, () => {
+          for (const settings of [undefined, 'max'] as const) {
+            for (const seed of SEEDS) {
+              const report = simulateGame(def, { players: Math.min(def.manifest.maxPlayers, Math.max(def.manifest.minPlayers, 6)), seed, screen: def.manifest.screen !== 'none', maxSteps: MAX_STEPS, pack: size, settings });
+              expect(report.result).not.toBeNull();
+              expect(report.harness.lobby().pack!.active!.name).toBe(`Test ${size}`);
+            }
+          }
+        });
+      }
+
+      it('finishes with a pack across snapshot/restore, and with no pack at all', () => {
+        const base = { players: def.manifest.minPlayers, seed: 7, screen: def.manifest.screen !== 'none', maxSteps: MAX_STEPS, restoreEvery: 5 };
+        expect(simulateGame(def, { ...base, pack: 'max' }).result).not.toBeNull();
+        expect(simulateGame(def, base).harness.lobby().pack!.active).toBeNull();
+      });
+    }
 
     for (const players of playerCounts(def.manifest.minPlayers, def.manifest.maxPlayers)) {
       for (const seed of SEEDS) {

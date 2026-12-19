@@ -9,7 +9,9 @@ import '../src/client/kit/kit.css';
 import '../src/client/styles/shell.css';
 import {
   Avatar,
+  DoneWall,
   DrawingCanvas,
+  ExpandableText,
   makeDrawing,
   PlayerChip,
   PointsNote,
@@ -17,6 +19,7 @@ import {
   QR,
   RevealStage,
   RoleCard,
+  RoundDots,
   StrokeView,
   Timer,
   useDraft,
@@ -27,7 +30,6 @@ import {
 import type { Lobby } from '../src/shared/types';
 import { KIT } from '../src/client/audio/recipes';
 import { sfx, type SfxName } from '../src/client/audio/sfx';
-import { play as caveRave } from '../src/games/cave-rave/sfx';
 import { play as comicStripClub } from '../src/games/comic-strip-club/sfx';
 import { play as crackedCookbook } from '../src/games/cracked-cookbook/sfx';
 import { play as forgery } from '../src/games/forgery/sfx';
@@ -37,7 +39,7 @@ import { play as wikiWhat } from '../src/games/wiki-what/sfx';
 // The sound board plays here as if this page were the room's audio device.
 sfx.setDevice(true);
 const SFX_NAMES = Object.keys(KIT) as SfxName[];
-const GAME_SFX = { forgery, comicStripClub, crackedCookbook, wikiWhat, secondWitness, caveRave };
+const GAME_SFX = { forgery, comicStripClub, crackedCookbook, wikiWhat, secondWitness };
 
 const players = [
   { id: 'a', name: 'Maya', color: '#ff5d5d' },
@@ -71,6 +73,22 @@ function Preview() {
         <PlayerChip lobby={lobby} id="b" trailing={12} you />
       </section>
       <section class="g-stack">
+        <span class="eyebrow">DoneWall · RoundDots · disabled primary</span>
+        <DoneWall lobby={lobby} ids={players.map((p) => p.id)} done={['a', 'c']} />
+        <DoneWall lobby={lobby} ids={players.map((p) => p.id)} done={['b']} named size="44px" />
+        <div class="g-row">
+          <RoundDots round={1} rounds={5} />
+          <RoundDots round={3} rounds={5} />
+          <RoundDots round={5} rounds={5} />
+        </div>
+        <button type="button" class="btn btn-primary btn-block" disabled>
+          Needs 2 more players
+        </button>
+        <button type="button" class="btn btn-primary btn-block">
+          Start game
+        </button>
+      </section>
+      <section class="g-stack">
         <span class="eyebrow">Timer · PromptCard</span>
         <div class="g-row">
           <Timer deadline={deadline} total={30_000} />
@@ -83,6 +101,10 @@ function Preview() {
         <PromptCard eyebrow="Question" footer="Source: Great Molasses Flood">
           How fast did the wave travel?
         </PromptCard>
+        <ExpandableText
+          text="A snail opens a delivery company and promises same-week shipping across the entire garden."
+          label="comic idea"
+        />
       </section>
       <section class="g-stack">
         <span class="eyebrow">RoleCard (5 s, same layout for every role)</span>

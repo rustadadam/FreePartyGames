@@ -88,7 +88,7 @@ export class SimPage {
     const page = await context.newPage();
     const sp = new SimPage(opts.label, opts.kind, context, page);
     if (opts.routeSockets) await sp.routeSockets();
-    await page.goto(`${app}/${code}${opts.autopilot ? '?autopilot=1' : ''}`);
+    await page.goto(`${app}/${code}${opts.autopilot ? '?autopilot=1&hold=1' : ''}`);
     await page.waitForFunction(() => window.__fpg?.status === 'open' && !!window.__fpg.lobbyHash, null, { timeout: 30_000 });
     return sp;
   }
