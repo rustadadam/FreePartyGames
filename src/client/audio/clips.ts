@@ -4,10 +4,12 @@
 // silences them. Voice lines also follow the Voices setting.
 //
 //   const clips = defineClips(import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' }), {
-//     land: { files: ['land-1', 'land-2'], voice: true, chance: 0.4, priority: 1 },
+//     hit: { files: ['hit-1', 'hit-2'], voice: true, priority: 2 },
 //     splash: { files: ['sfx-splash'] },
 //   });
-//   clips('land');
+//   clips('hit');
+//
+// When a line plays is the game's moment table's call (kit/moments.ts), not the clip's.
 //
 // Files are fetched and decoded once, and only once this device becomes the audio device, so
 // other phones never download them. A clip that is not ready yet is skipped, never queued.
@@ -15,20 +17,26 @@
 // Voice lines share one voice: a line never starts over another. A newer line plays only when
 // its priority is higher than the one speaking (which it then cuts off), so in a busy moment the
 // most important line wins and the rest are dropped. Voice lines duck the music while they play.
+import { byFileName } from '../globUrls';
 import { audioCtx, duck, sfxOut } from './engine';
 import { sfx } from './sfx';
 
 export interface ClipSpec {
-  /** File names without the extension, as glob keys end (`land-1` for './audio/land-1.mp3'). */
+  /** File names without the extension, as glob keys end (`hit-1` for './audio/hit-1.mp3'). */
   files: readonly string[];
   /** A spoken line: one at a time, ducks the music. */
   voice?: boolean;
-  /** Plays this share of the times it is called (0..1), so a frequent moment isn't narrated every time. */
-  chance?: number;
   /** Voice lines only: who wins when two lines overlap. Default 1. */
   priority?: number;
   /** Loudness multiplier, 0..1. Default 1. */
   vol?: number;
+}
+
+export interface ClipPlayOpts {
+  /** Start this many ms from now. */
+  delay?: number;
+  /** A voice line that cuts off whatever is being said, whatever its priority (a phase change). */
+  force?: boolean;
 }
 
 interface Speaking {
@@ -50,15 +58,10 @@ sfx.subscribe(() => {
   speaking = null;
 });
 
-/** Glob result -> url by bare file name. */
-function byName(urls: Record<string, string>): Map<string, string> {
-  return new Map(Object.entries(urls).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, ''), url]));
-}
-
 class ClipBank {
   private buffers = new Map<string, AudioBuffer>();
   private loading = false;
-  private last = new Map<string, string>();
+  private played = new Map<string, string[]>();
 
   constructor(private urls: Map<string, string>) {
     if (sfx.state.device) this.load();
@@ -84,15 +87,27 @@ class ClipBank {
     }
   }
 
-  /** A random ready file of `key`, not the one it played last when there is a choice. */
+  /** A ready file of `key`, from a shuffled bag: no take plays again until the others have. */
   pick(key: string, files: readonly string[]): AudioBuffer | null {
-    const ready = files.filter((f) => this.buffers.has(f));
-    const choices = ready.length > 1 ? ready.filter((f) => f !== this.last.get(key)) : ready;
-    if (!choices.length) return null;
-    const f = choices[Math.floor(Math.random() * choices.length)];
-    this.last.set(key, f);
+    const played = this.played.get(key) ?? [];
+    const f = nextTake(
+      files.filter((f) => this.buffers.has(f)),
+      played,
+    );
+    if (!f) return null;
+    this.played.set(key, played.length && !played.includes(f) ? [...played, f] : [f]);
     return this.buffers.get(f) ?? null;
   }
+}
+
+/**
+ * The next take from `ready`: a random one not in `played` (this round of the bag). When every
+ * take has played, a new round starts, never with the take that just played.
+ */
+export function nextTake(ready: readonly string[], played: readonly string[], random = Math.random): string | null {
+  let choices = ready.filter((f) => !played.includes(f));
+  if (!choices.length) choices = ready.length > 1 ? ready.filter((f) => f !== played[played.length - 1]) : [...ready];
+  return choices.length ? choices[Math.floor(random() * choices.length)] : null;
 }
 
 /**
@@ -102,20 +117,20 @@ class ClipBank {
 export function defineClips<K extends string>(
   urls: Record<string, string>,
   specs: Record<K, ClipSpec>,
-): ((name: K, o?: { delay?: number }) => void) & { names: K[]; missing: string[]; unused: string[] } {
-  const files = byName(urls);
+): ((name: K, o?: ClipPlayOpts) => boolean) & { names: K[]; missing: string[]; unused: string[] } {
+  const files = byFileName(urls);
   const bank = new ClipBank(files);
-  const play = (name: K, o: { delay?: number } = {}) => {
+  /** Plays `name`; true when it started (false when skipped by the gate or a busier line). */
+  const play = (name: K, o: ClipPlayOpts = {}): boolean => {
     const spec = specs[name];
-    if (!sfx.allowed() || (spec.voice && !sfx.state.voices)) return;
-    if (spec.chance !== undefined && Math.random() >= spec.chance) return;
+    if (!sfx.allowed() || (spec.voice && !sfx.state.voices)) return false;
     const ctx = audioCtx();
     const out = sfxOut();
-    if (!ctx || !out) return;
+    if (!ctx || !out) return false;
     const t = ctx.currentTime + 0.01 + Math.max(0, o.delay ?? 0) / 1000;
     const priority = spec.priority ?? 1;
     if (spec.voice && speaking && speaking.end > t) {
-      if (priority <= speaking.priority) return;
+      if (priority <= speaking.priority && !o.force) return false;
       try {
         speaking.src.stop(t);
       } catch {
@@ -123,7 +138,7 @@ export function defineClips<K extends string>(
       }
     }
     const buf = bank.pick(name, spec.files);
-    if (!buf) return;
+    if (!buf) return false;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const g = ctx.createGain();
@@ -135,6 +150,7 @@ export function defineClips<K extends string>(
       speaking = { src, priority, end: t + buf.duration };
       duck(buf.duration, 0.45, t - ctx.currentTime);
     }
+    return true;
   };
   // Files a spec names that the folder lacks, and files no spec plays (tests check both are empty).
   const named = Object.values<ClipSpec>(specs).flatMap((s) => s.files);

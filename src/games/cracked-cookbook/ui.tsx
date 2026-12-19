@@ -2,7 +2,7 @@
 // become die-cut stickers (white outline, soft shadow) on a plate. Everything comes from the kit
 // (src/client/kit) and the sub-palette; names and colors come from `lobby`, views carry ids.
 import type { ComponentChildren } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Check, MoveDiagonal2, Palette, Pencil, X } from 'lucide-preact';
 import {
   Avatar,
@@ -30,6 +30,8 @@ import {
   type Stroke,
 } from '../../client/kit';
 import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import { hostPlayer, hostScreen } from '../../client/cast/withHost';
+import { useHost } from './cast';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { CookAction, CookView, DishResult, DishView, FavoriteProp, PointsLine, Sticker } from './logic';
@@ -147,64 +149,64 @@ function assetIds(v: CookView): string[] {
 // ------------------------------------------------------------------ phone: drawing a prop
 
 /** The one-line ask at the top of a working page: what to do, and the clock. */
-function Ask({ eyebrow, text, deadline, total, class: cls }: { eyebrow: ComponentChildren; text: string; deadline: number | null; total: number; class?: string }) {
+function Ask({ eyebrow, text, deadline, total, class: cls, children }: { eyebrow: ComponentChildren; text: string; deadline: number | null; total: number; class?: string; children?: ComponentChildren }) {
   return (
     <div class={`cc-order-line${cls ? ` ${cls}` : ''}`}>
-      <p class="cc-order-text">
+      <div class="cc-order-text">
         <span class="eyebrow">{eyebrow}</span>
         <b>{text}</b>
-      </p>
+        {children}
+      </div>
       <Timer deadline={deadline} total={total} />
     </div>
   );
 }
 
-/**
- * Naming is a page of its own (docs/DESIGN.md, "The main thing is the main thing"): the field never
- * shares a page with the work it names. Shared by the drawing and the dish.
- */
-function NameStep(props: {
-  ask: ComponentChildren;
-  heading: string;
-  value: string;
-  placeholder: string;
-  max: number;
-  onInput(v: string): void;
-  onSubmit(): void;
-  submitLabel: string;
-  onBack(): void;
-  backLabel: string;
-}) {
-  return (
-    <section class="cc-phone cc-naming">
-      {props.ask}
-      <form
-        class="cc-name-step"
-        onSubmit={(e) => {
-          e.preventDefault();
-          props.onSubmit();
-        }}
+/** A name typed where the work is: a button that turns into a field. Shared by the drawing and the dish. */
+function InlineName(props: { value: string; placeholder: string; label: string; max: number; hint?: boolean; onInput(v: string): void }) {
+  const [editing, setEditing] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  // Not `autoFocus`: the browser honours that only once per page, so reopening the field would not
+  // bring the keyboard back.
+  useLayoutEffect(() => input.current?.focus(), [editing]);
+  const { value, placeholder, label, max } = props;
+  const named = value.trim();
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        class={`cc-title-btn${named ? ' is-titled' : ''}${props.hint ? ' is-hint' : ''}`}
+        onClick={() => setEditing(true)}
+        aria-label={named ? `Edit ${label}: ${named}` : placeholder}
       >
-        <label class="field">
-          <span class="cc-name-prompt">{props.heading}</span>
-          <input
-            class="input"
-            autoFocus
-            value={props.value}
-            placeholder={props.placeholder}
-            maxLength={props.max}
-            enterKeyHint="done"
-            onInput={(e) => props.onInput((e.target as HTMLInputElement).value)}
-          />
-        </label>
-        <button type="submit" class="btn btn-primary btn-block" data-must-see>
-          {props.submitLabel}
-        </button>
-        <button type="button" class="btn btn-block" onClick={props.onBack}>
-          {props.backLabel}
-        </button>
-      </form>
-    </section>
+        <span class="cc-title-text">{named || placeholder}</span>
+        <Pencil size={16} strokeWidth={2.5} aria-hidden="true" />
+      </button>
+    );
+  }
+  return (
+    <form
+      class="cc-title-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setEditing(false);
+      }}
+    >
+      <input
+        ref={input}
+        class="input cc-title-input"
+        value={value}
+        placeholder={placeholder}
+        maxLength={max}
+        enterKeyHint="done"
+        aria-label={label}
+        onInput={(e) => props.onInput((e.target as HTMLInputElement).value)}
+        onBlur={() => setEditing(false)}
+      />
+      <button type="submit" class="btn btn-s cc-title-done" aria-label={`Save ${label}`} onPointerDown={(e) => e.preventDefault()}>
+        <Check size={18} strokeWidth={3} aria-hidden="true" />
+      </button>
+    </form>
   );
 }
 
@@ -214,37 +216,21 @@ function DrawProp({ view, send }: { view: CookView; send(a: CookAction): void })
   // Starts empty: the prompt is the placeholder, and an empty name is the prompt (the server
   // falls back to it too, see submitProp), so an untouched name is still the prompt.
   const [name, setName] = useState('');
-  const [naming, setNaming] = useState(false);
   const submit = () => strokes.length && send({ type: 'prop', strokes, name: name.trim() || prompt, round: view.round });
   // Half a drawing is still a drawing: it is saved when the page hides and just before time is up,
-  // including while naming (strokes and name both live here, above the two steps).
+  // name included.
   useDraft({ strokes, name }, (d) => send({ type: 'draft', strokes: d.strokes, name: d.name.trim() || prompt, round: view.round }), {
     deadline: view.deadline,
     isEmpty: (d) => d.strokes.length === 0,
   });
-  const ask = <Ask class="cc-ask" eyebrow={<RoundDots round={view.round} rounds={view.rounds} noun="Drawing" />} text={prompt} deadline={view.deadline} total={view.drawMs} />;
-  if (naming) {
-    return (
-      <NameStep
-        ask={ask}
-        heading="Give your drawing a name"
-        value={name}
-        placeholder={prompt}
-        max={NAME_MAX}
-        onInput={setName}
-        onSubmit={submit}
-        submitLabel={`Submit “${name.trim() || prompt}”`}
-        onBack={() => setNaming(false)}
-        backLabel="Back to drawing"
-      />
-    );
-  }
   return (
     <section class="cc-phone cc-draw">
-      {ask}
+      <Ask class="cc-ask" eyebrow={<RoundDots round={view.round} rounds={view.rounds} noun="Drawing" />} text={prompt} deadline={view.deadline} total={view.drawMs}>
+        <InlineName value={name} placeholder="Name your drawing" label="drawing name" max={NAME_MAX} onInput={setName} />
+      </Ask>
       <DrawingCanvas class="cc-draw-canvas" strokes={strokes} onChange={setStrokes} colors={INK} aspect={1} label={`Drawing of ${prompt}`} />
       <div class="cc-dock">
-        <button type="button" class="btn btn-primary btn-block" disabled={!strokes.length} onClick={() => setNaming(true)} data-must-see>
+        <button type="button" class="btn btn-primary btn-block" disabled={!strokes.length} onClick={submit} data-must-see>
           Done drawing
         </button>
       </div>
@@ -370,7 +356,6 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
   const meal = you.meal ?? 'Dish';
   const [placed, setPlaced] = useState<Placed[]>([]);
   const [title, setTitle] = useState('');
-  const [editingTitle, setEditingTitle] = useState(false);
   const [titleHint, setTitleHint] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
   const next = useRef(1);
@@ -418,49 +403,17 @@ function Compose({ view, send, assets }: { view: CookView; send(a: CookAction): 
       <div class="cc-order-line cc-ask">
         <div class="cc-order-text">
           <span class="eyebrow">Order · {meal}</span>
-          {editingTitle ? (
-            <form
-              class="cc-title-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                setEditingTitle(false);
-              }}
-            >
-              <input
-                class="input cc-title-input"
-                autoFocus
-                value={title}
-                placeholder="Title your dish"
-                maxLength={TITLE_MAX}
-                enterKeyHint="done"
-                aria-label="Dish title"
-                onInput={(e) => {
-                  const v = (e.target as HTMLInputElement).value;
-                  setTitle(v);
-                  if (v.trim()) setTitleHint(false);
-                }}
-                onBlur={() => setEditingTitle(false)}
-              />
-              <button
-                type="submit"
-                class="btn btn-s cc-title-done"
-                aria-label="Save dish title"
-                onPointerDown={(e) => e.preventDefault()}
-              >
-                <Check size={18} strokeWidth={3} aria-hidden="true" />
-              </button>
-            </form>
-          ) : (
-            <button
-              type="button"
-              class={`cc-title-btn${title.trim() ? ' is-titled' : ''}${titleHint ? ' is-hint' : ''}`}
-              onClick={() => setEditingTitle(true)}
-              aria-label={title.trim() ? `Edit dish title: ${title.trim()}` : 'Title your dish'}
-            >
-              <span class="cc-title-text">{title.trim() || 'Title your dish'}</span>
-              <Pencil size={16} strokeWidth={2.5} aria-hidden="true" />
-            </button>
-          )}
+          <InlineName
+            value={title}
+            placeholder="Title your dish"
+            label="dish title"
+            max={TITLE_MAX}
+            hint={titleHint}
+            onInput={(v) => {
+              setTitle(v);
+              if (v.trim()) setTitleHint(false);
+            }}
+          />
         </div>
         <Timer deadline={view.deadline} total={view.cookMs} />
       </div>
@@ -949,4 +902,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules } satisfies ClientGameModule;

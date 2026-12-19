@@ -3,12 +3,35 @@
 // author(s) named and its victims shown as punches.
 import { useState } from 'preact/hooks';
 import { Check, Clock, Library, Pencil, Trophy, Users, X } from 'lucide-preact';
-import { Avatar, DoneWall, LookUp, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useRevealStep, useSfxCount } from '../../client/kit';
+import {
+  Avatar,
+  Cameo,
+  DoneWall,
+  LookUp,
+  PointsNote,
+  RevealStage,
+  RoundDots,
+  RulesSheet,
+  Timer,
+  opening,
+  routine,
+  useHostCue,
+  type HostCue,
+  playerOf,
+  sfx,
+  u,
+  useDraft,
+  useRevealStep,
+  useSfxCount,
+  type CameoCue,
+} from '../../client/kit';
+import { PRINCE_ART } from '../../client/cast/prince';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { RevealOpt, WikiAction, WikiView } from './logic';
 import { BLANK, MAX_FIB_LEN, normalize } from './rules';
+import { moment, type MomentName } from './cast';
 import { play } from './sfx';
 import './ui.css';
 
@@ -40,9 +63,30 @@ const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someo
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
 const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.includes(id));
 
-/** Sound (room audio device only): a tick per fib sent or pick made. */
-function useWikiCues(view: WikiView) {
+/** The moment a page opens with: the first is the opening, the last breaks the rhythm (cast.ts). */
+function phaseMoment(view: WikiView, room: string): HostCue<MomentName> | null {
+  if (view.phase === 'write') {
+    if (view.qi === 0) return opening(room, 'wiki-what');
+    if (view.qi === view.questions - 1) return { name: 'lastPage', sure: true };
+    return { name: 'write' };
+  }
+  if (view.phase === 'guess' || view.phase === 'reveal') return routine(room, 'wiki-what', view.phase);
+  return view.phase === 'done' ? { name: 'winner', sure: true } : null;
+}
+
+/**
+ * Sound (room audio device only): a tick per fib sent or pick made, and the Prince's line as each
+ * phase opens (cast.ts). `cameo` (the TV only) receives the figure or title card to show.
+ */
+function useWikiCues(view: WikiView, room: string, cameo?: (cue: CameoCue) => void) {
   useSfxCount(view.voted.length);
+  useHostCue(moment, `${view.phase}:${view.qi}`, () => phaseMoment(view, room), cameo);
+}
+
+/** The truth turning over: a sound, and now and then a word from the Prince (always when it fooled everyone). */
+function playTruth(o: RevealOpt) {
+  play('right');
+  moment('truth', { sure: !o.pickers.length });
 }
 
 /** Where we are, as symbols: a dot per question, a trophy at the end. */
@@ -266,7 +310,7 @@ function Reveal({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: s
         interval={clock.interval}
         sound={(step) => {
           const o = r.options[order[step]];
-          if (o.truth) play('right');
+          if (o.truth) playTruth(o);
           else if (o.pickers.length) play('fooled');
           else sfx.play('reveal');
         }}
@@ -283,7 +327,7 @@ function Reveal({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: s
 // ---------- views ----------
 
 function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
-  useWikiCues(view);
+  useWikiCues(view, lobby.code);
   const you = view.you;
   const room = lobby.screenConnected;
   const options = view.options;
@@ -341,10 +385,12 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
 }
 
 function Screen({ view, lobby }: ScreenProps<WikiView>) {
-  useWikiCues(view);
+  const [cameo, setCameo] = useState<CameoCue | null>(null);
+  useWikiCues(view, lobby.code, setCameo);
   const options = view.options;
   return (
     <section class="g-stack ww-screen">
+      <Cameo cue={cameo} preload={PRINCE_ART} />
       <Header view={view} big />
       {view.phase === 'write' && view.prompt && (
         <div class="ww-stage ww-stage-write">

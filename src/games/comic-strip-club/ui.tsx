@@ -28,6 +28,8 @@ import {
   type Stroke,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps, AssetMap } from '../../client/gameModule';
+import { hostPlayer, hostScreen } from '../../client/cast/withHost';
+import { useHost } from './cast';
 import type { Lobby } from '../../shared/types';
 import type { CscAction, CscView, Panel, Source, StripView } from './logic';
 import { MAX_PROMPT_CHARS, PANEL_ASPECT, PANELS, rankStrips, tallyDelays } from './constants';
@@ -553,4 +555,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules } satisfies ClientGameModule;

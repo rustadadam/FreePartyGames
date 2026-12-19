@@ -54,6 +54,39 @@ paragraph that sets the scene in the Prince's voice; then the rules.
 - Scoring is one line per way to win points. Fine print goes in `note`.
 - Rules text must still match what the logic really does.
 
+**The host announces, he doesn't narrate (owner decision).** What annoys players is repetition,
+more than how often a character talks, so the Prince works like a game's "bark" system (Left 4
+Dead, Hades): variety, chance and a cooldown. In every game:
+- **Teach once per room.** He explains a game once per room, in under 10 seconds, while players can
+  already act (practise, write the first answer); a replay in the same room gets a short "welcome
+  back". The first time the room reaches each phase, he says in one short line what to do now
+  ("Now, which one is real?"), in his own voice: warm, a little formal, embarrassed by Father.
+- **Always announce surprises.** Events players can't predict or that change the game always get a
+  line: the golden sceptre, someone going out, the duel, the final round, a result that fools
+  everyone, the winner.
+- **Routine only now and then.** A phase that comes every round gets a line only about one time in
+  three (`chance: ROUTINE_CHANCE`), so it never becomes a beat. Never narrate each action in the
+  rush of play: sound effects carry that.
+- **No repeats.** Every line has several takes, and no take plays again until the others for that
+  moment have (a shuffled bag), so the same line never plays twice in a row.
+- **Cooldown.** After he speaks or pops up, he stays quiet for at least 5 seconds once he is gone.
+  A moment in that gap plays its sound effects only. A phase change always plays and cuts him off.
+- **Quiet while players race.** He talks in lulls and reveals, not while players race a timer.
+- **Pop-ups are rarer than lines.** He pops up while teaching at the start and at a few natural
+  moments (the final round, someone going out, a winner), from the side, always facing the middle
+  of the screen. Most lines are voice only.
+- **Title cards** (a parchment banner sweeping across the stage, "The Royal Duel") mark the
+  biggest phases only: two or three per game at most.
+- **Suspense.** A result worth waiting for gets a breath first: his line, then the reveal on every
+  screen at once.
+The kit's `defineMoments` and `firstTimeInRoom` (`src/client/kit/moments.ts`) and defineClips' take
+bag hold these rules, so a game only lists its moments. Every game has a `cast.ts` (its moments
+and a `useHost` hook keyed on its phases) and a `clips.ts` (its lines, plus the final-round and
+winner lines all games share, `src/client/cast/host.ts`). A game wires him in with one line,
+`hostPlayer(Player, useHost)` and `hostScreen(Screen, useHost)` (`src/client/cast/withHost.tsx`),
+which runs the hook on every device and shows his pop-ups on the TV. Royal Decree keeps its own
+wiring for its suspense and duel timing.
+
 **Tone checks.** Second person, concrete, literal. Warm and playful, never cryptic ("AI speech").
 One light joke per paragraph at most.
 
@@ -207,7 +240,8 @@ understood in one glance. Check each screen against these before shipping it.
 11. **The main thing is the main thing.** Every working page has one surface the player works on
     (the drawing canvas, the plate). It gets as much of the screen as the page can give, and
     everything else shrinks around it. Anything that competes with it for space moves to its own
-    step: naming a drawing or a dish is a separate page after the work, never a field below it.
+    step. A name is the exception: it is a one-line button above the work that turns into a field,
+    and while it is being typed the tools, tray and primary button step aside.
 12. **One meaning per control.** A control shows one thing. A brush size is a dot of that size,
     not a dot plus a word. If a control needs a label to be understood, rethink the control.
 13. **Symbols over words.** Tools, states and counts are shown as symbols: an undo arrow, a check
@@ -441,6 +475,20 @@ UI. Always a small secondary action: tuck it at the end of a card or in the dock
 screen's main button, and never give it a text label (the `label` is its accessible name: say what
 is shared, "Share this strip").
 
+**`<Cameo cue preload? />`**: a character popping up from the bottom edge of the TV stage for a
+moment, like a puppet over a theatre's edge, then sinking back. A `cue` is `{ id, shots, title?, holdMs? }`:
+one or two `shots` (`{ src, side: 'left' | 'right', faces? }`), shown for `holdMs` (default 1800 ms);
+`faces` is where the figure looks in its drawing, and a figure that would look off-screen is
+mirrored so it always faces the middle;
+bump `id` for every cue, and a newer cue replaces the one up. Only transform and opacity animate,
+`preload` decodes every image on mount, it never takes taps, and under reduced motion it simply
+appears and goes. TV only: render it inside a game's `Screen` (the shell's stage is its box). Use it
+for the cast (the Prince, King Mustard) at a game's big moments, never as decoration on a loop.
+Cues come from `defineMoments` (see **The host announces, he doesn't narrate**). Royal Decree is the reference:
+`src/games/royal-decree/cast.ts` lists each moment's sounds, the Prince's line and his pose.
+A cue can also carry a `title`, the parchment title card. The Prince's poses are shared by every
+game (`src/client/cast/prince.ts`, cut-out WebPs about 900 px tall in `src/client/cast/art/`).
+
 **`<QR value size? ecc? fg? bg? label? />`**: QR code as SVG from the in-house encoder
 (`kit/qrEncode.ts`: byte mode, v1-10, verified against a decoder). No external service.
 
@@ -578,17 +626,17 @@ puts short MP3s in `src/games/<id>/audio/` and names them with `defineClips` in 
 ```ts
 const URLS = import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const clips = defineClips(URLS, {
-  land: { files: ['land-1', 'land-2'], voice: true, chance: 0.35 }, // the Prince, some of the time
-  splash: { files: ['sfx-splash'], vol: 0.8 },                      // a recorded effect
+  hit: { files: ['hit-1', 'hit-2'], voice: true, priority: 2 }, // the Prince (two takes, picked at random)
+  splash: { files: ['sfx-splash'], vol: 0.8 },                  // a recorded effect
 });
 ```
 
 Clips pass the same gate as synth cues (audio device only, the Sound effects setting, holds) and
 are fetched only once this device becomes the audio device. Voice lines (`voice: true`) share one
 voice: a line never starts over another unless its `priority` is higher, in which case it cuts the
-other off, and lines duck the music. The **Voices** switch silences voice lines only; recorded
-effects follow **Sound effects**. `chance` keeps frequent moments from being narrated every
-time. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
+other off, and lines duck the music. When a line plays is the game's moment table's call
+(`defineMoments`), not the clip's. The **Voices** switch silences voice lines only; recorded
+effects follow **Sound effects**. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
 must be named by a spec and every name must exist (`tests/clips.test.ts`). Royal Decree is the
 reference: the Prince's lines were made in ElevenLabs with one saved voice, "The Prince".
 

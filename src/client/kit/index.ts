@@ -31,6 +31,7 @@ export { PlayerChip, playerOf, type PlayerChipProps } from './PlayerChip';
 export { DoneWall, type DoneWallProps } from './DoneWall';
 export { RoundDots, type RoundDotsProps } from './RoundDots';
 export { LookUp, type LookUpProps } from './LookUp';
+export { Cameo, CAMEO_HOLD_MS, type CameoCue, type CameoProps, type CameoShot } from './Cameo';
 export { u } from './units';
 export { useDraft, type UseDraftOptions } from './useDraft';
 export { useServerClock, useServerNow, useAssets, useAsset, useEphemeral } from './hooks';
@@ -48,6 +49,7 @@ export {
   type Sound,
   type Voice,
 } from '../audio/sfx';
-export { defineClips, type ClipSpec } from '../audio/clips';
+export { defineClips, type ClipPlayOpts, type ClipSpec } from '../audio/clips';
+export { defineMoments, firstTimeInRoom, opening, routine, useHostCue, HOST_DELAY_MS, QUIET_MS, ROUTINE_CHANCE, type HostCue, type MomentSpec } from './moments';
 export type { ServerClock } from '../net/clock';
 export * from '../../shared/strokes';

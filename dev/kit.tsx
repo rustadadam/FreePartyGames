@@ -8,6 +8,8 @@ import '../src/client/styles/base.css';
 import '../src/client/kit/kit.css';
 import '../src/client/styles/shell.css';
 import {
+  Cameo,
+  type CameoCue,
   Avatar,
   DoneWall,
   DrawingCanvas,
@@ -35,11 +37,14 @@ import { play as crackedCookbook } from '../src/games/cracked-cookbook/sfx';
 import { play as forgery } from '../src/games/forgery/sfx';
 import { play as secondWitness } from '../src/games/second-witness/sfx';
 import { play as wikiWhat } from '../src/games/wiki-what/sfx';
+import { PRINCE_ART } from '../src/client/cast/prince';
+import { moment } from '../src/games/royal-decree/cast';
+import { play as royalDecree } from '../src/games/royal-decree/sfx';
 
 // The sound board plays here as if this page were the room's audio device.
 sfx.setDevice(true);
 const SFX_NAMES = Object.keys(KIT) as SfxName[];
-const GAME_SFX = { forgery, comicStripClub, crackedCookbook, wikiWhat, secondWitness };
+const GAME_SFX = { forgery, comicStripClub, crackedCookbook, wikiWhat, secondWitness, royalDecree };
 
 const players = [
   { id: 'a', name: 'Maya', color: '#ff5d5d' },
@@ -55,6 +60,7 @@ function Preview() {
   const [single, setSingle] = useState<Stroke[]>([]);
   const [live, setLive] = useState(0);
   const [vote, setVote] = useState<string | null>(null);
+  const [cameo, setCameo] = useState<CameoCue | null>(null);
   const now = useServerNow(0);
   const [deadline] = useState(() => now + 30_000);
   const [roleDeadline] = useState(() => now + 5_000);
@@ -164,6 +170,19 @@ function Preview() {
             ))}
           </div>
         ))}
+      </section>
+      <section class="g-stack">
+        <span class="eyebrow">Royal Decree cast (moments: sounds, the Prince's line, Cameo)</span>
+        <div class="g-row">
+          {moment.names.map((n) => (
+            <button key={n} type="button" class="btn btn-s" onClick={() => setCameo(moment(n) ?? cameo)}>
+              {n}
+            </button>
+          ))}
+        </div>
+        <div style={{ position: 'relative', height: '320px', borderRadius: 'var(--r-m)', background: 'var(--stage)', overflow: 'hidden' }}>
+          <Cameo cue={cameo} preload={PRINCE_ART} />
+        </div>
       </section>
       <section class="g-stack">
         <span class="eyebrow">RevealStage (interval 700 ms) · QR</span>

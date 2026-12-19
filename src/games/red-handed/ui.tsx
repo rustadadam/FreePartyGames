@@ -19,6 +19,8 @@ import {
   useSfxCue,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import { hostPlayer, hostScreen } from '../../client/cast/withHost';
+import { useHost } from './cast';
 import type { Lobby } from '../../shared/types';
 import type { BailReveal, Clue, LedgerEntry, OutcomeReveal, RHAction, RHView } from './logic';
 import {
@@ -565,4 +567,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules } satisfies ClientGameModule;

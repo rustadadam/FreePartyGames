@@ -852,3 +852,87 @@
     animation: none;
   }
 }
+
+/* Cameo: a figure rising from the bottom edge of the TV stage, held, then sinking back.
+   Only transform animates (the drop shadow is static). Its box is the shell's stage (.screen-stage). */
+.k-cameo {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+.k-cameo-fig {
+  position: absolute;
+  bottom: 0;
+  height: calc(44 * var(--u));
+  width: auto;
+  /* Rises to show him from about the knees up: the stage edge hides his boots. */
+  --k-cameo-up: 16%;
+  --k-cameo-x: 1;
+  filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1.2 * var(--u)) color-mix(in srgb, black 45%, transparent));
+  animation:
+    k-cameo-rise var(--cameo-rise) var(--ease-pop) both,
+    k-cameo-fall var(--cameo-rise) ease-in calc(var(--cameo-hold) - var(--cameo-rise)) forwards;
+  will-change: transform;
+}
+.k-cameo-right {
+  right: var(--gutter);
+}
+.k-cameo-left {
+  left: var(--gutter);
+}
+.k-cameo-flip {
+  --k-cameo-x: -1;
+}
+.k-cameo-title {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  margin: 0;
+  padding: calc(1.6 * var(--u)) calc(6 * var(--u));
+  background: var(--parchment);
+  color: var(--ink);
+  border-block: calc(0.4 * var(--u)) solid var(--ink);
+  font-family: var(--font-display);
+  font-size: calc(7 * var(--u));
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 calc(0.8 * var(--u)) calc(2 * var(--u)) color-mix(in srgb, black 40%, transparent);
+  animation:
+    k-cameo-sweep-in var(--cameo-rise) var(--ease-pop) both,
+    k-cameo-sweep-out var(--cameo-rise) ease-in calc(var(--cameo-hold) - var(--cameo-rise)) forwards;
+  will-change: transform;
+}
+@keyframes k-cameo-sweep-in {
+  from {
+    transform: translateX(calc(-160 * var(--u))) rotate(-2deg);
+  }
+  to {
+    transform: translateX(-50%) rotate(-2deg);
+  }
+}
+@keyframes k-cameo-sweep-out {
+  from {
+    transform: translateX(-50%) rotate(-2deg);
+  }
+  to {
+    transform: translateX(calc(160 * var(--u))) rotate(-2deg);
+  }
+}
+@keyframes k-cameo-rise {
+  from {
+    transform: translateY(100%) scaleX(var(--k-cameo-x));
+  }
+  to {
+    transform: translateY(var(--k-cameo-up)) scaleX(var(--k-cameo-x));
+  }
+}
+@keyframes k-cameo-fall {
+  from {
+    transform: translateY(var(--k-cameo-up)) scaleX(var(--k-cameo-x));
+  }
+  to {
+    transform: translateY(100%) scaleX(var(--k-cameo-x));
+  }
+}

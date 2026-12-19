@@ -1667,6 +1667,7 @@ button.host-option:active:not(:disabled) {
 }
 
 .screen-stage {
+  position: relative; /* the box a game's Cameo rises in */
   min-height: 0;
   overflow: hidden;
 }

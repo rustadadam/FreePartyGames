@@ -5,7 +5,9 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
   Avatar,
+  Cameo,
   DoneWall,
+  firstTimeInRoom,
   LookUp,
   RevealStage,
   RulesSheet,
@@ -17,7 +19,9 @@ import {
   useServerClock,
   useServerNow,
   useSfxCue,
+  type CameoCue,
 } from '../../client/kit';
+import { PRINCE_ART } from '../../client/cast/prince';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import { localNow } from '../../client/net/clock';
 import type { Lobby } from '../../shared/types';
@@ -27,18 +31,20 @@ import { ChainRunner } from './gestures';
 import type { Puzzle, Tile } from './puzzles';
 import {
   DUEL_HOLD_MS,
+  DUEL_RESULT_MS,
   DUEL_STEP_MS,
   GAP_MS,
   GOLDEN_LEAD_MS,
   LEAD_MS,
   MAX_TOUCH_POINTS,
   MOVE_LABEL,
+  SUSPENSE_MS,
   TOUCH_SEND_MS,
   type Move,
   type Shape,
 } from './rules';
 import { armSensors, motionArmed, watchSensors } from './sensors';
-import { clips } from './clips';
+import { moment, type MomentName } from './cast';
 import { play } from './sfx';
 import './ui.css';
 
@@ -628,9 +634,14 @@ function Duellist({ duel, view, send, lobby, me }: { duel: Duel; view: RDView; s
 }
 
 function Outcome({ duel, lobby, view, size }: { duel: Duel; lobby: Lobby; view: RDView; size: string }) {
+  // The verdict waits a breath while the Prince builds the suspense, on every device at once.
+  const now = useServerNow(100);
+  const waiting = view.deadline !== null && now < view.deadline - DUEL_RESULT_MS + SUSPENSE_MS;
   return (
     <section class="g-stack g-center rd-center">
-      {duel.loser ? (
+      {waiting ? (
+        <p class="g-title">The court holds its breath...</p>
+      ) : duel.loser ? (
         <>
           <Fighter id={duel.loser} lobby={lobby} view={view} size={size} />
           <p class="g-title">loses a life!</p>
@@ -710,40 +721,59 @@ function useRise(n: number, cue: () => void): void {
 /** The newest turn id that passes `test`, or 0. */
 const newest = (turns: readonly Turn[], test: (t: Turn) => boolean) => turns.reduce((max, t) => (test(t) ? Math.max(max, t.id) : max), 0);
 
+/** The moment each phase opens with (rehearsal is the game's opening: see useCues). */
+const PHASE_MOMENT: Partial<Record<RDView['phase'], MomentName>> = {
+  play: 'go',
+  duelIntro: 'duel',
+  duelResult: 'suspense',
+  crown: 'crown',
+};
+
 /** How long after the game opens the Prince starts his welcome (the clips load meanwhile). */
 const INTRO_DELAY_MS = 1500;
 
-/** What the room hears as each phase opens (rehearsal is the game's opening: see useCues). */
-const PHASE_CLIPS: Partial<Record<RDView['phase'], Parameters<typeof clips>[0][]>> = {
-  countdown: ['ready'],
-  play: ['splash', 'go'],
-  duelIntro: ['gong', 'duel'],
-  duel: ['duelGo'],
-  crown: ['cheer', 'crown'],
-};
-
-/** Cues for the room's audio device. */
-function useCues(view: RDView): void {
-  // The Prince opens the game once the clips have had a moment to load.
+/**
+ * Cues for the room's audio device. `cameo` (the TV only) receives the figure or title card for
+ * each moment; the sounds play wherever the room's audio is. When the Prince speaks is cast.ts's call.
+ */
+function useCues(view: RDView, room: string, cameo?: (cue: CameoCue) => void): void {
+  const at = (name: MomentName) => {
+    const cue = moment(name);
+    if (cue) cameo?.(cue);
+  };
+  // The Prince explains the game from his stool while everyone practises, once per room.
   useEffect(() => {
     if (view.phase !== 'rehearsal') return;
-    const id = setTimeout(() => {
-      clips('intro');
-      clips('rehearsal', { delay: 6500 });
-    }, INTRO_DELAY_MS);
+    const id = setTimeout(() => at(firstTimeInRoom(room, 'royal-decree') ? 'welcome' : 'back'), INTRO_DELAY_MS);
     return () => clearTimeout(id);
   }, []);
-  useSfxCue(view.phase, (p) => PHASE_CLIPS[p]?.forEach((c) => clips(c)));
+  useSfxCue(view.phase, (p) => {
+    const name = PHASE_MOMENT[p];
+    if (name) at(name);
+  });
+  // A lost life. The duel's loser is announced after the suspense line, with the verdict on screen.
+  const verdict = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(verdict.current), []);
   useSfxCue(view.hit?.n, () => {
     const out = !!view.hit?.out;
-    play(out ? 'out' : 'hit');
-    clips(out ? 'trombone' : 'ooh');
-    clips(out ? 'out' : 'hit');
+    const land = (duel: boolean) => {
+      play(out ? 'out' : 'hit');
+      at(duel ? (out ? 'duelOut' : 'duelHit') : out ? 'out' : 'hit');
+    };
+    if (view.phase === 'duelResult') verdict.current = setTimeout(() => land(true), SUSPENSE_MS);
+    else land(false);
   });
-  useRise(newest(view.turns, (t) => !t.golden), () => (play('land'), clips('sizzle'), clips('land')));
-  useRise(newest(view.turns, (t) => t.golden), () => (play('golden'), clips('fanfare'), clips('golden')));
-  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), () => (play('obey'), clips('obey')));
-  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), () => (play('revive'), clips('revive')));
+  // Synth cues (sfx.ts), with a recorded effect layered on the landings and the golden sceptre.
+  useRise(newest(view.turns, (t) => !t.golden), () => {
+    play('land');
+    at('land');
+  });
+  useRise(newest(view.turns, (t) => t.golden), () => {
+    play('golden');
+    at('golden');
+  });
+  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), () => play('obey'));
+  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), () => play('revive'));
   // The duel: a chime for each duellist who obeys all ten.
   const duel = view.duel;
   useRise(duel ? duel.id * 4 + Object.values(duel.finished).filter((f) => f.ok).length : 0, () => {
@@ -754,7 +784,7 @@ function useCues(view: RDView): void {
 // ---------- views ----------
 
 function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
-  useCues(view);
+  useCues(view, lobby.code);
   const duel = view.duel;
   switch (view.phase) {
     case 'rehearsal':
@@ -897,7 +927,8 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
   const live = useLive();
   const clock = useServerClock();
   const firstSeen = useFirstSeen(view.turns.map((t) => t.id));
-  useCues(view);
+  const [cameo, setCameo] = useState<CameoCue | null>(null);
+  useCues(view, lobby.code, setCameo);
   const duel = view.duel;
   // One or two sceptres in a small room get the whole screen; a crowd needs the space for its wall.
   const big = view.turns.length <= 2 && view.players.length <= 12;
@@ -976,7 +1007,12 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
   else if (view.phase === 'duelResult' && duel) body = <Outcome duel={duel} lobby={lobby} view={view} size={u(16)} />;
   else body = <Crown view={view} lobby={lobby} size={u(18)} />;
 
-  return <section class="rd-screen">{body}</section>;
+  return (
+    <section class="rd-screen">
+      {body}
+      <Cameo cue={cameo} preload={PRINCE_ART} />
+    </section>
+  );
 }
 
 function Rules() {
