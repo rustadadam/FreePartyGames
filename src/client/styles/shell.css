@@ -1037,6 +1037,7 @@ button.host-option:active:not(:disabled) {
 
 .switch-label {
   flex: 1;
+  min-width: 0;
   display: grid;
 }
 
@@ -1319,8 +1320,51 @@ button.host-option:active:not(:disabled) {
   flex-direction: column;
   justify-content: safe center;
   gap: calc(2.6 * var(--u));
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
+}
+
+/* TV game settings: a compact card that fits beside the picker. Fields sit in two columns,
+   hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
+   scrolls sideways. */
+.view-screen .game-settings {
+  grid-template-columns: repeat(auto-fit, minmax(calc(36 * var(--u)), 1fr));
+  gap: calc(0.6 * var(--u)) calc(3 * var(--u));
+  margin-top: calc(1.6 * var(--u));
+  padding: calc(1.4 * var(--u)) calc(2.2 * var(--u));
+  border-radius: calc(1.6 * var(--u));
+}
+
+.view-screen .game-settings > .eyebrow,
+.view-screen .game-settings > .menu-choice-field {
+  grid-column: 1 / -1;
+}
+
+.view-screen .game-settings .menu-row,
+.view-screen .game-settings .menu-choice-field {
+  min-height: 0;
+  padding: calc(0.4 * var(--u)) 0;
+  gap: calc(1.4 * var(--u));
+  font-size: calc(2.2 * var(--u));
+}
+
+.view-screen .game-settings .switch-hint {
+  display: none;
+}
+
+.view-screen .game-settings .stepper {
+  gap: calc(0.8 * var(--u));
+}
+
+.view-screen .game-settings .stepper-btn {
+  width: calc(4.6 * var(--u));
+  height: calc(4.6 * var(--u));
+  border-width: 1px;
+}
+
+.view-screen .game-settings .stepper-value {
+  min-width: 2.6em;
 }
 
 .screen-h {
