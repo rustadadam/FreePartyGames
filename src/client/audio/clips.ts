@@ -102,20 +102,21 @@ class ClipBank {
 export function defineClips<K extends string>(
   urls: Record<string, string>,
   specs: Record<K, ClipSpec>,
-): ((name: K, o?: { delay?: number }) => void) & { names: K[]; missing: string[]; unused: string[] } {
+): ((name: K, o?: { delay?: number }) => boolean) & { names: K[]; missing: string[]; unused: string[] } {
   const files = byName(urls);
   const bank = new ClipBank(files);
-  const play = (name: K, o: { delay?: number } = {}) => {
+  /** Plays `name`; true when it started (false when skipped by the gate, `chance` or a busier line). */
+  const play = (name: K, o: { delay?: number } = {}): boolean => {
     const spec = specs[name];
-    if (!sfx.allowed() || (spec.voice && !sfx.state.voices)) return;
-    if (spec.chance !== undefined && Math.random() >= spec.chance) return;
+    if (!sfx.allowed() || (spec.voice && !sfx.state.voices)) return false;
+    if (spec.chance !== undefined && Math.random() >= spec.chance) return false;
     const ctx = audioCtx();
     const out = sfxOut();
-    if (!ctx || !out) return;
+    if (!ctx || !out) return false;
     const t = ctx.currentTime + 0.01 + Math.max(0, o.delay ?? 0) / 1000;
     const priority = spec.priority ?? 1;
     if (spec.voice && speaking && speaking.end > t) {
-      if (priority <= speaking.priority) return;
+      if (priority <= speaking.priority) return false;
       try {
         speaking.src.stop(t);
       } catch {
@@ -123,7 +124,7 @@ export function defineClips<K extends string>(
       }
     }
     const buf = bank.pick(name, spec.files);
-    if (!buf) return;
+    if (!buf) return false;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const g = ctx.createGain();
@@ -135,6 +136,7 @@ export function defineClips<K extends string>(
       speaking = { src, priority, end: t + buf.duration };
       duck(buf.duration, 0.45, t - ctx.currentTime);
     }
+    return true;
   };
   // Files a spec names that the folder lacks, and files no spec plays (tests check both are empty).
   const named = Object.values<ClipSpec>(specs).flatMap((s) => s.files);

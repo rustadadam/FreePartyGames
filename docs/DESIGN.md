@@ -441,6 +441,17 @@ UI. Always a small secondary action: tuck it at the end of a card or in the dock
 screen's main button, and never give it a text label (the `label` is its accessible name: say what
 is shared, "Share this strip").
 
+**`<Cameo cue preload? />`**: a character popping up from the bottom edge of the TV stage for a
+moment, like a puppet over a theatre's edge, then sinking back. A `cue` is `{ id, shots, holdMs? }`:
+one or two `shots` (`{ src, side: 'left' | 'right', alt }`), shown for `holdMs` (default 1800 ms);
+bump `id` for every cue, and a newer cue replaces the one up. Only transform and opacity animate,
+`preload` decodes every image on mount, it never takes taps, and under reduced motion it simply
+appears and goes. TV only: render it inside a game's `Screen` (the shell's stage is its box). Use it
+for the cast (the Prince, King Mustard) at a game's big moments, never as decoration on a loop.
+Royal Decree is the reference: `src/games/royal-decree/cast.ts` lists each moment's sounds, the
+Prince's line and the figures, and the frequent moments show him only when he actually speaks.
+Figures are cut-out WebPs about 900 px tall, in the game's `art/` folder.
+
 **`<QR value size? ecc? fg? bg? label? />`**: QR code as SVG from the in-house encoder
 (`kit/qrEncode.ts`: byte mode, v1-10, verified against a decoder). No external service.
 
