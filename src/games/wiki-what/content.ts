@@ -388,6 +388,19 @@ const ROWS: Row[] = [
   ['Ferret', 'A group of ferrets is called a ___.', 'business', ['mischief', 'enterprise', 'gang'], 'A male ferret is a hob and a female is a jill.'],
   ['Jellyfish', 'A group of jellyfish is called a ___.', 'smack', ['wobble', 'squish', 'shimmer'], undefined, ['bloom', 'swarm']],
   ['Llama', 'A baby llama is called a ___.', 'cria', ['calfling', 'pup', 'kid'], undefined, ['crias']],
+  // ---- 2026-12-19 widening, batch 4 ----
+  ['Coccyx', 'The tailbone, or coccyx, gets its name from the Greek word for a ___.', 'cuckoo', ['crow', 'parrot', 'swan'], 'Anatomists thought the bone looked like a cuckoo’s beak.', ['cuckoo bird', 'the cuckoo']],
+  ['Muscle', 'The word “muscle” comes from the Latin for “little ___”.', 'mouse', ['rope', 'bird', 'hare'], 'A flexed biceps was likened to the back of a mouse.', ['mice', 'a mouse']],
+  ['Vermicelli', 'The pasta vermicelli’s name means “little ___” in Italian.', 'worms', ['hairs', 'snakes', 'ribbons'], 'The word is a diminutive of the Italian word for a worm.', ['worm', 'little worms']],
+  ['Pizza Pacaya', 'A Guatemalan pizzeria bakes its pizzas with the heat of an active ___.', 'volcano', ['geyser', 'hot spring', 'smokestack'], 'The owner got the idea from guides roasting marshmallows there.', ['volcanoes', 'Pacaya']],
+  ['Kayabukiya Tavern', 'Two macaques work at a Japanese tavern and are tipped with boiled ___.', 'soybeans', ['peanuts', 'chestnuts', 'sweet potatoes'], 'Local rules limit each monkey to two hours of work a day.', ['soya beans', 'soy beans', 'boiled soybeans', 'edamame']],
+  ['At sign', 'In Czech, the @ symbol is called a ___.', 'rollmops', ['gherkin', 'pretzel', 'bagel'], 'Slovak uses the same name.', ['rollmop', 'pickled herring', 'herring']],
+  ['Underwater hockey', 'Underwater hockey is also known as ___.', 'Octopush', ['Aquapuck', 'Hydroball', 'Squidstick'], undefined, ['octo push']],
+  ['Take Me Out to the Ball Game', 'Jack Norworth got the idea for “Take Me Out to the Ball Game” from a sign on a ___.', 'subway', ['ferry', 'tram', 'bus'], 'Neither of its writers had been to a game before writing it.', ['subway train', 'train']],
+  ['Yo-yo', 'In the late 1700s, English players called the yo-yo a ___.', 'bandalore', ['whirligig', 'jumping jack', 'twirlpin'], 'A 1791 illustration shows a woman playing with one.', ['bandylore']],
+  ['Reebok', 'Reebok’s name is the Afrikaans word for a kind of African ___.', 'antelope', ['vulture', 'beetle', 'warthog'], 'The founders’ grandson found the word in a dictionary he won in a sprint race.', ['rhebok', 'grey rhebok']],
+  ['Yahoo', 'The name Yahoo is said to stand for “Yet Another Hierarchically Organized ___”.', 'Oracle', ['Operator', 'Optimizer', 'Observer']],
+  ['Jenga', 'The name of the game Jenga comes from a Swahili word meaning “to ___”.', 'build', ['stack', 'topple', 'balance'], undefined, ['construct', 'build or construct']],
 ];
 
 export const QUESTIONS: readonly Question[] = ROWS.map(([article, prompt, answer, fibs, fact, alts], i) => {
