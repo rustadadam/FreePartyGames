@@ -167,7 +167,16 @@ function StandPhone({ view }: { view: LLView }) {
         role={<CardTitle title={view.title} />}
         body={
           card?.kind === 'read' ? (
-            card.briefing
+            <span class="ll-read">
+              <span class="ll-brief">{card.briefing}</span>
+              <span class="ll-facts" role="list" aria-label="More to say">
+                {card.facts.map((f) => (
+                  <span key={f} class="ll-fact" role="listitem">
+                    {f}
+                  </span>
+                ))}
+              </span>
+            </span>
           ) : (
             <span class="ll-bluff" role="img" aria-label="You have not read it. Bluff.">
               <VenetianMask aria-hidden="true" strokeWidth={1.75} />
@@ -301,7 +310,7 @@ function Rules() {
     <RulesSheet
       story="Splendid news, honoured guests: King Mustard has left the royal library in my care, and one of its strangest books has wandered off. Three of you will take the stand, but only one has actually read the real story behind the title. The other two are bluffing with admirable confidence."
       how={[
-        'Three guests take the stand. One privately reads a short briefing on a real article. The other two get only its title.',
+        'Three guests take the stand. One privately reads a briefing, with a few more facts, on a real article. The other two get only its title.',
         'Everyone else questions the stand out loud. There is nothing to type.',
         'Everyone else votes for the guest they think read it.',
         'On the stand, hold your card to peek at it again.',

@@ -79,7 +79,7 @@ export interface LLState {
 }
 
 /** The private card a stand phone can show: same shape for both bluffers, so their views are identical. */
-export type LLCard = { kind: 'read'; briefing: string } | { kind: 'bluff' };
+export type LLCard = { kind: 'read'; briefing: string; facts: string[] } | { kind: 'bluff' };
 
 export interface LLYou {
   /** 'stand' for the three on the stand, 'voter' for everyone else. Public by the stand list anyway. */
@@ -301,7 +301,7 @@ export default defineGame<LLState, LLAction, LLSettings>({
       const id = viewer.id;
       const onStand = s.stand.includes(id);
       // The only place the Scholar differs from a bluffer: the card behind "hold to peek".
-      const card: LLCard | null = onStand && live && s.article ? (id === s.scholar ? { kind: 'read', briefing: s.article.briefing } : { kind: 'bluff' }) : null;
+      const card: LLCard | null = onStand && live && s.article ? (id === s.scholar ? { kind: 'read', briefing: s.article.briefing, facts: s.article.facts } : { kind: 'bluff' }) : null;
       you = {
         role: onStand ? 'stand' : 'voter',
         card,
