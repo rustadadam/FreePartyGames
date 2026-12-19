@@ -192,8 +192,8 @@ export function PlayerView({
                   Choose a game
                 </h2>
                 <GamePicker lobby={lobby} client={client} showRules />
-                <GameSettingsCard lobby={lobby} client={client} />
                 {lobby.dev && <AddBots client={client} />}
+                <GameSettingsCard lobby={lobby} client={client} />
               </section>
             ) : lobby.selectedGameId ? (
               <SelectedGame lobby={lobby} seating rules />

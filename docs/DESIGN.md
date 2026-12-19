@@ -560,7 +560,7 @@ rejoins mid-game in Safari stays silent until someone taps it.
 
 **Settings, two places (owner decision).** Settings live where people already look, so finding
 them adds no click for anyone playing. **Game settings** (the rules of the picked game, its
-`settingsFields`) sit right under the game picker in the lobby, in a card titled "Settings for
+`settingsFields`) sit at the bottom of the lobby, below the picker, Start and Next up, in a card titled "Settings for
 {game}" (`GameSettingsCard`, `src/client/app/Settings.tsx`), on the host's phone (and under the
 results, so the host can change them before Play again) and on the TV when the TV is the host. Everyone else sees a one-line summary of them under Next up, so nobody
 is surprised by a change. They are hidden during a game. **Room settings** (sound, voices,

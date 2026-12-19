@@ -1325,7 +1325,7 @@ button.host-option:active:not(:disabled) {
   overflow: hidden auto;
 }
 
-/* TV game settings: a compact card that fits beside the picker. Fields sit in two columns,
+/* TV game settings: a compact card at the bottom of the lobby column. Fields sit in two columns,
    hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
    scrolls sideways. */
 .view-screen .game-settings {

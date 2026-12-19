@@ -1,6 +1,7 @@
 // Settings, in the two places a guest would look for them:
-//   - Game settings belong to the game: the host changes them right under the game they picked
-//     (phone) or in the Next up card (TV), and every guest sees them in Next up. No menu to open.
+//   - Game settings belong to the game: the host changes them in a card at the bottom of the
+//     lobby (phone and TV) and under the results, and every guest sees them in Next up. No menu
+//     to open.
 //   - Room settings belong to this device (Music, Sound effects, Voices, Pop-ups): the gear menu,
 //     labelled Settings in the lobby.
 import { useEffect, useState } from 'preact/hooks';

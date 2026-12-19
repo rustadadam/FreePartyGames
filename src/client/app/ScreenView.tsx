@@ -43,7 +43,6 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
                 )}
               </h2>
               <GamePicker lobby={lobby} client={client} compact />
-              <GameSettingsCard lobby={lobby} client={client} />
               <div class="screen-host-row">
                 {lobby.dev && <AddBots client={client} />}
                 <StartButton lobby={lobby} client={client} />
@@ -53,6 +52,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
             <p class="screen-wait">Our host is choosing the next game from their phone.</p>
           )}
           <SelectedGame lobby={lobby} seating={!isHost} />
+          <GameSettingsCard lobby={lobby} client={client} />
         </div>
         <RoomMenu client={client} lobby={lobby} placement="tv-corner" />
       </main>
