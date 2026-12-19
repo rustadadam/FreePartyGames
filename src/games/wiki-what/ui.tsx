@@ -1,7 +1,7 @@
 // Wiki-what UI. Motif: the footnote. Answers carry superscript markers, the real answer is cited in
 // mono under a hairline, and at the reveal every fib gets a tilted "HEARSAY" stamp, with its
 // author(s) named and its victims shown as punches.
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { Check, Clock, Library, Pencil, Trophy, Users, X } from 'lucide-preact';
 import {
   Avatar,
@@ -13,7 +13,10 @@ import {
   RoundDots,
   RulesSheet,
   Timer,
-  firstTimeInRoom,
+  opening,
+  routine,
+  useHostCue,
+  type HostCue,
   playerOf,
   sfx,
   u,
@@ -60,21 +63,15 @@ const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someo
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
 const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.includes(id));
 
-/** How long after a page opens the Prince speaks, so his line lands after the page turn. */
-const LINE_DELAY_MS = 800;
-
-/**
- * The moment a phase opens with, and whether it's the room's first time there (then he teaches it
- * for sure; after that the routine pages get a line only now and then: cast.ts).
- */
-function phaseMoment(view: WikiView, room: string): { name: MomentName; sure: boolean } | null {
+/** The moment a page opens with: the first is the opening, the last breaks the rhythm (cast.ts). */
+function phaseMoment(view: WikiView, room: string): HostCue<MomentName> | null {
   if (view.phase === 'write') {
-    if (view.qi === 0) return { name: firstTimeInRoom(room, 'wiki-what') ? 'welcome' : 'back', sure: true };
+    if (view.qi === 0) return opening(room, 'wiki-what');
     if (view.qi === view.questions - 1) return { name: 'lastPage', sure: true };
-    return { name: 'write', sure: false };
+    return { name: 'write' };
   }
-  if (view.phase === 'guess' || view.phase === 'reveal') return { name: view.phase, sure: firstTimeInRoom(room, `wiki-what:${view.phase}`) };
-  return null;
+  if (view.phase === 'guess' || view.phase === 'reveal') return routine(room, 'wiki-what', view.phase);
+  return view.phase === 'done' ? { name: 'winner', sure: true } : null;
 }
 
 /**
@@ -83,16 +80,7 @@ function phaseMoment(view: WikiView, room: string): { name: MomentName; sure: bo
  */
 function useWikiCues(view: WikiView, room: string, cameo?: (cue: CameoCue) => void) {
   useSfxCount(view.voted.length);
-  // On mount too, so the opening plays when the game starts.
-  useEffect(() => {
-    const next = phaseMoment(view, room);
-    if (!next) return;
-    const id = setTimeout(() => {
-      const cue = moment(next.name, { sure: next.sure });
-      if (cue) cameo?.(cue);
-    }, LINE_DELAY_MS);
-    return () => clearTimeout(id);
-  }, [view.phase, view.qi]);
+  useHostCue(moment, `${view.phase}:${view.qi}`, () => phaseMoment(view, room), cameo);
 }
 
 /** The truth turning over: a sound, and now and then a word from the Prince (always when it fooled everyone). */

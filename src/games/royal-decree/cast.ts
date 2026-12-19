@@ -1,5 +1,6 @@
 // Royal Decree's host moments: when the Prince speaks and pops up on the TV (the kit's
-// defineMoments, docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game from his stool
+// defineMoments, docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game
+// from his stool
 // while everyone practises (once per room; a replay gets a short welcome back), then announces
 // only phase changes, the golden sceptre and lost lives. He pops up for the opening, the golden
 // sceptre, a guest going out and the crown; the duel gets a title card instead. Everything else in

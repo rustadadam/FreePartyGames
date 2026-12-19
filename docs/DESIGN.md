@@ -80,8 +80,12 @@ Dead, Hades): variety, chance and a cooldown. In every game:
 - **Suspense.** A result worth waiting for gets a breath first: his line, then the reveal on every
   screen at once.
 The kit's `defineMoments` and `firstTimeInRoom` (`src/client/kit/moments.ts`) and defineClips' take
-bag hold these rules, so a game only lists its moments. Royal Decree and Wiki-what are the
-references.
+bag hold these rules, so a game only lists its moments. Every game has a `cast.ts` (its moments
+and a `useHost` hook keyed on its phases) and a `clips.ts` (its lines, plus the final-round and
+winner lines all games share, `src/client/cast/host.ts`). A game wires him in with one line,
+`hostPlayer(Player, useHost)` and `hostScreen(Screen, useHost)` (`src/client/cast/withHost.tsx`),
+which runs the hook on every device and shows his pop-ups on the TV. Royal Decree keeps its own
+wiring for its suspense and duel timing.
 
 **Tone checks.** Second person, concrete, literal. Warm and playful, never cryptic ("AI speech").
 One light joke per paragraph at most.

@@ -4,6 +4,7 @@
 // back), and teaches guessing and the reveal the first time the room reaches them. After that the
 // routine pages get a line only now and then; the final page always does, and so does a truth
 // that fooled everyone. He pops up only for the opening and the final page.
+import { HOST_MOMENTS } from '../../client/cast/host';
 import { PRINCE } from '../../client/cast/prince';
 import { defineMoments, ROUTINE_CHANCE } from '../../client/kit';
 import { clips } from './clips';
@@ -20,6 +21,7 @@ export const moment = defineMoments(clips, {
   truth: { line: 'truth', chance: ROUTINE_CHANCE },
   // The final page breaks the rhythm.
   lastPage: { line: 'lastPage', shots: [PRINCE.stand], title: 'The final page', phase: true, always: true, holdMs: 3200 },
+  ...HOST_MOMENTS,
 });
 
 export type MomentName = (typeof moment.names)[number];

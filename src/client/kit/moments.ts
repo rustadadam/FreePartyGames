@@ -15,6 +15,7 @@
 //     moment plays, voice or not.
 //   - The game's opening explanation plays once per room (`firstTimeInRoom`): a replay gets a
 //     short "welcome back" instead, and every opening line stays under 10 seconds.
+import { useEffect } from 'preact/hooks';
 import { CAMEO_HOLD_MS, type CameoCue, type CameoShot } from './Cameo';
 
 export interface MomentSpec<C extends string> {
@@ -90,3 +91,46 @@ export function firstTimeInRoom(room: string, key: string): boolean {
   }
   return true;
 }
+
+/** Which moment a phase opens with, and `sure` when it must play (the room's first time there). */
+export interface HostCue<K extends string> {
+  name: K;
+  sure?: boolean;
+}
+
+/** How long after a phase opens the host speaks, so his line lands after the screen changes. */
+export const HOST_DELAY_MS = 800;
+
+/**
+ * Plays the host's moment each time `key` changes (and on mount, so a game's opening plays):
+ * `pick` names it from the view as it is now, or null for none. `cameo` (the TV only) gets the
+ * figure or title card. Key it on whatever marks a new phase or round, e.g. `${phase}:${round}`.
+ */
+export function useHostCue<K extends string>(
+  moment: (name: K, p?: { sure?: boolean }) => CameoCue | null,
+  key: string,
+  pick: () => HostCue<K> | null,
+  cameo?: (cue: CameoCue) => void,
+): void {
+  useEffect(() => {
+    const next = pick();
+    if (!next) return;
+    const id = setTimeout(() => {
+      const cue = moment(next.name, { sure: next.sure });
+      if (cue) cameo?.(cue);
+    }, HOST_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [key]);
+}
+
+/** The opening: the full welcome the first time this room plays `game`, a short welcome back after. */
+export const opening = (room: string, game: string): HostCue<'welcome' | 'back'> => ({
+  name: firstTimeInRoom(room, game) ? 'welcome' : 'back',
+  sure: true,
+});
+
+/** A routine phase: taught for sure the room's first time there, then a line now and then. */
+export const routine = <K extends string>(room: string, game: string, name: K): HostCue<K> => ({
+  name,
+  sure: firstTimeInRoom(room, `${game}:${name}`),
+});
