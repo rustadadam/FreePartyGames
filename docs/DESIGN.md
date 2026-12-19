@@ -557,7 +557,7 @@ rejoins mid-game in Safari stays silent until someone taps it.
 the selected game declares `settingsFields`: a stepper per field), **Custom pack** (the host's
 phone only, when the game declares `packSlots`: the house pack, packs saved on the device, and a
 full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Sound** (the **Music**,
-**Sound effects** and **Voices** switches, only on the audio device) and the device's room actions (phone: share,
+**Sound effects**, **Voices** and **Pop-ups** switches, only on the audio device) and the device's room actions (phone: share,
 skip ahead, end game, leave room; TV: skip ahead and end game, for the host). The gear sits in the
 phone header, top-right of the TV lobby, and at the end of the TV's footer rail in a game, where the
 panel opens upward. The sound switches are on by default and saved on that device (`fpg:music`,
@@ -635,7 +635,9 @@ are fetched only once this device becomes the audio device. Voice lines (`voice:
 voice: a line never starts over another unless its `priority` is higher, in which case it cuts the
 other off, and lines duck the music. When a line plays is the game's moment table's call
 (`defineMoments`), not the clip's. The **Voices** switch silences voice lines only; recorded
-effects follow **Sound effects**. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
+effects follow **Sound effects**. The **Pop-ups** switch hides the host's figures on the TV (title
+cards still show). Turning Voices off hides him too; turning Pop-ups off leaves his voice (owner
+decision). Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
 must be named by a spec and every name must exist (`tests/clips.test.ts`). Royal Decree is the
 reference: the Prince's lines were made in ElevenLabs with one saved voice, "The Prince".
 

@@ -9,8 +9,10 @@
 //   setCameo({ id: ++n, shots: [{ src: princeLaugh, side: 'right' }], holdMs: 1800 });
 //   <Cameo cue={cameo} preload={Object.values(ART)} />
 //
-// TV only: put it inside a game's Screen. The shell's stage is its positioning box.
+// TV only: put it inside a game's Screen. The shell's stage is its positioning box. The figures
+// follow the room menu's Pop-ups switch (off with Voices too); a title card always shows.
 import { useEffect, useState } from 'preact/hooks';
+import { showsPopups, useSfxState } from '../audio/sfx';
 
 export interface CameoShot {
   src: string;
@@ -60,7 +62,8 @@ export function Cameo({ cue, preload }: CameoProps) {
     return () => clearTimeout(id);
   }, [cue?.id]);
 
-  if (!shown) return null;
+  const shots = showsPopups(useSfxState()) ? (shown?.shots ?? []) : [];
+  if (!shown || (!shots.length && !shown.title)) return null;
   const hold = shown.holdMs ?? CAMEO_HOLD_MS;
   return (
     <div class="k-cameo" aria-hidden="true" style={{ '--cameo-hold': `${hold}ms`, '--cameo-rise': `${RISE_MS}ms` }}>
@@ -69,7 +72,7 @@ export function Cameo({ cue, preload }: CameoProps) {
           {shown.title}
         </p>
       )}
-      {shown.shots.map((s) => (
+      {shots.map((s) => (
         <img
           key={`${shown.id}-${s.side}`}
           class={`k-cameo-fig k-cameo-${s.side}${outward(s) ? ' k-cameo-flip' : ''}`}

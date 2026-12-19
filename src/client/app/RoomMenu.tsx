@@ -2,7 +2,7 @@
 //   0. How to play    (everyone, once a game is picked or on: the game's own Rules, folded),
 //   1. Game settings  (the host, between games, when the selected game has any),
 //      Custom pack    (the host's phone, between games, when the selected game takes one),
-//   2. Sound          (only the device that plays the room's audio: Music, Sound effects and Voices),
+//   2. Sound          (only the device that plays the room's audio: Music, Sound effects, Voices and Pop-ups),
 //   3. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
 //      skip, end the game, leave).
 // Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail.
@@ -12,7 +12,7 @@ import { BookOpen, ChevronDown, Settings } from 'lucide-preact';
 import { clampSetting } from '../../shared/settings';
 import type { CustomPack, Lobby, SettingField } from '../../shared/types';
 import { music, useMusicState } from '../audio/music';
-import { sfx, useSfxState } from '../audio/sfx';
+import { sfx, showsPopups, useSfxState } from '../audio/sfx';
 import type { RoomClient } from '../net/room';
 import { LazyRules } from './Lobby';
 import { PackEditor, PackSection } from './CustomPack';
@@ -107,6 +107,13 @@ export function RoomMenu({
                   }}
                 />
                 <Switch label="Voices" hint="The Prince hosting out loud, in games that have him" on={fx.voices} onChange={(on) => sfx.setVoices(on)} />
+                <Switch
+                  label="Pop-ups"
+                  hint={fx.voices ? 'The Prince appearing on the TV' : 'Turn on Voices to show the Prince'}
+                  on={showsPopups(fx)}
+                  disabled={!fx.voices}
+                  onChange={(on) => sfx.setPopups(on)}
+                />
               </div>
             )}
             <div class="menu-section menu-actions">
@@ -239,9 +246,9 @@ function Stepper({ field, value, onChange }: { field: SettingField; value: numbe
   );
 }
 
-function Switch({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange(on: boolean): void }) {
+function Switch({ label, hint, on, disabled, onChange }: { label: string; hint: string; on: boolean; disabled?: boolean; onChange(on: boolean): void }) {
   return (
-    <button type="button" role="switch" aria-checked={on} class="menu-row switch-row" onClick={() => onChange(!on)}>
+    <button type="button" role="switch" aria-checked={on} class="menu-row switch-row" disabled={disabled} onClick={() => onChange(!on)}>
       <span class="switch-label">
         {label}
         <span class="switch-hint">{hint}</span>

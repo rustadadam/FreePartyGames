@@ -1154,6 +1154,10 @@ button.host-option:active:not(:disabled) {
   transition: transform var(--d-fast) var(--ease-out), background var(--d-fast);
 }
 
+.switch-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .switch-row[aria-checked='true'] .switch {
   border-color: var(--accent);
   background: var(--accent);

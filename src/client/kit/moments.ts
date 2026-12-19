@@ -9,7 +9,8 @@
 //     a moment that falls in that gap plays its sound effects but no line and no figure.
 //   - A phase change (`phase: true`) always plays, gap or not, and cuts off a line in progress.
 //   - A moment shows its figures only when its line actually starts (unless `always`), so the
-//     host appears exactly when he speaks. With Voices off, phase moments still show him.
+//     host appears exactly when he speaks. The figures follow the Pop-ups switch, which Voices
+//     off turns off too (Cameo); a title card always shows.
 //   - He pops up for a few moments only, not every time he speaks: give `shots` sparingly.
 //   - A title card (`title`) names the few phases big enough for it, and shows whenever the
 //     moment plays, voice or not.
