@@ -78,7 +78,8 @@ Dead, Hades): variety, chance and a cooldown. In every game:
   first feast waits for his welcome), or keeps its results up a few seconds longer.
 - **Pop-ups are rarer than lines.** He pops up while teaching at the start and at a few natural
   moments (the final round, someone going out, a winner), from the side, always facing the middle
-  of the screen. The opening takes turns between his stool and his proclamation. Most lines are voice only.
+  of the screen. The opening takes turns between his stool and his proclamation. King Mustard
+  (`KING`, from the left) slips in rarely, taking turns with the Prince at a mishap. Most lines are voice only.
 - **Title cards** (a parchment banner sweeping across the stage, "The Royal Duel") mark the
   biggest phases only: two or three per game at most.
 - **Suspense.** A result worth waiting for gets a breath first: his line, then the reveal on every

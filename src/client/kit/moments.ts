@@ -59,7 +59,7 @@ export function defineMoments<C extends string, K extends string>(
   const quietMs = o.quietMs ?? QUIET_MS;
   let quietUntil = 0;
   let cueId = 0;
-  let turns = 0;
+  const turns = new Map<K, number>();
   /** `sure` skips `chance`: the first time a phase is taught, or a routine moment that turned surprising. */
   const play = (name: K, p: { sure?: boolean } = {}): CameoCue | null => {
     const m = table[name];
@@ -72,7 +72,9 @@ export function defineMoments<C extends string, K extends string>(
     const hold = m.holdMs ?? CAMEO_HOLD_MS;
     quietUntil = now + hold + quietMs;
     if (!m.shots?.length && !m.title) return null;
-    const shots = m.alternate && m.shots?.length ? [m.shots[turns++ % m.shots.length]] : (m.shots ?? []);
+    const turn = turns.get(name) ?? 0;
+    turns.set(name, turn + 1);
+    const shots = m.alternate && m.shots?.length ? [m.shots[turn % m.shots.length]] : (m.shots ?? []);
     return { id: ++cueId, shots, title: m.title, holdMs: hold };
   };
   return Object.assign(play, {

@@ -1,9 +1,10 @@
 // Red Handed's host moments: when the Prince speaks and pops up on the TV (the kit's defineMoments,
 // docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game as the first round
 // opens, gives new rounds a line now and then, and always reacts when the trap springs.
+// When the trap springs, the Prince and a slipping King Mustard take turns.
 // He pops up for the opening, the final round, the winner and its big surprise.
 import { HOST_MOMENTS } from '../../client/cast/host';
-import { PRINCE } from '../../client/cast/prince';
+import { KING, PRINCE } from '../../client/cast/prince';
 import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, useSfxCue, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { RHView } from './logic';
@@ -12,7 +13,7 @@ export const moment = defineMoments(clips, {
   // Routine phases: taught once (ui.tsx passes `sure`), then a line now and then.
   round: { line: 'round', phase: true, chance: ROUTINE_CHANCE },
   // Surprises: always announced.
-  trap: { line: 'trap', shots: [PRINCE.sitdown], phase: true, always: true, holdMs: 2400 },
+  trap: { line: 'trap', shots: [PRINCE.sitdown, KING.slip], alternate: true, phase: true, always: true, holdMs: 2400 },
   ...HOST_MOMENTS,
 });
 
