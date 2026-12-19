@@ -1,7 +1,7 @@
 // Recorded clips: a game's voice lines and recorded effects, for moments a synth cue can't carry
 // (the host speaking, a crowd, a splash). They go through the same gate as synth effects (sfx.ts):
 // only the room's audio device plays them, the Sound effects setting applies, and useSfxHold
-// silences them.
+// silences them. Voice lines also follow the Voices setting.
 //
 //   const clips = defineClips(import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' }), {
 //     land: { files: ['land-1', 'land-2'], voice: true, chance: 0.4, priority: 1 },
@@ -38,6 +38,17 @@ interface Speaking {
 }
 
 let speaking: Speaking | null = null;
+
+// Turning Voices (or Sound effects) off stops a line mid-sentence rather than letting it finish.
+sfx.subscribe(() => {
+  if (!speaking || (sfx.state.voices && sfx.state.enabled)) return;
+  try {
+    speaking.src.stop();
+  } catch {
+    /* already stopped */
+  }
+  speaking = null;
+});
 
 /** Glob result -> url by bare file name. */
 function byName(urls: Record<string, string>): Map<string, string> {
@@ -96,7 +107,7 @@ export function defineClips<K extends string>(
   const bank = new ClipBank(files);
   const play = (name: K, o: { delay?: number } = {}) => {
     const spec = specs[name];
-    if (!sfx.allowed()) return;
+    if (!sfx.allowed() || (spec.voice && !sfx.state.voices)) return;
     if (spec.chance !== undefined && Math.random() >= spec.chance) return;
     const ctx = audioCtx();
     const out = sfxOut();

@@ -2,7 +2,7 @@
 //   0. How to play    (everyone, once a game is picked or on: the game's own Rules, folded),
 //   1. Game settings  (the host, between games, when the selected game has any),
 //      Custom pack    (the host's phone, between games, when the selected game takes one),
-//   2. Sound          (only the device that plays the room's audio: Music and Sound effects),
+//   2. Sound          (only the device that plays the room's audio: Music, Sound effects and Voices),
 //   3. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
 //      skip, end the game, leave).
 // Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail.
@@ -106,6 +106,7 @@ export function RoomMenu({
                     if (on) sfx.play('pick'); // a sample, so you hear what you turned on
                   }}
                 />
+                <Switch label="Voices" hint="The Prince hosting out loud, in games that have him" on={fx.voices} onChange={(on) => sfx.setVoices(on)} />
               </div>
             )}
             <div class="menu-section menu-actions">

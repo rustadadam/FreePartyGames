@@ -509,12 +509,12 @@ rejoins mid-game in Safari stays silent until someone taps it.
 `lucide-preact`) opens one panel, top to bottom: **Game settings** (the host, between games, when
 the selected game declares `settingsFields`: a stepper per field), **Custom pack** (the host's
 phone only, when the game declares `packSlots`: the house pack, packs saved on the device, and a
-full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Sound** (the **Music** and
-**Sound effects** switches, only on the audio device) and the device's room actions (phone: share,
+full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Sound** (the **Music**,
+**Sound effects** and **Voices** switches, only on the audio device) and the device's room actions (phone: share,
 skip ahead, end game, leave room; TV: skip ahead and end game, for the host). The gear sits in the
 phone header, top-right of the TV lobby, and at the end of the TV's footer rail in a game, where the
-panel opens upward. Both sound switches are on by default and saved on that device (`fpg:music`,
-`fpg:sfx`), so choices made in the lobby carry into games. Game settings live in the room, not on
+panel opens upward. The sound switches are on by default and saved on that device (`fpg:music`,
+`fpg:sfx`, `fpg:voices`), so choices made in the lobby carry into games. Game settings live in the room, not on
 the device: see **Game settings** in `docs/ADDING_A_GAME.md`.
 
 **Ducking.** Music and effects share one `AudioContext` (`src/client/audio/engine.ts`). A big
@@ -586,7 +586,8 @@ export const clips = defineClips(URLS, {
 Clips pass the same gate as synth cues (audio device only, the Sound effects setting, holds) and
 are fetched only once this device becomes the audio device. Voice lines (`voice: true`) share one
 voice: a line never starts over another unless its `priority` is higher, in which case it cuts the
-other off, and lines duck the music. `chance` keeps frequent moments from being narrated every
+other off, and lines duck the music. The **Voices** switch silences voice lines only; recorded
+effects follow **Sound effects**. `chance` keeps frequent moments from being narrated every
 time. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
 must be named by a spec and every name must exist (`tests/clips.test.ts`). Royal Decree is the
 reference: the Prince's lines were made in ElevenLabs with one saved voice, "The Prince".

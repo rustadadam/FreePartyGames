@@ -58,16 +58,19 @@ function loadLib(): void {
 // ---------- engine ----------
 
 const STORE_KEY = 'fpg:sfx';
+const VOICES_KEY = 'fpg:voices';
 
 export interface SfxState {
   /** This device plays the room's audio. */
   device: boolean;
   /** The Sound effects setting (saved per device). */
   enabled: boolean;
+  /** The Voices setting: a game's spoken lines (clips.ts), saved per device. Needs Sound effects on too. */
+  voices: boolean;
 }
 
 class Sfx {
-  state: SfxState = { device: false, enabled: readEnabled() };
+  state: SfxState = { device: false, enabled: readOn(STORE_KEY), voices: readOn(VOICES_KEY) };
   private holds = 0;
   private last = new Map<Recipe, number>();
   private listeners = new Set<() => void>();
@@ -129,12 +132,13 @@ class Sfx {
   }
 
   setEnabled(on: boolean): void {
-    try {
-      localStorage.setItem(STORE_KEY, on ? '1' : '0');
-    } catch {
-      /* private mode: the choice lasts for this page only */
-    }
+    saveOn(STORE_KEY, on);
     this.set({ enabled: on });
+  }
+
+  setVoices(on: boolean): void {
+    saveOn(VOICES_KEY, on);
+    this.set({ voices: on });
   }
 
   hold(): () => void {
@@ -155,11 +159,20 @@ class Sfx {
   }
 }
 
-function readEnabled(): boolean {
+/** A device setting saved under `key`: on unless turned off. */
+function readOn(key: string): boolean {
   try {
-    return localStorage.getItem(STORE_KEY) !== '0';
+    return localStorage.getItem(key) !== '0';
   } catch {
     return true;
+  }
+}
+
+function saveOn(key: string, on: boolean): void {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    /* private mode: the choice lasts for this page only */
   }
 }
 
