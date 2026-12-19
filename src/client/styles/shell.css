@@ -1394,6 +1394,7 @@ button.host-option:active:not(:disabled) {
 .view-screen .section-h,
 .view-screen .picker-meta,
 .view-screen .selected-meta,
+.view-screen .selected-settings,
 .view-screen .ticket-fine,
 .view-screen .ticket-eyebrow,
 .view-screen .results-total {
@@ -1495,7 +1496,10 @@ button.host-option:active:not(:disabled) {
 
 .is-crowded .selected-tag,
 .is-crowded .selected-seating,
-.screen-host ~ .selected .selected-tag {
+.is-crowded .selected-settings,
+.screen-host ~ .selected .selected-tag,
+.screen-host ~ .selected .selected-settings,
+.screen-host ~ .selected .selected-seating {
   grid-column: 1 / -1;
 }
 

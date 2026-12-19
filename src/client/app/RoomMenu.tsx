@@ -4,7 +4,7 @@
 //      Custom pack    (the host's phone, between games, when the selected game takes one),
 //   1. Room settings  (only the device that plays the room's audio: Music, Sound effects, Voices and Pop-ups),
 // Game settings are not here: they sit with the game in the lobby (Settings.tsx).
-//   3. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
+//   2. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
 //      skip, end the game, leave).
 // Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail.
 import type { ComponentChildren } from 'preact';
