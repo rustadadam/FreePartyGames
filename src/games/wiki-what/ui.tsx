@@ -64,16 +64,16 @@ const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.inc
 const LINE_DELAY_MS = 800;
 
 /**
- * The moment a phase opens with. The Prince teaches each phase once per room (the opening covers
- * writing), then the routine pages turn in silence; only the final page, which breaks the rhythm,
- * gets a word again.
+ * The moment a phase opens with, and whether it's the room's first time there (then he teaches it
+ * for sure; after that the routine pages get a line only now and then: cast.ts).
  */
-function phaseMoment(view: WikiView, room: string): MomentName | null {
+function phaseMoment(view: WikiView, room: string): { name: MomentName; sure: boolean } | null {
   if (view.phase === 'write') {
-    if (view.qi === 0) return firstTimeInRoom(room, 'wiki-what') ? 'welcome' : 'back';
-    return view.qi === view.questions - 1 ? 'lastPage' : null;
+    if (view.qi === 0) return { name: firstTimeInRoom(room, 'wiki-what') ? 'welcome' : 'back', sure: true };
+    if (view.qi === view.questions - 1) return { name: 'lastPage', sure: true };
+    return { name: 'write', sure: false };
   }
-  if (view.phase === 'guess' || view.phase === 'reveal') return firstTimeInRoom(room, `wiki-what:${view.phase}`) ? view.phase : null;
+  if (view.phase === 'guess' || view.phase === 'reveal') return { name: view.phase, sure: firstTimeInRoom(room, `wiki-what:${view.phase}`) };
   return null;
 }
 
@@ -85,20 +85,20 @@ function useWikiCues(view: WikiView, room: string, cameo?: (cue: CameoCue) => vo
   useSfxCount(view.voted.length);
   // On mount too, so the opening plays when the game starts.
   useEffect(() => {
-    const name = phaseMoment(view, room);
-    if (!name) return;
+    const next = phaseMoment(view, room);
+    if (!next) return;
     const id = setTimeout(() => {
-      const cue = moment(name);
+      const cue = moment(next.name, { sure: next.sure });
       if (cue) cameo?.(cue);
     }, LINE_DELAY_MS);
     return () => clearTimeout(id);
   }, [view.phase, view.qi]);
 }
 
-/** The truth turning over: a sound, and a word from the Prince only when it fooled everyone. */
+/** The truth turning over: a sound, and now and then a word from the Prince (always when it fooled everyone). */
 function playTruth(o: RevealOpt) {
   play('right');
-  if (!o.pickers.length) moment('truth');
+  moment('truth', { sure: !o.pickers.length });
 }
 
 /** Where we are, as symbols: a dot per question, a trophy at the end. */

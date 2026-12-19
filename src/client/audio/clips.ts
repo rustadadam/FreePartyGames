@@ -61,7 +61,7 @@ sfx.subscribe(() => {
 class ClipBank {
   private buffers = new Map<string, AudioBuffer>();
   private loading = false;
-  private last = new Map<string, string>();
+  private played = new Map<string, string[]>();
 
   constructor(private urls: Map<string, string>) {
     if (sfx.state.device) this.load();
@@ -87,15 +87,27 @@ class ClipBank {
     }
   }
 
-  /** A random ready file of `key`, not the one it played last when there is a choice. */
+  /** A ready file of `key`, from a shuffled bag: no take plays again until the others have. */
   pick(key: string, files: readonly string[]): AudioBuffer | null {
-    const ready = files.filter((f) => this.buffers.has(f));
-    const choices = ready.length > 1 ? ready.filter((f) => f !== this.last.get(key)) : ready;
-    if (!choices.length) return null;
-    const f = choices[Math.floor(Math.random() * choices.length)];
-    this.last.set(key, f);
+    const played = this.played.get(key) ?? [];
+    const f = nextTake(
+      files.filter((f) => this.buffers.has(f)),
+      played,
+    );
+    if (!f) return null;
+    this.played.set(key, played.length && !played.includes(f) ? [...played, f] : [f]);
     return this.buffers.get(f) ?? null;
   }
+}
+
+/**
+ * The next take from `ready`: a random one not in `played` (this round of the bag). When every
+ * take has played, a new round starts, never with the take that just played.
+ */
+export function nextTake(ready: readonly string[], played: readonly string[], random = Math.random): string | null {
+  let choices = ready.filter((f) => !played.includes(f));
+  if (!choices.length) choices = ready.length > 1 ? ready.filter((f) => f !== played[played.length - 1]) : [...ready];
+  return choices.length ? choices[Math.floor(random() * choices.length)] : null;
 }
 
 /**

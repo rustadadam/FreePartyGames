@@ -54,26 +54,34 @@ paragraph that sets the scene in the Prince's voice; then the rules.
 - Scoring is one line per way to win points. Fine print goes in `note`.
 - Rules text must still match what the logic really does.
 
-**The host announces, he doesn't narrate (owner decision).** A voice that talks through the action
-gets annoying fast, so the Prince is a seasoning, not a narrator, in every game:
-- He announces events: phase changes (the opening, the round starting, the duel, the winner) and a
-  few big moments a game names (in Royal Decree: the golden sceptre, a guest losing a life or going
-  out). Never to narrate each action in the rush of play: sound effects carry that.
-- He tells players what to do as each phase opens ("Write your finest fib", "Now, which one is
-  real?"), in one short line, in his own voice: warm, a little formal, embarrassed by Father.
-- He explains a game once per room, in under 10 seconds, while players can already act (practise,
-  write the first answer). A replay in the same room gets a short "welcome back" instead.
-- After he speaks or pops up, he stays quiet for at least 5 seconds once he is gone. A moment in
-  that gap plays its sound effects only. A phase change always plays and cuts him off mid-line.
-- He pops up on the TV for a few moments only, not every time he speaks (the opening, someone
-  going out, a winner), from the side, always facing the middle of the screen.
-- The biggest phases get a title card: a parchment banner sweeping across the stage ("The Royal
-  Duel"). Two or three per game at most.
-- A result worth waiting for gets a breath of suspense first: his line, then the reveal on every
+**The host announces, he doesn't narrate (owner decision).** What annoys players is repetition,
+more than how often a character talks, so the Prince works like a game's "bark" system (Left 4
+Dead, Hades): variety, chance and a cooldown. In every game:
+- **Teach once per room.** He explains a game once per room, in under 10 seconds, while players can
+  already act (practise, write the first answer); a replay in the same room gets a short "welcome
+  back". The first time the room reaches each phase, he says in one short line what to do now
+  ("Now, which one is real?"), in his own voice: warm, a little formal, embarrassed by Father.
+- **Always announce surprises.** Events players can't predict or that change the game always get a
+  line: the golden sceptre, someone going out, the duel, the final round, a result that fools
+  everyone, the winner.
+- **Routine only now and then.** A phase that comes every round gets a line only about one time in
+  three (`chance: ROUTINE_CHANCE`), so it never becomes a beat. Never narrate each action in the
+  rush of play: sound effects carry that.
+- **No repeats.** Every line has several takes, and no take plays again until the others for that
+  moment have (a shuffled bag), so the same line never plays twice in a row.
+- **Cooldown.** After he speaks or pops up, he stays quiet for at least 5 seconds once he is gone.
+  A moment in that gap plays its sound effects only. A phase change always plays and cuts him off.
+- **Quiet while players race.** He talks in lulls and reveals, not while players race a timer.
+- **Pop-ups are rarer than lines.** He pops up while teaching at the start and at a few natural
+  moments (the final round, someone going out, a winner), from the side, always facing the middle
+  of the screen. Most lines are voice only.
+- **Title cards** (a parchment banner sweeping across the stage, "The Royal Duel") mark the
+  biggest phases only: two or three per game at most.
+- **Suspense.** A result worth waiting for gets a breath first: his line, then the reveal on every
   screen at once.
-- Every line has several takes, so a repeat is rare.
-The kit's `defineMoments` and `firstTimeInRoom` (`src/client/kit/moments.ts`) hold these rules, so a
-game only lists its moments. Royal Decree and Wiki-what are the references.
+The kit's `defineMoments` and `firstTimeInRoom` (`src/client/kit/moments.ts`) and defineClips' take
+bag hold these rules, so a game only lists its moments. Royal Decree and Wiki-what are the
+references.
 
 **Tone checks.** Second person, concrete, literal. Warm and playful, never cryptic ("AI speech").
 One light joke per paragraph at most.

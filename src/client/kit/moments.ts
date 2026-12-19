@@ -2,7 +2,9 @@
 // One row per moment: recorded effects, the host's line, and the figures that pop up (Cameo).
 //
 // The host is a seasoning, not a narrator (docs/DESIGN.md, The host announces, he doesn't narrate):
-//   - He speaks only at phase changes and big moments, never to narrate each action.
+//   - He teaches each phase once per room, always announces surprises, and gives a routine phase
+//     a line only now and then (`chance`, about one time in three), never to narrate each action.
+//   - No take repeats until the moment's other takes have played (defineClips' shuffled bag).
 //   - After he speaks or pops up, he stays quiet for `quietMs` (default 5 s) once he is gone:
 //     a moment that falls in that gap plays its sound effects but no line and no figure.
 //   - A phase change (`phase: true`) always plays, gap or not, and cuts off a line in progress.
@@ -26,6 +28,8 @@ export interface MomentSpec<C extends string> {
   title?: string;
   /** A phase change: plays through the quiet gap and outranks any line in progress. */
   phase?: boolean;
+  /** A routine moment: the share of times it gets a line (e.g. 1/3), so it never becomes a beat. */
+  chance?: number;
   /** Show the figures even when the line didn't start (Voices off, a clip not loaded yet). */
   always?: boolean;
   /** How long the figures stay up. Default CAMEO_HOLD_MS. */
@@ -35,6 +39,8 @@ export interface MomentSpec<C extends string> {
 type Clips<C extends string> = (name: C, o?: { delay?: number; force?: boolean }) => boolean;
 
 export const QUIET_MS = 5000;
+/** The usual share of routine moments that get a line. */
+export const ROUTINE_CHANCE = 1 / 3;
 
 /**
  * The game's moments, played with `play(name)`, which returns the Cameo cue to show (or null).
@@ -43,16 +49,19 @@ export const QUIET_MS = 5000;
 export function defineMoments<C extends string, K extends string>(
   clips: Clips<C>,
   table: Record<K, MomentSpec<C>>,
-  o: { quietMs?: number } = {},
+  o: { quietMs?: number; random?: () => number } = {},
 ) {
+  const random = o.random ?? Math.random;
   const quietMs = o.quietMs ?? QUIET_MS;
   let quietUntil = 0;
   let cueId = 0;
-  const play = (name: K): CameoCue | null => {
+  /** `sure` skips `chance`: the first time a phase is taught, or a routine moment that turned surprising. */
+  const play = (name: K, p: { sure?: boolean } = {}): CameoCue | null => {
     const m = table[name];
     m.sounds?.forEach((s) => clips(s));
     const now = Date.now();
     if (!m.phase && now < quietUntil) return null;
+    if (m.chance !== undefined && !p.sure && random() >= m.chance) return null;
     const spoke = m.line ? clips(m.line, { force: m.phase }) : false;
     if (!spoke && !m.always) return null;
     const hold = m.holdMs ?? CAMEO_HOLD_MS;

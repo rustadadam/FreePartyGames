@@ -1,8 +1,10 @@
 // Invariant (owner decision, docs/DESIGN.md "The host announces, he doesn't narrate"): after the host speaks or
 // pops up he stays quiet for QUIET_MS once he is gone; a phase change still plays; and he only
 // pops up when his line actually starts; a title card shows on its own; a game explains itself once
-// per room.
+// per room; a routine moment speaks only its share of the time; no take repeats until the others have
+// played.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTake } from '../src/client/audio/clips';
 import { defineMoments, firstTimeInRoom, QUIET_MS } from '../src/client/kit/moments';
 
 const shot = { src: 'prince.webp', side: 'right' } as const;
@@ -58,5 +60,32 @@ describe('host moments', () => {
     expect(firstTimeInRoom('ABCD', 'wiki-what')).toBe(true);
     expect(firstTimeInRoom('WXYZ', 'royal-decree')).toBe(true);
     vi.unstubAllGlobals();
+  });
+
+  it('gives a routine moment a line only its share of the time, unless sure', () => {
+    let roll = 0.9;
+    const m = defineMoments(clips, { page: { line: 'page', phase: true, chance: 1 / 3 } }, { random: () => roll });
+    m('page');
+    expect(spoken).toEqual([]);
+    m('page', { sure: true });
+    expect(spoken).toEqual(['page']);
+    roll = 0.1;
+    m('page');
+    expect(spoken).toEqual(['page', 'page']);
+  });
+
+  it('plays every take before any repeats, and never the same take twice in a row', () => {
+    const takes = ['a', 'b', 'c'];
+    for (let run = 0; run < 50; run++) {
+      const played: string[] = [];
+      let round: string[] = [];
+      for (let i = 0; i < 9; i++) {
+        const t = nextTake(takes, round)!;
+        expect(t).not.toBe(played[played.length - 1]);
+        round = round.length && !round.includes(t) ? [...round, t] : [t];
+        played.push(t);
+      }
+      for (let r = 0; r < 3; r++) expect(new Set(played.slice(r * 3, r * 3 + 3)).size).toBe(3);
+    }
   });
 });
