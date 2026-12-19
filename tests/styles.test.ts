@@ -43,6 +43,12 @@ function allSrcCssFiles(): Array<{ rel: string; css: string }> {
   return out;
 }
 
+/** Class names used in selectors (not in declarations, where a dot is a decimal or a file name). */
+function classNames(css: string): string[] {
+  const selectors = [...css.matchAll(/([^{};]+)\{/g)].map((m) => m[1]);
+  return selectors.flatMap((s) => [...s.matchAll(/\.([a-zA-Z_][\w-]*)/g)].map((m) => m[1]));
+}
+
 describe('styling invariants', () => {
   it('keeps index.html theme-color synced with --night in tokens.css', () => {
     const tokens = readFileSync(join(ROOT, 'src', 'client', 'styles', 'tokens.css'), 'utf8');
@@ -91,6 +97,24 @@ describe('styling invariants', () => {
       }
     }
     expect(hits).toEqual([]);
+  });
+
+  // Every game's stylesheet stays loaded once played, so a name two games use restyles both.
+  it('gives no two games the same class or keyframes name', () => {
+    // Kit and shell classes, and `is-*` state modifiers, are shared on purpose.
+    const shared = new Set(
+      allSrcCssFiles()
+        .filter((f) => !f.rel.startsWith('src/games/'))
+        .flatMap((f) => classNames(f.css)),
+    );
+    const owners = new Map<string, Set<string>>();
+    for (const g of gameCssFiles()) {
+      const own = classNames(g.css).filter((c) => !shared.has(c) && !c.startsWith('is-'));
+      const frames = [...g.css.matchAll(/@keyframes\s+([\w-]+)/g)].map((m) => `@keyframes ${m[1]}`);
+      for (const name of [...own, ...frames]) owners.set(name, (owners.get(name) ?? new Set()).add(g.name));
+    }
+    const clashes = [...owners].filter(([, games]) => games.size > 1).map(([name, games]) => `${name}: ${[...games].join(', ')}`);
+    expect(clashes).toEqual([]);
   });
 
   it('uses max-height: 520px consistently for landscape phone media queries', () => {

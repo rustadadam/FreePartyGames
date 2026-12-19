@@ -1,56 +1,56 @@
 /* Court of Curses: relic jade (Pure), curse rose (Cursed), and brass-tagged relics in the Royal Vault. */
 [data-game='court-of-curses'] {
-  --cc-brass: #d4a84f;
-  --cc-pure-bg: color-mix(in srgb, var(--accent) 16%, var(--stage));
-  --cc-cursed-bg: color-mix(in srgb, var(--accent-2) 16%, var(--stage));
-  --cc-brass-line: color-mix(in srgb, var(--cc-brass) 55%, var(--line));
+  --coc-brass: #d4a84f;
+  --coc-pure-bg: color-mix(in srgb, var(--accent) 16%, var(--stage));
+  --coc-cursed-bg: color-mix(in srgb, var(--accent-2) 16%, var(--stage));
+  --coc-brass-line: color-mix(in srgb, var(--coc-brass) 55%, var(--line));
 }
 
-.cc-pure {
+.coc-pure {
   color: var(--accent);
 }
 
-.cc-cursed {
+.coc-cursed {
   color: var(--accent-2);
 }
 
-.cc-ok {
+.coc-ok {
   color: var(--ok);
 }
 
-.cc-icon-label {
+.coc-icon-label {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.cc-relic-icon {
+.coc-relic-icon {
   flex: none;
-  color: var(--cc-brass);
+  color: var(--coc-brass);
 }
 
 /* ================= Phone ================= */
 
-.cc-role .k-role-detail {
+.coc-role .k-role-detail {
   /* Every role's line takes the same room, so a glance can't tell a long card from a short one. */
   min-height: calc(3 * 1.35em);
 }
 
-.cc-phone {
+.coc-phone {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--s3);
 }
 
-.cc-bar {
+.coc-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
 
-.cc-bar .k-rounds {
+.coc-bar .k-rounds {
   --dot: 0.56em;
   min-width: 0;
   /* Four buttons share the row, so the dots stay on one line and tighten up. */
@@ -58,7 +58,7 @@
   gap: 4px;
 }
 
-.cc-bar-actions {
+.coc-bar-actions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -66,7 +66,7 @@
   flex: none;
 }
 
-.cc-icon-btn {
+.coc-icon-btn {
   position: relative;
   display: inline-grid;
   place-items: center;
@@ -82,7 +82,7 @@
 }
 
 /* Something secret you haven't looked at yet. */
-.cc-new {
+.coc-new {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -93,13 +93,13 @@
   box-shadow: 0 0 0 2px var(--bg);
 }
 
-.cc-icon-btn.is-open {
+.coc-icon-btn.is-open {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   color: var(--accent);
 }
 
-.cc-mini-vault {
+.coc-mini-vault {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -109,62 +109,62 @@
   font-weight: 700;
 }
 
-.cc-mini-vault > span {
+.coc-mini-vault > span {
   display: inline-flex;
   align-items: center;
   gap: 5px;
 }
 
-.cc-mini-vault .is-pure {
+.coc-mini-vault .is-pure {
   color: var(--accent);
 }
 
-.cc-mini-vault .is-cursed {
+.coc-mini-vault .is-cursed {
   color: var(--accent-2);
 }
 
-.cc-mini-scale {
-  color: var(--cc-brass);
+.coc-mini-scale {
+  color: var(--coc-brass);
 }
 
-.cc-instruction {
+.coc-instruction {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--t-l);
   line-height: 1.15;
 }
 
-.cc-sub {
+.coc-sub {
   margin: 0;
   color: var(--muted);
   font-size: var(--t-m);
 }
 
 /* ---- your secret (behind the eye) ---- */
-.cc-secret {
+.coc-secret {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
   padding: var(--s3) var(--s4);
   border-radius: var(--r-m);
   background: var(--stage);
-  border: 1px solid var(--cc-brass);
+  border: 1px solid var(--coc-brass);
 }
 
-.cc-secret-head {
+.coc-secret-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--s2);
 }
 
-.cc-secret-head strong {
+.coc-secret-head strong {
   font-family: var(--font-display);
   font-size: var(--t-m);
   color: var(--crown);
 }
 
-.cc-team {
+.coc-team {
   flex: none;
   padding: 2px 10px;
   border-radius: 999px;
@@ -175,40 +175,40 @@
   letter-spacing: 0.05em;
 }
 
-.cc-team.is-loyal {
+.coc-team.is-loyal {
   background: color-mix(in srgb, var(--accent) 20%, var(--surface));
   color: var(--accent);
 }
 
-.cc-team.is-usurp {
+.coc-team.is-usurp {
   background: color-mix(in srgb, var(--accent-2) 20%, var(--surface));
   color: var(--accent-2);
 }
 
-.cc-secret-summary,
-.cc-secret-count {
+.coc-secret-summary,
+.coc-secret-count {
   margin: 0;
   font-size: var(--t-s);
 }
 
-.cc-secret-count {
+.coc-secret-count {
   color: var(--muted);
 }
 
 /* ---- role clues ---- */
-.cc-clue {
+.coc-clue {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
 }
 
-.cc-clue-row {
+.coc-clue-row {
   display: flex;
   align-items: flex-start;
   gap: var(--s3);
 }
 
-.cc-clue-key {
+.coc-clue-key {
   flex: none;
   display: inline-flex;
   gap: 1px;
@@ -216,35 +216,35 @@
   border-radius: var(--r-s);
 }
 
-.cc-clue-row.is-pure .cc-clue-key {
-  background: var(--cc-pure-bg);
+.coc-clue-row.is-pure .coc-clue-key {
+  background: var(--coc-pure-bg);
   color: var(--accent);
 }
 
-.cc-clue-row.is-cursed .cc-clue-key {
-  background: var(--cc-cursed-bg);
+.coc-clue-row.is-cursed .coc-clue-key {
+  background: var(--coc-cursed-bg);
   color: var(--accent-2);
 }
 
-.cc-punches {
+.coc-punches {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 10px;
   min-width: 0;
 }
 
-.cc-punches .k-avatar-name {
+.coc-punches .k-avatar-name {
   max-width: 64px;
   font-size: 12px;
 }
 
-.cc-nobody {
+.coc-nobody {
   align-self: center;
   color: var(--muted);
   font-size: var(--t-s);
 }
 
-.cc-clue-line {
+.coc-clue-line {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -254,20 +254,20 @@
   line-height: 1.35;
 }
 
-.cc-clue-line > * {
+.coc-clue-line > * {
   flex: none;
 }
 
-.cc-clue-line > .cc-clue-text {
+.coc-clue-line > .coc-clue-text {
   flex: 1;
   min-width: 0;
 }
 
-.cc-clue-line.is-locked {
+.coc-clue-line.is-locked {
   color: var(--muted);
 }
 
-.cc-fooled {
+.coc-fooled {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -275,38 +275,38 @@
   padding: var(--s2) var(--s3);
   list-style: none;
   border-radius: var(--r-s);
-  background: var(--cc-cursed-bg);
+  background: var(--coc-cursed-bg);
   font-size: var(--t-s);
   font-weight: 700;
 }
 
-.cc-fooled li {
+.coc-fooled li {
   display: flex;
   align-items: center;
   gap: var(--s2);
 }
 
 /* ---- trade count: the trade glyph and "1/2", lit once the minimum is met ---- */
-.cc-trades {
+.coc-trades {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   color: var(--muted);
 }
 
-.cc-trades-num {
+.coc-trades-num {
   font-family: var(--font-mono);
   font-size: var(--t-m);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.cc-trades.is-done {
+.coc-trades.is-done {
   color: var(--accent);
 }
 
 /* ---- the code tag: your code, big enough to show across a table ---- */
-.cc-codetag {
+.coc-codetag {
   position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -314,44 +314,44 @@
   gap: var(--s1) var(--s3);
   padding: var(--s2) var(--s4) var(--s2) var(--s3);
   border-radius: var(--r-m) var(--r-l) var(--r-l) var(--r-m);
-  background: color-mix(in srgb, var(--cc-brass) 14%, var(--stage));
-  border: 2px solid var(--cc-brass);
+  background: color-mix(in srgb, var(--coc-brass) 14%, var(--stage));
+  border: 2px solid var(--coc-brass);
 }
 
 /* A small label across the top; the code below stays the biggest thing on the page. */
-.cc-codetag-label {
+.coc-codetag-label {
   grid-column: 1 / -1;
   text-align: center;
-  color: var(--cc-brass);
+  color: var(--coc-brass);
   opacity: 0.85;
 }
 
-.cc-codetag-hole {
+.coc-codetag-hole {
   width: 16px;
   height: 16px;
   border-radius: 50%;
   background: var(--bg);
-  border: 2px solid var(--cc-brass);
+  border: 2px solid var(--coc-brass);
 }
 
-.cc-codetag-code {
+.coc-codetag-code {
   font-family: var(--font-mono);
   font-size: var(--t-mega);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: 0.12em;
-  color: var(--cc-brass);
+  color: var(--coc-brass);
   text-align: center;
 }
 
-.cc-prom-top {
+.coc-prom-top {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
 }
 
 /* An offer is waiting: who wants to trade with you, not a choice of relics. */
-.cc-offer {
+.coc-offer {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -362,18 +362,18 @@
   border: 2px solid var(--crown);
 }
 
-.cc-offer-arrow {
+.coc-offer-arrow {
   color: var(--crown);
 }
 
 /* ---- relic tiles ---- */
-.cc-hand {
+.coc-hand {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--s3);
 }
 
-.cc-tile {
+.coc-tile {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -383,7 +383,7 @@
   min-height: 136px;
   padding: var(--s4) var(--s2) var(--s3);
   border-radius: var(--r-m);
-  border: 2px solid var(--cc-brass-line);
+  border: 2px solid var(--coc-brass-line);
   background: var(--stage);
   color: var(--text);
   font-family: var(--font-body);
@@ -393,75 +393,75 @@
 }
 
 /* The two brass rivets of the tag. */
-.cc-tile::before,
-.cc-tile::after {
+.coc-tile::before,
+.coc-tile::after {
   content: '';
   position: absolute;
   top: 8px;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--cc-brass);
+  background: var(--coc-brass);
   opacity: 0.65;
 }
 
-.cc-tile::before {
+.coc-tile::before {
   left: 8px;
 }
 
-.cc-tile::after {
+.coc-tile::after {
   right: 8px;
 }
 
-.cc-tile.is-pickable {
+.coc-tile.is-pickable {
   cursor: pointer;
 }
 
 /* On the Promenade the relics are only shown: a flat tag, no button edge. */
-.cc-tile:not(.is-pickable) {
+.coc-tile:not(.is-pickable) {
   min-height: 104px;
   border-color: transparent;
-  background: color-mix(in srgb, var(--cc-brass) 8%, var(--bg));
+  background: color-mix(in srgb, var(--coc-brass) 8%, var(--bg));
 }
 
-.cc-tile.is-selected {
+.coc-tile.is-selected {
   border-color: var(--accent);
-  background: var(--cc-pure-bg);
+  background: var(--coc-pure-bg);
   transform: translateY(-2px);
 }
 
-.cc-tile.is-selected .cc-relic-icon {
+.coc-tile.is-selected .coc-relic-icon {
   color: var(--accent);
 }
 
-.cc-tile:disabled {
+.coc-tile:disabled {
   cursor: default;
 }
 
-.cc-tile:disabled:not(.is-selected) {
+.coc-tile:disabled:not(.is-selected) {
   opacity: 0.5;
 }
 
-.cc-tile-name {
+.coc-tile-name {
   font-size: var(--t-m);
   font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
-.cc-tile-corner {
+.coc-tile-corner {
   position: absolute;
   top: 6px;
   right: 18px;
   color: var(--muted);
 }
 
-.cc-tile.is-selected .cc-tile-corner {
+.coc-tile.is-selected .coc-tile-corner {
   color: var(--accent);
 }
 
 /* A private mark, shown only behind the eye. Same size and place for every role. */
-.cc-mark {
+.coc-mark {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -474,49 +474,49 @@
   letter-spacing: 0.05em;
 }
 
-.cc-mark.is-pure {
+.coc-mark.is-pure {
   background: color-mix(in srgb, var(--accent) 22%, var(--surface));
   color: var(--accent);
 }
 
-.cc-mark.is-cursed {
+.coc-mark.is-cursed {
   background: color-mix(in srgb, var(--accent-2) 22%, var(--surface));
   color: var(--accent-2);
 }
 
-.cc-mark.is-unknown {
+.coc-mark.is-unknown {
   background: var(--surface);
   color: var(--muted);
 }
 
 /* ---- trading ---- */
-.cc-slot {
+.coc-slot {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
 }
 
-.cc-row2 {
+.coc-row2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--s2);
 }
 
-.cc-code-form {
+.coc-code-form {
   display: flex;
   gap: var(--s2);
 }
 
-.cc-code-form .btn {
+.coc-code-form .btn {
   flex: 1 1 0;
 }
 
-.cc-code-input:placeholder-shown {
+.coc-code-input:placeholder-shown {
   border-style: dashed;
-  border-color: var(--cc-brass-line);
+  border-color: var(--coc-brass-line);
 }
 
-.cc-code-input {
+.coc-code-input {
   width: 104px;
   flex: none;
   text-align: center;
@@ -527,27 +527,27 @@
   letter-spacing: 0.14em;
 }
 
-.cc-notice {
+.coc-notice {
   margin: 0;
   padding: var(--s2) var(--s3);
   border-radius: var(--r-s);
   background: var(--surface);
   font-size: var(--t-s);
   font-weight: 700;
-  animation: cc-pop 220ms var(--ease-out) both;
+  animation: coc-pop 220ms var(--ease-out) both;
 }
 
-.cc-notice.is-bad {
+.coc-notice.is-bad {
   color: var(--accent-2);
 }
 
-.cc-trade-head {
+.coc-trade-head {
   display: flex;
   align-items: center;
   gap: var(--s3);
 }
 
-.cc-power {
+.coc-power {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -564,18 +564,18 @@
   touch-action: manipulation;
 }
 
-.cc-power > span:first-of-type {
+.coc-power > span:first-of-type {
   flex: 1;
   text-align: left;
 }
 
-.cc-power.is-on {
+.coc-power.is-on {
   border-color: var(--accent);
-  background: var(--cc-pure-bg);
+  background: var(--coc-pure-bg);
   color: var(--accent);
 }
 
-.cc-switch {
+.coc-switch {
   position: relative;
   flex: none;
   width: 44px;
@@ -585,7 +585,7 @@
   transition: background var(--d-fast);
 }
 
-.cc-switch::after {
+.coc-switch::after {
   content: '';
   position: absolute;
   top: 3px;
@@ -597,27 +597,27 @@
   transition: transform var(--d-fast) var(--ease-out);
 }
 
-.cc-power.is-curse.is-on {
+.coc-power.is-curse.is-on {
   border-color: var(--accent-2);
-  background: var(--cc-cursed-bg);
+  background: var(--coc-cursed-bg);
   color: var(--accent-2);
 }
 
-.cc-power.is-on .cc-switch {
+.coc-power.is-on .coc-switch {
   background: var(--accent);
 }
 
-.cc-power.is-curse.is-on .cc-switch {
+.coc-power.is-curse.is-on .coc-switch {
   background: var(--accent-2);
 }
 
-.cc-power.is-on .cc-switch::after {
+.coc-power.is-on .coc-switch::after {
   transform: translateX(18px);
   background: var(--accent-ink);
 }
 
 /* The trade you just finished: a short card over the page that clears itself or on a tap. */
-.cc-traded {
+.coc-traded {
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -631,7 +631,7 @@
   cursor: pointer;
 }
 
-.cc-traded-card {
+.coc-traded-card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -641,11 +641,11 @@
   padding: var(--s5) var(--s4);
   border-radius: var(--r-l);
   background: var(--stage);
-  border: 2px solid var(--cc-brass);
-  animation: cc-pop 260ms var(--ease-out) both;
+  border: 2px solid var(--coc-brass);
+  animation: coc-pop 260ms var(--ease-out) both;
 }
 
-.cc-traded-close {
+.coc-traded-close {
   position: absolute;
   top: var(--s2);
   right: var(--s2);
@@ -659,7 +659,7 @@
   color: var(--text);
 }
 
-.cc-traded-swap {
+.coc-traded-swap {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: start;
@@ -667,7 +667,7 @@
   width: 100%;
 }
 
-.cc-traded-relic {
+.coc-traded-relic {
   display: grid;
   justify-items: center;
   gap: 6px;
@@ -678,37 +678,37 @@
   overflow-wrap: anywhere;
 }
 
-.cc-traded-relic.is-gave {
+.coc-traded-relic.is-gave {
   opacity: 0.6;
 }
 
 /* "Gave" / "Got" sit at the top of each side. */
-.cc-traded-dir {
+.coc-traded-dir {
   color: var(--muted);
 }
 
-.cc-traded-relic.is-got {
+.coc-traded-relic.is-got {
   font-size: var(--t-m);
 }
 
-.cc-traded-relic.is-got .cc-relic-icon {
+.coc-traded-relic.is-got .coc-relic-icon {
   color: var(--accent);
 }
 
-.cc-traded-arrow {
+.coc-traded-arrow {
   align-self: center;
-  color: var(--cc-brass);
+  color: var(--coc-brass);
 }
 
 /* ---- Offering & Audience ---- */
-.cc-inspect {
+.coc-inspect {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--s2);
   min-height: var(--tap);
   border-radius: var(--r-m);
-  border: 2px dashed var(--cc-brass-line);
+  border: 2px dashed var(--coc-brass-line);
   background: transparent;
   color: var(--text);
   font-family: var(--font-body);
@@ -718,11 +718,11 @@
   touch-action: manipulation;
 }
 
-.cc-inspect svg {
-  color: var(--cc-brass);
+.coc-inspect svg {
+  color: var(--coc-brass);
 }
 
-.cc-result {
+.coc-result {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -731,55 +731,55 @@
   padding: var(--s4);
   border-radius: var(--r-l);
   background: var(--stage);
-  border: 2px solid var(--cc-brass-line);
+  border: 2px solid var(--coc-brass-line);
   text-align: center;
 }
 
-.cc-result.is-pure {
+.coc-result.is-pure {
   border-color: var(--accent);
-  background: var(--cc-pure-bg);
+  background: var(--coc-pure-bg);
 }
 
-.cc-result.is-cursed {
+.coc-result.is-cursed {
   border-color: var(--accent-2);
-  background: var(--cc-cursed-bg);
+  background: var(--coc-cursed-bg);
 }
 
-.cc-result-crest {
+.coc-result-crest {
   display: grid;
   place-items: center;
   width: 80px;
   height: 80px;
   border-radius: 50%;
   background: var(--stage);
-  border: 2px solid var(--cc-brass);
-  color: var(--cc-brass);
+  border: 2px solid var(--coc-brass);
+  color: var(--coc-brass);
 }
 
-.cc-result.is-pure .cc-result-crest {
+.coc-result.is-pure .coc-result-crest {
   border-color: var(--accent);
 }
 
-.cc-result.is-cursed .cc-result-crest {
+.coc-result.is-cursed .coc-result-crest {
   border-color: var(--accent-2);
 }
 
-.cc-result.is-pure .cc-relic-icon {
+.coc-result.is-pure .coc-relic-icon {
   color: var(--accent);
 }
 
-.cc-result.is-cursed .cc-relic-icon {
+.coc-result.is-cursed .coc-relic-icon {
   color: var(--accent-2);
 }
 
-.cc-result-name {
+.coc-result-name {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--t-l);
   line-height: 1.15;
 }
 
-.cc-stamp {
+.coc-stamp {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -793,23 +793,23 @@
   letter-spacing: 0.05em;
 }
 
-.cc-result.is-pure .cc-stamp {
+.coc-result.is-pure .coc-stamp {
   color: var(--accent);
 }
 
-.cc-result.is-cursed .cc-stamp {
+.coc-result.is-cursed .coc-stamp {
   color: var(--accent-2);
 }
 
-.cc-result.is-reveal .cc-result-crest {
-  animation: cc-pop 280ms var(--ease-out) both;
+.coc-result.is-reveal .coc-result-crest {
+  animation: coc-pop 280ms var(--ease-out) both;
 }
 
-.cc-result.is-reveal .cc-stamp {
-  animation: cc-slam 260ms var(--ease-out) 220ms both;
+.coc-result.is-reveal .coc-stamp {
+  animation: coc-slam 260ms var(--ease-out) 220ms both;
 }
 
-@keyframes cc-pop {
+@keyframes coc-pop {
   from {
     opacity: 0;
     transform: scale(0.86);
@@ -820,7 +820,7 @@
   }
 }
 
-@keyframes cc-slam {
+@keyframes coc-slam {
   from {
     opacity: 0;
     transform: scale(1.2);
@@ -831,14 +831,14 @@
   }
 }
 
-.cc-tally {
+.coc-tally {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: var(--s3);
 }
 
-.cc-tally-item {
+.coc-tally-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -850,24 +850,24 @@
   font-weight: 700;
 }
 
-.cc-tally-item svg {
+.coc-tally-item svg {
   width: 16px;
   height: 16px;
 }
 
-.cc-tally-item strong {
+.coc-tally-item strong {
   font-size: var(--t-m);
 }
 
-.cc-tally-item.is-pure {
+.coc-tally-item.is-pure {
   color: var(--accent);
 }
 
-.cc-tally-item.is-cursed {
+.coc-tally-item.is-cursed {
   color: var(--accent-2);
 }
 
-.cc-dock {
+.coc-dock {
   margin-top: auto;
   padding-top: var(--s2);
   display: flex;
@@ -875,12 +875,12 @@
   gap: var(--s2);
 }
 
-.cc-dock .btn {
+.coc-dock .btn {
   gap: var(--s2);
 }
 
 /* A long vote list keeps its Confirm in thumb reach. */
-.cc-dock.is-sticky {
+.coc-dock.is-sticky {
   position: sticky;
   bottom: 0;
   z-index: 5;
@@ -889,21 +889,21 @@
 }
 
 /* ---- Veto reveal & verdict without a TV ---- */
-.cc-call.cc-pure {
+.coc-call.coc-pure {
   color: var(--accent);
 }
 
-.cc-call.cc-cursed {
+.coc-call.coc-cursed {
   color: var(--accent-2);
 }
 
-.cc-votes {
+.coc-votes {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
 }
 
-.cc-vote-group {
+.coc-vote-group {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -914,21 +914,21 @@
   border: 1px solid var(--line);
 }
 
-.cc-vote-group.is-skip {
+.coc-vote-group.is-skip {
   border-style: dashed;
 }
 
-.cc-vote-target {
+.coc-vote-target {
   font-weight: 700;
 }
 
-.cc-voters {
+.coc-voters {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
 }
 
-.cc-story {
+.coc-story {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -937,24 +937,24 @@
   list-style: none;
 }
 
-.cc-story li {
+.coc-story li {
   display: flex;
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s3);
   border-radius: var(--r-s);
   background: var(--stage);
-  border-left: 3px solid var(--cc-brass);
+  border-left: 3px solid var(--coc-brass);
   font-size: var(--t-s);
   line-height: 1.35;
 }
 
-.cc-story li > span:last-child {
+.coc-story li > span:last-child {
   flex: 1;
   min-width: 0;
 }
 
-.cc-phone-teams {
+.coc-phone-teams {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -963,7 +963,7 @@
   list-style: none;
 }
 
-.cc-phone-teams li {
+.coc-phone-teams li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -974,13 +974,13 @@
   font-size: var(--t-s);
 }
 
-.cc-phone-teams li > span:last-child {
+.coc-phone-teams li > span:last-child {
   font-weight: 700;
   text-align: right;
 }
 
 /* ---- history ---- */
-.cc-modal-backdrop {
+.coc-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 40;
@@ -990,20 +990,20 @@
   background: color-mix(in srgb, var(--night) 80%, transparent);
 }
 
-.cc-modal {
+.coc-modal {
   width: min(520px, 100%);
   max-height: 84dvh;
   overflow-y: auto;
   padding: var(--s4);
   border-radius: var(--r-l);
   background: var(--stage);
-  border: 2px solid var(--cc-brass);
+  border: 2px solid var(--coc-brass);
   display: flex;
   flex-direction: column;
   gap: var(--s3);
 }
 
-.cc-modal-head {
+.coc-modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1012,7 +1012,7 @@
   font-size: var(--t-l);
 }
 
-.cc-guide-sec {
+.coc-guide-sec {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -1022,21 +1022,21 @@
   border: 1px solid var(--line);
 }
 
-.cc-guide-sec.is-now {
-  border-color: var(--cc-brass);
+.coc-guide-sec.is-now {
+  border-color: var(--coc-brass);
 }
 
-.cc-guide-sec h4 {
+.coc-guide-sec h4 {
   margin: 0;
 }
 
-.cc-guide-sec p {
+.coc-guide-sec p {
   margin: 0;
   font-size: var(--t-m);
 }
 
-.cc-guide-list,
-.cc-guide-roles {
+.coc-guide-list,
+.coc-guide-roles {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -1045,13 +1045,13 @@
   list-style: none;
 }
 
-.cc-guide-list li {
+.coc-guide-list li {
   display: flex;
   align-items: center;
   gap: var(--s3);
 }
 
-.cc-guide-icon {
+.coc-guide-icon {
   display: grid;
   place-items: center;
   flex: none;
@@ -1062,18 +1062,18 @@
   color: var(--text);
 }
 
-.cc-guide-roles li {
+.coc-guide-roles li {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.cc-guide-roles span {
+.coc-guide-roles span {
   color: var(--muted);
   font-size: var(--t-s);
 }
 
-.cc-hist-round {
+.coc-hist-round {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -1083,7 +1083,7 @@
   border: 1px solid var(--line);
 }
 
-.cc-hist-head {
+.coc-hist-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1092,7 +1092,7 @@
   font-size: var(--t-m);
 }
 
-.cc-hist-chip {
+.coc-hist-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1103,32 +1103,32 @@
   font-weight: 700;
 }
 
-.cc-hist-chip .cc-relic-icon {
+.coc-hist-chip .coc-relic-icon {
   color: currentColor;
 }
 
-.cc-hist-chip.is-pure {
-  background: var(--cc-pure-bg);
+.coc-hist-chip.is-pure {
+  background: var(--coc-pure-bg);
   color: var(--accent);
 }
 
-.cc-hist-chip.is-cursed {
-  background: var(--cc-cursed-bg);
+.coc-hist-chip.is-cursed {
+  background: var(--coc-cursed-bg);
   color: var(--accent-2);
 }
 
-.cc-hist-chip.is-burned {
+.coc-hist-chip.is-burned {
   background: color-mix(in srgb, var(--danger) 18%, var(--stage));
   color: var(--danger);
 }
 
-.cc-hist-line {
+.coc-hist-line {
   margin: 0;
   font-size: var(--t-s);
   color: var(--muted);
 }
 
-.cc-hist-trades {
+.coc-hist-trades {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -1137,7 +1137,7 @@
   list-style: none;
 }
 
-.cc-hist-trades li {
+.coc-hist-trades li {
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -1146,13 +1146,13 @@
   background: var(--stage);
 }
 
-.cc-hist-swap {
+.coc-hist-swap {
   display: grid;
   gap: 2px;
   min-width: 0;
 }
 
-.cc-hist-relic {
+.coc-hist-relic {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -1160,11 +1160,11 @@
   font-weight: 700;
 }
 
-.cc-hist-relic.is-gave {
+.coc-hist-relic.is-gave {
   color: var(--muted);
 }
 
-.cc-hist-dir {
+.coc-hist-dir {
   width: 3.2em;
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1173,12 +1173,12 @@
   color: var(--muted);
 }
 
-.cc-hist-relic.is-got .cc-relic-icon {
+.coc-hist-relic.is-got .coc-relic-icon {
   color: var(--accent);
 }
 
 /* ---- rules: the court roles ---- */
-.cc-drawer-btn {
+.coc-drawer-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1187,7 +1187,7 @@
   min-height: 44px;
   padding: var(--s2) var(--s3);
   border-radius: var(--r-s);
-  border: 1px solid var(--cc-brass-line);
+  border: 1px solid var(--coc-brass-line);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-body);
@@ -1196,14 +1196,14 @@
   cursor: pointer;
 }
 
-.cc-roles {
+.coc-roles {
   display: flex;
   flex-direction: column;
   gap: var(--s3);
   margin-top: var(--s2);
 }
 
-.cc-roles-head {
+.coc-roles-head {
   margin: 0 0 var(--s2);
   font-family: var(--font-mono);
   font-size: var(--t-s);
@@ -1211,19 +1211,19 @@
   letter-spacing: 0.06em;
 }
 
-.cc-roles-group.is-loyalists .cc-roles-head {
+.coc-roles-group.is-loyalists .coc-roles-head {
   color: var(--accent);
 }
 
-.cc-roles-group.is-usurpers .cc-roles-head {
+.coc-roles-group.is-usurpers .coc-roles-head {
   color: var(--accent-2);
 }
 
-.cc-roles-group.is-either .cc-roles-head {
-  color: var(--cc-brass);
+.coc-roles-group.is-either .coc-roles-head {
+  color: var(--coc-brass);
 }
 
-.cc-roles-list {
+.coc-roles-list {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -1232,7 +1232,7 @@
   list-style: none;
 }
 
-.cc-roles-list li {
+.coc-roles-list li {
   display: grid;
   gap: 4px;
   padding: var(--s2) var(--s3);
@@ -1241,52 +1241,52 @@
   border: 1px solid var(--line);
 }
 
-.cc-roles-list p {
+.coc-roles-list p {
   margin: 0;
   color: var(--muted);
   font-size: var(--t-s);
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  .cc-codetag-code {
+  .coc-codetag-code {
     font-size: var(--t-xl);
   }
 
   /* Short and wide: the code tag and the relics share one row, so the code entry stays in view. */
-  .cc-prom-top {
+  .coc-prom-top {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
     align-items: stretch;
   }
 
-  .cc-prom-top .cc-tile,
-  .cc-offer {
+  .coc-prom-top .coc-tile,
+  .coc-offer {
     min-height: 0;
     padding: var(--s2);
   }
 
-  .cc-prom-top .cc-tile .cc-relic-icon {
+  .coc-prom-top .coc-tile .coc-relic-icon {
     width: 28px;
     height: 28px;
   }
 
-  .cc-prom-top .cc-tile-name {
+  .coc-prom-top .coc-tile-name {
     font-size: var(--t-s);
   }
 
-  .cc-tile {
+  .coc-tile {
     min-height: 92px;
     padding: var(--s3) var(--s2) var(--s2);
   }
 
-  .cc-result-crest {
+  .coc-result-crest {
     width: 56px;
     height: 56px;
   }
 }
 
 /* ================= TV (sizes in --u, never vh) ================= */
-.cc-screen {
+.coc-screen {
   display: flex;
   flex-direction: column;
   gap: calc(2 * var(--u));
@@ -1295,14 +1295,14 @@
   min-height: 0;
 }
 
-.cc-tv-head {
+.coc-tv-head {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: calc(3 * var(--u));
 }
 
-.cc-tv-title {
+.coc-tv-title {
   display: inline-flex;
   align-items: center;
   gap: calc(1.6 * var(--u));
@@ -1313,17 +1313,17 @@
   white-space: nowrap;
 }
 
-.cc-tv-title svg {
-  color: var(--cc-brass);
+.coc-tv-title svg {
+  color: var(--coc-brass);
 }
 
-.cc-tv-step {
+.coc-tv-step {
   display: inline-flex;
   align-items: center;
   gap: calc(1 * var(--u));
   padding: calc(0.6 * var(--u)) calc(1.8 * var(--u));
   border-radius: 999px;
-  background: var(--cc-pure-bg);
+  background: var(--coc-pure-bg);
   border: 1px solid var(--accent);
   color: var(--accent);
   font-family: var(--font-mono);
@@ -1332,7 +1332,7 @@
   white-space: nowrap;
 }
 
-.cc-tv-clock {
+.coc-tv-clock {
   grid-column: 3;
   display: flex;
   align-items: center;
@@ -1340,13 +1340,13 @@
   gap: calc(3 * var(--u));
 }
 
-.cc-scales {
+.coc-scales {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: calc(2.4 * var(--u));
 }
 
-.cc-scale {
+.coc-scale {
   display: flex;
   flex-direction: column;
   gap: calc(1 * var(--u));
@@ -1356,24 +1356,24 @@
   border: 2px solid var(--line);
 }
 
-.cc-scale.is-pure {
+.coc-scale.is-pure {
   border-color: var(--accent);
   color: var(--accent);
 }
 
-.cc-scale.is-cursed {
+.coc-scale.is-cursed {
   border-color: var(--accent-2);
   color: var(--accent-2);
 }
 
-.cc-scale-top {
+.coc-scale-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: calc(2 * var(--u));
 }
 
-.cc-scale-label {
+.coc-scale-label {
   display: inline-flex;
   align-items: center;
   gap: calc(1 * var(--u));
@@ -1383,27 +1383,27 @@
   letter-spacing: 0.08em;
 }
 
-.cc-scale-val {
+.coc-scale-val {
   font-family: var(--font-display);
   font-size: var(--t-l);
   line-height: 1;
 }
 
-.cc-scale-track {
+.coc-scale-track {
   height: calc(1.6 * var(--u));
   border-radius: 999px;
   background: var(--surface);
   overflow: hidden;
 }
 
-.cc-scale-fill {
+.coc-scale-fill {
   height: 100%;
   border-radius: 999px;
   background: currentColor;
   transition: width 350ms var(--ease-out);
 }
 
-.cc-tv-stage {
+.coc-tv-stage {
   flex: 1 1 0;
   min-height: 0;
   overflow: hidden;
@@ -1415,16 +1415,16 @@
   padding: calc(2 * var(--u)) calc(3 * var(--u));
   border-radius: calc(2 * var(--u));
   background: var(--stage);
-  border: 2px solid color-mix(in srgb, var(--cc-brass) 45%, var(--line));
+  border: 2px solid color-mix(in srgb, var(--coc-brass) 45%, var(--line));
   text-align: center;
 }
 
-.cc-tv-hero {
+.coc-tv-hero {
   flex: none;
-  color: var(--cc-brass);
+  color: var(--coc-brass);
 }
 
-.cc-tv-call {
+.coc-tv-call {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--t-xl);
@@ -1432,42 +1432,42 @@
   color: var(--accent);
 }
 
-.cc-tv-call.cc-pure {
+.coc-tv-call.coc-pure {
   color: var(--accent);
 }
 
-.cc-tv-call.cc-cursed {
+.coc-tv-call.coc-cursed {
   color: var(--accent-2);
 }
 
 /* Lucide takes its size as an SVG attribute, where calc() doesn't work: TV icons are sized here. */
-.cc-tv-title svg {
+.coc-tv-title svg {
   width: calc(4.4 * var(--u));
   height: calc(4.4 * var(--u));
 }
 
-.cc-tv-step svg,
-.cc-scale-label svg {
+.coc-tv-step svg,
+.coc-scale-label svg {
   width: calc(2.6 * var(--u));
   height: calc(2.6 * var(--u));
 }
 
-.cc-tv-count svg {
+.coc-tv-count svg {
   width: calc(3.6 * var(--u));
   height: calc(3.6 * var(--u));
 }
 
-.cc-tv-burn svg {
+.coc-tv-burn svg {
   width: calc(3 * var(--u));
   height: calc(3 * var(--u));
 }
 
-svg.cc-tv-hero {
+svg.coc-tv-hero {
   width: calc(7 * var(--u));
   height: calc(7 * var(--u));
 }
 
-.cc-tv-sub {
+.coc-tv-sub {
   display: inline-flex;
   align-items: center;
   gap: calc(1.2 * var(--u));
@@ -1477,20 +1477,20 @@ svg.cc-tv-hero {
   color: var(--muted);
 }
 
-.cc-tv-count {
+.coc-tv-count {
   display: inline-flex;
   align-items: center;
   gap: calc(1.4 * var(--u));
-  color: var(--cc-brass);
+  color: var(--coc-brass);
 }
 
-.cc-tv-count strong {
+.coc-tv-count strong {
   font-family: var(--font-display);
   font-size: var(--t-l);
   line-height: 1;
 }
 
-.cc-tv-safe {
+.coc-tv-safe {
   display: inline-flex;
   align-items: center;
   gap: calc(1.2 * var(--u));
@@ -1502,67 +1502,67 @@ svg.cc-tv-hero {
   font-weight: 700;
 }
 
-.cc-tv-verdict-line {
+.coc-tv-verdict-line {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: calc(2.4 * var(--u));
 }
 
-.cc-tv-burn {
+.coc-tv-burn {
   display: inline-flex;
   gap: calc(0.4 * var(--u));
 }
 
-.cc-screen .cc-tally {
+.coc-screen .coc-tally {
   gap: calc(2.4 * var(--u));
 }
 
-.cc-screen .cc-tally-item {
+.coc-screen .coc-tally-item {
   gap: calc(1 * var(--u));
   padding: calc(1 * var(--u)) calc(2.4 * var(--u));
   border-width: 2px;
   font-size: var(--t-m);
 }
 
-.cc-screen .cc-tally-item svg {
+.coc-screen .coc-tally-item svg {
   width: calc(3 * var(--u));
   height: calc(3 * var(--u));
 }
 
-.cc-screen .cc-tally-item strong {
+.coc-screen .coc-tally-item strong {
   font-family: var(--font-display);
   font-size: var(--t-l);
   line-height: 1;
 }
 
-.cc-screen .cc-votes {
+.coc-screen .coc-votes {
   justify-content: center;
   gap: calc(1.2 * var(--u));
   width: 100%;
 }
 
-.cc-screen .cc-vote-group {
+.coc-screen .coc-vote-group {
   gap: calc(0.8 * var(--u)) calc(1.2 * var(--u));
   padding: calc(0.8 * var(--u)) calc(1.6 * var(--u));
   border-radius: calc(1.2 * var(--u));
   max-width: 100%;
 }
 
-.cc-screen .cc-vote-target {
+.coc-screen .coc-vote-target {
   font-size: var(--t-s);
 }
 
-.cc-screen .cc-voters {
+.coc-screen .coc-voters {
   gap: calc(0.5 * var(--u));
 }
 
-.cc-screen .cc-story {
+.coc-screen .coc-story {
   gap: calc(1 * var(--u));
   width: min(100%, calc(130 * var(--u)));
 }
 
-.cc-screen .cc-story li {
+.coc-screen .coc-story li {
   gap: calc(1.6 * var(--u));
   padding: calc(0.8 * var(--u)) calc(1.8 * var(--u));
   border-radius: calc(1 * var(--u));
@@ -1572,14 +1572,14 @@ svg.cc-tv-hero {
   text-align: left;
 }
 
-.cc-tv-teams {
+.coc-tv-teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: calc(2.4 * var(--u));
   width: 100%;
 }
 
-.cc-tv-team {
+.coc-tv-team {
   display: flex;
   flex-direction: column;
   gap: calc(1 * var(--u));
@@ -1589,15 +1589,15 @@ svg.cc-tv-hero {
   border: 2px solid var(--line);
 }
 
-.cc-tv-team.is-loyal {
+.coc-tv-team.is-loyal {
   border-color: var(--accent);
 }
 
-.cc-tv-team.is-usurp {
+.coc-tv-team.is-usurp {
   border-color: var(--accent-2);
 }
 
-.cc-tv-team-head {
+.coc-tv-team-head {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--t-s);
@@ -1605,21 +1605,21 @@ svg.cc-tv-hero {
   letter-spacing: 0.08em;
 }
 
-.cc-tv-team.is-loyal .cc-tv-team-head {
+.coc-tv-team.is-loyal .coc-tv-team-head {
   color: var(--accent);
 }
 
-.cc-tv-team.is-usurp .cc-tv-team-head {
+.coc-tv-team.is-usurp .coc-tv-team-head {
   color: var(--accent-2);
 }
 
-.cc-tv-team-grid {
+.coc-tv-team-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(24 * var(--u)), 1fr));
   gap: calc(0.8 * var(--u));
 }
 
-.cc-tv-member {
+.coc-tv-member {
   display: flex;
   align-items: center;
   gap: calc(1.2 * var(--u));
@@ -1632,18 +1632,18 @@ svg.cc-tv-hero {
   line-height: 1.15;
 }
 
-.cc-tv-member > span {
+.coc-tv-member > span {
   display: grid;
   min-width: 0;
 }
 
-.cc-tv-member strong,
-.cc-tv-member-role {
+.coc-tv-member strong,
+.coc-tv-member-role {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.cc-tv-member-role {
+.coc-tv-member-role {
   color: var(--muted);
 }

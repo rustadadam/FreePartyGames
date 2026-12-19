@@ -309,19 +309,6 @@
   padding: 0;
   background: none;
 }
-.cc-name-step {
-  display: grid;
-  gap: var(--s3);
-}
-.cc-name-prompt {
-  font-family: var(--font-display);
-  font-size: var(--t-m);
-  color: var(--accent);
-}
-.cc-name-step .field {
-  display: grid;
-  gap: var(--s2);
-}
 /* The tray: horizontal scrollable bar of ingredients with their title at the bottom. */
 .cc-tray {
   display: flex;
@@ -379,8 +366,17 @@
   display: contents;
 }
 .cc-draw .k-draw-paper {
-  width: min(100%, max(200px, calc(var(--fill-h) - 257px)));
+  width: min(100%, max(200px, calc(var(--fill-h) - 305px)));
   justify-self: center;
+}
+/* While a name is being typed the keyboard takes half the page: everything but the name and the
+   work (plate or canvas) steps aside, so the work doesn't shrink to a stamp. */
+.cc-phone:has(.cc-title-form) :is(.cc-tray, .cc-empty-hand, .k-draw-tools, .cc-dock) {
+  display: none;
+}
+/* :where keeps this below the landscape layout's own canvas width. */
+.cc-draw:where(:has(.cc-title-form)) .k-draw-paper {
+  width: min(100%, max(160px, calc(var(--fill-h) - 130px)));
 }
 /* Solid and compact, so the canvas keeps the height. */
 .cc-draw .cc-dock {
