@@ -9,6 +9,7 @@ import { GameStage, type StageSync } from './GameStage';
 import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
+import { GameSettingsCard } from './Settings';
 import { ShareButton, Ticket, TicketStub } from './Ticket';
 
 // These one-column, text-and-card phone games are designed around a portrait layout.
@@ -191,6 +192,7 @@ export function PlayerView({
                   Choose a game
                 </h2>
                 <GamePicker lobby={lobby} client={client} showRules />
+                <GameSettingsCard lobby={lobby} client={client} />
                 {lobby.dev && <AddBots client={client} />}
               </section>
             ) : lobby.selectedGameId ? (
@@ -210,7 +212,12 @@ export function PlayerView({
             <LookUp lobby={lobby} words="You're up next" />
           ))}
 
-        {lobby.phase === 'results' && <Results lobby={lobby} meId={meId} kind="phone" />}
+        {lobby.phase === 'results' && (
+          <>
+            <Results lobby={lobby} meId={meId} kind="phone" />
+            <GameSettingsCard lobby={lobby} client={client} />
+          </>
+        )}
       </main>
 
       {lobby.phase !== 'playing' && (

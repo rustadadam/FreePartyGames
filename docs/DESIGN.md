@@ -557,11 +557,19 @@ phone (Royal Decree's "the sceptre is yours" chime): call `sfx.armLocal()` from 
 it with `{ local: true }`. Keep it rare, and always pair it with something visible. Audio starts after the first tap anywhere (browser rule). A TV that
 rejoins mid-game in Safari stays silent until someone taps it.
 
+**Settings, two places (owner decision).** Settings live where people already look, so finding
+them adds no click for anyone playing. **Game settings** (the rules of the picked game, its
+`settingsFields`) sit right under the game picker in the lobby, in a card titled "Settings for
+{game}" (`GameSettingsCard`, `src/client/app/Settings.tsx`), on the host's phone (and under the
+results, so the host can change them before Play again) and on the TV when the TV is the host. Everyone else sees a one-line summary of them under Next up, so nobody
+is surprised by a change. They are hidden during a game. **Room settings** (sound, voices,
+pop-ups, room actions) are in the gear menu, which reads **Settings** next to the gear in the
+lobby so it is easy to find.
+
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
-`lucide-preact`) opens one panel, top to bottom: **Game settings** (the host, between games, when
-the selected game declares `settingsFields`: a stepper per field), **Custom pack** (the host's
+`lucide-preact`) opens one panel, top to bottom: **Custom pack** (the host's
 phone only, when the game declares `packSlots`: the house pack, packs saved on the device, and a
-full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Sound** (the **Music**,
+full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Room settings** (the **Music**,
 **Sound effects**, **Voices** and **Pop-ups** switches, only on the audio device) and the device's room actions (phone: share,
 skip ahead, end game, leave room; TV: skip ahead and end game, for the host). The gear sits in the
 phone header, top-right of the TV lobby, and at the end of the TV's footer rail in a game, where the

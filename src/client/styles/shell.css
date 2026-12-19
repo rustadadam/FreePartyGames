@@ -668,6 +668,21 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-s);
 }
 
+.game-settings {
+  display: grid;
+  gap: var(--s1);
+  margin-top: var(--s3);
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-m);
+  background: var(--surface);
+}
+
+.selected-settings {
+  font-family: var(--font-mono);
+  font-size: calc(var(--t-s) * 0.8);
+  color: var(--text);
+}
+
 .selected-meta {
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.8);
@@ -919,7 +934,8 @@ button.host-option:active:not(:disabled) {
 }
 
 /* ---- Menu: the one gear on every device ----
-   Game settings (host), sound (audio device) and room actions share one panel.
+   How to play, room settings (audio device) and room actions share one panel; game settings sit
+   with the game in the lobby (.game-settings). In the lobby the gear wears a Settings label.
    Phone: full-width sheet under the header. TV: a card under the lobby gear, or above the footer rail. */
 .menu {
   position: relative;
@@ -936,6 +952,20 @@ button.host-option:active:not(:disabled) {
   background: var(--surface);
   color: var(--muted);
   touch-action: manipulation;
+}
+
+.menu .menu-gear.menu-gear-labelled {
+  display: flex;
+  gap: 0.4em;
+  width: auto;
+  padding: 0 0.9em 0 0.6em;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.menu .menu-gear.menu-gear-labelled svg {
+  width: 1.3em;
+  height: 1.3em;
 }
 
 .menu-gear svg {

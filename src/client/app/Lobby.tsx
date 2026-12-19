@@ -8,6 +8,7 @@ import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
 import { u } from '../kit/units';
 import type { RoomClient } from '../net/room';
+import { settingsSummary } from './Settings';
 import { useGameModule } from './useGameModule';
 
 /** Avatar size for a wall of `n` players: shrinks in steps so 30 fit (screen: --u, phone: px). */
@@ -240,6 +241,7 @@ export function SelectedGame({ lobby, seating, rules }: { lobby: Lobby; seating?
         {playersLabel(g)} · {rules ? 'about ' : ''}
         {g.estMinutes} min
       </span>
+      {settingsSummary(lobby) && <span class="selected-settings">{settingsSummary(lobby)}</span>}
       {seating && seatingNote(lobby) && <span class="selected-seating">{seatingNote(lobby)}</span>}
     </section>
   );
