@@ -14,7 +14,12 @@ import { useEffect, useState } from 'preact/hooks';
 export interface CameoShot {
   src: string;
   side: 'left' | 'right';
+  /** Which way the figure looks in its image. It is mirrored when that would face off-screen, so it always faces the middle. */
+  faces?: 'left' | 'right';
 }
+
+/** Mirror a figure that would look away from the middle of the screen. */
+const outward = (s: CameoShot) => s.faces === s.side;
 
 export interface CameoCue {
   /** Bump for every new cue, even with the same shots, so it plays again. */
@@ -57,7 +62,13 @@ export function Cameo({ cue, preload }: CameoProps) {
   return (
     <div class="k-cameo" aria-hidden="true" style={{ '--cameo-hold': `${hold}ms`, '--cameo-rise': `${RISE_MS}ms` }}>
       {shown.shots.map((s) => (
-        <img key={`${shown.id}-${s.side}`} class={`k-cameo-fig k-cameo-${s.side}`} src={s.src} alt="" decoding="async" />
+        <img
+          key={`${shown.id}-${s.side}`}
+          class={`k-cameo-fig k-cameo-${s.side}${outward(s) ? ' k-cameo-flip' : ''}`}
+          src={s.src}
+          alt=""
+          decoding="async"
+        />
       ))}
     </div>
   );

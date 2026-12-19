@@ -40,7 +40,7 @@ import {
   type Shape,
 } from './rules';
 import { armSensors, motionArmed, watchSensors } from './sensors';
-import { CAST_ART, holdOf, moment, type MomentName } from './cast';
+import { CAST_ART, WELCOME_MS, moment, type MomentName } from './cast';
 import { play } from './sfx';
 import './ui.css';
 
@@ -714,10 +714,8 @@ const newest = (turns: readonly Turn[], test: (t: Turn) => boolean) => turns.red
 
 /** The moment each phase opens with (rehearsal is the game's opening: see useCues). */
 const PHASE_MOMENT: Partial<Record<RDView['phase'], MomentName>> = {
-  countdown: 'ready',
   play: 'go',
   duelIntro: 'duel',
-  duel: 'duelGo',
   crown: 'crown',
 };
 
@@ -726,17 +724,17 @@ const INTRO_DELAY_MS = 1500;
 
 /**
  * Cues for the room's audio device. `cameo` (the TV only) receives the figure to pop up for each
- * moment; the sounds play wherever the room's audio is.
+ * moment; the sounds play wherever the room's audio is. When the Prince speaks is cast.ts's call.
  */
 function useCues(view: RDView, cameo?: (cue: CameoCue) => void): void {
-  const at = (name: MomentName, o?: { delay?: number }) => {
-    const cue = moment(name, o);
+  const at = (name: MomentName) => {
+    const cue = moment(name);
     if (cue) cameo?.(cue);
   };
-  // The Prince opens the game once the clips have had a moment to load.
+  // The Prince welcomes the room from his stool while everyone practises, then explains practice.
   useEffect(() => {
     if (view.phase !== 'rehearsal') return;
-    const ids = [setTimeout(() => at('intro'), INTRO_DELAY_MS), setTimeout(() => at('rehearsal'), INTRO_DELAY_MS + holdOf('intro'))];
+    const ids = [setTimeout(() => at('welcome'), INTRO_DELAY_MS), setTimeout(() => at('practice'), INTRO_DELAY_MS + WELCOME_MS)];
     return () => ids.forEach(clearTimeout);
   }, []);
   useSfxCue(view.phase, (p) => {
@@ -748,15 +746,17 @@ function useCues(view: RDView, cameo?: (cue: CameoCue) => void): void {
     play(out ? 'out' : 'hit');
     at(out ? 'out' : 'hit');
   });
-  // Each of these is a synth cue (sfx.ts) with the matching moment (cast.ts) layered on it.
-  const both = (name: 'land' | 'golden' | 'obey' | 'revive') => () => {
-    play(name);
-    at(name);
-  };
-  useRise(newest(view.turns, (t) => !t.golden), both('land'));
-  useRise(newest(view.turns, (t) => t.golden), both('golden'));
-  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), both('obey'));
-  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), both('revive'));
+  // Synth cues (sfx.ts), with a recorded effect layered on the landings and the golden sceptre.
+  useRise(newest(view.turns, (t) => !t.golden), () => {
+    play('land');
+    at('land');
+  });
+  useRise(newest(view.turns, (t) => t.golden), () => {
+    play('golden');
+    at('golden');
+  });
+  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), () => play('obey'));
+  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), () => play('revive'));
   // The duel: a chime for each duellist who obeys all ten.
   const duel = view.duel;
   useRise(duel ? duel.id * 4 + Object.values(duel.finished).filter((f) => f.ok).length : 0, () => {

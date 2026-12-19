@@ -4,10 +4,12 @@
 // silences them. Voice lines also follow the Voices setting.
 //
 //   const clips = defineClips(import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' }), {
-//     land: { files: ['land-1', 'land-2'], voice: true, chance: 0.4, priority: 1 },
+//     hit: { files: ['hit-1', 'hit-2'], voice: true, priority: 2 },
 //     splash: { files: ['sfx-splash'] },
 //   });
-//   clips('land');
+//   clips('hit');
+//
+// When a line plays is the game's moment table's call (kit/moments.ts), not the clip's.
 //
 // Files are fetched and decoded once, and only once this device becomes the audio device, so
 // other phones never download them. A clip that is not ready yet is skipped, never queued.
@@ -20,16 +22,21 @@ import { audioCtx, duck, sfxOut } from './engine';
 import { sfx } from './sfx';
 
 export interface ClipSpec {
-  /** File names without the extension, as glob keys end (`land-1` for './audio/land-1.mp3'). */
+  /** File names without the extension, as glob keys end (`hit-1` for './audio/hit-1.mp3'). */
   files: readonly string[];
   /** A spoken line: one at a time, ducks the music. */
   voice?: boolean;
-  /** Plays this share of the times it is called (0..1), so a frequent moment isn't narrated every time. */
-  chance?: number;
   /** Voice lines only: who wins when two lines overlap. Default 1. */
   priority?: number;
   /** Loudness multiplier, 0..1. Default 1. */
   vol?: number;
+}
+
+export interface ClipPlayOpts {
+  /** Start this many ms from now. */
+  delay?: number;
+  /** A voice line that cuts off whatever is being said, whatever its priority (a phase change). */
+  force?: boolean;
 }
 
 interface Speaking {
@@ -98,21 +105,20 @@ class ClipBank {
 export function defineClips<K extends string>(
   urls: Record<string, string>,
   specs: Record<K, ClipSpec>,
-): ((name: K, o?: { delay?: number }) => boolean) & { names: K[]; missing: string[]; unused: string[] } {
+): ((name: K, o?: ClipPlayOpts) => boolean) & { names: K[]; missing: string[]; unused: string[] } {
   const files = byFileName(urls);
   const bank = new ClipBank(files);
-  /** Plays `name`; true when it started (false when skipped by the gate, `chance` or a busier line). */
-  const play = (name: K, o: { delay?: number } = {}): boolean => {
+  /** Plays `name`; true when it started (false when skipped by the gate or a busier line). */
+  const play = (name: K, o: ClipPlayOpts = {}): boolean => {
     const spec = specs[name];
     if (!sfx.allowed() || (spec.voice && !sfx.state.voices)) return false;
-    if (spec.chance !== undefined && Math.random() >= spec.chance) return false;
     const ctx = audioCtx();
     const out = sfxOut();
     if (!ctx || !out) return false;
     const t = ctx.currentTime + 0.01 + Math.max(0, o.delay ?? 0) / 1000;
     const priority = spec.priority ?? 1;
     if (spec.voice && speaking && speaking.end > t) {
-      if (priority <= speaking.priority) return false;
+      if (priority <= speaking.priority && !o.force) return false;
       try {
         speaking.src.stop(t);
       } catch {

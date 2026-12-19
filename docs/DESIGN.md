@@ -54,6 +54,19 @@ paragraph that sets the scene in the Prince's voice; then the rules.
 - Scoring is one line per way to win points. Fine print goes in `note`.
 - Rules text must still match what the logic really does.
 
+**The host speaks rarely (owner decision).** A voice that talks through the action gets annoying
+fast, so the Prince is a seasoning, not a narrator, in every game:
+- He speaks at phase changes (the game opening, the round starting, the duel, the winner) and at a
+  few big moments a game names (in Royal Decree: a guest losing a life or going out). Never to
+  narrate each action in the rush of play: sound effects carry that.
+- After he speaks or pops up, he stays quiet for at least 5 seconds once he is gone. A moment in
+  that gap plays its sound effects only. A phase change always plays and cuts him off mid-line.
+- He talks while there is time to listen: explaining the game while players practise, not while
+  they race a timer.
+- He pops up on the TV only while he speaks, from the side, always facing the middle of the screen.
+The kit's `defineMoments` (`src/client/kit/moments.ts`) holds these rules, so a game only lists its
+moments.
+
 **Tone checks.** Second person, concrete, literal. Warm and playful, never cryptic ("AI speech").
 One light joke per paragraph at most.
 
@@ -443,13 +456,15 @@ is shared, "Share this strip").
 
 **`<Cameo cue preload? />`**: a character popping up from the bottom edge of the TV stage for a
 moment, like a puppet over a theatre's edge, then sinking back. A `cue` is `{ id, shots, holdMs? }`:
-one or two `shots` (`{ src, side: 'left' | 'right', alt }`), shown for `holdMs` (default 1800 ms);
+one or two `shots` (`{ src, side: 'left' | 'right', faces? }`), shown for `holdMs` (default 1800 ms);
+`faces` is where the figure looks in its drawing, and a figure that would look off-screen is
+mirrored so it always faces the middle;
 bump `id` for every cue, and a newer cue replaces the one up. Only transform and opacity animate,
 `preload` decodes every image on mount, it never takes taps, and under reduced motion it simply
 appears and goes. TV only: render it inside a game's `Screen` (the shell's stage is its box). Use it
 for the cast (the Prince, King Mustard) at a game's big moments, never as decoration on a loop.
-Royal Decree is the reference: `src/games/royal-decree/cast.ts` lists each moment's sounds, the
-Prince's line and the figures, and the frequent moments show him only when he actually speaks.
+Cues come from `defineMoments` (see **The host speaks rarely**). Royal Decree is the reference:
+`src/games/royal-decree/cast.ts` lists each moment's sounds, the Prince's line and his pose.
 Figures are cut-out WebPs about 900 px tall, in the game's `art/` folder.
 
 **`<QR value size? ecc? fg? bg? label? />`**: QR code as SVG from the in-house encoder
@@ -589,17 +604,17 @@ puts short MP3s in `src/games/<id>/audio/` and names them with `defineClips` in 
 ```ts
 const URLS = import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const clips = defineClips(URLS, {
-  land: { files: ['land-1', 'land-2'], voice: true, chance: 0.35 }, // the Prince, some of the time
-  splash: { files: ['sfx-splash'], vol: 0.8 },                      // a recorded effect
+  hit: { files: ['hit-1', 'hit-2'], voice: true, priority: 2 }, // the Prince (two takes, picked at random)
+  splash: { files: ['sfx-splash'], vol: 0.8 },                  // a recorded effect
 });
 ```
 
 Clips pass the same gate as synth cues (audio device only, the Sound effects setting, holds) and
 are fetched only once this device becomes the audio device. Voice lines (`voice: true`) share one
 voice: a line never starts over another unless its `priority` is higher, in which case it cuts the
-other off, and lines duck the music. The **Voices** switch silences voice lines only; recorded
-effects follow **Sound effects**. `chance` keeps frequent moments from being narrated every
-time. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
+other off, and lines duck the music. When a line plays is the game's moment table's call
+(`defineMoments`), not the clip's. The **Voices** switch silences voice lines only; recorded
+effects follow **Sound effects**. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
 must be named by a spec and every name must exist (`tests/clips.test.ts`). Royal Decree is the
 reference: the Prince's lines were made in ElevenLabs with one saved voice, "The Prince".
 

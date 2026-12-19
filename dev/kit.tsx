@@ -37,7 +37,7 @@ import { play as crackedCookbook } from '../src/games/cracked-cookbook/sfx';
 import { play as forgery } from '../src/games/forgery/sfx';
 import { play as secondWitness } from '../src/games/second-witness/sfx';
 import { play as wikiWhat } from '../src/games/wiki-what/sfx';
-import { CAST_ART, MOMENT_NAMES, moment } from '../src/games/royal-decree/cast';
+import { CAST_ART, moment } from '../src/games/royal-decree/cast';
 import { play as royalDecree } from '../src/games/royal-decree/sfx';
 
 // The sound board plays here as if this page were the room's audio device.
@@ -173,7 +173,7 @@ function Preview() {
       <section class="g-stack">
         <span class="eyebrow">Royal Decree cast (moments: sounds, the Prince's line, Cameo)</span>
         <div class="g-row">
-          {MOMENT_NAMES.map((n) => (
+          {moment.names.map((n) => (
             <button key={n} type="button" class="btn btn-s" onClick={() => setCameo(moment(n) ?? cameo)}>
               {n}
             </button>
