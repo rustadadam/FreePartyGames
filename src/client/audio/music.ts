@@ -12,15 +12,14 @@
 // effects duck under big stingers (engine.ts).
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
+import { byFileName } from '../globUrls';
 import { audioCtx, bindUnlock, musicOut } from './engine';
 
 const FILES = import.meta.glob('../../../songs/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<
   string,
   string
 >;
-const SONGS: Record<string, string> = Object.fromEntries(
-  Object.entries(FILES).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -'.mp3'.length), url]),
-);
+const SONGS: Record<string, string> = Object.fromEntries(byFileName(FILES));
 
 /** Every key's songs: `lobby.mp3`, `lobby2.mp3` are both `lobby` (tests/songs.test.ts uses the same rule). */
 const BY_KEY: Record<string, string[]> = {};

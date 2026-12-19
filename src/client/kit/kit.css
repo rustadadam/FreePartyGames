@@ -854,7 +854,7 @@
 }
 
 /* Cameo: a figure rising from the bottom edge of the TV stage, held, then sinking back.
-   Transform and opacity only. Its box is the shell's stage (.screen-stage). */
+   Only transform animates (the drop shadow is static). Its box is the shell's stage (.screen-stage). */
 .k-cameo {
   position: absolute;
   inset: 0;
@@ -869,17 +869,17 @@
   width: auto;
   /* Rises to show him from about the knees up: the stage edge hides his boots. */
   --k-cameo-up: 16%;
-  filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1.2 * var(--u)) rgb(0 0 0 / 0.45));
+  filter: drop-shadow(0 calc(0.6 * var(--u)) calc(1.2 * var(--u)) color-mix(in srgb, black 45%, transparent));
   animation:
     k-cameo-rise var(--cameo-rise) var(--ease-pop) both,
     k-cameo-fall var(--cameo-rise) ease-in calc(var(--cameo-hold) - var(--cameo-rise)) forwards;
   will-change: transform;
 }
 .k-cameo-right {
-  right: 2vw;
+  right: var(--gutter);
 }
 .k-cameo-left {
-  left: 2vw;
+  left: var(--gutter);
 }
 @keyframes k-cameo-rise {
   from {

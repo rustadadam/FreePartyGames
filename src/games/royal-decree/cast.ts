@@ -2,25 +2,29 @@
 // One row per moment: recorded effects, the Prince's line, and the figures that pop up (Cameo).
 // Big moments always show a figure; the frequent ones (a landing, a move obeyed, a life lost)
 // show the Prince only when he actually speaks, so he appears exactly as often as he talks.
-import type { CameoCue, CameoShot } from '../../client/kit';
+import { byFileName } from '../../client/globUrls';
+import { CAMEO_HOLD_MS, type CameoCue, type CameoShot } from '../../client/kit';
 import { clips } from './clips';
 
 type Clip = Parameters<typeof clips>[0];
 
-const ART = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const ART = byFileName(import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>);
 const named: string[] = [];
-const art = (name: string) => (named.push(name), ART[`./art/${name}.webp`]);
+function art(name: string): string {
+  named.push(name);
+  return ART.get(name) ?? '';
+}
 
 /** Every figure image, for Cameo's preload. */
-export const CAST_ART = Object.values(ART);
+export const CAST_ART = [...ART.values()];
 
-const prince = (pose: string, alt: string): CameoShot => ({ src: art(`prince-${pose}`), side: 'right', alt });
-const KING: CameoShot = { src: art('king'), side: 'left', alt: 'King Mustard beams' };
-const STAND = prince('stand', 'The Prince, scroll in hand');
-const HOT = prince('hot', 'The Prince juggles the hot sceptre');
-const LAUGH = prince('laugh', 'The Prince laughs');
-const FRANTIC = prince('frantic', 'The Prince gasps');
-const SIT = prince('sit', 'The Prince watches from his stool');
+const prince = (pose: string): CameoShot => ({ src: art(`prince-${pose}`), side: 'right' });
+const KING: CameoShot = { src: art('king'), side: 'left' };
+const STAND = prince('stand');
+const HOT = prince('hot');
+const LAUGH = prince('laugh');
+const FRANTIC = prince('frantic');
+const SIT = prince('sit');
 
 interface Moment {
   /** Recorded effects, played every time. */
@@ -30,7 +34,7 @@ interface Moment {
   shots: readonly CameoShot[];
   /** Show the figures even when the line was skipped. */
   always?: boolean;
-  /** How long the figures stay up. Default 1800 ms. */
+  /** How long the figures stay up. Default CAMEO_HOLD_MS. */
   holdMs?: number;
 }
 
@@ -52,8 +56,14 @@ const MOMENTS = {
 
 export type MomentName = keyof typeof MOMENTS;
 
+/** Every moment, for the dev board (dev/kit.html). */
+export const MOMENT_NAMES = Object.keys(MOMENTS) as MomentName[];
+
+/** How long a moment's figures stay up, so a following moment can wait its turn. */
+export const holdOf = (name: MomentName): number => (MOMENTS[name] as Moment).holdMs ?? CAMEO_HOLD_MS;
+
 /** Figures the cast names that the art folder lacks (tests check this is empty). */
-export const CAST_MISSING = named.filter((n) => !ART[`./art/${n}.webp`]);
+export const CAST_MISSING = named.filter((n) => !ART.has(n));
 
 let cueId = 0;
 

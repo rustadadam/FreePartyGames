@@ -1,10 +1,11 @@
 // A character popping up from the bottom edge of the TV stage for a moment (the Prince cheering,
 // the King stumbling in), like a puppet over the edge of a theatre. One cue shows one to two
-// figures, one per side; a newer cue replaces the one on screen. Only transform and opacity
-// animate, the images are decoded up front (`preload`), and it never takes taps.
+// figures, one per side; a newer cue replaces the one on screen. Only transform animates, the
+// images are decoded up front (`preload`), and it never takes taps. It is decoration that echoes
+// what the room already hears and sees, so screen readers skip it.
 //
 //   const [cameo, setCameo] = useState<CameoCue | null>(null);
-//   setCameo({ id: ++n, shots: [{ src: princeLaugh, side: 'right', alt: 'The Prince laughs' }], holdMs: 1800 });
+//   setCameo({ id: ++n, shots: [{ src: princeLaugh, side: 'right' }], holdMs: 1800 });
 //   <Cameo cue={cameo} preload={Object.values(ART)} />
 //
 // TV only: put it inside a game's Screen. The shell's stage is its positioning box.
@@ -13,15 +14,13 @@ import { useEffect, useState } from 'preact/hooks';
 export interface CameoShot {
   src: string;
   side: 'left' | 'right';
-  /** What the figure is doing, for screen readers ("The Prince gasps"). */
-  alt: string;
 }
 
 export interface CameoCue {
   /** Bump for every new cue, even with the same shots, so it plays again. */
   id: number;
   shots: readonly CameoShot[];
-  /** How long it stays up, rise and fall included. Default 1800. */
+  /** How long it stays up, rise and fall included. Default CAMEO_HOLD_MS. */
   holdMs?: number;
 }
 
@@ -32,6 +31,7 @@ export interface CameoProps {
 }
 
 const RISE_MS = 380;
+export const CAMEO_HOLD_MS = 1800;
 
 export function Cameo({ cue, preload }: CameoProps) {
   const [shown, setShown] = useState<CameoCue | null>(null);
@@ -48,16 +48,16 @@ export function Cameo({ cue, preload }: CameoProps) {
     if (!cue) return;
     setShown(cue);
     // Timed in JS, not by animationend, so it also clears under reduced motion.
-    const id = setTimeout(() => setShown((s) => (s === cue ? null : s)), cue.holdMs ?? 1800);
+    const id = setTimeout(() => setShown((s) => (s === cue ? null : s)), cue.holdMs ?? CAMEO_HOLD_MS);
     return () => clearTimeout(id);
   }, [cue?.id]);
 
   if (!shown) return null;
-  const hold = shown.holdMs ?? 1800;
+  const hold = shown.holdMs ?? CAMEO_HOLD_MS;
   return (
-    <div class="k-cameo" aria-live="polite" style={{ '--cameo-hold': `${hold}ms`, '--cameo-rise': `${RISE_MS}ms` }}>
+    <div class="k-cameo" aria-hidden="true" style={{ '--cameo-hold': `${hold}ms`, '--cameo-rise': `${RISE_MS}ms` }}>
       {shown.shots.map((s) => (
-        <img key={`${shown.id}-${s.side}`} class={`k-cameo-fig k-cameo-${s.side}`} src={s.src} alt={s.alt} decoding="async" />
+        <img key={`${shown.id}-${s.side}`} class={`k-cameo-fig k-cameo-${s.side}`} src={s.src} alt="" decoding="async" />
       ))}
     </div>
   );

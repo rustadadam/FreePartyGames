@@ -15,6 +15,7 @@
 // Voice lines share one voice: a line never starts over another. A newer line plays only when
 // its priority is higher than the one speaking (which it then cuts off), so in a busy moment the
 // most important line wins and the rest are dropped. Voice lines duck the music while they play.
+import { byFileName } from '../globUrls';
 import { audioCtx, duck, sfxOut } from './engine';
 import { sfx } from './sfx';
 
@@ -49,11 +50,6 @@ sfx.subscribe(() => {
   }
   speaking = null;
 });
-
-/** Glob result -> url by bare file name. */
-function byName(urls: Record<string, string>): Map<string, string> {
-  return new Map(Object.entries(urls).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, ''), url]));
-}
 
 class ClipBank {
   private buffers = new Map<string, AudioBuffer>();
@@ -103,7 +99,7 @@ export function defineClips<K extends string>(
   urls: Record<string, string>,
   specs: Record<K, ClipSpec>,
 ): ((name: K, o?: { delay?: number }) => boolean) & { names: K[]; missing: string[]; unused: string[] } {
-  const files = byName(urls);
+  const files = byFileName(urls);
   const bank = new ClipBank(files);
   /** Plays `name`; true when it started (false when skipped by the gate, `chance` or a busier line). */
   const play = (name: K, o: { delay?: number } = {}): boolean => {

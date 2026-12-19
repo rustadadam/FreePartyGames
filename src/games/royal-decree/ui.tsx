@@ -40,7 +40,7 @@ import {
   type Shape,
 } from './rules';
 import { armSensors, motionArmed, watchSensors } from './sensors';
-import { CAST_ART, moment, type MomentName } from './cast';
+import { CAST_ART, holdOf, moment, type MomentName } from './cast';
 import { play } from './sfx';
 import './ui.css';
 
@@ -736,7 +736,7 @@ function useCues(view: RDView, cameo?: (cue: CameoCue) => void): void {
   // The Prince opens the game once the clips have had a moment to load.
   useEffect(() => {
     if (view.phase !== 'rehearsal') return;
-    const ids = [setTimeout(() => at('intro'), INTRO_DELAY_MS), setTimeout(() => at('rehearsal'), INTRO_DELAY_MS + 6800)];
+    const ids = [setTimeout(() => at('intro'), INTRO_DELAY_MS), setTimeout(() => at('rehearsal'), INTRO_DELAY_MS + holdOf('intro'))];
     return () => ids.forEach(clearTimeout);
   }, []);
   useSfxCue(view.phase, (p) => {
@@ -748,10 +748,15 @@ function useCues(view: RDView, cameo?: (cue: CameoCue) => void): void {
     play(out ? 'out' : 'hit');
     at(out ? 'out' : 'hit');
   });
-  useRise(newest(view.turns, (t) => !t.golden), () => (play('land'), at('land')));
-  useRise(newest(view.turns, (t) => t.golden), () => (play('golden'), at('golden')));
-  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), () => (play('obey'), at('obey')));
-  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), () => (play('revive'), at('revive')));
+  // Each of these is a synth cue (sfx.ts) with the matching moment (cast.ts) layered on it.
+  const both = (name: 'land' | 'golden' | 'obey' | 'revive') => () => {
+    play(name);
+    at(name);
+  };
+  useRise(newest(view.turns, (t) => !t.golden), both('land'));
+  useRise(newest(view.turns, (t) => t.golden), both('golden'));
+  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), both('obey'));
+  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), both('revive'));
   // The duel: a chime for each duellist who obeys all ten.
   const duel = view.duel;
   useRise(duel ? duel.id * 4 + Object.values(duel.finished).filter((f) => f.ok).length : 0, () => {
