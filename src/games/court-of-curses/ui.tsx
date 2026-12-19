@@ -137,7 +137,7 @@ function useCourtCues(view: V) {
 // ---------- glyphs ----------
 
 function RelicGlyph({ icon, size = 26 }: { icon: RelicIcon; size?: number | string }) {
-  const props = { size, strokeWidth: 2.1, class: 'cc-relic-icon', 'aria-hidden': true as const };
+  const props = { size, strokeWidth: 2.1, class: 'coc-relic-icon', 'aria-hidden': true as const };
   switch (icon) {
     case 'crown': return <Crown {...props} />;
     case 'key': return <KeyRound {...props} />;
@@ -179,14 +179,14 @@ function stepFor(phase: Phase) {
 function MarkStamp({ mark }: { mark: RelicMark }) {
   if (mark === null) {
     return (
-      <span class="cc-mark is-unknown">
+      <span class="coc-mark is-unknown">
         <CircleHelp size={15} aria-hidden="true" />
         <span>Unknown</span>
       </span>
     );
   }
   return (
-    <span class={`cc-mark ${mark === 'pure' ? 'is-pure' : 'is-cursed'}`}>
+    <span class={`coc-mark ${mark === 'pure' ? 'is-pure' : 'is-cursed'}`}>
       <PureIcon pure={mark === 'pure'} size={15} />
       <span>{mark === 'pure' ? 'Pure' : 'Cursed'}</span>
     </span>
@@ -197,9 +197,9 @@ function MarkStamp({ mark }: { mark: RelicMark }) {
 function TradeCount({ done, target }: { done: number; target: number }) {
   const met = done >= target;
   return (
-    <span class={`cc-trades${met ? ' is-done' : ''}`} role="img" aria-label={`${done} of ${target} trades${met ? ', enough' : ''}`}>
+    <span class={`coc-trades${met ? ' is-done' : ''}`} role="img" aria-label={`${done} of ${target} trades${met ? ', enough' : ''}`}>
       <ArrowLeftRight size={18} aria-hidden="true" />
-      <span class="cc-trades-num">
+      <span class="coc-trades-num">
         {done}/{target}
       </span>
       {met && <Check size={16} aria-hidden="true" />}
@@ -228,19 +228,19 @@ function RelicTile({
   const body = (
     <>
       <RelicGlyph icon={relic.icon} size={40} />
-      <span class="cc-tile-name">{relic.name}</span>
+      <span class="coc-tile-name">{relic.name}</span>
       {showMark && 'mark' in relic && <MarkStamp mark={relic.mark} />}
-      {corner && <span class="cc-tile-corner">{corner}</span>}
+      {corner && <span class="coc-tile-corner">{corner}</span>}
     </>
   );
-  if (!onPick) return <div class="cc-tile">{body}</div>;
+  if (!onPick) return <div class="coc-tile">{body}</div>;
   return (
     <button
       type="button"
       role="radio"
       aria-checked={!!selected}
       disabled={disabled}
-      class={`cc-tile is-pickable${selected ? ' is-selected' : ''}`}
+      class={`coc-tile is-pickable${selected ? ' is-selected' : ''}`}
       onClick={onPick}
     >
       {body}
@@ -251,13 +251,13 @@ function RelicTile({
 /** Pure and Cursed points that just went into the Vault (or just burned). */
 function TallyPair({ pure, cursed, sign = '+' }: { pure: number; cursed: number; sign?: '+' | '−' }) {
   return (
-    <div class="cc-tally" role="group" aria-label={`${sign}${pure} Pure, ${sign}${cursed} Cursed`}>
-      <span class="cc-tally-item is-pure">
+    <div class="coc-tally" role="group" aria-label={`${sign}${pure} Pure, ${sign}${cursed} Cursed`}>
+      <span class="coc-tally-item is-pure">
         <Sparkles aria-hidden="true" />
         <strong>{sign}{pure}</strong>
         <span>Pure</span>
       </span>
-      <span class="cc-tally-item is-cursed">
+      <span class="coc-tally-item is-cursed">
         <Skull aria-hidden="true" />
         <strong>{sign}{cursed}</strong>
         <span>Cursed</span>
@@ -268,11 +268,11 @@ function TallyPair({ pure, cursed, sign = '+' }: { pure: number; cursed: number;
 
 function MiniVault({ view }: { view: V }) {
   return (
-    <div class="cc-mini-vault" aria-label="Royal Vault">
+    <div class="coc-mini-vault" aria-label="Royal Vault">
       <span class="is-pure">
         <Sparkles size={15} aria-hidden="true" /> {view.vaultPure}/{view.pureTarget}
       </span>
-      <Scale size={16} class="cc-mini-scale" aria-hidden="true" />
+      <Scale size={16} class="coc-mini-scale" aria-hidden="true" />
       <span class="is-cursed">
         <Skull size={15} aria-hidden="true" /> {view.vaultCursed}/{view.cursedTarget}
       </span>
@@ -282,9 +282,9 @@ function MiniVault({ view }: { view: V }) {
 
 /** A row of player punches with names. */
 function Punches({ lobby, ids, size = '32px' }: { lobby: Lobby; ids: string[]; size?: string }) {
-  if (!ids.length) return <span class="cc-nobody">nobody</span>;
+  if (!ids.length) return <span class="coc-nobody">nobody</span>;
   return (
-    <span class="cc-punches">
+    <span class="coc-punches">
       {ids.map((id) => (
         <Avatar key={id} name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={size} label />
       ))}
@@ -296,16 +296,16 @@ function Punches({ lobby, ids, size = '32px' }: { lobby: Lobby; ids: string[]; s
 function ClueBlock({ clue, lobby }: { clue: RoleClue; lobby: Lobby }) {
   if (clue.kind === 'list') {
     return (
-      <div class="cc-clue">
-        <div class="cc-clue-row is-pure" aria-label="Holds two Pure relics">
-          <span class="cc-clue-key">
+      <div class="coc-clue">
+        <div class="coc-clue-row is-pure" aria-label="Holds two Pure relics">
+          <span class="coc-clue-key">
             <Sparkles size={18} aria-hidden="true" />
             <Sparkles size={18} aria-hidden="true" />
           </span>
           <Punches lobby={lobby} ids={clue.twoPure} />
         </div>
-        <div class="cc-clue-row is-cursed" aria-label="Holds two Cursed relics">
-          <span class="cc-clue-key">
+        <div class="coc-clue-row is-cursed" aria-label="Holds two Cursed relics">
+          <span class="coc-clue-key">
             <Skull size={18} aria-hidden="true" />
             <Skull size={18} aria-hidden="true" />
           </span>
@@ -316,14 +316,14 @@ function ClueBlock({ clue, lobby }: { clue: RoleClue; lobby: Lobby }) {
   }
   if (clue.kind === 'appraiser') {
     return (
-      <div class="cc-clue">
-        <p class="cc-clue-line">
+      <div class="coc-clue">
+        <p class="coc-clue-line">
           <RelicGlyph icon={clue.relic.icon} size={22} />
-          <span class="cc-clue-text">
+          <span class="coc-clue-text">
             {clue.relic.name}, from {nameOf(lobby, clue.partnerId)}, shows{' '}
-            <b class={clue.readsPure ? 'cc-pure' : 'cc-cursed'}>{clue.readsPure ? 'Pure' : 'Cursed'}</b>.
+            <b class={clue.readsPure ? 'coc-pure' : 'coc-cursed'}>{clue.readsPure ? 'Pure' : 'Cursed'}</b>.
           </span>
-          <span class={clue.readsPure ? 'cc-pure' : 'cc-cursed'}>
+          <span class={clue.readsPure ? 'coc-pure' : 'coc-cursed'}>
             <PureIcon pure={clue.readsPure} size={22} />
           </span>
         </p>
@@ -332,13 +332,13 @@ function ClueBlock({ clue, lobby }: { clue: RoleClue; lobby: Lobby }) {
   }
   const who = nameOf(lobby, clue.partnerId);
   return (
-    <div class="cc-clue">
-      <p class="cc-clue-line">
+    <div class="coc-clue">
+      <p class="coc-clue-line">
         <Avatar name={who} color={colorOf(lobby, clue.partnerId)} size="30px" />
-        <span class="cc-clue-text">
+        <span class="coc-clue-text">
           {who} handed you {inLine(clue.relic.name)}. It was{clue.match ? '' : ' not'} true to {who}'s side.
         </span>
-        <span class={clue.match ? 'cc-ok' : 'cc-cursed'}>
+        <span class={clue.match ? 'coc-ok' : 'coc-cursed'}>
           {clue.match ? <CircleCheck size={26} aria-label="Match" /> : <CircleX size={26} aria-label="No match" />}
         </span>
       </p>
@@ -348,9 +348,9 @@ function ClueBlock({ clue, lobby }: { clue: RoleClue; lobby: Lobby }) {
 
 function LockedLine({ you, target }: { you: You; target: number }) {
   return (
-    <p class="cc-clue-line is-locked">
+    <p class="coc-clue-line is-locked">
       <Lock size={20} aria-hidden="true" />
-      <span class="cc-clue-text">Locked this round. Your power needs {target} trades.</span>
+      <span class="coc-clue-text">Locked this round. Your power needs {target} trades.</span>
       <TradeCount done={you.tradesThisRound} target={target} />
     </p>
   );
@@ -359,7 +359,7 @@ function LockedLine({ you, target }: { you: You; target: number }) {
 function FooledLines({ lines, lobby }: { lines: You['fooled']; lobby: Lobby }) {
   if (!lines.length) return null;
   return (
-    <ul class="cc-fooled" aria-label="Relics of yours that fooled a Loyalist">
+    <ul class="coc-fooled" aria-label="Relics of yours that fooled a Loyalist">
       {lines.map((f, i) => (
         <li key={i}>
           <RelicGlyph icon={f.icon} size={20} />
@@ -377,10 +377,10 @@ function SecretDrawer({ view, you, lobby }: { view: V; you: You; lobby: Lobby })
   const cluePhase = view.phase === 'offering' || view.phase === 'audience' || view.phase === 'veto';
   const fooledNow = view.phase === 'audience' || view.phase === 'veto' ? you.fooled.filter((f) => f.round === view.round) : [];
   return (
-    <section class="cc-secret" aria-label="Your secret">
-      <div class="cc-secret-head">
+    <section class="coc-secret" aria-label="Your secret">
+      <div class="coc-secret-head">
         <strong>{you.roleName}</strong>
-        <span class={`cc-team ${you.team === 'loyalists' ? 'is-loyal' : 'is-usurp'}`}>
+        <span class={`coc-team ${you.team === 'loyalists' ? 'is-loyal' : 'is-usurp'}`}>
           {you.team === 'loyalists' ? 'Loyalist' : 'Usurper'}
         </span>
       </div>
@@ -389,10 +389,10 @@ function SecretDrawer({ view, you, lobby }: { view: V; you: You; lobby: Lobby })
       ) : cluePhase && you.powerLocked ? (
         <LockedLine you={you} target={view.tradeTarget} />
       ) : (
-        <p class="cc-secret-summary">{you.roleSummary}</p>
+        <p class="coc-secret-summary">{you.roleSummary}</p>
       )}
       <FooledLines lines={fooledNow} lobby={lobby} />
-      <p class="cc-secret-count">
+      <p class="coc-secret-count">
         {plural(view.loyalistCount, 'Loyalist')} and {plural(view.usurperCount, 'Usurper')} in this court.
       </p>
     </section>
@@ -408,11 +408,11 @@ function VoteGroups({ votes, lobby, size }: { votes: Record<string, string>; lob
   );
   if (!order.length) return null;
   return (
-    <div class="cc-votes" aria-label="Votes">
+    <div class="coc-votes" aria-label="Votes">
       {order.map(([target, voters]) => (
-        <div key={target} class={`cc-vote-group${target === 'skip' ? ' is-skip' : ''}`}>
-          <span class="cc-vote-target">{target === 'skip' ? 'Skip' : nameOf(lobby, target)}</span>
-          <span class="cc-voters">
+        <div key={target} class={`coc-vote-group${target === 'skip' ? ' is-skip' : ''}`}>
+          <span class="coc-vote-target">{target === 'skip' ? 'Skip' : nameOf(lobby, target)}</span>
+          <span class="coc-voters">
             {voters.map((id) => (
               <Avatar key={id} name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={size} />
             ))}
@@ -467,7 +467,7 @@ function storyLine(item: StoryItem, lobby: Lobby): string {
 function StoryList({ view, lobby, size, max = 4 }: { view: V; lobby: Lobby; size: string; max?: number }) {
   if (!view.story?.length) return null;
   return (
-    <ul class="cc-story" aria-label="How it went">
+    <ul class="coc-story" aria-label="How it went">
       {view.story.slice(0, max).map((s, i) => (
         <li key={i}>
           <Avatar name={nameOf(lobby, s.playerId)} color={colorOf(lobby, s.playerId)} size={size} />
@@ -485,11 +485,11 @@ function winCall(view: V): string {
 
 function RolesList() {
   return (
-    <div class="cc-roles">
+    <div class="coc-roles">
       {ROLE_GROUPS.map((g) => (
-        <section key={g.title} class={`cc-roles-group is-${g.team}`} aria-label={g.title}>
-          <h4 class="cc-roles-head">{g.title}</h4>
-          <ul class="cc-roles-list">
+        <section key={g.title} class={`coc-roles-group is-${g.team}`} aria-label={g.title}>
+          <h4 class="coc-roles-head">{g.title}</h4>
+          <ul class="coc-roles-list">
             {g.ids.map((id) => (
               <li key={id}>
                 <strong>{ROLES[id].name}</strong>
@@ -534,14 +534,14 @@ function HistoryModal({
   // Clues only once the Offering has begun (the current round's clue arrives with it), and only behind the eye.
   const clueShown = (round: number) => secret && (round < view.round || !['role', 'promenade'].includes(view.phase));
   return (
-    <div class="cc-modal-backdrop" onClick={onClose}>
-      <div class="cc-modal" role="dialog" aria-modal="true" aria-label="Your history" onClick={(e) => e.stopPropagation()}>
-        <div class="cc-modal-head">
-          <span class="cc-icon-label">
+    <div class="coc-modal-backdrop" onClick={onClose}>
+      <div class="coc-modal" role="dialog" aria-modal="true" aria-label="Your history" onClick={(e) => e.stopPropagation()}>
+        <div class="coc-modal-head">
+          <span class="coc-icon-label">
             <History size={20} aria-hidden="true" />
             <strong>Your history</strong>
           </span>
-          <button type="button" class="cc-icon-btn" aria-label="Close history" onClick={onClose}>
+          <button type="button" class="coc-icon-btn" aria-label="Close history" onClick={onClose}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
@@ -552,12 +552,12 @@ function HistoryModal({
           const trades = you.tradeLog.filter((t) => t.round === r);
           const fooled = you.fooled.filter((f) => f.round === r);
           return (
-            <section key={r} class="cc-hist-round" aria-label={`Round ${r}`}>
-              <div class="cc-hist-head">
+            <section key={r} class="coc-hist-round" aria-label={`Round ${r}`}>
+              <div class="coc-hist-head">
                 <strong>Round {r}</strong>
                 {receipt ? (
                   <span
-                    class={`cc-hist-chip ${receipt.destroyedRound !== null ? 'is-burned' : receipt.pure ? 'is-pure' : 'is-cursed'}`}
+                    class={`coc-hist-chip ${receipt.destroyedRound !== null ? 'is-burned' : receipt.pure ? 'is-pure' : 'is-cursed'}`}
                   >
                     {receipt.destroyedRound !== null ? <Ban size={14} aria-hidden="true" /> : <PureIcon pure={receipt.pure} size={14} />}
                     <RelicGlyph icon={receipt.icon} size={14} />
@@ -567,7 +567,7 @@ function HistoryModal({
                     </span>
                   </span>
                 ) : inspect ? (
-                  <span class={`cc-hist-chip ${inspect.readsPure ? 'is-pure' : 'is-cursed'}`}>
+                  <span class={`coc-hist-chip ${inspect.readsPure ? 'is-pure' : 'is-cursed'}`}>
                     <Search size={14} aria-hidden="true" />
                     <RelicGlyph icon={inspect.icon} size={14} />
                     <span>Shows {inspect.readsPure ? 'Pure' : 'Cursed'}</span>
@@ -575,23 +575,23 @@ function HistoryModal({
                 ) : null}
               </div>
               {(receipt || inspect) && (
-                <p class="cc-hist-line">
+                <p class="coc-hist-line">
                   {receipt ? `You offered ${inLine(receipt.name)}.` : `You inspected ${inLine(inspect!.name)}.`}
                 </p>
               )}
               {trades.length > 0 && (
-                <ul class="cc-hist-trades" aria-label={`Round ${r} trades`}>
+                <ul class="coc-hist-trades" aria-label={`Round ${r} trades`}>
                   {trades.map((t, i) => (
                     <li key={i}>
                       <Avatar name={nameOf(lobby, t.partnerId)} color={colorOf(lobby, t.partnerId)} size="26px" />
-                      <span class="cc-hist-swap">
-                        <span class="cc-hist-relic is-gave">
-                          <span class="cc-hist-dir">Gave</span>
+                      <span class="coc-hist-swap">
+                        <span class="coc-hist-relic is-gave">
+                          <span class="coc-hist-dir">Gave</span>
                           <RelicGlyph icon={t.sentIcon} size={15} />
                           {t.sent}
                         </span>
-                        <span class="cc-hist-relic is-got">
-                          <span class="cc-hist-dir">Got</span>
+                        <span class="coc-hist-relic is-got">
+                          <span class="coc-hist-dir">Got</span>
                           <RelicGlyph icon={t.receivedIcon} size={15} />
                           {t.received}
                         </span>
@@ -602,9 +602,9 @@ function HistoryModal({
               )}
               {clueShown(r) && clue?.clue && <ClueBlock clue={clue.clue} lobby={lobby} />}
               {clueShown(r) && clue && !clue.clue && (
-                <p class="cc-clue-line is-locked">
+                <p class="coc-clue-line is-locked">
                   <Lock size={18} aria-hidden="true" />
-                  <span class="cc-clue-text">Your power was locked.</span>
+                  <span class="coc-clue-text">Your power was locked.</span>
                 </p>
               )}
               {secret && <FooledLines lines={fooled} lobby={lobby} />}
@@ -647,13 +647,13 @@ function PowerSwitch({ curse, on, onToggle }: { curse: boolean; on: boolean; onT
   return (
     <button
       type="button"
-      class={`cc-power${curse ? ' is-curse' : ''}${on ? ' is-on' : ''}`}
+      class={`coc-power${curse ? ' is-curse' : ''}${on ? ' is-on' : ''}`}
       aria-pressed={on}
       onClick={onToggle}
     >
       {curse ? <Skull size={20} aria-hidden="true" /> : <Sparkles size={20} aria-hidden="true" />}
       <span>{curse ? 'Curse it on the way' : 'Bless it on the way'}</span>
-      <span class="cc-switch" aria-hidden="true" />
+      <span class="coc-switch" aria-hidden="true" />
     </button>
   );
 }
@@ -667,45 +667,45 @@ function GuideModal({ phase, onClose }: { phase: Phase; onClose: () => void }) {
     { icon: <Info size={20} aria-hidden="true" />, text: 'Opens this guide.' },
   ];
   return (
-    <div class="cc-modal-backdrop" onClick={onClose}>
-      <div class="cc-modal" role="dialog" aria-modal="true" aria-label="How to play" onClick={(e) => e.stopPropagation()}>
-        <div class="cc-modal-head">
-          <span class="cc-icon-label">
+    <div class="coc-modal-backdrop" onClick={onClose}>
+      <div class="coc-modal" role="dialog" aria-modal="true" aria-label="How to play" onClick={(e) => e.stopPropagation()}>
+        <div class="coc-modal-head">
+          <span class="coc-icon-label">
             <Info size={20} aria-hidden="true" />
             <strong>How to play</strong>
           </span>
-          <button type="button" class="cc-icon-btn" aria-label="Close guide" onClick={onClose}>
+          <button type="button" class="coc-icon-btn" aria-label="Close guide" onClick={onClose}>
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <section class="cc-guide-sec is-now" aria-label="Right now">
+        <section class="coc-guide-sec is-now" aria-label="Right now">
           <h4 class="eyebrow">Right now</h4>
           {GUIDE_NOW[phase].map((line) => (
             <p key={line}>{line}</p>
           ))}
         </section>
-        <section class="cc-guide-sec" aria-label="Your buttons">
+        <section class="coc-guide-sec" aria-label="Your buttons">
           <h4 class="eyebrow">Your buttons</h4>
-          <ul class="cc-guide-list">
+          <ul class="coc-guide-list">
             {buttons.map((b) => (
               <li key={b.text}>
-                <span class="cc-guide-icon">{b.icon}</span>
+                <span class="coc-guide-icon">{b.icon}</span>
                 <span>{b.text}</span>
               </li>
             ))}
           </ul>
         </section>
-        <section class="cc-guide-sec" aria-label="The sides">
+        <section class="coc-guide-sec" aria-label="The sides">
           <h4 class="eyebrow">The sides</h4>
           <p>Loyalists fill the Vault with Pure relics.</p>
           <p>Usurpers fill it with Cursed relics, or get the Crowned Prince Vetoed.</p>
         </section>
-        <section class="cc-guide-sec" aria-label="The roles">
+        <section class="coc-guide-sec" aria-label="The roles">
           <h4 class="eyebrow">The roles</h4>
           <p>
             Every court has a Prince, a Pretender, a Defiler, a Blesser and an Appraiser. The Illusionist and Herald appear in some games.
           </p>
-          <ul class="cc-guide-roles">
+          <ul class="coc-guide-roles">
             {ROLE_GROUPS.flatMap((g) => g.ids).map((id) => (
               <li key={id}>
                 <strong>{ROLES[id].name}</strong>
@@ -764,7 +764,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
 
   if (view.phase === 'role') {
     return (
-      <div class="cc-role">
+      <div class="coc-role">
         <RoleCard
           eyebrow={you.team === 'loyalists' ? 'Your side · Loyalists' : 'Your side · Usurpers'}
           role={you.roleName}
@@ -783,20 +783,20 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
 
   const header = (
     <>
-      <div class="cc-bar">
+      <div class="coc-bar">
         <RoundDots round={view.round} rounds={view.maxRounds} />
-        <div class="cc-bar-actions">
-          <button type="button" class="cc-icon-btn" aria-label="How to play" onClick={() => setGuideOpen(true)}>
+        <div class="coc-bar-actions">
+          <button type="button" class="coc-icon-btn" aria-label="How to play" onClick={() => setGuideOpen(true)}>
             <Info size={19} aria-hidden="true" />
           </button>
           {hasHistory && (
-            <button type="button" class="cc-icon-btn" aria-label="Your history" onClick={() => setHistoryOpen(true)}>
+            <button type="button" class="coc-icon-btn" aria-label="Your history" onClick={() => setHistoryOpen(true)}>
               <History size={19} aria-hidden="true" />
             </button>
           )}
           <button
             type="button"
-            class={`cc-icon-btn${secretOpen ? ' is-open' : ''}`}
+            class={`coc-icon-btn${secretOpen ? ' is-open' : ''}`}
             aria-pressed={secretOpen}
             aria-label={secretOpen ? 'Hide my secret' : unseen ? 'Show my secret (something new)' : 'Show my secret'}
             onClick={() => {
@@ -805,7 +805,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
             }}
           >
             {secretOpen ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
-            {unseen && !secretOpen && <span class="cc-new" aria-hidden="true" />}
+            {unseen && !secretOpen && <span class="coc-new" aria-hidden="true" />}
           </button>
           {playing && <Timer deadline={view.deadline} total={view.phaseMs} quiet={view.phase === 'audience'} />}
         </div>
@@ -818,7 +818,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   );
 
   const hand = (pick?: { selected: 0 | 1 | null; onPick: (i: 0 | 1) => void; disabled?: boolean; corner?: ComponentChildren }) => (
-    <div class="cc-hand" role={pick ? 'radiogroup' : undefined} aria-label="Your relics">
+    <div class="coc-hand" role={pick ? 'radiogroup' : undefined} aria-label="Your relics">
       {([0, 1] as const).map((i) => (
         <RelicTile
           key={i}
@@ -843,18 +843,18 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
       const locked = trade.myPicked !== null;
       const pick = locked ? trade.myPicked : tradePick;
       return (
-        <div class="cc-phone g-fill">
+        <div class="coc-phone g-fill">
           {header}
-          <div class="cc-trade-head">
+          <div class="coc-trade-head">
             <DoneWall lobby={lobby} ids={[trade.partnerId]} done={trade.partnerPicked ? [trade.partnerId] : []} size="40px" />
-            <p class="cc-instruction">{locked ? `Waiting for ${partner}` : `Pick a relic for ${partner}`}</p>
+            <p class="coc-instruction">{locked ? `Waiting for ${partner}` : `Pick a relic for ${partner}`}</p>
           </div>
           {hand({ selected: pick, onPick: setTradePick, disabled: locked })}
           {/* Behind the eye only: the partner beside you must not see a Blesser's or Defiler's switch. */}
           {secretOpen && (you.canBless || you.canCurse) && !locked && (
             <PowerSwitch curse={you.canCurse} on={power} onToggle={() => setPower((x) => !x)} />
           )}
-          <div class="cc-dock">
+          <div class="coc-dock">
             {!locked && (
               <button
                 type="button"
@@ -914,31 +914,31 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     };
 
     return (
-      <div class="cc-phone g-fill">
+      <div class="coc-phone g-fill">
         {header}
-        <p class="cc-instruction">{instruction}</p>
-        <div class="cc-prom-top">
-          <div class="cc-codetag">
-            <span class="eyebrow cc-codetag-label">Your trading code</span>
-            <span class="cc-codetag-hole" aria-hidden="true" />
-            <span class="cc-codetag-code" aria-label={`Your code: ${you.code.split('').join(' ')}`}>
+        <p class="coc-instruction">{instruction}</p>
+        <div class="coc-prom-top">
+          <div class="coc-codetag">
+            <span class="eyebrow coc-codetag-label">Your trading code</span>
+            <span class="coc-codetag-hole" aria-hidden="true" />
+            <span class="coc-codetag-code" aria-label={`Your code: ${you.code.split('').join(' ')}`}>
               {you.code}
             </span>
             <TradeCount done={you.tradesThisRound} target={view.tradeTarget} />
           </div>
           {incoming ? (
-            <div class="cc-offer">
+            <div class="coc-offer">
               <Avatar name={nameOf(lobby, incoming.fromId)} color={colorOf(lobby, incoming.fromId)} size="64px" />
-              <ArrowLeftRight size={28} class="cc-offer-arrow" aria-hidden="true" />
+              <ArrowLeftRight size={28} class="coc-offer-arrow" aria-hidden="true" />
               <Avatar name={nameOf(lobby, me)} color={colorOf(lobby, me)} size="64px" />
             </div>
           ) : (
             hand()
           )}
         </div>
-        <div class="cc-slot">
+        <div class="coc-slot">
           {incoming ? (
-            <div class="cc-row2">
+            <div class="coc-row2">
               <button
                 type="button"
                 class="btn btn-primary"
@@ -960,14 +960,14 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
             </button>
           ) : (
             <form
-              class="cc-code-form"
+              class="coc-code-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 submitCode();
               }}
             >
               <input
-                class="input cc-code-input"
+                class="input coc-code-input"
                 type="text"
                 maxLength={3}
                 autoCapitalize="characters"
@@ -988,13 +988,13 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
             </form>
           )}
           {inlineLine && (
-            <p class={`cc-notice${inlineLine.bad ? ' is-bad' : ''}`} role="status">
+            <p class={`coc-notice${inlineLine.bad ? ' is-bad' : ''}`} role="status">
               {inlineLine.text}
             </p>
           )}
         </div>
         {enough && (
-          <div class="cc-dock">
+          <div class="coc-dock">
             <button
               type="button"
               class="btn btn-ghost btn-block"
@@ -1007,21 +1007,21 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
           </div>
         )}
         {lastTrade && (
-          <button type="button" class="cc-traded" onClick={dismissTrade} aria-label="Trade done. Close">
-            <span class="cc-traded-card">
-              <span class="cc-traded-close" aria-hidden="true">
+          <button type="button" class="coc-traded" onClick={dismissTrade} aria-label="Trade done. Close">
+            <span class="coc-traded-card">
+              <span class="coc-traded-close" aria-hidden="true">
                 <X size={22} />
               </span>
               <Avatar name={nameOf(lobby, lastTrade.partnerId)} color={colorOf(lobby, lastTrade.partnerId)} size="52px" label />
-              <span class="cc-traded-swap">
-                <span class="cc-traded-relic is-gave" aria-label={`You gave ${lastTrade.gave.name}`}>
-                  <span class="eyebrow cc-traded-dir">Gave</span>
+              <span class="coc-traded-swap">
+                <span class="coc-traded-relic is-gave" aria-label={`You gave ${lastTrade.gave.name}`}>
+                  <span class="eyebrow coc-traded-dir">Gave</span>
                   <RelicGlyph icon={lastTrade.gave.icon} size={34} />
                   <span>{lastTrade.gave.name}</span>
                 </span>
-                <ArrowLeftRight size={26} class="cc-traded-arrow" aria-hidden="true" />
-                <span class="cc-traded-relic is-got" aria-label={`You got ${lastTrade.got.name}`}>
-                  <span class="eyebrow cc-traded-dir">Got</span>
+                <ArrowLeftRight size={26} class="coc-traded-arrow" aria-hidden="true" />
+                <span class="coc-traded-relic is-got" aria-label={`You got ${lastTrade.got.name}`}>
+                  <span class="eyebrow coc-traded-dir">Got</span>
                   <RelicGlyph icon={lastTrade.got.icon} size={34} />
                   <span>{lastTrade.got.name}</span>
                 </span>
@@ -1039,15 +1039,15 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     if (choice) {
       const relic = you.hand[choice.index];
       return (
-        <div class="cc-phone g-fill">
+        <div class="coc-phone g-fill">
           {header}
-          <p class="cc-instruction">Sealed. The Vault opens soon</p>
-          <div class="cc-result is-pending">
-            <span class="cc-result-crest">
+          <p class="coc-instruction">Sealed. The Vault opens soon</p>
+          <div class="coc-result is-pending">
+            <span class="coc-result-crest">
               {choice.kind === 'inspect' ? <Search size={40} aria-hidden="true" /> : <RelicGlyph icon={relic.icon} size={44} />}
             </span>
             <span class="eyebrow">{choice.kind === 'inspect' ? 'You inspect' : 'You offer'}</span>
-            <p class="cc-result-name">{relic.name}</p>
+            <p class="coc-result-name">{relic.name}</p>
           </div>
           {!tv && <DoneWall lobby={lobby} ids={ids} done={view.submittedPlayers} named={ids.length <= 10} />}
         </div>
@@ -1056,11 +1056,11 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
 
     if (inspectMode) {
       return (
-        <div class="cc-phone g-fill">
+        <div class="coc-phone g-fill">
           {header}
-          <p class="cc-instruction">Inspect which relic?</p>
+          <p class="coc-instruction">Inspect which relic?</p>
           {hand({ selected: offerPick, onPick: setOfferPick, corner: <Search size={18} aria-hidden="true" /> })}
-          <div class="cc-dock">
+          <div class="coc-dock">
             <button
               type="button"
               class="btn btn-primary btn-block"
@@ -1087,13 +1087,13 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     }
 
     return (
-      <div class="cc-phone g-fill">
+      <div class="coc-phone g-fill">
         {header}
-        <p class="cc-instruction">Offer one relic to the Vault</p>
+        <p class="coc-instruction">Offer one relic to the Vault</p>
         {hand({ selected: offerPick, onPick: setOfferPick })}
         <button
           type="button"
-          class="cc-inspect"
+          class="coc-inspect"
           onClick={() => {
             setInspectMode(true);
             setOfferPick(null);
@@ -1102,7 +1102,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
           <Search size={22} aria-hidden="true" />
           <span>Inspect one instead</span>
         </button>
-        <div class="cc-dock">
+        <div class="coc-dock">
           <button
             type="button"
             class="btn btn-primary btn-block"
@@ -1123,36 +1123,36 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     const inspect = you.inspections.find((r) => r.round === view.round) ?? null;
     const sum = view.lastOffering;
     return (
-      <div class="cc-phone g-fill">
+      <div class="coc-phone g-fill">
         {header}
-        <p class="cc-instruction">The Audience. Talk it over</p>
+        <p class="coc-instruction">The Audience. Talk it over</p>
         {receipt ? (
-          <div class={`cc-result is-reveal ${receipt.pure ? 'is-pure' : 'is-cursed'}`}>
-            <span class="cc-result-crest">
+          <div class={`coc-result is-reveal ${receipt.pure ? 'is-pure' : 'is-cursed'}`}>
+            <span class="coc-result-crest">
               <RelicGlyph icon={receipt.icon} size={44} />
             </span>
             <span class="eyebrow">You offered</span>
-            <p class="cc-result-name">{receipt.name}</p>
-            <span class="cc-stamp">
+            <p class="coc-result-name">{receipt.name}</p>
+            <span class="coc-stamp">
               <PureIcon pure={receipt.pure} size={16} />
               <span>{receipt.pure ? 'Pure' : 'Cursed'}</span>
             </span>
           </div>
         ) : inspect ? (
-          <div class={`cc-result is-reveal ${inspect.readsPure ? 'is-pure' : 'is-cursed'}`}>
-            <span class="cc-result-crest">
+          <div class={`coc-result is-reveal ${inspect.readsPure ? 'is-pure' : 'is-cursed'}`}>
+            <span class="coc-result-crest">
               <RelicGlyph icon={inspect.icon} size={44} />
             </span>
             <span class="eyebrow">You inspected</span>
-            <p class="cc-result-name">{inspect.name}</p>
-            <span class="cc-stamp">
+            <p class="coc-result-name">{inspect.name}</p>
+            <span class="coc-stamp">
               <Search size={16} aria-hidden="true" />
               <span>Shows {inspect.readsPure ? 'Pure' : 'Cursed'}</span>
             </span>
           </div>
         ) : null}
         {!tv && sum && <TallyPair pure={sum.pureAdded} cursed={sum.cursedAdded} />}
-        <div class="cc-dock">
+        <div class="coc-dock">
           <button
             type="button"
             class="btn btn-primary btn-block"
@@ -1186,9 +1186,9 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
         })),
     ];
     return (
-      <div class="cc-phone g-fill">
+      <div class="coc-phone g-fill">
         {header}
-        <p class="cc-instruction">{voted ? 'Your vote is in' : 'The Royal Veto. Choose someone, or skip'}</p>
+        <p class="coc-instruction">{voted ? 'Your vote is in' : 'The Royal Veto. Choose someone, or skip'}</p>
         <Vote
           options={options}
           value={pick}
@@ -1199,7 +1199,7 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
         />
         {voted && !tv && <DoneWall lobby={lobby} ids={ids} done={view.votedPlayers} named={ids.length <= 10} />}
         {!voted && (
-          <div class="cc-dock is-sticky">
+          <div class="coc-dock is-sticky">
             <button
               type="button"
               class="btn btn-primary btn-block"
@@ -1222,10 +1222,10 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
     if (tv) return <LookUp lobby={lobby} words="Watch the Veto" />;
     const head = vetoHeadline(view, lobby);
     return (
-      <div class="cc-phone g-fill">
+      <div class="coc-phone g-fill">
         {header}
-        <p class={`cc-instruction cc-call ${head.team === 'usurpers' ? 'cc-cursed' : head.team ? 'cc-pure' : ''}`}>{head.call}</p>
-        <p class="cc-sub">{head.line}</p>
+        <p class={`coc-instruction coc-call ${head.team === 'usurpers' ? 'coc-cursed' : head.team ? 'coc-pure' : ''}`}>{head.call}</p>
+        <p class="coc-sub">{head.line}</p>
         {view.lastVeto && <VoteGroups votes={view.lastVeto.votes} lobby={lobby} size="28px" />}
       </div>
     );
@@ -1235,16 +1235,16 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   if (tv) return <LookUp lobby={lobby} words="See the verdict" />;
   const teams = view.revealedTeams;
   return (
-    <div class="cc-phone g-fill">
+    <div class="coc-phone g-fill">
       {header}
-      <p class={`cc-instruction cc-call ${view.winner === 'usurpers' ? 'cc-cursed' : 'cc-pure'}`}>{winCall(view)}</p>
+      <p class={`coc-instruction coc-call ${view.winner === 'usurpers' ? 'coc-cursed' : 'coc-pure'}`}>{winCall(view)}</p>
       <StoryList view={view} lobby={lobby} size="30px" />
       {teams && view.revealedRoles && (
-        <ul class="cc-phone-teams">
+        <ul class="coc-phone-teams">
           {view.players.map((id) => (
             <li key={id}>
               <PlayerChip lobby={lobby} id={id} you={id === me} />
-              <span class={teams[id] === 'loyalists' ? 'cc-pure' : 'cc-cursed'}>{ROLES[view.revealedRoles![id]].name}</span>
+              <span class={teams[id] === 'loyalists' ? 'coc-pure' : 'coc-cursed'}>{ROLES[view.revealedRoles![id]].name}</span>
             </li>
           ))}
         </ul>
@@ -1258,22 +1258,22 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
 function VaultScales({ view }: { view: V }) {
   const pct = (n: number, of: number) => Math.min(100, Math.round((n / Math.max(1, of)) * 100));
   return (
-    <div class="cc-scales">
+    <div class="coc-scales">
       {([true, false] as const).map((pure) => {
         const n = pure ? view.vaultPure : view.vaultCursed;
         const of = pure ? view.pureTarget : view.cursedTarget;
         return (
-          <div key={String(pure)} class={`cc-scale ${pure ? 'is-pure' : 'is-cursed'}`}>
-            <div class="cc-scale-top">
-              <span class="cc-scale-label">
+          <div key={String(pure)} class={`coc-scale ${pure ? 'is-pure' : 'is-cursed'}`}>
+            <div class="coc-scale-top">
+              <span class="coc-scale-label">
                 <PureIcon pure={pure} /> {pure ? 'Pure' : 'Cursed'}
               </span>
-              <span class="cc-scale-val">
+              <span class="coc-scale-val">
                 {n} / {of}
               </span>
             </div>
-            <div class="cc-scale-track">
-              <div class="cc-scale-fill" style={{ width: `${pct(n, of)}%` }} />
+            <div class="coc-scale-track">
+              <div class="coc-scale-fill" style={{ width: `${pct(n, of)}%` }} />
             </div>
           </div>
         );
@@ -1286,7 +1286,7 @@ function SafeNote({ view, lobby }: { view: V; lobby: Lobby }) {
   const id = view.lastDisgracedId;
   if (!id) return null;
   return (
-    <p class="cc-tv-safe">
+    <p class="coc-tv-safe">
       <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(3.6)} />
       <span>{nameOf(lobby, id)} can't be Vetoed this round.</span>
     </p>
@@ -1302,20 +1302,20 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   const over = isOver(view.phase);
 
   const head = (
-    <div class="cc-tv-head">
-      <h1 class="cc-tv-title">
+    <div class="coc-tv-head">
+      <h1 class="coc-tv-title">
         <Scale aria-hidden="true" />
         <span>Court of Curses</span>
       </h1>
       {step && (
-        <span class="cc-tv-step" aria-label={`Step ${step.num} of 4: ${step.title}`}>
+        <span class="coc-tv-step" aria-label={`Step ${step.num} of 4: ${step.title}`}>
           <StepIcon stepKey={step.key} />
           <span>
             {step.num}/4 · {step.title}
           </span>
         </span>
       )}
-      <div class="cc-tv-clock">
+      <div class="coc-tv-clock">
         {view.round > 0 && <RoundDots round={view.round} rounds={view.maxRounds} size={u(1.8)} />}
         {!over && (
           <Timer
@@ -1330,19 +1330,19 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   );
 
   const frame = (stage: ComponentChildren, scales = true) => (
-    <div class="cc-screen">
+    <div class="coc-screen">
       {head}
       {scales && <VaultScales view={view} />}
-      <div class="cc-tv-stage">{stage}</div>
+      <div class="coc-tv-stage">{stage}</div>
     </div>
   );
 
   if (view.phase === 'role') {
     return frame(
       <>
-        <Smartphone class="cc-tv-hero" aria-hidden="true" />
-        <p class="cc-tv-call">Check your phone</p>
-        <p class="cc-tv-sub">
+        <Smartphone class="coc-tv-hero" aria-hidden="true" />
+        <p class="coc-tv-call">Check your phone</p>
+        <p class="coc-tv-sub">
           {plural(view.usurperCount, 'Usurper')} hide among {view.players.length} guests.
         </p>
       </>,
@@ -1352,11 +1352,11 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   if (view.phase === 'promenade') {
     return frame(
       <>
-        <p class="cc-tv-call">The Promenade</p>
-        <p class="cc-tv-sub">
+        <p class="coc-tv-call">The Promenade</p>
+        <p class="coc-tv-sub">
           Guests swap codes and trade relics. Each needs {view.tradeTarget} trades before tapping Ready.
         </p>
-        <span class="cc-tv-count" aria-label={`${view.tradeCount} trades so far`}>
+        <span class="coc-tv-count" aria-label={`${view.tradeCount} trades so far`}>
           <ArrowLeftRight aria-hidden="true" />
           <strong>{view.tradeCount}</strong>
         </span>
@@ -1368,8 +1368,8 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   if (view.phase === 'offering') {
     return frame(
       <>
-        <p class="cc-tv-call">The Offering</p>
-        <p class="cc-tv-sub">Offer one relic to the Vault, or inspect one.</p>
+        <p class="coc-tv-call">The Offering</p>
+        <p class="coc-tv-sub">Offer one relic to the Vault, or inspect one.</p>
         <DoneWall lobby={lobby} ids={ids} done={view.submittedPlayers} size={punch} named={named} />
       </>,
     );
@@ -1379,9 +1379,9 @@ function Screen({ view, lobby }: ScreenProps<V>) {
     const sum = view.lastOffering;
     return frame(
       <>
-        <p class="cc-tv-call">The Audience</p>
+        <p class="coc-tv-call">The Audience</p>
         {sum && <TallyPair pure={sum.pureAdded} cursed={sum.cursedAdded} />}
-        <p class="cc-tv-sub">The guests talk it over before the Veto.</p>
+        <p class="coc-tv-sub">The guests talk it over before the Veto.</p>
         <SafeNote view={view} lobby={lobby} />
         <DoneWall lobby={lobby} ids={ids} done={view.audienceReady} size={punch} named={named} />
       </>,
@@ -1391,8 +1391,8 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   if (view.phase === 'veto') {
     return frame(
       <>
-        <p class="cc-tv-call">The Royal Veto</p>
-        <p class="cc-tv-sub">Each guest chooses someone to Veto, or skips.</p>
+        <p class="coc-tv-call">The Royal Veto</p>
+        <p class="coc-tv-sub">Each guest chooses someone to Veto, or skips.</p>
         <SafeNote view={view} lobby={lobby} />
         <DoneWall lobby={lobby} ids={ids} done={view.votedPlayers} size={punch} named={named} />
       </>,
@@ -1402,20 +1402,20 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   if (view.phase === 'veto-reveal') {
     const v = view.lastVeto;
     const h = vetoHeadline(view, lobby);
-    const tone = h.team === 'usurpers' ? 'cc-cursed' : h.team ? 'cc-pure' : '';
+    const tone = h.team === 'usurpers' ? 'coc-cursed' : h.team ? 'coc-pure' : '';
     return frame(
       <>
-        <div class="cc-tv-verdict-line">
+        <div class="coc-tv-verdict-line">
           {v?.targetId ? (
             <Avatar name={nameOf(lobby, v.targetId)} color={colorOf(lobby, v.targetId)} size={u(8)} />
           ) : (
-            <Gavel class="cc-tv-hero" aria-hidden="true" />
+            <Gavel class="coc-tv-hero" aria-hidden="true" />
           )}
-          <p class={`cc-tv-call ${tone}`}>{h.call}</p>
+          <p class={`coc-tv-call ${tone}`}>{h.call}</p>
         </div>
-        <p class="cc-tv-sub">
+        <p class="coc-tv-sub">
           {v?.targetId && !v.princeCaught && (v.destroyedCursed > 0 || v.destroyedPure > 0) && (
-            <span class={`cc-tv-burn ${tone}`}>
+            <span class={`coc-tv-burn ${tone}`}>
               <Ban aria-hidden="true" />
               <PureIcon pure={h.team === 'loyalists'} />
             </span>
@@ -1431,17 +1431,17 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   const teams = view.revealedTeams;
   const roles = view.revealedRoles;
   const side = (team: Team) => (
-    <section class={`cc-tv-team ${team === 'loyalists' ? 'is-loyal' : 'is-usurp'}`} aria-label={team}>
-      <h2 class="cc-tv-team-head">{team === 'loyalists' ? 'Loyalists' : 'Usurpers'}</h2>
-      <div class="cc-tv-team-grid">
+    <section class={`coc-tv-team ${team === 'loyalists' ? 'is-loyal' : 'is-usurp'}`} aria-label={team}>
+      <h2 class="coc-tv-team-head">{team === 'loyalists' ? 'Loyalists' : 'Usurpers'}</h2>
+      <div class="coc-tv-team-grid">
         {view.players
           .filter((id) => teams?.[id] === team)
           .map((id) => (
-            <div key={id} class="cc-tv-member">
+            <div key={id} class="coc-tv-member">
               <Avatar name={nameOf(lobby, id)} color={colorOf(lobby, id)} size={u(ids.length > 14 ? 3.6 : 4.4)} />
               <span>
                 <strong>{nameOf(lobby, id)}</strong>
-                <span class="cc-tv-member-role">{roles ? ROLES[roles[id]].name : ''}</span>
+                <span class="coc-tv-member-role">{roles ? ROLES[roles[id]].name : ''}</span>
               </span>
             </div>
           ))}
@@ -1450,11 +1450,11 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   );
   return frame(
     <>
-      <p class={`cc-tv-call ${view.winner === 'usurpers' ? 'cc-cursed' : 'cc-pure'}`}>{winCall(view)}</p>
+      <p class={`coc-tv-call ${view.winner === 'usurpers' ? 'coc-cursed' : 'coc-pure'}`}>{winCall(view)}</p>
       {/* A big court needs the room for its two team lists. */}
       <StoryList view={view} lobby={lobby} size={u(3.6)} max={view.players.length > 16 ? 2 : 4} />
       {teams && (
-        <div class="cc-tv-teams">
+        <div class="coc-tv-teams">
           {side('loyalists')}
           {side('usurpers')}
         </div>
@@ -1488,8 +1488,8 @@ function Rules() {
         note="The Crowned Prince's Pure offerings and the Pretender's Cursed ones count double. A guest who was just Vetoed cannot be Vetoed the next round. Tap the eye on your phone to see your secret: your role, your power and what you know about your relics."
       />
       <div>
-        <button type="button" class="cc-drawer-btn" aria-expanded={rolesOpen} onClick={() => setRolesOpen((x) => !x)}>
-          <span class="cc-icon-label">
+        <button type="button" class="coc-drawer-btn" aria-expanded={rolesOpen} onClick={() => setRolesOpen((x) => !x)}>
+          <span class="coc-icon-label">
             <BookOpen size={16} aria-hidden="true" />
             <span>The 7 court roles</span>
           </span>

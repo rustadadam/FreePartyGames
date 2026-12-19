@@ -245,7 +245,8 @@ understood in one glance. Check each screen against these before shipping it.
 11. **The main thing is the main thing.** Every working page has one surface the player works on
     (the drawing canvas, the plate). It gets as much of the screen as the page can give, and
     everything else shrinks around it. Anything that competes with it for space moves to its own
-    step: naming a drawing or a dish is a separate page after the work, never a field below it.
+    step. A name is the exception: it is a one-line button above the work that turns into a field,
+    and while it is being typed the tools, tray and primary button step aside.
 12. **One meaning per control.** A control shows one thing. A brush size is a dot of that size,
     not a dot plus a word. If a control needs a label to be understood, rethink the control.
 13. **Symbols over words.** Tools, states and counts are shown as symbols: an undo arrow, a check
