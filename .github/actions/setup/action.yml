@@ -1,0 +1,17 @@
+name: Set up Node and install dependencies
+description: Installs Node 22 with npm 11, then runs npm ci from the lockfile.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+    # Node 22 ships npm 10, whose `npm ci` wrongly rejects package-lock.json
+    # because wrangler's internal workers-utils lists vitest ^4 || ^5 as an
+    # optional peer while this repo uses vitest 3. npm 11 accepts the lockfile.
+    - run: npm install -g npm@11
+      shell: bash
+    - run: npm ci
+      shell: bash
