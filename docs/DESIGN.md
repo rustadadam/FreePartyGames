@@ -54,18 +54,26 @@ paragraph that sets the scene in the Prince's voice; then the rules.
 - Scoring is one line per way to win points. Fine print goes in `note`.
 - Rules text must still match what the logic really does.
 
-**The host speaks rarely (owner decision).** A voice that talks through the action gets annoying
-fast, so the Prince is a seasoning, not a narrator, in every game:
-- He speaks at phase changes (the game opening, the round starting, the duel, the winner) and at a
-  few big moments a game names (in Royal Decree: a guest losing a life or going out). Never to
-  narrate each action in the rush of play: sound effects carry that.
+**The host announces, he doesn't narrate (owner decision).** A voice that talks through the action
+gets annoying fast, so the Prince is a seasoning, not a narrator, in every game:
+- He announces events: phase changes (the opening, the round starting, the duel, the winner) and a
+  few big moments a game names (in Royal Decree: the golden sceptre, a guest losing a life or going
+  out). Never to narrate each action in the rush of play: sound effects carry that.
+- He tells players what to do as each phase opens ("Write your finest fib", "Now, which one is
+  real?"), in one short line, in his own voice: warm, a little formal, embarrassed by Father.
+- He explains a game once per room, in under 10 seconds, while players can already act (practise,
+  write the first answer). A replay in the same room gets a short "welcome back" instead.
 - After he speaks or pops up, he stays quiet for at least 5 seconds once he is gone. A moment in
   that gap plays its sound effects only. A phase change always plays and cuts him off mid-line.
-- He talks while there is time to listen: explaining the game while players practise, not while
-  they race a timer.
-- He pops up on the TV only while he speaks, from the side, always facing the middle of the screen.
-The kit's `defineMoments` (`src/client/kit/moments.ts`) holds these rules, so a game only lists its
-moments.
+- He pops up on the TV for a few moments only, not every time he speaks (the opening, someone
+  going out, a winner), from the side, always facing the middle of the screen.
+- The biggest phases get a title card: a parchment banner sweeping across the stage ("The Royal
+  Duel"). Two or three per game at most.
+- A result worth waiting for gets a breath of suspense first: his line, then the reveal on every
+  screen at once.
+- Every line has several takes, so a repeat is rare.
+The kit's `defineMoments` and `firstTimeInRoom` (`src/client/kit/moments.ts`) hold these rules, so a
+game only lists its moments. Royal Decree and Wiki-what are the references.
 
 **Tone checks.** Second person, concrete, literal. Warm and playful, never cryptic ("AI speech").
 One light joke per paragraph at most.
@@ -455,7 +463,7 @@ screen's main button, and never give it a text label (the `label` is its accessi
 is shared, "Share this strip").
 
 **`<Cameo cue preload? />`**: a character popping up from the bottom edge of the TV stage for a
-moment, like a puppet over a theatre's edge, then sinking back. A `cue` is `{ id, shots, holdMs? }`:
+moment, like a puppet over a theatre's edge, then sinking back. A `cue` is `{ id, shots, title?, holdMs? }`:
 one or two `shots` (`{ src, side: 'left' | 'right', faces? }`), shown for `holdMs` (default 1800 ms);
 `faces` is where the figure looks in its drawing, and a figure that would look off-screen is
 mirrored so it always faces the middle;
@@ -463,9 +471,10 @@ bump `id` for every cue, and a newer cue replaces the one up. Only transform and
 `preload` decodes every image on mount, it never takes taps, and under reduced motion it simply
 appears and goes. TV only: render it inside a game's `Screen` (the shell's stage is its box). Use it
 for the cast (the Prince, King Mustard) at a game's big moments, never as decoration on a loop.
-Cues come from `defineMoments` (see **The host speaks rarely**). Royal Decree is the reference:
+Cues come from `defineMoments` (see **The host announces, he doesn't narrate**). Royal Decree is the reference:
 `src/games/royal-decree/cast.ts` lists each moment's sounds, the Prince's line and his pose.
-Figures are cut-out WebPs about 900 px tall, in the game's `art/` folder.
+A cue can also carry a `title`, the parchment title card. The Prince's poses are shared by every
+game (`src/client/cast/prince.ts`, cut-out WebPs about 900 px tall in `src/client/cast/art/`).
 
 **`<QR value size? ecc? fg? bg? label? />`**: QR code as SVG from the in-house encoder
 (`kit/qrEncode.ts`: byte mode, v1-10, verified against a decoder). No external service.

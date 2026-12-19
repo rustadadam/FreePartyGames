@@ -1,14 +1,34 @@
 // Wiki-what UI. Motif: the footnote. Answers carry superscript markers, the real answer is cited in
 // mono under a hairline, and at the reveal every fib gets a tilted "HEARSAY" stamp, with its
 // author(s) named and its victims shown as punches.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Check, Clock, Library, Pencil, Trophy, Users, X } from 'lucide-preact';
-import { Avatar, DoneWall, LookUp, PointsNote, RevealStage, RoundDots, RulesSheet, Timer, playerOf, sfx, u, useDraft, useRevealStep, useSfxCount } from '../../client/kit';
+import {
+  Avatar,
+  Cameo,
+  DoneWall,
+  LookUp,
+  PointsNote,
+  RevealStage,
+  RoundDots,
+  RulesSheet,
+  Timer,
+  firstTimeInRoom,
+  playerOf,
+  sfx,
+  u,
+  useDraft,
+  useRevealStep,
+  useSfxCount,
+  type CameoCue,
+} from '../../client/kit';
+import { PRINCE_ART } from '../../client/cast/prince';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { RevealOpt, WikiAction, WikiView } from './logic';
 import { BLANK, MAX_FIB_LEN, normalize } from './rules';
+import { moment, type MomentName } from './cast';
 import { play } from './sfx';
 import './ui.css';
 
@@ -40,9 +60,40 @@ const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someo
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
 const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.includes(id));
 
-/** Sound (room audio device only): a tick per fib sent or pick made. */
-function useWikiCues(view: WikiView) {
+/** How long after a page opens the Prince speaks, so his line lands after the page turn. */
+const LINE_DELAY_MS = 800;
+
+/** The moment a phase opens with: the first page is the game's opening, the last gets a title card. */
+function phaseMoment(view: WikiView, room: string): MomentName | null {
+  if (view.phase === 'write') {
+    if (view.qi === 0) return firstTimeInRoom(room, 'wiki-what') ? 'welcome' : 'back';
+    return view.qi === view.questions - 1 ? 'lastPage' : 'write';
+  }
+  return view.phase === 'guess' || view.phase === 'reveal' ? view.phase : null;
+}
+
+/**
+ * Sound (room audio device only): a tick per fib sent or pick made, and the Prince's line as each
+ * phase opens (cast.ts). `cameo` (the TV only) receives the figure or title card to show.
+ */
+function useWikiCues(view: WikiView, room: string, cameo?: (cue: CameoCue) => void) {
   useSfxCount(view.voted.length);
+  // On mount too, so the opening plays when the game starts.
+  useEffect(() => {
+    const name = phaseMoment(view, room);
+    if (!name) return;
+    const id = setTimeout(() => {
+      const cue = moment(name);
+      if (cue) cameo?.(cue);
+    }, LINE_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [view.phase, view.qi]);
+}
+
+/** The truth turning over in the reveal: a sound, and a word from the Prince if he's been quiet. */
+function playTruth() {
+  play('right');
+  moment('truth');
 }
 
 /** Where we are, as symbols: a dot per question, a trophy at the end. */
@@ -266,7 +317,7 @@ function Reveal({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: s
         interval={clock.interval}
         sound={(step) => {
           const o = r.options[order[step]];
-          if (o.truth) play('right');
+          if (o.truth) playTruth();
           else if (o.pickers.length) play('fooled');
           else sfx.play('reveal');
         }}
@@ -283,7 +334,7 @@ function Reveal({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: s
 // ---------- views ----------
 
 function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
-  useWikiCues(view);
+  useWikiCues(view, lobby.code);
   const you = view.you;
   const room = lobby.screenConnected;
   const options = view.options;
@@ -341,10 +392,12 @@ function Player({ view, send, lobby, me }: PlayerProps<WikiView, WikiAction>) {
 }
 
 function Screen({ view, lobby }: ScreenProps<WikiView>) {
-  useWikiCues(view);
+  const [cameo, setCameo] = useState<CameoCue | null>(null);
+  useWikiCues(view, lobby.code, setCameo);
   const options = view.options;
   return (
     <section class="g-stack ww-screen">
+      <Cameo cue={cameo} preload={PRINCE_ART} />
       <Header view={view} big />
       {view.phase === 'write' && view.prompt && (
         <div class="ww-stage ww-stage-write">

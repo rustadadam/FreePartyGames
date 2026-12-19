@@ -1,6 +1,7 @@
 // A character popping up from the bottom edge of the TV stage for a moment (the Prince cheering,
-// the King stumbling in), like a puppet over the edge of a theatre. One cue shows one to two
-// figures, one per side; a newer cue replaces the one on screen. Only transform animates, the
+// the King stumbling in), like a puppet over the edge of a theatre, and the title card that marks
+// a big phase ("The Royal Duel"), a parchment banner sweeping across the stage. One cue shows one
+// to two figures, one per side, a title, or both; a newer cue replaces the one on screen. Only transform animates, the
 // images are decoded up front (`preload`), and it never takes taps. It is decoration that echoes
 // what the room already hears and sees, so screen readers skip it.
 //
@@ -25,6 +26,8 @@ export interface CameoCue {
   /** Bump for every new cue, even with the same shots, so it plays again. */
   id: number;
   shots: readonly CameoShot[];
+  /** A title card's words, for the few phases big enough to name on screen. */
+  title?: string;
   /** How long it stays up, rise and fall included. Default CAMEO_HOLD_MS. */
   holdMs?: number;
 }
@@ -61,6 +64,11 @@ export function Cameo({ cue, preload }: CameoProps) {
   const hold = shown.holdMs ?? CAMEO_HOLD_MS;
   return (
     <div class="k-cameo" aria-hidden="true" style={{ '--cameo-hold': `${hold}ms`, '--cameo-rise': `${RISE_MS}ms` }}>
+      {shown.title && (
+        <p key={`${shown.id}-title`} class="k-cameo-title">
+          {shown.title}
+        </p>
+      )}
       {shown.shots.map((s) => (
         <img
           key={`${shown.id}-${s.side}`}

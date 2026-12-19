@@ -62,7 +62,10 @@ export const COUNTDOWN_MS = 3000;
 export const DUEL_STEP_MS = 1250;
 export const DUEL_REVEAL_MS = 4 * DUEL_STEP_MS;
 export const DUEL_HOLD_MS = 3000;
-export const DUEL_RESULT_MS = 3500;
+/** The Prince's suspense line before the duel's verdict shows (his longest take is 2.1 s). */
+export const SUSPENSE_MS = 2000;
+/** The duel's verdict: the suspense, then the result on screen for 3.5 s. */
+export const DUEL_RESULT_MS = SUSPENSE_MS + 3500;
 export const CROWN_MS = 3500;
 /**
  * A duel keeps its own clock, whatever the time in the game: its first move is as slow as half a

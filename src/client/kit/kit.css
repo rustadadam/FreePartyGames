@@ -885,6 +885,41 @@
 .k-cameo-flip {
   --k-cameo-x: -1;
 }
+.k-cameo-title {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  margin: 0;
+  padding: calc(1.6 * var(--u)) calc(6 * var(--u));
+  background: var(--parchment);
+  color: var(--ink);
+  border-block: calc(0.4 * var(--u)) solid var(--ink);
+  font-family: var(--font-display);
+  font-size: calc(7 * var(--u));
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 calc(0.8 * var(--u)) calc(2 * var(--u)) color-mix(in srgb, black 40%, transparent);
+  animation:
+    k-cameo-sweep-in var(--cameo-rise) var(--ease-pop) both,
+    k-cameo-sweep-out var(--cameo-rise) ease-in calc(var(--cameo-hold) - var(--cameo-rise)) forwards;
+  will-change: transform;
+}
+@keyframes k-cameo-sweep-in {
+  from {
+    transform: translateX(calc(-160 * var(--u))) rotate(-2deg);
+  }
+  to {
+    transform: translateX(-50%) rotate(-2deg);
+  }
+}
+@keyframes k-cameo-sweep-out {
+  from {
+    transform: translateX(-50%) rotate(-2deg);
+  }
+  to {
+    transform: translateX(calc(160 * var(--u))) rotate(-2deg);
+  }
+}
 @keyframes k-cameo-rise {
   from {
     transform: translateY(100%) scaleX(var(--k-cameo-x));

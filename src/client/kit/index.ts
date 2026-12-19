@@ -50,6 +50,6 @@ export {
   type Voice,
 } from '../audio/sfx';
 export { defineClips, type ClipPlayOpts, type ClipSpec } from '../audio/clips';
-export { defineMoments, QUIET_MS, type MomentSpec } from './moments';
+export { defineMoments, firstTimeInRoom, QUIET_MS, type MomentSpec } from './moments';
 export type { ServerClock } from '../net/clock';
 export * from '../../shared/strokes';

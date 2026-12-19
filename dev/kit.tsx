@@ -37,7 +37,8 @@ import { play as crackedCookbook } from '../src/games/cracked-cookbook/sfx';
 import { play as forgery } from '../src/games/forgery/sfx';
 import { play as secondWitness } from '../src/games/second-witness/sfx';
 import { play as wikiWhat } from '../src/games/wiki-what/sfx';
-import { CAST_ART, moment } from '../src/games/royal-decree/cast';
+import { PRINCE_ART } from '../src/client/cast/prince';
+import { moment } from '../src/games/royal-decree/cast';
 import { play as royalDecree } from '../src/games/royal-decree/sfx';
 
 // The sound board plays here as if this page were the room's audio device.
@@ -180,7 +181,7 @@ function Preview() {
           ))}
         </div>
         <div style={{ position: 'relative', height: '320px', borderRadius: 'var(--r-m)', background: 'var(--stage)', overflow: 'hidden' }}>
-          <Cameo cue={cameo} preload={CAST_ART} />
+          <Cameo cue={cameo} preload={PRINCE_ART} />
         </div>
       </section>
       <section class="g-stack">
