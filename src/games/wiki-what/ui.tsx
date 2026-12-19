@@ -63,13 +63,18 @@ const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.inc
 /** How long after a page opens the Prince speaks, so his line lands after the page turn. */
 const LINE_DELAY_MS = 800;
 
-/** The moment a phase opens with: the first page is the game's opening, the last gets a title card. */
+/**
+ * The moment a phase opens with. The Prince teaches each phase once per room (the opening covers
+ * writing), then the routine pages turn in silence; only the final page, which breaks the rhythm,
+ * gets a word again.
+ */
 function phaseMoment(view: WikiView, room: string): MomentName | null {
   if (view.phase === 'write') {
     if (view.qi === 0) return firstTimeInRoom(room, 'wiki-what') ? 'welcome' : 'back';
-    return view.qi === view.questions - 1 ? 'lastPage' : 'write';
+    return view.qi === view.questions - 1 ? 'lastPage' : null;
   }
-  return view.phase === 'guess' || view.phase === 'reveal' ? view.phase : null;
+  if (view.phase === 'guess' || view.phase === 'reveal') return firstTimeInRoom(room, `wiki-what:${view.phase}`) ? view.phase : null;
+  return null;
 }
 
 /**
@@ -90,10 +95,10 @@ function useWikiCues(view: WikiView, room: string, cameo?: (cue: CameoCue) => vo
   }, [view.phase, view.qi]);
 }
 
-/** The truth turning over in the reveal: a sound, and a word from the Prince if he's been quiet. */
-function playTruth() {
+/** The truth turning over: a sound, and a word from the Prince only when it fooled everyone. */
+function playTruth(o: RevealOpt) {
   play('right');
-  moment('truth');
+  if (!o.pickers.length) moment('truth');
 }
 
 /** Where we are, as symbols: a dot per question, a trophy at the end. */
@@ -317,7 +322,7 @@ function Reveal({ view, lobby, me, big }: { view: WikiView; lobby: Lobby; me?: s
         interval={clock.interval}
         sound={(step) => {
           const o = r.options[order[step]];
-          if (o.truth) playTruth();
+          if (o.truth) playTruth(o);
           else if (o.pickers.length) play('fooled');
           else sfx.play('reveal');
         }}
