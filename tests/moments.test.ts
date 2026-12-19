@@ -102,4 +102,13 @@ describe('host moments', () => {
     expect(sfx.popupsShown).toBe(false);
     sfx.setVoices(true);
   });
+
+  it('takes turns between alternate poses', () => {
+    const a = { src: 'a.webp', side: 'right' } as const;
+    const b = { src: 'b.webp', side: 'right' } as const;
+    const m = defineMoments(clips, { open: { line: 'open', shots: [a, b], alternate: true, phase: true } });
+    expect(m('open')?.shots).toEqual([a]);
+    expect(m('open')?.shots).toEqual([b]);
+    expect(m('open')?.shots).toEqual([a]);
+  });
 });

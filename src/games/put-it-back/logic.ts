@@ -25,6 +25,7 @@ import {
   LAST_ROUND_MULT,
   LOOKALIKE_FROM_ROUND,
   MAGNIFIER,
+  INTRO_MS,
   LOOK_MS_PER_OBJECT,
   MAX_LOOK_SECONDS,
   MAX_OBJECTS,
@@ -145,6 +146,8 @@ export interface PIBView {
   background: BackgroundId;
   deadline: number | null;
   total: number;
+  /** The first look: how long the welcome runs before the feast and its timer show. 0 otherwise. */
+  introMs: number;
   players: string[];
   gone: string[];
   /** Look and reveal only; empty while placing. `unwanted` (reveal only): nobody had to place it. */
@@ -252,6 +255,9 @@ function deal(s: PIBState, ctx: GameCtx): void {
 }
 
 /** Arms the phase timer and remembers its length for the view's timer ring. */
+/** The first look opens with the host's welcome before the feast shows. */
+const introOf = (s: PIBState): number => (s.phase === 'look' && s.round === 1 ? INTRO_MS : 0);
+
 function arm(s: PIBState, ctx: GameCtx, ms: number): void {
   armPhase(s, ctx, ms);
   s.phaseMs = ms;
@@ -265,7 +271,7 @@ function startRound(s: PIBState, ctx: GameCtx): void {
   s.drafts = {};
   s.landings = [];
   deal(s, ctx);
-  arm(s, ctx, s.lookMs + Math.max(0, s.objects.length - MAX_FIRST_OBJECTS) * LOOK_MS_PER_OBJECT);
+  arm(s, ctx, introOf(s) + s.lookMs + Math.max(0, s.objects.length - MAX_FIRST_OBJECTS) * LOOK_MS_PER_OBJECT);
 }
 
 function startPlace(s: PIBState, ctx: GameCtx): void {
@@ -416,6 +422,7 @@ export default defineGame<PIBState, PIBAction, PIBSettings>({
       background: s.background,
       deadline: s.deadline || null,
       total: s.phaseMs,
+      introMs: introOf(s),
       players: s.playerIds,
       gone: s.gone,
       objects:

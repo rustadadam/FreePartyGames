@@ -8,9 +8,9 @@ import type { CameoShot } from '../kit/Cameo';
 const ART = byFileName(import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>);
 const named: string[] = [];
 
-function pose(name: string, faces: 'left' | 'right'): CameoShot {
+function pose(name: string, faces: 'left' | 'right', height?: number): CameoShot {
   named.push(name);
-  return { src: ART.get(`prince-${name}`) ?? '', side: 'right', faces };
+  return { src: ART.get(`prince-${name}`) ?? '', side: 'right', faces, height };
 }
 
 export const PRINCE = {
@@ -24,7 +24,23 @@ export const PRINCE = {
   frantic: pose('frantic', 'left'),
   /** Laughing: a win. */
   laugh: pose('laugh', 'right'),
+  /** Holding out a proclamation: explaining the game. */
+  declare: pose('declare', 'right'),
+  /** Hand over his eyes: oh dear. */
+  facepalm: pose('facepalm', 'right'),
+  /** Knocked to the floor: a shock. Low and wide, so it stays below the game. */
+  sitdown: pose('sitdown', 'right', 26),
+  /** Fist in the air: a triumph. */
+  fist: pose('fist', 'left'),
+  /** Leaning on his sword: the last round. */
+  sword: pose('sword', 'left'),
 };
+
+/** A pose made smaller, for moments over results or a timer, so he never covers the game. */
+export const small = (shot: CameoShot, height = 32): CameoShot => ({ ...shot, height: Math.min(shot.height ?? 44, height) });
+
+/** The opening's poses, taking turns: on his stool, then with his proclamation. */
+export const OPENING = [PRINCE.sit, PRINCE.declare];
 
 /** Every pose image, for Cameo's preload. */
 export const PRINCE_ART = [...ART.values()];

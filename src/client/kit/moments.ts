@@ -26,6 +26,8 @@ export interface MomentSpec<C extends string> {
   line?: C;
   /** Who pops up while the line plays. */
   shots?: readonly CameoShot[];
+  /** The shots are alternatives: each time, the next one pops up alone (e.g. stool, then proclamation). */
+  alternate?: boolean;
   /** A title card's words (a big phase only). Shown whenever the moment plays. */
   title?: string;
   /** A phase change: plays through the quiet gap and outranks any line in progress. */
@@ -57,6 +59,7 @@ export function defineMoments<C extends string, K extends string>(
   const quietMs = o.quietMs ?? QUIET_MS;
   let quietUntil = 0;
   let cueId = 0;
+  let turns = 0;
   /** `sure` skips `chance`: the first time a phase is taught, or a routine moment that turned surprising. */
   const play = (name: K, p: { sure?: boolean } = {}): CameoCue | null => {
     const m = table[name];
@@ -69,7 +72,8 @@ export function defineMoments<C extends string, K extends string>(
     const hold = m.holdMs ?? CAMEO_HOLD_MS;
     quietUntil = now + hold + quietMs;
     if (!m.shots?.length && !m.title) return null;
-    return { id: ++cueId, shots: m.shots ?? [], title: m.title, holdMs: hold };
+    const shots = m.alternate && m.shots?.length ? [m.shots[turns++ % m.shots.length]] : (m.shots ?? []);
+    return { id: ++cueId, shots, title: m.title, holdMs: hold };
   };
   return Object.assign(play, {
     names: Object.keys(table) as K[],

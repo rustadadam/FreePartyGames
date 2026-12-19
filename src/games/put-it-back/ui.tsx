@@ -19,6 +19,7 @@ import {
   useDraft,
   useRevealStep,
   useServerClock,
+  useServerNow,
   useSfxCount,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
@@ -41,13 +42,26 @@ const here = (view: PIBView): string[] => view.players.filter((id) => !view.gone
 const nameOf = (lobby: Lobby, id: string): string => playerOf(lobby, id)?.name ?? 'Someone';
 const colorOf = (lobby: Lobby, id: string): string => playerOf(lobby, id)?.color ?? '#9aa5b1';
 
-/** Objects land with a clatter at the start of a look (never replayed to a late arrival). */
+/** When the feast shows: the look's start, after the first round's welcome (introMs). */
+const shownAt = (view: PIBView): number => (view.deadline ?? 0) - view.total + view.introMs;
+
+/** The feast is on screen: always, except during the first round's welcome. */
+function useFeastShown(view: PIBView): boolean {
+  const now = useServerNow(200);
+  return view.phase !== 'look' || view.introMs === 0 || now >= shownAt(view);
+}
+
+/** The look's timer, counting only the time the feast is on screen. */
+const LookTimer = ({ view, size }: { view: PIBView; size?: 'l' }) => <Timer deadline={view.deadline} total={view.total - view.introMs} size={size} />;
+
+/** Objects land with a clatter as the feast shows (never replayed to a late arrival). */
 function useCues(view: PIBView): void {
   const clock = useServerClock();
+  const shown = useFeastShown(view);
   useEffect(() => {
-    if (view.phase !== 'look' || view.deadline === null) return;
-    if (clock.now() - (view.deadline - view.total) < 1500) play('drop', { delay: 500 });
-  }, [view.phase, view.round]);
+    if (view.phase !== 'look' || view.deadline === null || !shown) return;
+    if (clock.now() - shownAt(view) < 1500) play('drop', { delay: 500 });
+  }, [view.phase, view.round, shown]);
   useSfxCount(view.phase === 'place' ? view.locked.length : 0);
 }
 
@@ -151,17 +165,18 @@ function Rounds({ view }: { view: PIBView }) {
 
 /** No TV: the phone is where everyone studies the picture. */
 function LookPhone({ view }: { view: PIBView }) {
+  const shown = useFeastShown(view);
   return (
     <section class="pib-phone g-fill">
       <header class="pib-top">
         <div class="pib-what">
           <Rounds view={view} />
-          <p class="pib-ask">Remember it all</p>
+          <p class="pib-ask">{shown ? 'Remember it all' : 'Gather round...'}</p>
         </div>
-        <Timer deadline={view.deadline} total={view.total} />
+        {shown && <LookTimer view={view} />}
       </header>
       <ZoomBoard background={view.background} label={PICTURE}>
-        <Objects view={view} />
+        {shown && <Objects view={view} />}
       </ZoomBoard>
     </section>
   );
@@ -351,6 +366,7 @@ function RevealScreen({ view, lobby }: { view: PIBView; lobby: Lobby }) {
 
 function Screen({ view, lobby }: ScreenProps<PIBView>) {
   useCues(view);
+  const shown = useFeastShown(view);
   if (view.phase === 'reveal') return <RevealScreen key={view.round} view={view} lobby={lobby} />;
   if (view.phase === 'done') return null;
   const placing = view.phase === 'place';
@@ -358,13 +374,13 @@ function Screen({ view, lobby }: ScreenProps<PIBView>) {
     <section class="pib-screen">
       <div class="pib-stage">
         <Board background={view.background} label={PICTURE}>
-          {!placing && <Objects key={view.round} view={view} />}
+          {!placing && shown && <Objects key={view.round} view={view} />}
         </Board>
       </div>
       <aside class="pib-side">
         <Rounds view={view} />
-        <Timer deadline={view.deadline} total={view.total} size="l" />
-        <p class="pib-call">{placing ? 'Put it back!' : 'Remember it all'}</p>
+        {placing ? <Timer deadline={view.deadline} total={view.total} size="l" /> : shown && <LookTimer view={view} size="l" />}
+        <p class="pib-call">{placing ? 'Put it back!' : shown ? 'Remember it all' : 'Gather round...'}</p>
         {placing && <DoneWall lobby={lobby} ids={here(view)} done={view.locked} size={wallSize(view.players.length)} />}
       </aside>
     </section>

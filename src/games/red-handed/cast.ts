@@ -9,13 +9,10 @@ import { clips } from './clips';
 import type { RHView } from './logic';
 
 export const moment = defineMoments(clips, {
-  // The opening, from his stool while everyone gets going (under 10 s; ui.tsx picks one per room).
-  welcome: { line: 'welcome', shots: [PRINCE.sit], phase: true, always: true, holdMs: 9000 },
-  back: { line: 'back', shots: [PRINCE.sit], phase: true, always: true, holdMs: 3500 },
   // Routine phases: taught once (ui.tsx passes `sure`), then a line now and then.
   round: { line: 'round', phase: true, chance: ROUTINE_CHANCE },
   // Surprises: always announced.
-  trap: { line: 'trap', shots: [PRINCE.frantic], phase: true, always: true, holdMs: 3000 },
+  trap: { line: 'trap', shots: [PRINCE.sitdown], phase: true, always: true, holdMs: 2400 },
   ...HOST_MOMENTS,
 });
 

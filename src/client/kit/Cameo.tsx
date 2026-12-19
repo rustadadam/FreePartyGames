@@ -19,6 +19,8 @@ export interface CameoShot {
   side: 'left' | 'right';
   /** Which way the figure looks in its image. It is mirrored when that would face off-screen, so it always faces the middle. */
   faces?: 'left' | 'right';
+  /** Height on the TV in --u (default 44). Smaller over results, so he never covers the game. */
+  height?: number;
 }
 
 /** Mirror a figure that would look away from the middle of the screen. */
@@ -77,6 +79,7 @@ export function Cameo({ cue, preload }: CameoProps) {
           key={`${shown.id}-${s.side}`}
           class={`k-cameo-fig k-cameo-${s.side}${outward(s) ? ' k-cameo-flip' : ''}`}
           src={s.src}
+          style={s.height ? { '--k-cameo-h': s.height } : undefined}
           alt=""
           decoding="async"
         />

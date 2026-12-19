@@ -5,14 +5,11 @@
 // routine pages get a line only now and then; the final page always does, and so does a truth
 // that fooled everyone. He pops up only for the opening and the final page.
 import { HOST_MOMENTS } from '../../client/cast/host';
-import { PRINCE } from '../../client/cast/prince';
+import { PRINCE, small } from '../../client/cast/prince';
 import { defineMoments, ROUTINE_CHANCE } from '../../client/kit';
 import { clips } from './clips';
 
 export const moment = defineMoments(clips, {
-  // The opening, from his stool while everyone writes (under 10 s; ui.tsx picks one per room).
-  welcome: { line: 'welcome', shots: [PRINCE.sit], phase: true, always: true, holdMs: 9000 },
-  back: { line: 'back', shots: [PRINCE.sit], phase: true, always: true, holdMs: 3500 },
   // Routine pages: taught once (ui.tsx passes `sure`), then a line now and then.
   write: { line: 'write', phase: true, chance: ROUTINE_CHANCE },
   guess: { line: 'guess', phase: true, chance: ROUTINE_CHANCE },
@@ -20,7 +17,7 @@ export const moment = defineMoments(clips, {
   // The real answer turns over: now and then, and always when nobody found it.
   truth: { line: 'truth', chance: ROUTINE_CHANCE },
   // The final page breaks the rhythm.
-  lastPage: { line: 'lastPage', shots: [PRINCE.stand], title: 'The final page', phase: true, always: true, holdMs: 3200 },
+  lastPage: { line: 'lastPage', shots: [small(PRINCE.stand, 36)], title: 'The final page', phase: true, always: true, holdMs: 3200 },
   ...HOST_MOMENTS,
 });
 

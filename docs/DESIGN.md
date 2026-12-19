@@ -72,9 +72,13 @@ Dead, Hades): variety, chance and a cooldown. In every game:
 - **Cooldown.** After he speaks or pops up, he stays quiet for at least 5 seconds once he is gone.
   A moment in that gap plays its sound effects only. A phase change always plays and cuts him off.
 - **Quiet while players race.** He talks in lulls and reveals, not while players race a timer.
+- **He never covers the game (owner decision).** Over results, timers or anything players read,
+  he pops up small (`small()` in `src/client/cast/prince.ts`) and briefly, or speaks voice only;
+  a game shows its information after his opening when both would share the screen (Put It Back's
+  first feast waits for his welcome), or keeps its results up a few seconds longer.
 - **Pop-ups are rarer than lines.** He pops up while teaching at the start and at a few natural
   moments (the final round, someone going out, a winner), from the side, always facing the middle
-  of the screen. Most lines are voice only.
+  of the screen. The opening takes turns between his stool and his proclamation. Most lines are voice only.
 - **Title cards** (a parchment banner sweeping across the stage, "The Royal Duel") mark the
   biggest phases only: two or three per game at most.
 - **Suspense.** A result worth waiting for gets a breath first: his line, then the reveal on every
