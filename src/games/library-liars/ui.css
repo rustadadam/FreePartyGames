@@ -123,6 +123,43 @@
   width: 44px;
   height: 44px;
 }
+/* The Scholar's card: the briefing, then the extra facts as a short list to scan mid-question.
+   Both sit in one box that scrolls inside the card when a phone is too short to hold them. */
+.ll-read {
+  display: grid;
+  gap: var(--s3);
+  max-height: calc(100dvh - 24rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: center;
+}
+.ll-brief {
+  display: block;
+}
+.ll-facts {
+  display: grid;
+  gap: var(--s2);
+  padding-top: var(--s3);
+  border-top: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  font-size: calc(var(--t-m) * 0.9);
+  line-height: 1.25;
+  text-align: left;
+}
+.ll-fact {
+  position: relative;
+  display: block;
+  padding-left: 1.1em;
+}
+.ll-fact::before {
+  content: '';
+  position: absolute;
+  left: 0.15em;
+  top: 0.5em;
+  width: 0.45em;
+  height: 0.45em;
+  background: currentColor;
+  transform: rotate(45deg);
+}
 /* The face-down card's cue: a fingertip that waits to be held. */
 .k-role-back .ll-hold {
   width: 96px;
@@ -533,6 +570,43 @@
 }
 /* Short landscape phone: the three picks sit side by side so the page needs no scroll. */
 @media (orientation: landscape) and (max-height: 520px) {
+  /* The card is short here, so the briefing and the facts sit side by side and each scrolls alone. */
+  .ll-page .k-role,
+  .ll-page .k-role-card,
+  .ll-page .k-role-peek {
+    min-height: 0;
+  }
+  .ll-page .k-role-card {
+    padding: var(--s3) var(--s4);
+  }
+  .ll-page .k-role-card .ll-card-title {
+    font-size: var(--t-xl);
+  }
+  .ll-read {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: var(--s4);
+    max-height: none;
+    overflow: visible;
+  }
+  .ll-brief {
+    font-size: calc(var(--t-m) * 0.9);
+    line-height: 1.3;
+  }
+  .ll-facts {
+    font-size: calc(var(--t-m) * 0.85);
+  }
+  .ll-brief,
+  .ll-facts {
+    max-height: calc(100dvh - 16.5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .ll-facts {
+    padding: 0 0 0 var(--s4);
+    border-top: 0;
+    border-left: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  }
   .ll-picks {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

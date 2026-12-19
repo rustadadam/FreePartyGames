@@ -56,6 +56,38 @@ describe('library-liars: the pack', () => {
   });
 });
 
+describe('library-liars: the Scholar facts', () => {
+  it('gives every article 4-6 short, distinct, non-empty facts', () => {
+    for (const a of ARTICLES) {
+      expect(a.facts.length, a.article).toBeGreaterThanOrEqual(4);
+      expect(a.facts.length, a.article).toBeLessThanOrEqual(6);
+      for (const f of a.facts) {
+        expect(f.trim().length, a.article).toBeGreaterThan(0);
+        expect(f.length, `${a.article}: ${f}`).toBeLessThanOrEqual(100);
+      }
+      expect(new Set(a.facts).size, a.article).toBe(a.facts.length);
+    }
+  });
+
+  it('leaves out the rows that were too thin', () => {
+    const names = ARTICLES.map((a) => a.article);
+    expect(names).not.toContain('Omsk Metro');
+    expect(names).not.toContain('Kingdom of Elleore');
+  });
+
+  it('puts the facts on the Scholar card only, and never in the reveal', () => {
+    const { s, fire, view, voters, bluffers } = setup(8, {}, 4);
+    const card = view(s.scholar!).you!.card;
+    expect(card).toEqual({ kind: 'read', briefing: s.article!.briefing, facts: s.article!.facts });
+    for (const id of [...voters(), ...bluffers()]) for (const f of s.article!.facts) expect(JSON.stringify(view(id))).not.toContain(JSON.stringify(f));
+    for (const f of s.article!.facts) expect(JSON.stringify(view())).not.toContain(JSON.stringify(f));
+    fire();
+    fire();
+    expect(s.phase).toBe('reveal');
+    for (const id of [s.scholar!, ...voters(), ...bluffers(), undefined]) for (const f of s.article!.facts) expect(JSON.stringify(view(id))).not.toContain(JSON.stringify(f));
+  });
+});
+
 describe('library-liars: dealing', () => {
   it('seats everyone on the stand evenly, and deals Scholar turns to the fewest-so-far', () => {
     for (const players of [4, 5, 6, 8, 11, 16]) {
@@ -132,7 +164,7 @@ describe('library-liars: the Scholar secret', () => {
       const leaks = findLeaks(records, (r) => {
         if (r.state.phase !== 'brief' && r.state.phase !== 'ask') return null;
         if (r.viewerKey === r.state.scholar) return null;
-        return { text: [r.state.article!.briefing, r.state.article!.title.toLowerCase().includes(r.state.article!.article.toLowerCase()) ? '' : r.state.article!.article], exact: ['scholar', 'briefing', 'source'] };
+        return { text: [r.state.article!.briefing, ...r.state.article!.facts, r.state.article!.title.toLowerCase().includes(r.state.article!.article.toLowerCase()) ? '' : r.state.article!.article], exact: ['scholar', 'briefing', 'source'] };
       });
       expect(leaks).toEqual([]);
       // Before the reveal, no view names who voted for whom.
