@@ -38,6 +38,7 @@ import {
   type Shape,
 } from './rules';
 import { armSensors, motionArmed, watchSensors } from './sensors';
+import { clips } from './clips';
 import { play } from './sfx';
 import './ui.css';
 
@@ -709,13 +710,40 @@ function useRise(n: number, cue: () => void): void {
 /** The newest turn id that passes `test`, or 0. */
 const newest = (turns: readonly Turn[], test: (t: Turn) => boolean) => turns.reduce((max, t) => (test(t) ? Math.max(max, t.id) : max), 0);
 
+/** How long after the game opens the Prince starts his welcome (the clips load meanwhile). */
+const INTRO_DELAY_MS = 1500;
+
+/** What the room hears as each phase opens (rehearsal is the game's opening: see useCues). */
+const PHASE_CLIPS: Partial<Record<RDView['phase'], Parameters<typeof clips>[0][]>> = {
+  countdown: ['ready'],
+  play: ['splash', 'go'],
+  duelIntro: ['gong', 'duel'],
+  duel: ['duelGo'],
+  crown: ['cheer', 'crown'],
+};
+
 /** Cues for the room's audio device. */
 function useCues(view: RDView): void {
-  useSfxCue(view.hit?.n, () => play(view.hit?.out ? 'out' : 'hit'));
-  useRise(newest(view.turns, (t) => !t.golden), () => play('land'));
-  useRise(newest(view.turns, (t) => t.golden), () => play('golden'));
-  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), () => play('obey'));
-  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), () => play('revive'));
+  // The Prince opens the game once the clips have had a moment to load.
+  useEffect(() => {
+    if (view.phase !== 'rehearsal') return;
+    const id = setTimeout(() => {
+      clips('intro');
+      clips('rehearsal', { delay: 6500 });
+    }, INTRO_DELAY_MS);
+    return () => clearTimeout(id);
+  }, []);
+  useSfxCue(view.phase, (p) => PHASE_CLIPS[p]?.forEach((c) => clips(c)));
+  useSfxCue(view.hit?.n, () => {
+    const out = !!view.hit?.out;
+    play(out ? 'out' : 'hit');
+    clips(out ? 'trombone' : 'ooh');
+    clips(out ? 'out' : 'hit');
+  });
+  useRise(newest(view.turns, (t) => !t.golden), () => (play('land'), clips('sizzle'), clips('land')));
+  useRise(newest(view.turns, (t) => t.golden), () => (play('golden'), clips('fanfare'), clips('golden')));
+  useRise(newest(view.turns, (t) => !t.golden && !!t.result?.ok), () => (play('obey'), clips('obey')));
+  useRise(newest(view.turns, (t) => t.golden && !!t.result?.ok), () => (play('revive'), clips('revive')));
   // The duel: a chime for each duellist who obeys all ten.
   const duel = view.duel;
   useRise(duel ? duel.id * 4 + Object.values(duel.finished).filter((f) => f.ok).length : 0, () => {

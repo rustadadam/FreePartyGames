@@ -48,5 +48,6 @@ export {
   type Sound,
   type Voice,
 } from '../audio/sfx';
+export { defineClips, type ClipSpec } from '../audio/clips';
 export type { ServerClock } from '../net/clock';
 export * from '../../shared/strokes';

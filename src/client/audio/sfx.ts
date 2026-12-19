@@ -13,7 +13,7 @@
 // The synth and the shared recipes (recipes.ts) are a lazy chunk, fetched only by the device that
 // becomes the room's audio device; every other phone skips it.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { audioCtx, bindUnlock, duck, sfxOut } from './engine';
+import { audioCtx, bindUnlock, duck, running, sfxOut } from './engine';
 import type { KIT } from './recipes';
 import { pentatonic, semis } from './scale';
 import type { Recipe } from './synth';
@@ -78,10 +78,10 @@ class Sfx {
   }
 
   run(recipe: Recipe, o: PlayOpts = {}): void {
-    if (!lib || !(this.state.device || o.local) || !this.state.enabled || (this.holds > 0 && !o.through)) return;
+    if (!lib || !this.allowed(o)) return;
     const ctx = audioCtx();
     const out = sfxOut();
-    if (!ctx || !out || ctx.state !== 'running') return; // still waiting for a tap: drop, never queue
+    if (!ctx || !out) return;
     const t = ctx.currentTime + 0.01 + Math.max(0, o.delay ?? 0) / 1000;
     const prev = this.last.get(recipe);
     if (prev !== undefined && Math.abs(t - prev) * 1000 < (recipe.gap ?? 60)) return;
@@ -102,6 +102,15 @@ class Sfx {
       return; // an odd browser rejecting a parameter must never break the room
     }
     if (recipe.duck) duck(recipe.duck, 0.3, t - ctx.currentTime);
+  }
+
+  /**
+   * Whether an effect may sound on this device now: it is the audio device (or the play is
+   * `local`), the Sound effects setting is on, no hold is active (unless `through`) and the
+   * browser has started audio (until a tap it drops cues, never queues them). Shared with clips.ts.
+   */
+  allowed(o: Pick<PlayOpts, 'local' | 'through'> = {}): boolean {
+    return (this.state.device || !!o.local) && this.state.enabled && (this.holds === 0 || !!o.through) && running();
   }
 
   setDevice(on: boolean): void {

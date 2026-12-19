@@ -572,6 +572,25 @@ Recipe options: `duck` (seconds), `vary` (random ± semitones, default 0.4), `ga
 within this many ms, default 60). Keep effects under a second and quieter than you think: they
 sit just under the music. Audition everything on `/dev/kit.html` (Sounds).
 
+**Recorded clips.** For what a synth can't carry (the Prince speaking, a crowd, a splash), a game
+puts short MP3s in `src/games/<id>/audio/` and names them with `defineClips` in `clips.ts`:
+
+```ts
+const URLS = import.meta.glob('./audio/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+export const clips = defineClips(URLS, {
+  land: { files: ['land-1', 'land-2'], voice: true, chance: 0.35 }, // the Prince, some of the time
+  splash: { files: ['sfx-splash'], vol: 0.8 },                      // a recorded effect
+});
+```
+
+Clips pass the same gate as synth cues (audio device only, the Sound effects setting, holds) and
+are fetched only once this device becomes the audio device. Voice lines (`voice: true`) share one
+voice: a line never starts over another unless its `priority` is higher, in which case it cuts the
+other off, and lines duck the music. `chance` keeps frequent moments from being narrated every
+time. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
+must be named by a spec and every name must exist (`tests/clips.test.ts`). Royal Decree is the
+reference: the Prince's lines were made in ElevenLabs with one saved voice, "The Prince".
+
 | Game | Signature cues |
 |---|---|
 | Forgery | `busted` (gallery alarm when the vote lands), `stamp` (the FORGED seal), `caught` / `escaped` (last reveal step) |
