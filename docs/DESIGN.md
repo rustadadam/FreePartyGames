@@ -560,12 +560,13 @@ rejoins mid-game in Safari stays silent until someone taps it.
 
 **Settings, two places (owner decision).** Settings live where people already look, so finding
 them adds no click for anyone playing. **Game settings** (the rules of the picked game, its
-`settingsFields`) sit at the bottom of the lobby, below the picker, Start and Next up, in a card titled "Settings for
-{game}" (`GameSettingsCard`, `src/client/app/Settings.tsx`), on the host's phone (and under the
-results, so the host can change them before Play again) and on the TV when the TV is the host. Everyone else sees a one-line summary of them under Next up, so nobody
-is surprised by a change. They are hidden during a game. **Room settings** (sound, voices,
-pop-ups, room actions) are in the gear menu, which reads **Settings** next to the gear in the
-lobby so it is easy to find.
+`settingsFields`) are part of the game's **Next up** card, one component with its name and
+tagline: the TV host edits them there, and everyone else reads them there as one line. The
+host's phone has no Next up card, so it shows the same editor (`GameSettingsCard`,
+`src/client/app/Settings.tsx`) as a card at the bottom of the lobby and under the results, so
+the host can change them before Play again. They are hidden during a game. **Room settings**
+(sound, voices, pop-ups, room actions) are in the gear menu, which reads **Settings** next to the
+gear in the lobby so it is easy to find.
 
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
 `lucide-preact`) opens one panel, top to bottom: **Custom pack** (the host's

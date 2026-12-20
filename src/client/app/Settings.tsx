@@ -1,7 +1,8 @@
 // Settings, in the two places a guest would look for them:
-//   - Game settings belong to the game: the host changes them in a card at the bottom of the
-//     lobby (phone and TV) and under the results, and every guest sees them in Next up. No menu
-//     to open.
+//   - Game settings belong to the game, so they live in its Next up card: the host edits them
+//     there (TV), and every other guest reads them there as one line. The host's phone has no
+//     Next up card, so it gets the same editor as a card at the bottom of the lobby and under
+//     the results. No menu to open.
 //   - Room settings belong to this device (Music, Sound effects, Voices, Pop-ups): the gear menu,
 //     labelled Settings in the lobby.
 import { useEffect, useState } from 'preact/hooks';
@@ -9,14 +10,19 @@ import { clampSetting } from '../../shared/settings';
 import type { Lobby, SettingField } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 
-/** The selected game's settings, editable by the host between games. */
-export function GameSettingsCard({ lobby, client }: { lobby: Lobby; client: RoomClient }) {
+/** Whether this device may change the selected game's settings now (the host, between games). */
+export function canEditSettings(lobby: Lobby, client?: RoomClient): client is RoomClient {
+  return !!client && !!lobby.settings?.fields.length && client.isHost && lobby.phase !== 'playing';
+}
+
+/** The host's editor for the selected game's settings; `inline` drops the card, for Next up. */
+export function GameSettingsCard({ lobby, client, inline }: { lobby: Lobby; client?: RoomClient; inline?: boolean }) {
   const settings = lobby.settings;
-  if (!settings || !client.isHost || lobby.phase === 'playing') return null;
+  if (!settings || !canEditSettings(lobby, client)) return null;
   const title = lobby.games.find((g) => g.id === settings.gameId)?.title ?? 'this game';
   return (
-    <section class="game-settings" aria-label={`Settings for ${title}`}>
-      <span class="eyebrow">Settings for {title}</span>
+    <section class={`game-settings${inline ? ' game-settings-inline' : ''}`} aria-label={`Settings for ${title}`}>
+      <span class="eyebrow">{inline ? 'Settings' : `Settings for ${title}`}</span>
       <GameSettings settings={settings} onSet={(key, value) => client.host({ type: 'setSetting', key, value })} />
     </section>
   );

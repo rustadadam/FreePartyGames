@@ -6,7 +6,6 @@ import { GameStage, type StageSync } from './GameStage';
 import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { RoomMenu } from './RoomMenu';
-import { GameSettingsCard } from './Settings';
 import { prettyUrl, Ticket } from './Ticket';
 
 export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; lobby: Lobby; view: unknown; sync: StageSync }) {
@@ -51,8 +50,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           ) : (
             <p class="screen-wait">Our host is choosing the next game from their phone.</p>
           )}
-          <SelectedGame lobby={lobby} seating={!isHost} />
-          <GameSettingsCard lobby={lobby} client={client} />
+          <SelectedGame lobby={lobby} seating={!isHost} client={client} />
         </div>
         <RoomMenu client={client} lobby={lobby} placement="tv-corner" />
       </main>

@@ -677,6 +677,16 @@ button.host-option:active:not(:disabled) {
   background: var(--surface);
 }
 
+/* Inside Next up the editor is part of the card: no card of its own, a hairline above it. */
+.selected .game-settings-inline {
+  grid-column: 1 / -1;
+  margin-top: var(--s2);
+  padding: var(--s3) 0 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
 .selected-settings {
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.8);
@@ -1325,15 +1335,17 @@ button.host-option:active:not(:disabled) {
   overflow: hidden auto;
 }
 
-/* TV game settings: a compact card at the bottom of the lobby column. Fields sit in two columns,
+/* TV game settings: compact, inside the Next up card at the bottom of the lobby column. Fields sit in two columns,
    hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
    scrolls sideways. */
 .view-screen .game-settings {
   grid-template-columns: repeat(auto-fit, minmax(calc(36 * var(--u)), 1fr));
   gap: calc(0.6 * var(--u)) calc(3 * var(--u));
-  margin-top: calc(1.6 * var(--u));
-  padding: calc(1.4 * var(--u)) calc(2.2 * var(--u));
-  border-radius: calc(1.6 * var(--u));
+}
+
+.view-screen .selected .game-settings-inline {
+  margin-top: calc(0.8 * var(--u));
+  padding-top: calc(1.2 * var(--u));
 }
 
 .view-screen .game-settings > .eyebrow,

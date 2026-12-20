@@ -8,7 +8,7 @@ import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
 import { u } from '../kit/units';
 import type { RoomClient } from '../net/room';
-import { settingsSummary } from './Settings';
+import { canEditSettings, GameSettingsCard, settingsSummary } from './Settings';
 import { useGameModule } from './useGameModule';
 
 /** Avatar size for a wall of `n` players: shrinks in steps so 30 fit (screen: --u, phone: px). */
@@ -222,7 +222,8 @@ export function LazyRules({ id }: { id: string }) {
  * The selected game: title and tagline, plus its Rules component (lazy) when `rules` is set.
  * The TV shows the tagline only (read from the couch); the story and steps are in How to play.
  */
-export function SelectedGame({ lobby, seating, rules }: { lobby: Lobby; seating?: boolean; rules?: boolean }) {
+/** Next up: the picked game, its players and time, and its settings (editable when `client` is the host's). */
+export function SelectedGame({ lobby, seating, rules, client }: { lobby: Lobby; seating?: boolean; rules?: boolean; client?: RoomClient }) {
   const g = lobby.games.find((m) => m.id === lobby.selectedGameId);
   // Without the rules, still fetch the game's chunk now, so Start doesn't wait on it.
   useGameModule(g?.id ?? null);
@@ -241,7 +242,11 @@ export function SelectedGame({ lobby, seating, rules }: { lobby: Lobby; seating?
         {playersLabel(g)} · {rules ? 'about ' : ''}
         {g.estMinutes} min
       </span>
-      {settingsSummary(lobby) && <span class="selected-settings">{settingsSummary(lobby)}</span>}
+      {canEditSettings(lobby, client) ? (
+        <GameSettingsCard lobby={lobby} client={client} inline />
+      ) : (
+        settingsSummary(lobby) && <span class="selected-settings">{settingsSummary(lobby)}</span>
+      )}
       {seating && seatingNote(lobby) && <span class="selected-seating">{seatingNote(lobby)}</span>}
     </section>
   );
