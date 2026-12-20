@@ -75,6 +75,15 @@ describe('styling invariants', () => {
     expect(hits).toEqual([]);
   });
 
+  it('keeps games on the playbill look: no heavy line borders or offset brick shadows', () => {
+    // docs/DESIGN.md, Lobby, the playbill: games draw g-notice / g-entry (kit.css), not their own boxes.
+    const files = [...gameCssFiles(), { name: 'kit', css: stripComments(readFileSync(join(ROOT, 'src', 'client', 'kit', 'kit.css'), 'utf8')) }];
+    const hits = files.flatMap((g) =>
+      [...g.css.matchAll(/border:\s*[2-9]px solid var\(--line\)|box-shadow:\s*0 \d+px 0 /g)].map((m) => `${g.name}: ${m[0]}`),
+    );
+    expect(hits).toEqual([]);
+  });
+
   it('forbids inline hex colors outside [data-game] token blocks in game stylesheets', () => {
     const hits: string[] = [];
     for (const g of gameCssFiles()) {

@@ -206,6 +206,14 @@ italic, the tagline, then its settings, each line over a dotted rule (`--rule-do
 gilt steppers. Start is the curtain: `--curtain` crimson lettered in parchment, in a gilt frame
 with a second rule just outside it. No cards, fills or shadows behind the list or Next up.
 
+**Games follow the playbill too.** A game's screens draw the kit's playbill pieces instead of their
+own boxes: `g-notice` (a prompt, question, secret or verdict between two gilt rules; `PromptCard`
+and `g-panel` are notices) and `g-entry` (one printed line on a gilt rule, for answers, picks and
+rows; `.is-on` is the chosen one, gold italic over an accent rule; `Vote` options are entries).
+A game keeps its palette and the parts that are truly its own (a canvas, a pad, a board, tiles).
+Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "brick" shadows;
+`tests/styles.test.ts` enforces that.
+
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
 one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
 steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened

@@ -554,7 +554,7 @@
   min-height: var(--tap);
   padding: 0 var(--s4);
   border-radius: var(--r-m);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-body);
@@ -1016,10 +1016,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  padding: var(--s3);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  border: 1px solid var(--line);
 }
 
 .coc-guide-sec.is-now {
@@ -1077,10 +1073,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  padding: var(--s3);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  border: 1px solid var(--line);
 }
 
 .coc-hist-head {
@@ -1353,7 +1345,7 @@
   padding: calc(1.4 * var(--u)) calc(2.6 * var(--u));
   border-radius: calc(1.4 * var(--u));
   background: var(--stage);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
 }
 
 .coc-scale.is-pure {
@@ -1586,7 +1578,7 @@ svg.coc-tv-hero {
   min-width: 0;
   padding: calc(1.4 * var(--u));
   border-radius: calc(1.4 * var(--u));
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
 }
 
 .coc-tv-team.is-loyal {

@@ -410,7 +410,7 @@ function Screen({ view, lobby }: ScreenProps<ASView>) {
             interval={700}
             startAt={(view.deadline ?? 0) - REVEAL_MS + 400}
             items={byPlace(view.groups).map(({ g, i }) => (
-              <div key={i} class="as-tvrow" style={grp(g.color)}>
+              <div key={i} class="g-entry as-tvrow" style={grp(g.color)}>
                 <Noodles letters={(g.word ?? "").split("")} size="tv" />
                 <div class="as-tvrow-who">
                   {(g.members ?? []).map((id) => {

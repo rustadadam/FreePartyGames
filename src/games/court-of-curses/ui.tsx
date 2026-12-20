@@ -552,7 +552,7 @@ function HistoryModal({
           const trades = you.tradeLog.filter((t) => t.round === r);
           const fooled = you.fooled.filter((f) => f.round === r);
           return (
-            <section key={r} class="coc-hist-round" aria-label={`Round ${r}`}>
+            <section key={r} class="g-notice coc-hist-round" aria-label={`Round ${r}`}>
               <div class="coc-hist-head">
                 <strong>Round {r}</strong>
                 {receipt ? (
@@ -678,13 +678,13 @@ function GuideModal({ phase, onClose }: { phase: Phase; onClose: () => void }) {
             <X size={18} aria-hidden="true" />
           </button>
         </div>
-        <section class="coc-guide-sec is-now" aria-label="Right now">
+        <section class="g-notice coc-guide-sec is-now" aria-label="Right now">
           <h4 class="eyebrow">Right now</h4>
           {GUIDE_NOW[phase].map((line) => (
             <p key={line}>{line}</p>
           ))}
         </section>
-        <section class="coc-guide-sec" aria-label="Your buttons">
+        <section class="g-notice coc-guide-sec" aria-label="Your buttons">
           <h4 class="eyebrow">Your buttons</h4>
           <ul class="coc-guide-list">
             {buttons.map((b) => (
@@ -695,7 +695,7 @@ function GuideModal({ phase, onClose }: { phase: Phase; onClose: () => void }) {
             ))}
           </ul>
         </section>
-        <section class="coc-guide-sec" aria-label="The sides">
+        <section class="g-notice coc-guide-sec" aria-label="The sides">
           <h4 class="eyebrow">The sides</h4>
           <p>Loyalists fill the Vault with Pure relics.</p>
           <p>Usurpers fill it with Cursed relics, or get the Crowned Prince Vetoed.</p>

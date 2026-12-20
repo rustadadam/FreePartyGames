@@ -222,7 +222,7 @@ function VoterAsk({ view, send, lobby }: { view: LLView; send(a: LLAction): void
           <li key={id}>
             <button
               type="button"
-              class={`ll-pick${mine === id ? ' is-picked' : ''}`}
+              class={`g-entry ll-pick${mine === id ? ' is-picked is-on' : ''}`}
               aria-pressed={mine === id}
               onClick={() => mine !== id && send({ type: 'vote', round: view.round, pick: id })}
             >

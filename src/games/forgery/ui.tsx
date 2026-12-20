@@ -383,7 +383,7 @@ function SecretCard({ view }: { view: V }) {
   const [shown, setShown] = useState(true);
   if (!view.you) return null;
   return (
-    <div class="fg-secret">
+    <div class="g-notice fg-secret">
       <div class="fg-secret-text">
         <span class="eyebrow">{view.category}</span>
         <span class="fg-secret-word" aria-hidden={!shown || undefined}>

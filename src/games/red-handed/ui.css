@@ -153,7 +153,7 @@
   background: var(--accent-2);
   border-color: var(--accent-2);
   color: var(--accent-ink);
-  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent-2) 55%, black);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent-2) 70%, black);
 }
 
 .rh-btn-sabotage {
@@ -330,7 +330,7 @@
   padding: calc(0.8 * var(--u)) calc(1.6 * var(--u));
   border-radius: 999px;
   background: var(--stage);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: var(--t-s);
   font-variant-numeric: tabular-nums;
@@ -377,7 +377,7 @@
   padding: calc(1 * var(--u)) calc(1.4 * var(--u));
   border-radius: var(--r-m);
   background: var(--stage);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   min-width: calc(12 * var(--u));
 }
 

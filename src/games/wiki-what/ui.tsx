@@ -123,7 +123,7 @@ function Prompt({ text, big, small, compact }: { text: string; big?: boolean; sm
 /** One answer. On the phone it is a button; on the TV it is a big numbered tile. */
 function Choice({ i, text, state, onPick }: { i: number; text: string; state: 'open' | 'mine' | 'own' | 'locked'; onPick?: () => void }) {
   return (
-    <button type="button" class={`ww-choice is-${state}`} disabled={state === 'own' || state === 'locked'} onClick={onPick} aria-pressed={state === 'mine'}>
+    <button type="button" class={`g-entry ww-choice is-${state}${state === 'mine' ? ' is-on' : ''}`} disabled={state === 'own' || state === 'locked'} onClick={onPick} aria-pressed={state === 'mine'}>
       <Mark i={i} />
       <span class="ww-choice-text">{text}</span>
       {state === 'mine' && <Check class="ww-choice-icon" strokeWidth={3} aria-label="Your pick" />}
@@ -231,7 +231,7 @@ function RevealCard({ o, i, lobby, me, cols }: { o: RevealOpt; i: number; lobby:
   const fooled = `${o.truth ? 'Found by' : 'Fooled'} ${who.join(', ')}`;
   const none = who.length ? fooled : o.truth ? 'Nobody found it' : 'Fooled nobody';
   return (
-    <div class={`ww-card ${o.truth ? 'is-truth' : 'is-fib'}${mine ? ' is-mine' : ''}`}>
+    <div class={`g-entry ww-card ${o.truth ? 'is-truth' : 'is-fib'}${mine ? ' is-mine' : ''}`}>
       <CardLead o={o} lobby={lobby} size={big ? u(leadSize) : '36px'} />
       <p class="ww-card-text">
         <Mark i={i} />
@@ -280,7 +280,7 @@ function MyResult({ view, lobby }: { view: WikiView; lobby: Lobby }) {
           </div>
         )}
         {picked && (
-          <div class={`ww-picked-card${picked.truth ? ' is-truth' : ''}`}>
+          <div class={`g-notice ww-picked-card${picked.truth ? ' is-truth' : ''}`}>
             <span class="eyebrow">{meta}</span>
             <p class="ww-picked-text">
               <Mark i={pick!} />

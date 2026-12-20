@@ -282,7 +282,7 @@
   gap: var(--s2);
   min-height: var(--tap);
   padding: var(--s1);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   border-radius: var(--r-m);
   background: var(--surface);
   color: var(--muted);
