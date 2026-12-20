@@ -607,6 +607,12 @@ export class Room {
     switch (cmd.type) {
       case 'selectGame': {
         if (this.s.phase === 'playing') return 'Finish or end the current game first';
+        if (cmd.gameId === null) {
+          // Retapping the picked game clears it, in the lobby only: Play again needs a game.
+          if (this.s.phase !== 'lobby') return 'Pick a game to play again';
+          this.s.selectedGameId = null;
+          return null;
+        }
         if (!this.listedGames().some((g) => g.manifest.id === cmd.gameId)) return 'Unknown game';
         this.s.selectedGameId = cmd.gameId;
         return null;

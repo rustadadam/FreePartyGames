@@ -561,8 +561,8 @@ rejoins mid-game in Safari stays silent until someone taps it.
 **Settings, two places (owner decision).** Settings live where people already look, so finding
 them adds no click for anyone playing. **Game settings** (the rules of the picked game, its
 `settingsFields`) are part of the game's **Next up** card, one component with its name and
-tagline: the host edits them there (TV, or the host's phone, where Next up follows the game
-list; `GameSettingsEditor` in `src/client/app/Settings.tsx`, drawn inside `SelectedGame`), and
+tagline: the host edits them there (TV, or the host's phone, where Next up unfolds right under
+the picked game; tapping the picked game again clears the pick, in the lobby; `GameSettingsEditor` in `src/client/app/Settings.tsx`, drawn inside `SelectedGame`), and
 everyone else reads them there as one line. After a game, the host's phone shows Next up under
 the results, so the host can change them before Play again. They are hidden during a game. **Room settings**
 (sound, voices, pop-ups, room actions) are in the gear menu, which reads **Settings** next to the

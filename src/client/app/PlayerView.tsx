@@ -190,10 +190,9 @@ export function PlayerView({
                 <h2 id="phone-pick" class="section-h">
                   Choose a game
                 </h2>
-                <GamePicker lobby={lobby} client={client} />
+                {/* The same Next up every guest sees, opened under the picked game, settings inside. */}
+                <GamePicker lobby={lobby} client={client} open={<SelectedGame lobby={lobby} rules client={client} />} />
                 {lobby.dev && <AddBots client={client} />}
-                {/* The same Next up every guest sees, with the settings editable inside it. */}
-                <SelectedGame lobby={lobby} rules client={client} />
               </section>
             ) : lobby.selectedGameId ? (
               <SelectedGame lobby={lobby} seating rules />

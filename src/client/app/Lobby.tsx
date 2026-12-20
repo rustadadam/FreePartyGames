@@ -1,6 +1,6 @@
 // Lobby building blocks shared by the screen and phone views:
 // the player wall, the game picker, the host bar, and the selected-game card.
-import type { JSX } from 'preact';
+import { Fragment, type ComponentChildren, type JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Gamepad2 } from 'lucide-preact';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
@@ -153,7 +153,11 @@ function playersLabel(m: Manifest): string {
 }
 
 /** `compact`: title-only chips (the TV, where seven full cards do not fit beside a wall of players). */
-export function GamePicker({ lobby, client, compact }: { lobby: Lobby; client: RoomClient; compact?: boolean }) {
+/**
+ * The host's game list. Tapping the picked game again clears it (in the lobby). `open` is drawn
+ * right under the picked card (the phone's Next up), so its details unfold where the tap was.
+ */
+export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; client: RoomClient; compact?: boolean; open?: ComponentChildren }) {
   const selRef = useRef<HTMLButtonElement>(null);
   // Phone: keep the picked game in view above the docked Start (scroll-margin in shell.css), when
   // it is picked (here or on the TV) and when the phone turns. Only a width change counts as a
@@ -176,7 +180,7 @@ export function GamePicker({ lobby, client, compact }: { lobby: Lobby; client: R
       <div class={`picker${compact ? ' picker-compact' : ''}`} role="radiogroup" aria-label="Choose a game">
         {lobby.games.map((g) => {
           const on = g.id === lobby.selectedGameId;
-          return (
+          const card = (
             <button
               key={g.id}
               ref={on ? selRef : undefined}
@@ -185,7 +189,7 @@ export function GamePicker({ lobby, client, compact }: { lobby: Lobby; client: R
               aria-checked={on}
               data-game={g.id}
               class={`picker-card${on ? ' is-on' : ''}`}
-              onClick={() => client.host({ type: 'selectGame', gameId: g.id })}
+              onClick={() => client.host({ type: 'selectGame', gameId: on && lobby.phase === 'lobby' ? null : g.id })}
             >
               <span class="picker-title">{g.title}</span>
               <span class="picker-tag">{g.tagline}</span>
@@ -193,6 +197,14 @@ export function GamePicker({ lobby, client, compact }: { lobby: Lobby; client: R
                 {playersLabel(g)} · {g.estMinutes} min{g.hidden ? ' · dev' : ''}
               </span>
             </button>
+          );
+          return on && open ? (
+            <Fragment key={g.id}>
+              {card}
+              <div class="picker-open">{open}</div>
+            </Fragment>
+          ) : (
+            card
           );
         })}
       </div>

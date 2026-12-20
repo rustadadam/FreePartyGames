@@ -580,6 +580,25 @@ button.host-option:active:not(:disabled) {
   gap: var(--s3);
 }
 
+/* Phone: the picked game's Next up unfolds right under its card, across the whole list. */
+.picker-open {
+  grid-column: 1 / -1;
+  animation: picker-open var(--d-pop) var(--ease-out);
+}
+
+@keyframes picker-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker-open {
+    animation: none;
+  }
+}
+
 .picker-card {
   display: grid;
   gap: var(--s1);
