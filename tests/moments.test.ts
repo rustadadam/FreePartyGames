@@ -112,3 +112,18 @@ describe('host moments', () => {
     expect(m('open')?.shots).toEqual([a]);
   });
 });
+
+// Every game with a host must hand its welcome to the curtain, or the Prince
+// stands silent while the curtain is down (Alphabet Soup once missed it).
+describe('curtain welcome', () => {
+  it('every hosted game exports welcome', async () => {
+    const { readdirSync, readFileSync, existsSync } = await import('node:fs');
+    const dir = 'src/games';
+    const missing = readdirSync(dir).filter((g) => {
+      const ui = `${dir}/${g}/ui.tsx`;
+      if (g.startsWith('_') || !existsSync(`${dir}/${g}/cast.ts`) || !existsSync(ui)) return false;
+      return !/welcome: moment/.test(readFileSync(ui, 'utf8'));
+    });
+    expect(missing).toEqual([]);
+  });
+});

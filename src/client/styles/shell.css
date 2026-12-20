@@ -2643,11 +2643,15 @@ button.host-option:active:not(:disabled) {
 .curtain-title {
   font-size: var(--t-xl);
   font-style: italic;
+  /* Room under the line for descenders (f, y, g) so the note below never clips them. */
+  line-height: 1.15;
+  padding-bottom: 0.12em;
   color: var(--parchment);
   text-shadow: 0 3px 12px rgb(0 0 0 / 0.6);
 }
 
 .curtain-note {
+  margin-top: var(--s2);
   color: color-mix(in srgb, var(--parchment) 80%, transparent);
   font-size: var(--t-s);
 }
