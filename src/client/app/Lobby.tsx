@@ -8,7 +8,7 @@ import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
 import { u } from '../kit/units';
 import type { RoomClient } from '../net/room';
-import { canEditSettings, GameSettingsCard, settingsSummary } from './Settings';
+import { canEditSettings, GameSettingsEditor, settingsSummary } from './Settings';
 import { useGameModule } from './useGameModule';
 
 /** Avatar size for a wall of `n` players: shrinks in steps so 30 fit (screen: --u, phone: px). */
@@ -153,8 +153,7 @@ function playersLabel(m: Manifest): string {
 }
 
 /** `compact`: title-only chips (the TV, where seven full cards do not fit beside a wall of players). */
-export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby; client: RoomClient; showRules?: boolean; compact?: boolean }) {
-  const sel = lobby.games.find((g) => g.id === lobby.selectedGameId);
+export function GamePicker({ lobby, client, compact }: { lobby: Lobby; client: RoomClient; compact?: boolean }) {
   const selRef = useRef<HTMLButtonElement>(null);
   // Phone: keep the picked game in view above the docked Start (scroll-margin in shell.css), when
   // it is picked (here or on the TV) and when the phone turns. Only a width change counts as a
@@ -197,17 +196,7 @@ export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby
           );
         })}
       </div>
-      {showRules && sel && <GameRules id={sel.id} />}
     </>
-  );
-}
-
-function GameRules({ id }: { id: string }) {
-  return (
-    <div class="picker-rules" data-game={id}>
-      <span class="eyebrow">How to play</span>
-      <LazyRules id={id} />
-    </div>
   );
 }
 
@@ -243,7 +232,7 @@ export function SelectedGame({ lobby, seating, rules, client }: { lobby: Lobby; 
         {g.estMinutes} min
       </span>
       {canEditSettings(lobby, client) ? (
-        <GameSettingsCard lobby={lobby} client={client} inline />
+        <GameSettingsEditor lobby={lobby} client={client} />
       ) : (
         settingsSummary(lobby) && <span class="selected-settings">{settingsSummary(lobby)}</span>
       )}

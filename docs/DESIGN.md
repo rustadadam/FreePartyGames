@@ -191,8 +191,8 @@ can still join.
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
 one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
 steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened
-from the gear menu, and under the picker on the remote's phone). Phones that are not the remote
-still show the full rules under Next up, since they have nothing else to do while waiting.
+from the gear menu). Every phone, the remote's included, shows the full rules in its Next up
+card; on the remote's phone that card also holds the game's settings to change.
 
 **Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
 tapping a punch (host only) opens its actions. The picked game is scrolled into view above the
@@ -561,10 +561,10 @@ rejoins mid-game in Safari stays silent until someone taps it.
 **Settings, two places (owner decision).** Settings live where people already look, so finding
 them adds no click for anyone playing. **Game settings** (the rules of the picked game, its
 `settingsFields`) are part of the game's **Next up** card, one component with its name and
-tagline: the TV host edits them there, and everyone else reads them there as one line. The
-host's phone has no Next up card, so it shows the same editor (`GameSettingsCard`,
-`src/client/app/Settings.tsx`) as a card at the bottom of the lobby and under the results, so
-the host can change them before Play again. They are hidden during a game. **Room settings**
+tagline: the host edits them there (TV, or the host's phone, where Next up follows the game
+list; `GameSettingsEditor` in `src/client/app/Settings.tsx`, drawn inside `SelectedGame`), and
+everyone else reads them there as one line. After a game, the host's phone shows Next up under
+the results, so the host can change them before Play again. They are hidden during a game. **Room settings**
 (sound, voices, pop-ups, room actions) are in the gear menu, which reads **Settings** next to the
 gear in the lobby so it is easy to find.
 

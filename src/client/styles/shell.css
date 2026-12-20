@@ -630,15 +630,6 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-s);
 }
 
-.picker-rules {
-  display: grid;
-  gap: var(--s1);
-  margin-top: var(--s3);
-  padding: 0 var(--s2);
-  color: var(--muted);
-  font-size: var(--t-s);
-}
-
 .picker-meta {
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.8);
@@ -668,23 +659,14 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-s);
 }
 
+/* The host's settings editor, part of the Next up card: a hairline above it, no card of its own. */
 .game-settings {
+  grid-column: 1 / -1;
   display: grid;
   gap: var(--s1);
-  margin-top: var(--s3);
-  padding: var(--s3) var(--s4);
-  border-radius: var(--r-m);
-  background: var(--surface);
-}
-
-/* Inside Next up the editor is part of the card: no card of its own, a hairline above it. */
-.selected .game-settings-inline {
-  grid-column: 1 / -1;
   margin-top: var(--s2);
-  padding: var(--s3) 0 0;
+  padding-top: var(--s3);
   border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
 }
 
 .selected-settings {
@@ -1335,15 +1317,11 @@ button.host-option:active:not(:disabled) {
   overflow: hidden auto;
 }
 
-/* TV game settings: compact, inside the Next up card at the bottom of the lobby column. Fields sit in two columns,
-   hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
+/* TV game settings, inside Next up: fields sit in two columns, hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
    scrolls sideways. */
 .view-screen .game-settings {
   grid-template-columns: repeat(auto-fit, minmax(calc(36 * var(--u)), 1fr));
   gap: calc(0.6 * var(--u)) calc(3 * var(--u));
-}
-
-.view-screen .selected .game-settings-inline {
   margin-top: calc(0.8 * var(--u));
   padding-top: calc(1.2 * var(--u));
 }
