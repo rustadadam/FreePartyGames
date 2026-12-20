@@ -99,14 +99,110 @@ canvas {
   white-space: nowrap;
 }
 
-/* ---- eyebrow: mono, uppercase, tracked ---- */
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: calc(var(--t-s) * 0.86);
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+/* ---- eyebrow: the one label voice, display face in small caps ---- */
+.eyebrow,
+.section-h {
+  font-family: var(--font-display);
+  font-size: var(--t-s);
+  font-weight: 600;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.09em;
   color: var(--muted);
+}
+
+/* ---- the style system (docs/DESIGN.md, Style system) ----
+   Every card, sheet and menu is one surface: velvet, a faint sheen, one hairline of gold-tinted
+   edge, the same corner and the same soft lift. Components add layout only, never their own
+   border, background, radius or shadow. */
+.surface,
+.picker-card,
+.selected,
+.menu-panel,
+.host-option,
+.results-row,
+.toast {
+  border: var(--edge-w) solid var(--edge);
+  border-radius: var(--r-m);
+  background: var(--sheen), var(--surface);
+  box-shadow: var(--lift);
+}
+
+/* Gold means "this one": the picked or chosen thing gets a gold edge, nothing else. */
+.is-picked,
+.picker-card.is-on,
+.selected,
+.host-option.is-open {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 calc(var(--pick-w) - var(--edge-w)) var(--accent), var(--lift);
+}
+
+/* The crown marks the picked game (and the winner): a small gold badge sitting on the top right
+   corner, outside the content, so it never covers a title. */
+.crowned,
+.picker-card.is-on {
+  position: relative;
+}
+
+.crowned::after,
+.picker-card.is-on::after {
+  content: '';
+  position: absolute;
+  top: -0.5em;
+  right: -0.4em;
+  width: 1.2em;
+  height: 1.2em;
+  background: var(--accent);
+  filter: drop-shadow(0 1px 1px rgb(6 2 18 / 0.9));
+  -webkit-mask: var(--crown-mark) center / contain no-repeat;
+  mask: var(--crown-mark) center / contain no-repeat;
+  animation: settle var(--d-pop) var(--ease-settle);
+}
+
+/* Controls share one look: a dark well with the same edge; on/selected fills with gold. */
+.control,
+.setting-option,
+.stepper-btn,
+.switch {
+  border: var(--edge-w) solid var(--edge);
+  background: var(--bg);
+  color: var(--text);
+  transition:
+    transform var(--d-fast) var(--ease-out),
+    background var(--d-fast),
+    border-color var(--d-fast),
+    color var(--d-fast);
+}
+
+.control[aria-checked='true'],
+.setting-option[aria-checked='true'],
+.switch-row[aria-checked='true'] .switch {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* One press: everything you can tap settles in slightly, the same way. */
+.btn:active:not(:disabled),
+.picker-card:active,
+button.host-option:active:not(:disabled),
+.setting-option:active,
+.stepper-btn:active:not(:disabled) {
+  transform: var(--press);
+}
+
+/* One entrance: things that appear fade up and settle. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
 }
 
 /* ---- buttons ---- */
@@ -117,23 +213,18 @@ canvas {
   gap: var(--s2);
   min-height: var(--tap);
   padding: 0 var(--s5);
-  border: 2px solid var(--line);
+  border: var(--edge-w) solid var(--edge);
   border-radius: var(--r-m);
-  background: var(--surface);
+  background: var(--sheen), var(--surface);
   font-weight: 700;
   font-size: var(--t-m);
   text-decoration: none;
-  box-shadow: 0 3px 0 rgb(10 5 24 / 0.65);
+  box-shadow: var(--lift);
   transition:
     transform var(--d-fast) var(--ease-out),
     box-shadow var(--d-fast) var(--ease-out),
     background var(--d-fast);
   user-select: none;
-}
-
-.btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 rgb(10 5 24 / 0.65);
 }
 
 .btn:disabled {
@@ -146,12 +237,7 @@ canvas {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000);
-}
-
-.btn-primary:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, #000);
+  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 70%, #000);
 }
 
 /* Not ready yet: a dashed outline in the accent over a faint tint, at full opacity, so it reads
@@ -160,6 +246,7 @@ canvas {
   opacity: 1;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-style: dashed;
+  border-width: var(--pick-w);
   border-color: color-mix(in srgb, var(--accent) 75%, transparent);
   color: var(--accent);
   box-shadow: none;
@@ -202,7 +289,7 @@ canvas {
   width: 100%;
   min-height: var(--tap);
   padding: 0 var(--s4);
-  border: 2px solid var(--line);
+  border: var(--edge-w) solid var(--edge);
   border-radius: var(--r-m);
   background: var(--bg);
   font-size: var(--t-m);

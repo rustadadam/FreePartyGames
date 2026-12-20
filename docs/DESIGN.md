@@ -25,9 +25,36 @@ The same letter is the hero on the home page (the code input *is* the letter), t
 of the screen lobby, and shrinks to a small gold-and-crimson sealed parchment tag in the phone
 header. Players are round "punches": a filled circle in their seat color with their initial.
 
-Everything else stays quiet—unselected game cards and host options share the calm crimson-velvet
-cloth surface with tactile button depth, lighting up in gilded gold only when chosen—while major
-display titles carry gold-and-crimson royal accents.
+Everything else stays quiet and is built from one small style system (below): one surface, one
+gold rule, one label voice, one mark, one way to press and move. The letter is the one ornate
+thing; the rest is calm, so the letter and the picked game stand out.
+
+## Style system (owner decision)
+
+The app should feel like one designed thing, not a set of royal ornaments. Its character comes
+from a few rules applied everywhere, not from decoration. New components (and every game's
+`ui.css`) use these pieces and add layout only; they never invent their own border, background,
+radius, shadow or press.
+
+1. **One surface.** Every card, sheet, menu and toast is the same velvet panel: `--surface` under
+   a faint `--sheen`, one hairline `--edge` (gold-tinted seam, `--edge-w`), `--r-m` corners and the
+   soft `--lift` shadow. In `base.css` the rule lists every surface (`.surface`, `.picker-card`,
+   `.selected`, `.menu-panel`, ...); a new one joins that list or takes the `surface` class. No
+   chunky offset shadows, no 2px borders, no flourishes.
+2. **Gold means "this one".** Gold marks only the picked or chosen thing (a gold `--pick-w` edge:
+   `.is-picked`, the picked game, Next up) and the one action to take (`.btn-primary`). Everything
+   else stays velvet and cream, so the eye always knows where to go.
+3. **One label voice.** Labels (`.eyebrow`, `.section-h`: "Next up", "Settings", "Guests") are
+   Fraunces in small caps, tracked, in `--muted`. Fraunces 800 for names and titles, the body face
+   for everything readable, Martian Mono only for numbers, codes and timers.
+4. **One mark.** The crown (`--crown-mark`, a mask in the accent) is the only signature mark. It
+   sits as a small badge on the picked game's corner and above the winner on the podium. Use it
+   nowhere else, so it stays special (`.crowned` adds it to an element).
+5. **One way to press and move.** Every control shares one look: a dark well with the same edge,
+   filling with gold when on (`.control`, `.setting-option`, `.stepper-btn`, `.switch`). Every tap
+   settles in with `--press`; things that appear `rise`; marks `settle` with `--ease-settle`.
+   Reduced motion turns these off (`base.css`).
+
 
 ## Voice and theme
 
@@ -131,7 +158,7 @@ Contrast: chalk on night 16:1, haze on night 8.8:1, night on crown 9.4:1, night 
 |---|---|---|---|
 | Display | **Fraunces** 800 | `--font-display` | Bold soft-serif with storybook warmth; reads cleanly from 3 m. Room codes, titles, the big call ("TAP!"), winner names. Never for paragraphs or buttons. |
 | Body / UI | **Atkinson Hyperlegible Next** 400, 700 | `--font-body` | Built for low-vision legibility: right for couch distance and small phones. Everything readable. |
-| Utility | **Martian Mono** 500 | `--font-mono` | Labels, eyebrows, timers, scores, the letter address/serial. Tabular by nature. Uppercase + tracking for eyebrows. |
+| Utility | **Martian Mono** 500 | `--font-mono` | Timers, scores, codes, the letter address/serial. Tabular by nature. Labels and eyebrows are not mono: see **Style system**. |
 
 All three are self-hosted from `@fontsource/*` (latin subset only, imported in `src/client/fonts.ts`), about 60 KB woff2 in total.
 

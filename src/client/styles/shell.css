@@ -243,12 +243,7 @@
   background: var(--ruby);
   border-color: #8f1735;
   color: var(--chalk);
-  box-shadow: 0 4px 0 #741028;
-}
-
-.btn-ink:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 #741028;
+  box-shadow: 0 10px 22px -12px #741028;
 }
 
 .ticket .input {
@@ -356,10 +351,6 @@
   gap: var(--s1);
   width: 100%;
   padding: var(--s4) var(--s5);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: 0 4px 0 rgb(10 5 24 / 0.65);
   text-align: left;
   transition:
     transform var(--d-fast) var(--ease-out),
@@ -367,17 +358,8 @@
     border-color var(--d-fast);
 }
 
-button.host-option:active:not(:disabled),
 .host-option-toggle:active {
-  transform: translateY(2px);
-}
-
-button.host-option:active:not(:disabled) {
-  box-shadow: 0 2px 0 rgb(10 5 24 / 0.65);
-}
-
-.host-option.is-open {
-  border-color: var(--accent);
+  transform: var(--press);
 }
 
 .host-option-toggle {
@@ -460,12 +442,7 @@ button.host-option:active:not(:disabled) {
   align-items: baseline;
   gap: var(--s2);
   margin-bottom: var(--s3);
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-size: calc(var(--t-s) * 0.86);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
+  /* Type: the eyebrow's label voice (base.css). */
 }
 
 .waiting,
@@ -578,6 +555,8 @@ button.host-option:active:not(:disabled) {
 .picker {
   display: grid;
   gap: var(--s3);
+  /* Room for the picked card's crown badge, which sits on its corner. */
+  padding: 0.5em 0.4em 0 0;
 }
 
 /* Phone: the picked game's Next up unfolds right under its card, across the whole list. */
@@ -603,29 +582,11 @@ button.host-option:active:not(:disabled) {
   display: grid;
   gap: var(--s1);
   padding: var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: 0 4px 0 rgb(10 5 24 / 0.65);
   text-align: left;
-  transition:
-    transform var(--d-fast) var(--ease-out),
-    box-shadow var(--d-fast) var(--ease-out),
-    border-color var(--d-fast),
-    background var(--d-fast);
-}
-
-.picker-card:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 rgb(10 5 24 / 0.65);
 }
 
 .picker-card.is-on {
-  border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  box-shadow:
-    inset 6px 0 0 var(--accent),
-    0 4px 0 rgb(10 5 24 / 0.65);
 }
 
 /* Clear the sticky header and the docked Start when the picked card is scrolled into view. */
@@ -659,9 +620,6 @@ button.host-option:active:not(:disabled) {
   display: grid;
   gap: var(--s2);
   padding: var(--s4) var(--s5);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: inset 6px 0 0 var(--accent);
 }
 
 .selected-title {
@@ -958,7 +916,7 @@ button.host-option:active:not(:disabled) {
   width: var(--tap);
   height: var(--tap);
   padding: 0;
-  border: 2px solid var(--line);
+  border: var(--edge-w) solid var(--edge);
   border-radius: 50%;
   background: var(--surface);
   color: var(--muted);
@@ -1000,10 +958,6 @@ button.host-option:active:not(:disabled) {
   display: grid;
   gap: var(--s4);
   padding: var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: 0 20px 40px -10px rgb(0 0 0 / 0.6);
   overflow-y: auto;
 }
 
@@ -1097,9 +1051,7 @@ button.host-option:active:not(:disabled) {
   width: var(--tap);
   height: var(--tap);
   padding: 0;
-  border: 2px solid var(--line);
   border-radius: 50%;
-  background: var(--bg);
   font-size: 1.4em;
   font-weight: 700;
   line-height: 1;
@@ -1141,21 +1093,11 @@ button.host-option:active:not(:disabled) {
 .setting-option {
   min-height: 44px;
   padding: var(--s2) var(--s3);
-  border: 2px solid var(--line);
   border-radius: var(--r-s);
-  background: var(--bg);
-  color: var(--text);
   font-size: var(--t-s);
   font-weight: 700;
   line-height: 1.2;
   touch-action: manipulation;
-  transition: background var(--d-fast), border-color var(--d-fast), color var(--d-fast);
-}
-
-.setting-option[aria-checked='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
 }
 
 .view-screen .menu-choice-field {
@@ -1178,10 +1120,7 @@ button.host-option:active:not(:disabled) {
   position: relative;
   width: 2.9em;
   height: 1.7em;
-  border: 2px solid var(--line);
   border-radius: 999px;
-  background: var(--bg);
-  transition: background var(--d-fast), border-color var(--d-fast);
 }
 
 .switch-knob {
@@ -1200,11 +1139,6 @@ button.host-option:active:not(:disabled) {
   opacity: 0.5;
   cursor: default;
 }
-.switch-row[aria-checked='true'] .switch {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
 .switch-row[aria-checked='true'] .switch-knob {
   background: var(--accent-ink);
   transform: translate(1.2em, -50%);
@@ -1948,6 +1882,18 @@ button.host-option:active:not(:disabled) {
   text-align: center;
 }
 
+/* The winner wears the crown, the system's one mark (base.css), above their face. */
+.podium-step.place-1 .podium-who::before {
+  content: '';
+  width: 1.6em;
+  height: 1.6em;
+  background: var(--gold);
+  -webkit-mask: var(--crown-mark) center / contain no-repeat;
+  mask: var(--crown-mark) center / contain no-repeat;
+  animation: settle var(--d-pop) var(--ease-settle) both;
+  animation-delay: var(--rise, 0ms);
+}
+
 .podium-faces {
   display: flex;
   flex-wrap: wrap;
@@ -2008,8 +1954,6 @@ button.host-option:active:not(:disabled) {
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s3);
-  border-radius: var(--r-m);
-  background: var(--surface);
 }
 
 .results-row.is-first .results-place {
@@ -2281,13 +2225,9 @@ button.host-option:active:not(:disabled) {
   z-index: 40;
   max-width: calc(100vw - 32px);
   padding: var(--s3) var(--s4);
-  border-radius: var(--r-m);
-  background: var(--surface-2);
-  border: 2px solid var(--line);
   transform: translateX(-50%);
   font-size: var(--t-s);
   font-weight: 700;
-  box-shadow: 0 12px 30px -8px rgb(0 0 0 / 0.6);
 }
 
 .ended,
@@ -2343,7 +2283,7 @@ button.host-option:active:not(:disabled) {
   place-items: center;
   width: 1.5em;
   height: 1.5em;
-  border: 2px solid var(--line);
+  border: var(--edge-w) solid var(--edge);
   border-radius: 50%;
 }
 .pack-tick.is-on {
@@ -2362,7 +2302,7 @@ button.host-option:active:not(:disabled) {
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 2px solid var(--line);
+  border: var(--edge-w) solid var(--edge);
   border-radius: 50%;
   background: var(--bg);
   color: var(--muted);
@@ -2396,7 +2336,7 @@ button.host-option:active:not(:disabled) {
   width: var(--tap);
   height: var(--tap);
   padding: 0;
-  border: 2px solid var(--line);
+  border: var(--edge-w) solid var(--edge);
   border-radius: 50%;
   background: var(--surface);
   touch-action: manipulation;
