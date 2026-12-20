@@ -232,11 +232,6 @@
   gap: var(--s4);
   width: 100%;
   min-height: 84px;
-  padding: var(--s3) var(--s4);
-  border: 3px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  color: var(--text);
   font-family: var(--font-body);
   font-size: var(--t-l);
   font-weight: 700;
@@ -249,10 +244,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.ll-pick.is-picked {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-}
+
 .ll-pick-check {
   flex: none;
   width: 36px;
@@ -290,7 +282,7 @@
   align-items: center;
   gap: var(--s2) var(--s3);
   padding: var(--s3);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   border-radius: var(--r-m);
   background: var(--stage);
 }

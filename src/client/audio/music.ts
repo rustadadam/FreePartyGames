@@ -231,7 +231,8 @@ export const music = new Music();
  * each time a game ends (or the room opens), so it keeps playing from results into the lobby.
  */
 export function useRoomMusic(lobby: Lobby | null, plays: boolean): void {
-  const key = lobby?.phase === 'playing' && lobby.currentGameId ? lobby.currentGameId : 'lobby';
+  // The game's song starts as the curtain falls, under the Prince's welcome.
+  const key = lobby?.phase === 'playing' && lobby.currentGameId ? lobby.currentGameId : (lobby?.curtain?.gameId ?? 'lobby');
   const song = useMemo(() => songFor(key), [key]);
   const url = plays && lobby ? song : null;
   useEffect(() => music.play(url), [url]);

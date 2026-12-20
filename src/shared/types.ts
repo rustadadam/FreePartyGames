@@ -122,7 +122,15 @@ export interface LastResult extends GameResult {
 }
 
 export type RoomMode = 'screen' | 'hostPlayer';
-export type Phase = 'lobby' | 'playing' | 'results';
+/** `curtain`: the game is picked and about to begin; the stage curtain is closed while the host welcomes everyone. */
+export type Phase = 'lobby' | 'curtain' | 'playing' | 'results';
+
+/** The stage curtain before a game: which game, when it begins (server ms), and whether this room's first time with it. */
+export interface Curtain {
+  gameId: string;
+  until: number;
+  first: boolean;
+}
 
 export interface Lobby {
   code: string;
@@ -146,6 +154,8 @@ export interface Lobby {
   pack: LobbyPack | null;
   /** Game being played (or whose results are showing). */
   currentGameId: string | null;
+  /** Set while `phase` is `curtain`. */
+  curtain: Curtain | null;
   /** Player ids seated in the current game. Players who joined later wait for the next one. */
   inGame: string[];
   games: Manifest[];

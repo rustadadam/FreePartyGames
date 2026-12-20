@@ -78,6 +78,7 @@ export function scoreMarker(marker: Point & { ring: Ring }, truth: Point, mult: 
   return { pts, dead, dist };
 }
 
-/** The first look starts with the Prince's welcome: the feast and its timer wait this long, so he
- * covers neither (docs/DESIGN.md, the host never covers the game). */
-export const INTRO_MS = 9500;
+/** How long the first look holds the feast back for the Prince's welcome. Zero now that he welcomes
+ * everyone over the closed curtain before the game begins (app/Curtain.tsx); kept so a game can
+ * still hold its first screen if it ever needs to. */
+export const INTRO_MS = 0;

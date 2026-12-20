@@ -49,10 +49,7 @@
   vertical-align: baseline;
 }
 .ww-q-l {
-  padding: calc(3 * var(--u)) calc(4 * var(--u));
-  border-radius: var(--r-l);
-  background: var(--stage);
-  border: 2px solid var(--line);
+  padding: calc(3 * var(--u)) 0;
 }
 .ww-q-l .ww-q-text {
   font-size: calc(4.4 * var(--u));
@@ -156,11 +153,6 @@
   align-items: center;
   gap: var(--s3);
   min-height: 52px;
-  padding: var(--s2) var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  color: var(--text);
   font: inherit;
   font-size: var(--t-m);
   font-weight: 700;
@@ -168,7 +160,7 @@
   touch-action: manipulation;
 }
 .ww-choice:active:not(:disabled) {
-  transform: translateY(2px);
+  opacity: 0.7;
 }
 .ww-choice .ww-badge {
   font-size: 15px;
@@ -193,22 +185,16 @@
 }
 .ww-choices.is-many .ww-choice {
   min-height: 48px;
-  padding: var(--s1) var(--s3);
+  padding: var(--s1) 2px;
   font-size: 16px;
 }
-/* The one highlighted state: your pick. */
-.ww-choice.is-mine {
-  border-color: var(--accent);
-  border-width: 3px;
-  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
-}
+/* The one highlighted state: your pick (g-entry is-on, in the TSX). */
 .ww-choice.is-mine .ww-choice-icon {
   color: var(--accent);
 }
 /* Your own fib: there, but out of play. */
 .ww-choice.is-own {
-  border-style: dashed;
-  background: transparent;
+  border-bottom-style: dashed;
   color: var(--muted);
   opacity: 0.6;
 }
@@ -228,16 +214,11 @@
   align-items: center;
   column-gap: var(--s3);
   row-gap: var(--s1);
-  padding: var(--s3) var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
 }
 .ww-card.is-fib {
   grid-template-areas:
     'lead text end'
     '. stamp .';
-  border-left: 6px solid var(--accent-2);
 }
 .ww-card p {
   margin: 0;
@@ -322,12 +303,14 @@
   pointer-events: none;
 }
 .ww-card.is-truth {
-  border-color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+  border-bottom: 2px solid var(--ok);
+}
+.ww-card.is-truth .ww-card-text {
+  color: var(--ok);
+  font-style: italic;
 }
 .ww-card.is-mine {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  border-bottom-color: var(--accent);
 }
 
 /* A phone with a TV: the verdict, your pick, and where the points came from. */
@@ -346,15 +329,11 @@
   width: 100%;
   display: grid;
   gap: var(--s1);
-  padding: var(--s3) var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
   text-align: center;
 }
 .ww-picked-card.is-truth {
   border-color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 14%, var(--surface));
+  color: var(--ok);
 }
 .ww-picked-text {
   display: flex;
@@ -390,7 +369,7 @@
 .ww-verdict.is-missed {
   background: var(--surface);
   color: var(--muted);
-  border: 3px solid var(--line);
+  border: 1px solid var(--rule);
 }
 
 /* ---- the TV ---- */
@@ -513,8 +492,8 @@
 }
 /* The real answer stands out bigger than the fibs without crowding the source off the bottom. */
 .ww-reveal.is-l .ww-card.is-truth {
-  padding: calc(1.4 * var(--u)) calc(2.6 * var(--u));
-  border-width: calc(0.4 * var(--u));
+  padding: calc(1.4 * var(--u)) 2px;
+  border-bottom-width: calc(0.4 * var(--u));
 }
 .ww-reveal.is-l .ww-card.is-truth .ww-card-text {
   font-size: calc(4.4 * var(--u));

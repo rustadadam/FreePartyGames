@@ -64,6 +64,7 @@ export class RoomDO extends DurableObject<Env> {
       games: serverGames,
       now: () => Date.now(),
       dev: this.env.DEV_BOTS === '1',
+      curtain: true,
       gameStarted: (gameId, playerCount) => this.writeUsage('start', gameId, playerCount, 0),
       gameEnded: (gameId, playerCount, startedAt, endedAt) =>
         this.writeUsage('end', gameId, playerCount, Math.max(0, (endedAt - startedAt) / 1000)),

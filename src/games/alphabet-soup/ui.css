@@ -494,10 +494,8 @@
   align-items: center;
   gap: calc(3 * var(--u));
   min-height: 0;
-  padding: 0 calc(2.4 * var(--u));
-  border-left: var(--u) solid var(--grp);
-  border-radius: calc(1.4 * var(--u));
-  background: var(--surface);
+  padding: 0 2px;
+  border-bottom-color: var(--grp);
 }
 .as-noodles.is-tv {
   --tile: min(calc((100cqh - (var(--rows) - 1) * 1.6 * var(--u)) / var(--rows) * 0.82), 9cqw);

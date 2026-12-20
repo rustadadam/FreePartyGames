@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createHarness, findLeaks, recordViews, type TestClient } from '../src/core/testkit';
-import { Room, LEAVE_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
+import { Room, CURTAIN_BACK_MS, CURTAIN_MS, LEAVE_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
 import { CODE_ALPHABET, generateCode, isValidCode, normalizeCode } from '../src/shared/roomCode';
@@ -203,6 +203,49 @@ describe('host controls', () => {
     h.send(host, { type: 'host', cmd: { type: 'start' } });
     expect(host.last('error')?.code).toBe('bad_command'); // 1 < minPlayers
     expect(h.lobby().phase).toBe('lobby');
+  });
+
+  it('the curtain holds the game until it rises, shorter on a replay', () => {
+    const h = createHarness({ curtain: true });
+    const host = h.join('Host');
+    h.join('P1');
+    h.join('P2');
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(h.lobby().phase).toBe('curtain');
+    expect(h.lobby().curtain).toMatchObject({ gameId: GAME, first: true });
+    expect(h.lobby().currentGameId).toBeNull();
+    // Locked while it is down.
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: null } });
+    expect(host.last('error')?.code).toBe('bad_command');
+    h.clock.advance(CURTAIN_MS - 1);
+    h.room.fireDueTimers();
+    expect(h.lobby().phase).toBe('curtain');
+    h.clock.advance(1);
+    h.room.fireDueTimers();
+    expect(h.lobby().phase).toBe('playing');
+    expect(h.lobby().currentGameId).toBe(GAME);
+    expect(h.lobby().curtain).toBeNull();
+    // A replay: a short welcome back, and Skip raises it at once.
+    h.send(host, { type: 'host', cmd: { type: 'returnToLobby' } });
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    expect(h.lobby().curtain).toMatchObject({ first: false });
+    expect(h.lobby().curtain!.until - h.clock.now()).toBe(CURTAIN_BACK_MS);
+    h.send(host, { type: 'host', cmd: { type: 'skip' } });
+    expect(h.lobby().phase).toBe('playing');
+  });
+
+  it('a curtain that rises on too few players goes back to the lobby', () => {
+    const h = createHarness({ curtain: true });
+    const host = h.join('Host');
+    const p1 = h.join('P1');
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    h.send(p1, { type: 'leave' });
+    h.clock.advance(CURTAIN_MS);
+    h.room.fireDueTimers();
+    expect(h.lobby().phase).toBe('lobby');
+    expect(h.lobby().curtain).toBeNull();
   });
 
   it('the host can clear the picked game in the lobby', () => {

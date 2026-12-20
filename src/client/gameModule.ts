@@ -1,6 +1,7 @@
 // What a game's ui.tsx default-exports. Loaded lazily through src/games/registry.client.ts.
 import type { FunctionComponent } from 'preact';
 import type { Lobby } from '../shared/types';
+import type { CameoCue } from './kit/Cameo';
 
 /** Asset id -> data, filled as `assets` messages arrive. */
 export type AssetMap = Record<string, unknown>;
@@ -27,4 +28,10 @@ export interface ClientGameModule {
   Player: FunctionComponent<PlayerProps>;
   Screen: FunctionComponent<ScreenProps>;
   Rules: FunctionComponent;
+  /**
+   * The host's opening, played over the closed curtain before the game begins (app/Curtain.tsx):
+   * the full `welcome` the room's first time with the game, a short `back` after. Returns the
+   * figure to show on the TV. The game's cast.ts `moment` (defineMoments with HOST_MOMENTS).
+   */
+  welcome?: (name: 'welcome' | 'back', p?: { sure?: boolean }) => CameoCue | null;
 }

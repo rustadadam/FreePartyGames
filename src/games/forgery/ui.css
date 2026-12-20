@@ -121,10 +121,6 @@
   align-items: center;
   gap: var(--s3);
   min-height: 72px;
-  padding: var(--s3) var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
 }
 .fg-secret-text {
   flex: 1;
@@ -145,7 +141,7 @@
   place-items: center;
   width: 48px;
   height: 48px;
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   border-radius: 50%;
   background: var(--surface-2);
   color: var(--text);
@@ -543,7 +539,7 @@
   padding: calc(2 * var(--u));
   border-radius: var(--r-l);
   background: var(--surface);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
 }
 .fg-reveal.is-tv .fg-tally {
   gap: calc(0.8 * var(--u));

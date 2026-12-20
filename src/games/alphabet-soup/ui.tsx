@@ -24,7 +24,7 @@ import type {
   ScreenProps,
 } from "../../client/gameModule";
 import { hostPlayer, hostScreen } from "../../client/cast/withHost";
-import { useHost } from "./cast";
+import { moment, useHost } from "./cast";
 import type { Lobby } from "../../shared/types";
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { ASAction, ASView, GroupView } from "./logic";
@@ -410,7 +410,7 @@ function Screen({ view, lobby }: ScreenProps<ASView>) {
             interval={700}
             startAt={(view.deadline ?? 0) - REVEAL_MS + 400}
             items={byPlace(view.groups).map(({ g, i }) => (
-              <div key={i} class="as-tvrow" style={grp(g.color)}>
+              <div key={i} class="g-entry as-tvrow" style={grp(g.color)}>
                 <Noodles letters={(g.word ?? "").split("")} size="tv" />
                 <div class="as-tvrow-who">
                   {(g.members ?? []).map((id) => {
@@ -463,4 +463,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;

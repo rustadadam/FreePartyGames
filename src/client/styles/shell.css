@@ -2518,3 +2518,155 @@ button.host-option:active:not(:disabled) {
   background: none;
   color: var(--muted);
 }
+
+/* ---- The curtain: between Start and the game (app/Curtain.tsx, docs/DESIGN.md "The curtain") ----
+   Two velvet halves sweep shut from the wings, the game's name hangs on the bill between them,
+   and they part a moment before the game begins (--curtain-open, CURTAIN_OPEN_MS). */
+.curtain {
+  --curtain-open: 1600ms;
+  --fold: repeating-linear-gradient(90deg,
+      rgb(0 0 0 / 0.34) 0,
+      rgb(0 0 0 / 0.06) 2.2%,
+      rgb(255 255 255 / 0.07) 3.6%,
+      rgb(0 0 0 / 0.08) 5%,
+      rgb(0 0 0 / 0.34) 7%);
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.curtain-screen {
+  position: absolute;
+}
+
+/* Phones: the curtain is a band across the top, and the game's How to play reads under it. */
+.curtain-page {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+}
+
+.curtain-phone {
+  position: relative;
+  height: 34vh;
+  min-height: 180px;
+  margin: calc(-1 * var(--phone-pad-t)) calc(-1 * var(--gutter)) 0;
+}
+
+.curtain-rules {
+  animation: rise var(--d-pop) var(--ease-out) 300ms backwards;
+}
+
+.curtain-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 51%;
+  background:
+    var(--fold),
+    linear-gradient(180deg, color-mix(in srgb, var(--curtain) 80%, #000), var(--curtain) 30%, color-mix(in srgb, var(--curtain) 70%, #000));
+  box-shadow: inset 0 -40px 60px -30px rgb(0 0 0 / 0.6);
+  transition: transform var(--curtain-open) cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.curtain-left {
+  left: 0;
+  transform-origin: left center;
+  /* backwards, not both: once shut, the half's own transform rules again, so the parting below
+     transitions instead of jumping (a held animation would override it). */
+  animation: curtain-shut-left 900ms var(--ease-out) backwards;
+}
+
+.curtain-right {
+  right: 0;
+  transform-origin: right center;
+  animation: curtain-shut-right 900ms var(--ease-out) backwards;
+}
+
+/* Parting: each half gathers into its wing. */
+.is-opening .curtain-left {
+  transform: translateX(-100%) scaleX(0.6);
+}
+
+.is-opening .curtain-right {
+  transform: translateX(100%) scaleX(0.6);
+}
+
+@keyframes curtain-shut-left {
+  from {
+    transform: translateX(-100%) scaleX(0.6);
+  }
+}
+
+@keyframes curtain-shut-right {
+  from {
+    transform: translateX(100%) scaleX(0.6);
+  }
+}
+
+/* The valance: a short fixed drape along the top with a gilt trim, which never moves. */
+.curtain-valance {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 9%;
+  min-height: 36px;
+  background: var(--fold), color-mix(in srgb, var(--curtain) 85%, #000);
+  border-bottom: 3px solid var(--gilt);
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.7);
+  z-index: 2;
+  transition: transform var(--curtain-open) cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* As the halves part, the valance is drawn up out of sight. */
+.is-opening .curtain-valance {
+  transform: translateY(-110%);
+}
+
+/* The bill hung on the curtain: what plays tonight. */
+.curtain-bill {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+  padding: 0 var(--gutter);
+  text-align: center;
+  transition: opacity 500ms var(--ease-out);
+  animation: rise var(--d-pop) var(--ease-out) 500ms backwards;
+}
+
+.curtain-bill .eyebrow {
+  color: var(--gilt);
+}
+
+.curtain-title {
+  font-size: var(--t-xl);
+  font-style: italic;
+  /* Room under the line for descenders (f, y, g) so the note below never clips them. */
+  line-height: 1.15;
+  padding-bottom: 0.12em;
+  color: var(--parchment);
+  text-shadow: 0 3px 12px rgb(0 0 0 / 0.6);
+}
+
+.curtain-note {
+  margin-top: var(--s2);
+  color: color-mix(in srgb, var(--parchment) 80%, transparent);
+  font-size: var(--t-s);
+}
+
+.is-opening .curtain-bill {
+  opacity: 0;
+}
+
+.view-screen .curtain-title {
+  font-size: var(--t-mega);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

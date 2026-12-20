@@ -246,7 +246,7 @@
   padding: var(--s2);
   border-radius: var(--r-m);
   background: linear-gradient(160deg, var(--cb-cork), var(--cb-cork-grain));
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
 }
 
 .cb-slot-empty {
@@ -335,7 +335,7 @@
   overflow: hidden;
   border-radius: var(--r-m);
   background: radial-gradient(circle at 40% 35%, var(--cb-cork), var(--cb-cork-grain));
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   box-shadow: inset 0 0 24px rgb(0 0 0 / 0.45);
   user-select: none;
   container-type: inline-size;
@@ -494,7 +494,7 @@
   justify-items: center;
   padding: 6px;
   border-radius: var(--r-s);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--text);
   text-align: center;
@@ -567,7 +567,7 @@
   aspect-ratio: 1;
   border-radius: var(--r-m);
   overflow: hidden;
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
 }
 
 .cb-zoom-scroll {
@@ -639,7 +639,7 @@
   display: inline-grid;
   place-items: center;
   border-radius: var(--r-s);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--text);
   touch-action: manipulation;
@@ -778,7 +778,7 @@
   min-height: var(--tap);
   padding: var(--s2);
   border-radius: var(--r-m);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--text);
   text-align: left;
@@ -872,7 +872,7 @@
   align-content: start;
   padding: 5px 5px 6px;
   border-radius: var(--r-s);
-  border: 3px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--cb-frame);
   color: var(--cb-ink);
   touch-action: manipulation;
@@ -931,7 +931,7 @@
   width: 100%;
   padding: var(--s2);
   border-radius: var(--r-m);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--surface);
   color: var(--text);
   text-align: left;
@@ -992,7 +992,7 @@
   padding: var(--s3);
   border-radius: var(--r-m);
   background: var(--surface);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
 }
 
 .cb-tally-card.is-win {

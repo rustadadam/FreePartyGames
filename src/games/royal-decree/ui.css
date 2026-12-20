@@ -25,7 +25,7 @@
   gap: var(--s3);
   padding: var(--s4);
   overflow: hidden;
-  border: 4px solid var(--line);
+  border: 4px solid var(--rule); /* the pad's state colours this frame (is-live, is-freeze) */
   border-radius: var(--r-l);
   background: var(--stage);
   text-align: center;
@@ -200,7 +200,7 @@
   width: var(--rd-tile);
   height: var(--rd-tile);
   padding: calc(var(--rd-tile) * 0.16);
-  border: 3px solid var(--line);
+  border: 1px solid var(--rule);
   border-radius: var(--r-m);
   background: var(--surface);
   color: var(--text);

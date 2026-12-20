@@ -234,27 +234,54 @@
   color: var(--highlight);
 }
 
+/* ---- The playbill pieces (docs/DESIGN.md, Lobby, the playbill): what a game draws instead of boxes ----
+   g-notice: a notice printed between two gilt rules (a prompt, a question, a verdict).
+   g-entry: one printed line on a gilt rule (an answer, a card in a list); .is-on is the chosen one,
+   gold italic over a gold rule. Kit pieces join these lists rather than restating them. */
+.g-notice,
+.k-prompt,
+.g-panel {
+  padding: var(--s4) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+}
+.g-entry,
+.k-vote-opt {
+  padding: var(--s3) 2px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+.g-entry.is-on,
+.k-vote-opt.is-chosen {
+  border-bottom: 2px solid var(--accent);
+  color: var(--accent);
+  font-style: italic;
+  opacity: 1;
+}
+
 /* ---- PromptCard ---- */
 .k-prompt {
   position: relative;
   display: grid;
   gap: var(--s3);
-  padding: var(--s5);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  border: 2px solid var(--line);
-  /* punched corner, the ticket motif */
-  -webkit-mask: radial-gradient(circle at top right, transparent 14px, #000 15px);
-  mask: radial-gradient(circle at top right, transparent 14px, #000 15px);
 }
+.k-prompt > .k-prompt-head .eyebrow {
+  color: var(--gilt);
+}
+/* The accent prompt is the one that matters now: its rules and words take the game's accent. */
 .k-prompt-accent {
-  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent-ink);
+  color: var(--accent);
 }
-.k-prompt-accent .eyebrow {
-  color: inherit;
-  opacity: 0.75;
+.k-prompt-accent .k-prompt-body {
+  font-style: italic;
 }
 .k-prompt-head {
   display: flex;
@@ -281,7 +308,7 @@
   min-height: 44px;
   min-width: 64px;
   padding: 0 var(--s3);
-  border: 2px solid currentColor;
+  border: 1px solid currentColor;
   border-radius: 999px;
   background: transparent;
   font-family: var(--font-mono);
@@ -349,15 +376,11 @@
 .k-vote-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* Options are g-entry lines (above). */
 .k-vote-opt {
   display: grid;
   gap: var(--s2);
   min-height: var(--tap);
-  padding: var(--s3) var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  text-align: left;
   transition:
     transform var(--d-fast) var(--ease-out),
     border-color var(--d-fast),
@@ -370,11 +393,7 @@
   opacity: 0.45;
   cursor: default;
 }
-.k-vote-opt.is-chosen {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-  opacity: 1;
-}
+
 .k-vote-media {
   display: block;
   border-radius: var(--r-s);
@@ -538,7 +557,7 @@
   width: 44px;
   height: 44px;
   border-radius: var(--r-s);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   background: var(--surface);
   padding: 0;
 }
@@ -631,12 +650,6 @@
 .g-muted {
   color: var(--muted);
 }
-.g-panel {
-  padding: var(--s4);
-  border-radius: var(--r-m);
-  background: var(--stage);
-  border: 2px solid var(--line);
-}
 .g-list {
   display: grid;
   gap: var(--s2);
@@ -645,9 +658,8 @@
   list-style: none;
 }
 .g-list > li {
-  padding: var(--s2) var(--s3);
-  border-radius: var(--r-s);
-  background: var(--surface);
+  padding: var(--s2) 2px;
+  border-bottom: var(--rule-dot);
 }
 /* How-to-play page (RulesSheet): the story reads at full strength, the steps sit beneath it. */
 .k-rules {
@@ -656,8 +668,7 @@
   align-content: start;
 }
 .k-rules-story {
-  padding-left: var(--s3);
-  border-left: 3px solid var(--accent);
+  font-style: italic;
   color: var(--text);
   font-size: calc(var(--t-s) * 1.15);
   line-height: 1.5;
@@ -687,14 +698,14 @@
   color: var(--accent-ink);
   font-family: var(--font-display);
   font-size: var(--t-mega);
-  box-shadow: 0 8px 0 color-mix(in srgb, var(--accent) 50%, #000);
+  box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--accent) 70%, #000);
+  transition: transform var(--d-fast) var(--ease-out);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
 }
 .g-hit:active:not(:disabled) {
-  transform: translateY(6px);
-  box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 50%, #000);
+  transform: scale(0.98);
 }
 .g-hit:disabled {
   background: var(--surface);
@@ -819,7 +830,7 @@
   width: 44px;
   height: 44px;
   padding: 0;
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
   border-radius: 50%;
   background: transparent;
   color: var(--muted);

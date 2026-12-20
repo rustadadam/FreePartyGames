@@ -188,6 +188,16 @@ a horizontal ticket sits across the top above the full-width wall and picker. In
 owns the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
 can still join.
 
+**The curtain (owner decision).** Start lowers a stage curtain on every device (phase `curtain`,
+`src/client/app/Curtain.tsx`): two velvet halves sweep shut, the game's name hangs on the bill
+between them, and the Prince gives the game's welcome in front of it (`welcome` the room's first
+time with the game, `back` after; each game's module exports its `moment` as `welcome`). The game
+itself waits: the server begins it when the curtain rises, `CURTAIN_MS` (10 s) after Start, or
+`CURTAIN_BACK_MS` (5.5 s) on a replay, never more than 15 s. The halves part `CURTAIN_OPEN_MS`
+(1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part. Phones show the curtain as a band across the top, with the game's How to play under it to read while the Prince talks. A game's own `useHost` no longer
+plays an opening: its first phase starts after the welcome. Skip ahead raises the curtain at once;
+End game drops it and goes back to the lobby.
+
 **Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
 programme on the velvet, not as boxes, so it never fights the background. Games are printed
 entries, each on a faint gilt rule (`--rule`); the picked one is Fraunces italic in the accent over
@@ -195,6 +205,14 @@ a 2px accent rule. Next up is the programme's notice under a gilt rule: a gilt e
 italic, the tagline, then its settings, each line over a dotted rule (`--rule-dot`) with outlined
 gilt steppers. Start is the curtain: `--curtain` crimson lettered in parchment, in a gilt frame
 with a second rule just outside it. No cards, fills or shadows behind the list or Next up.
+
+**Games follow the playbill too.** A game's screens draw the kit's playbill pieces instead of their
+own boxes: `g-notice` (a prompt, question, secret or verdict between two gilt rules; `PromptCard`
+and `g-panel` are notices) and `g-entry` (one printed line on a gilt rule, for answers, picks and
+rows; `.is-on` is the chosen one, gold italic over an accent rule; `Vote` options are entries).
+A game keeps its palette and the parts that are truly its own (a canvas, a pad, a board, tiles).
+Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "brick" shadows;
+`tests/styles.test.ts` enforces that.
 
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
 one-line manifest tagline, both large enough to read from the couch. The story paragraph and the

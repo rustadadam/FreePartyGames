@@ -546,7 +546,7 @@
   padding: var(--s3);
   border-radius: var(--r-l);
   background: var(--surface);
-  border: 2px solid var(--line);
+  border: 1px solid var(--rule);
 }
 .cc-rank.is-top .cc-dish-card {
   box-shadow: 0 0 0 3px var(--accent-2);
