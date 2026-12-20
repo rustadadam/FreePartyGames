@@ -47,10 +47,10 @@ function Header({ view }: { view: SWView }) {
   );
 }
 
-/** The prompt, engraved on a plate. */
+/** The prompt, printed between two gilt rules like a chapter heading. */
 function Chapter({ view, size }: { view: SWView; size?: 'l' }) {
   return (
-    <PromptCard eyebrow={view.set} size={size ?? 'm'} tone="accent" class="sw-plate sw-chapter">
+    <PromptCard eyebrow={view.set} size={size ?? 'm'} tone="accent" class="sw-chapter">
       {view.prompt.text}
       <Temple class="sw-watermark" />
     </PromptCard>
@@ -60,7 +60,7 @@ function Chapter({ view, size }: { view: SWView; size?: 'l' }) {
 /** The category shrunk to a one-line strip, once the answers need the room. */
 function Strip({ view }: { view: SWView }) {
   return (
-    <div class="sw-plate sw-strip">
+    <div class="g-notice sw-strip">
       <Temple class="sw-strip-temple" />
       <span class="sw-strip-text">{view.prompt.text}</span>
     </div>
@@ -75,7 +75,7 @@ function Verses({ answers }: { answers: string[] }) {
   return (
     <ol class="sw-verses">
       {answers.map((t, i) => (
-        <li key={i} class="sw-plate sw-ans">
+        <li key={i} class="g-entry is-on sw-ans">
           <span class="sw-ans-text">{t}</span>
           <Check class="sw-ans-check" size={26} strokeWidth={3} aria-hidden="true" />
         </li>
@@ -176,7 +176,7 @@ function MatchPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
               <button
                 key={i}
                 type="button"
-                class={`sw-plate sw-word${on ? ' is-matched' : ''}${you.done ? ' is-locked' : ''}`}
+                class={`g-entry sw-word${on ? ' is-on' : ''}${you.done ? ' is-locked' : ''}`}
                 aria-pressed={on}
                 aria-disabled={you.done}
                 onClick={() => {
