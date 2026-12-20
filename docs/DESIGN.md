@@ -188,6 +188,14 @@ a horizontal ticket sits across the top above the full-width wall and picker. In
 owns the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
 can still join.
 
+**Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
+programme on the velvet, not as boxes, so it never fights the background. Games are printed
+entries, each on a faint gilt rule (`--rule`); the picked one is Fraunces italic in the accent over
+a 2px accent rule. Next up is the programme's notice under a gilt rule: a gilt eyebrow, the name in
+italic, the tagline, then its settings, each line over a dotted rule (`--rule-dot`) with outlined
+gilt steppers. Start is the curtain: `--curtain` crimson lettered in parchment, in a gilt frame
+with a second rule just outside it. No cards, fills or shadows behind the list or Next up.
+
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
 one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
 steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened

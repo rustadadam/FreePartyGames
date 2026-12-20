@@ -14,6 +14,8 @@
   --parchment-2: #e7d2a1;
   --ink: #22143a;
   --marquee: #ffd447;
+  --gilt: #d8b25c;
+  --curtain: #9e1b3a;
 
   /* podium steps (docs/DESIGN.md, Results) */
   --gold: #ffd447;
@@ -32,6 +34,9 @@
   --accent-2: var(--wax);
   --highlight: var(--marquee);
   --stage: var(--velvet);
+  /* the lobby playbill (docs/DESIGN.md, Lobby, the playbill): printed rules and lettering */
+  --rule: color-mix(in srgb, var(--gilt) 28%, transparent);
+  --rule-dot: 1px dotted color-mix(in srgb, var(--gilt) 40%, transparent);
   --danger: #ff7a59;
   --ok: #6fe3a1;
 

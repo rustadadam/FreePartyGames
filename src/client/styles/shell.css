@@ -577,12 +577,13 @@ button.host-option:active:not(:disabled) {
 
 .picker {
   display: grid;
-  gap: var(--s3);
+  gap: 0 var(--s4);
 }
 
 /* Phone: the picked game's Next up unfolds right under its card, across the whole list. */
 .picker-open {
   grid-column: 1 / -1;
+  padding: var(--s2) 0 var(--s4);
   animation: picker-open var(--d-pop) var(--ease-out);
 }
 
@@ -599,33 +600,29 @@ button.host-option:active:not(:disabled) {
   }
 }
 
+/* The playbill: the games are printed entries on the velvet, no boxes. Each sits on a faint
+   gilt rule; the picked one is set in gold italic over a gold rule. */
 .picker-card {
   display: grid;
   gap: var(--s1);
-  padding: var(--s4);
-  border: 2px solid var(--line);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: 0 4px 0 rgb(10 5 24 / 0.65);
+  padding: var(--s3) 2px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
   text-align: left;
   transition:
-    transform var(--d-fast) var(--ease-out),
-    box-shadow var(--d-fast) var(--ease-out),
-    border-color var(--d-fast),
-    background var(--d-fast);
+    opacity var(--d-fast),
+    border-color var(--d-fast);
 }
 
 .picker-card:active {
-  transform: translateY(2px);
-  box-shadow: 0 2px 0 rgb(10 5 24 / 0.65);
+  opacity: 0.7;
 }
 
 .picker-card.is-on {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-  box-shadow:
-    inset 6px 0 0 var(--accent),
-    0 4px 0 rgb(10 5 24 / 0.65);
+  border-bottom: 2px solid var(--accent);
 }
 
 /* Clear the sticky header and the docked Start when the picked card is scrolled into view. */
@@ -643,6 +640,7 @@ button.host-option:active:not(:disabled) {
 
 .picker-card.is-on .picker-title {
   color: var(--accent);
+  font-style: italic;
 }
 
 .picker-tag {
@@ -655,18 +653,23 @@ button.host-option:active:not(:disabled) {
   color: var(--muted);
 }
 
+/* Next up: the programme's notice, printed under a gilt rule, no box. */
 .selected {
   display: grid;
   gap: var(--s2);
-  padding: var(--s4) var(--s5);
-  border-radius: var(--r-m);
-  background: var(--surface);
-  box-shadow: inset 6px 0 0 var(--accent);
+  padding: var(--s4) 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+.selected > .eyebrow,
+.game-settings > .eyebrow {
+  color: var(--gilt);
 }
 
 .selected-title {
   font-size: var(--t-l);
-  color: var(--accent);
+  font-style: italic;
+  color: var(--text);
 }
 
 .selected-tag {
@@ -685,7 +688,12 @@ button.host-option:active:not(:disabled) {
   gap: var(--s1);
   margin-top: var(--s2);
   padding-top: var(--s3);
-  border-top: 1px solid var(--line);
+}
+
+/* Settings read like the programme's menu: one line each over a dotted rule. */
+.game-settings .menu-row,
+.game-settings .menu-choice-field {
+  border-bottom: var(--rule-dot);
 }
 
 .selected-settings {
@@ -703,6 +711,21 @@ button.host-option:active:not(:disabled) {
 .start {
   display: grid;
   gap: var(--s1);
+}
+
+/* Start is the curtain: crimson, lettered in parchment, in a gilt frame with a second rule
+   just outside it. Waiting, it keeps the dashed primary look (base.css). */
+.btn-start:not(:disabled) {
+  border: 1px solid var(--gilt);
+  border-radius: var(--r-s);
+  background: var(--curtain);
+  color: var(--parchment);
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  outline: 1px solid var(--rule);
+  outline-offset: 4px;
+  box-shadow: 0 12px 26px -12px rgb(116 16 40 / 0.95);
 }
 
 .start-note,
@@ -1097,9 +1120,10 @@ button.host-option:active:not(:disabled) {
   width: var(--tap);
   height: var(--tap);
   padding: 0;
-  border: 2px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--gilt) 65%, transparent);
   border-radius: 50%;
-  background: var(--bg);
+  background: none;
+  color: var(--gilt);
   font-size: 1.4em;
   font-weight: 700;
   line-height: 1;
@@ -1141,9 +1165,9 @@ button.host-option:active:not(:disabled) {
 .setting-option {
   min-height: 44px;
   padding: var(--s2) var(--s3);
-  border: 2px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--gilt) 50%, transparent);
   border-radius: var(--r-s);
-  background: var(--bg);
+  background: none;
   color: var(--text);
   font-size: var(--t-s);
   font-weight: 700;
@@ -1424,19 +1448,18 @@ button.host-option:active:not(:disabled) {
 }
 
 .view-screen .picker-card {
-  padding: calc(1.8 * var(--u)) calc(2 * var(--u));
-  border-radius: calc(1.6 * var(--u));
+  padding: calc(1.6 * var(--u)) 2px;
 }
 
 /* TV picker: title-only chips. The Next-up card carries the tagline, so games and a wall of
    players fit one screen. When the room is not crowded, chips and Start grow to fill the stage. */
 .screen-host .picker-compact {
   grid-template-columns: repeat(auto-fill, minmax(calc(22 * var(--u)), 1fr));
-  gap: calc(1.2 * var(--u));
+  gap: calc(0.2 * var(--u)) calc(3 * var(--u));
 }
 
 .view-screen .picker-compact .picker-card {
-  padding: calc(1.4 * var(--u)) calc(1.8 * var(--u));
+  padding: calc(1.2 * var(--u)) 2px;
 }
 
 .view-screen .picker-compact .picker-title {
@@ -1469,11 +1492,11 @@ button.host-option:active:not(:disabled) {
 
 .is-crowded .screen-host .picker-compact {
   grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
-  gap: calc(1.1 * var(--u));
+  gap: 0 calc(2.6 * var(--u));
 }
 
 .is-crowded .picker-compact .picker-card {
-  padding: calc(1.1 * var(--u)) calc(1.4 * var(--u));
+  padding: calc(1 * var(--u)) 2px;
 }
 
 .is-crowded .picker-compact .picker-title {
@@ -1492,7 +1515,7 @@ button.host-option:active:not(:disabled) {
   align-items: baseline;
   column-gap: calc(2 * var(--u));
   row-gap: calc(0.6 * var(--u));
-  padding: calc(1.4 * var(--u)) calc(3 * var(--u));
+  padding: calc(1.4 * var(--u)) 0 0;
 }
 
 .is-crowded .selected-meta,
@@ -1582,8 +1605,7 @@ button.host-option:active:not(:disabled) {
 }
 
 .view-screen .selected {
-  padding: calc(1.8 * var(--u)) calc(2.6 * var(--u));
-  border-radius: calc(1.6 * var(--u));
+  padding: calc(1.8 * var(--u)) 0 0;
 }
 
 /* TV Next-up: the name and the one-line tagline, couch-sized. The story lives in How to play. */
@@ -1640,19 +1662,19 @@ button.host-option:active:not(:disabled) {
   }
 
   .view-screen .picker-compact .picker-card {
-    padding: calc(1 * var(--u)) calc(1.6 * var(--u));
+    padding: calc(1 * var(--u)) 2px;
   }
 
   .is-crowded .screen-host .picker-compact {
-    gap: calc(0.8 * var(--u));
+    gap: 0 calc(2.2 * var(--u));
   }
 
   .is-crowded .picker-compact .picker-card {
-    padding: calc(1 * var(--u));
+    padding: calc(0.9 * var(--u)) 2px;
   }
 
   .view-screen .selected {
-    padding: calc(1.4 * var(--u)) calc(2.2 * var(--u));
+    padding: calc(1.4 * var(--u)) 0 0;
   }
 
   .view-screen .selected-tagline .selected-title {
@@ -1739,7 +1761,7 @@ button.host-option:active:not(:disabled) {
   }
 
   .view-screen .selected {
-    padding: calc(1.5 * var(--u)) calc(2.2 * var(--u));
+    padding: calc(1.5 * var(--u)) 0 0;
   }
 
   .view-screen .selected-tagline .selected-title {
