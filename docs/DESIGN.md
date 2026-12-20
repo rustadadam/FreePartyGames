@@ -31,30 +31,31 @@ thing; the rest is calm, so the letter and the picked game stand out.
 
 ## Style system (owner decision)
 
-The app should feel like one designed thing, not a set of royal ornaments. Its character comes
-from a few rules applied everywhere, not from decoration. New components (and every game's
-`ui.css`) use these pieces and add layout only; they never invent their own border, background,
-radius, shadow or press.
+The app should feel like one designed royal world, not a generic app in royal colours and not a
+pile of ornaments. Its character comes from a few rules applied everywhere. New components (and
+every game's `ui.css`) use these pieces and add layout only; they never invent their own border,
+background, radius, shadow or press.
 
-1. **One surface.** Every card, sheet, menu and toast is the same velvet panel: `--surface` under
-   a faint `--sheen`, one hairline `--edge` (gold-tinted seam, `--edge-w`), `--r-m` corners and the
-   soft `--lift` shadow. In `base.css` the rule lists every surface (`.surface`, `.picker-card`,
-   `.selected`, `.menu-panel`, ...); a new one joins that list or takes the `surface` class. No
-   chunky offset shadows, no 2px borders, no flourishes.
-2. **Gold means "this one".** Gold marks only the picked or chosen thing (a gold `--pick-w` edge:
-   `.is-picked`, the picked game, Next up) and the one action to take (`.btn-primary`). Everything
-   else stays velvet and cream, so the eye always knows where to go.
-3. **One label voice.** Labels (`.eyebrow`, `.section-h`: "Next up", "Settings", "Guests") are
-   Fraunces in small caps, tracked, in `--muted`. Fraunces 800 for names and titles, the body face
-   for everything readable, Martian Mono only for numbers, codes and timers.
-4. **One mark.** The crown (`--crown-mark`, a mask in the accent) is the only signature mark. It
-   sits as a small badge on the picked game's corner and above the winner on the podium. Use it
-   nowhere else, so it stays special (`.crowned` adds it to an element).
-5. **One way to press and move.** Every control shares one look: a dark well with the same edge,
-   filling with gold when on (`.control`, `.setting-option`, `.stepper-btn`, `.switch`). Every tap
-   settles in with `--press`; things that appear `rise`; marks `settle` with `--ease-settle`.
-   Reduced motion turns these off (`base.css`).
-
+1. **Velvet plaques in a gilt frame.** Every card, sheet, menu, toast and button is cut from the
+   same cloth (`--velvet-cloth`: velvet with a faint damask lattice), with an outer gilt edge
+   (`--edge`), a second faint gilt rule just inside it (`outline` at `--rule-in`), small classical
+   corners (`--r-m`, 6px on phones) and a deep soft lift (`--lift`). In `base.css` one rule lists
+   every surface (`.surface`, `.picker-card`, `.selected`, `.menu-panel`, `.btn`, ...); a new one
+   joins that list or takes the `surface` class. No rounded app corners, no chunky offset shadows.
+2. **The chosen thing turns to parchment.** The picked game, Next up and an open option become a
+   piece of the invitation: aged paper (`--paper`), ink type, crimson title, a bright gilt frame.
+   `.parchment` (and those selectors) re-scope the colour tokens, so labels and controls inside
+   follow. No crowns or badges on a selection.
+3. **The one action is a crimson banner.** `.btn-primary` is crimson wax in a bright gilt frame,
+   lettered in gold small caps; waiting, its frame is dashed. Every button is lettered in Fraunces
+   small caps.
+4. **Gilt labels.** Labels (`.eyebrow`, `.section-h`: "Next up", "Settings", "Guests") are gilt
+   Fraunces small caps, led by a short gilt rule ending in a lozenge. Fraunces 800 for names and
+   titles, the body face for everything readable, Martian Mono only for numbers, codes and timers.
+5. **Controls are struck in gold.** Stepper buttons and switch knobs are gold coins; option chips
+   are small plaques; "on" is crimson wax lettered in gold.
+6. **One way to press and move.** Every tap sinks in with `--press`; things that appear `rise`;
+   the winner's crown (`--crown-mark`, the podium only) `settle`s in. Reduced motion turns these off.
 
 ## Voice and theme
 

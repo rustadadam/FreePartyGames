@@ -53,9 +53,9 @@
   --s5: 24px;
   --s6: 32px;
   --s7: 48px;
-  --r-s: 10px;
-  --r-m: 16px;
-  --r-l: 24px;
+  --r-s: 4px;
+  --r-m: 6px;
+  --r-l: 10px;
   --tap: 56px;
   --gutter: 16px;
   /* TV unit (4:3 to 16:9+ safe): see .view-screen below. On :root so portals and overlays share it. */
@@ -67,14 +67,28 @@
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
 
-  /* the royal style system (docs/DESIGN.md, Style system): one surface, one gold rule, one mark */
-  --edge: color-mix(in srgb, var(--crown) 22%, var(--seam));
+  /* the royal style system (docs/DESIGN.md, Style system): velvet plaques in a gilt frame,
+     parchment for the chosen thing, gilt type for labels, gold coins for controls */
+  --gilt: #d8b25c;
+  --gilt-hi: #f3dc95;
+  --gilt-lo: #8a6a2c;
+  --gilt-dim: color-mix(in srgb, var(--gilt) 42%, var(--seam));
+  --gilt-face: linear-gradient(180deg, var(--gilt-hi), var(--gilt) 48%, var(--gilt-lo));
+  --edge: var(--gilt-dim);
   --edge-w: 1px;
-  --lift: 0 10px 24px -14px rgb(6 2 18 / 0.85);
-  --sheen: linear-gradient(180deg, rgb(255 255 255 / 0.045), transparent 42%);
-  --pick-w: 2px;
-  --press: scale(0.98);
-  /* The crown: the one signature mark (picked game, winner). A mask, so it takes currentColor. */
+  /* the inner gilt rule of a frame sits this far inside the edge (outline-offset) */
+  --rule-in: 4px;
+  --lift: 0 12px 26px -14px rgb(6 2 18 / 0.9);
+  /* velvet with a faint damask lattice, the cloth every plaque is cut from */
+  --damask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke='%23d8b25c' stroke-opacity='0.07'%3E%3Cpath d='M14 2 26 14 14 26 2 14Z'/%3E%3Ccircle cx='14' cy='14' r='2.2'/%3E%3C/g%3E%3C/svg%3E");
+  --velvet-cloth: var(--damask), linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 45%), var(--surface);
+  /* aged parchment, as on the invitation letter (shell.css .ticket) */
+  --paper:
+    radial-gradient(ellipse 46% 32% at 8% 12%, rgb(145 92 32 / 0.14), transparent 70%),
+    radial-gradient(ellipse 38% 28% at 92% 86%, rgb(132 82 26 / 0.16), transparent 72%),
+    linear-gradient(165deg, var(--parchment) 0%, var(--parchment-2) 100%);
+  --press: translateY(1px) scale(0.985);
+  /* The crown: the winner's mark on the podium only. A mask, so it takes the fill colour. */
   --crown-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 18h18l-1.6-10.2-4.9 4.4L12 5.2 9.5 12.2 4.6 7.8z'/%3E%3C/svg%3E");
 
   /* motion */
@@ -103,10 +117,11 @@
   --t-s: calc(2.2 * var(--u));
   --tap: calc(6 * var(--u));
   --gutter: calc(3.5 * var(--u));
-  --r-s: calc(1 * var(--u));
-  --r-m: calc(1.6 * var(--u));
-  --r-l: calc(2.4 * var(--u));
-  --lift: 0 calc(1.2 * var(--u)) calc(2.8 * var(--u)) calc(-1.6 * var(--u)) rgb(6 2 18 / 0.85);
+  --r-s: calc(0.5 * var(--u));
+  --r-m: calc(0.7 * var(--u));
+  --r-l: calc(1.2 * var(--u));
+  --rule-in: calc(0.5 * var(--u));
+  --lift: 0 calc(1.2 * var(--u)) calc(2.8 * var(--u)) calc(-1.6 * var(--u)) rgb(6 2 18 / 0.9);
 }
 
 /* Per-game sub-palettes (docs/DESIGN.md, Games). Ids are manifest ids. */

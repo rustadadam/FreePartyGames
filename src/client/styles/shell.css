@@ -555,8 +555,6 @@
 .picker {
   display: grid;
   gap: var(--s3);
-  /* Room for the picked card's crown badge, which sits on its corner. */
-  padding: 0.5em 0.4em 0 0;
 }
 
 /* Phone: the picked game's Next up unfolds right under its card, across the whole list. */
@@ -585,10 +583,6 @@
   text-align: left;
 }
 
-.picker-card.is-on {
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
-}
-
 /* Clear the sticky header and the docked Start when the picked card is scrolled into view. */
 .view-phone .picker-card {
   scroll-margin: calc(var(--safe-t) + 80px) 0 calc(var(--safe-b) + var(--tap) + 72px);
@@ -602,9 +596,6 @@
   color: var(--text);
 }
 
-.picker-card.is-on .picker-title {
-  color: var(--accent);
-}
 
 .picker-tag {
   font-size: var(--t-s);
@@ -624,7 +615,6 @@
 
 .selected-title {
   font-size: var(--t-l);
-  color: var(--accent);
 }
 
 .selected-tag {
@@ -1130,7 +1120,6 @@
   width: 1.15em;
   height: 1.15em;
   border-radius: 50%;
-  background: var(--muted);
   transform: translateY(-50%);
   transition: transform var(--d-fast) var(--ease-out), background var(--d-fast);
 }
@@ -1140,7 +1129,6 @@
   cursor: default;
 }
 .switch-row[aria-checked='true'] .switch-knob {
-  background: var(--accent-ink);
   transform: translate(1.2em, -50%);
 }
 
@@ -1166,7 +1154,7 @@
   right: 0;
   width: calc(56 * var(--u));
   padding: calc(2.2 * var(--u));
-  border-radius: calc(1.6 * var(--u));
+  border-radius: var(--r-m);
   box-shadow: 0 calc(3 * var(--u)) calc(6 * var(--u)) calc(-1 * var(--u)) rgb(0 0 0 / 0.6);
 }
 
@@ -1359,7 +1347,7 @@
 
 .view-screen .picker-card {
   padding: calc(1.8 * var(--u)) calc(2 * var(--u));
-  border-radius: calc(1.6 * var(--u));
+  border-radius: var(--r-m);
 }
 
 /* TV picker: title-only chips. The Next-up card carries the tagline, so games and a wall of
@@ -1476,7 +1464,7 @@
 
 .view-screen .btn {
   padding: 0 calc(2.2 * var(--u));
-  border-radius: calc(1.6 * var(--u));
+  border-radius: var(--r-m);
 }
 
 .view-screen:not(.is-crowded) .btn-start {
@@ -1517,7 +1505,7 @@
 
 .view-screen .selected {
   padding: calc(1.8 * var(--u)) calc(2.6 * var(--u));
-  border-radius: calc(1.6 * var(--u));
+  border-radius: var(--r-m);
 }
 
 /* TV Next-up: the name and the one-line tagline, couch-sized. The story lives in How to play. */

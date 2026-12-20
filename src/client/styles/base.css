@@ -24,6 +24,7 @@ body {
   font-size: var(--t-m);
   line-height: 1.4;
   background-image:
+    var(--damask),
     radial-gradient(ellipse 88% 52% at 50% -8%, rgb(176 24 62 / 0.29), transparent 85%),
     radial-gradient(circle at 12% 38%, rgb(120 18 52 / 0.24), transparent 82%),
     radial-gradient(ellipse 68% 58% at 88% 78%, rgb(255 210 63 / 0.2), transparent 74%);
@@ -99,71 +100,95 @@ canvas {
   white-space: nowrap;
 }
 
-/* ---- eyebrow: the one label voice, display face in small caps ---- */
+/* ---- eyebrow: the one label voice, gilt small caps between two short rules ---- */
 .eyebrow,
 .section-h {
   font-family: var(--font-display);
   font-size: var(--t-s);
   font-weight: 600;
   font-variant-caps: all-small-caps;
-  letter-spacing: 0.09em;
-  color: var(--muted);
+  letter-spacing: 0.14em;
+  color: var(--gilt);
+}
+
+/* A short gilt rule ending in a lozenge leads every label, like a herald's flourish. */
+.eyebrow::before,
+.section-h::before {
+  content: '';
+  display: inline-block;
+  width: 1.6em;
+  height: 0.42em;
+  margin-right: 0.55em;
+  vertical-align: 0.12em;
+  background:
+    linear-gradient(var(--gilt-dim), var(--gilt-dim)) left center / calc(100% - 0.42em) 1px no-repeat,
+    linear-gradient(45deg, transparent 30%, var(--gilt) 30% 70%, transparent 70%) right center / 0.42em 0.42em no-repeat;
 }
 
 /* ---- the style system (docs/DESIGN.md, Style system) ----
-   Every card, sheet and menu is one surface: velvet, a faint sheen, one hairline of gold-tinted
-   edge, the same corner and the same soft lift. Components add layout only, never their own
-   border, background, radius or shadow. */
+   Every card, sheet and menu is a velvet plaque in a gilt frame: damask cloth, an outer gilt
+   edge, a second gilt rule just inside it, square-ish corners and a deep lift. Components add
+   layout only, never their own border, background, radius or shadow. */
 .surface,
 .picker-card,
 .selected,
 .menu-panel,
 .host-option,
 .results-row,
-.toast {
+.toast,
+.btn {
   border: var(--edge-w) solid var(--edge);
   border-radius: var(--r-m);
-  background: var(--sheen), var(--surface);
+  background: var(--velvet-cloth);
   box-shadow: var(--lift);
+  outline: 1px solid color-mix(in srgb, var(--gilt) 18%, transparent);
+  outline-offset: calc(-1 * var(--rule-in));
 }
 
-/* Gold means "this one": the picked or chosen thing gets a gold edge, nothing else. */
-.is-picked,
+/* The chosen thing turns to parchment, like the invitation: ink type, a bright gilt frame.
+   The class re-scopes the colour tokens, so everything inside (labels, controls) follows. */
+.parchment,
 .picker-card.is-on,
 .selected,
 .host-option.is-open {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 calc(var(--pick-w) - var(--edge-w)) var(--accent), var(--lift);
+  --text: var(--ink);
+  --muted: #6b4b2e;
+  --gilt-dim: #a8843f;
+  --edge: var(--gilt);
+  --bg: color-mix(in srgb, var(--parchment-2) 70%, #c9ad74);
+  --surface: var(--parchment);
+  border-color: var(--gilt);
+  background: var(--paper);
+  color: var(--ink);
+  outline-color: color-mix(in srgb, var(--gilt-lo) 55%, transparent);
+  box-shadow:
+    var(--lift),
+    inset 0 0 26px rgb(118 74 22 / 0.22);
 }
 
-/* The crown marks the picked game (and the winner): a small gold badge sitting on the top right
-   corner, outside the content, so it never covers a title. */
-.crowned,
-.picker-card.is-on {
-  position: relative;
+.picker-card.is-on .picker-title,
+.selected .selected-title {
+  color: var(--ruby);
 }
 
-.crowned::after,
-.picker-card.is-on::after {
-  content: '';
-  position: absolute;
-  top: -0.5em;
-  right: -0.4em;
-  width: 1.2em;
-  height: 1.2em;
-  background: var(--accent);
-  filter: drop-shadow(0 1px 1px rgb(6 2 18 / 0.9));
-  -webkit-mask: var(--crown-mark) center / contain no-repeat;
-  mask: var(--crown-mark) center / contain no-repeat;
-  animation: settle var(--d-pop) var(--ease-settle);
+.parchment .eyebrow,
+.parchment .section-h,
+.selected .eyebrow,
+.host-option.is-open .eyebrow {
+  color: var(--gilt-lo);
 }
 
-/* Controls share one look: a dark well with the same edge; on/selected fills with gold. */
-.control,
+/* Controls are struck in gold: steppers are coins, chips are gilt tabs, the switch knob is a coin
+   in a velvet slot. "On" is crimson wax with gilt type. */
+.setting-option {
+  font-family: var(--font-display);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.06em;
+}
+
 .setting-option,
-.stepper-btn,
 .switch {
-  border: var(--edge-w) solid var(--edge);
+  border: var(--edge-w) solid var(--gilt-dim);
   background: var(--bg);
   color: var(--text);
   transition:
@@ -173,15 +198,24 @@ canvas {
     color var(--d-fast);
 }
 
-.control[aria-checked='true'],
-.setting-option[aria-checked='true'],
-.switch-row[aria-checked='true'] .switch {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-ink);
+.stepper-btn,
+.switch-knob {
+  border: 1px solid var(--gilt-lo);
+  background: radial-gradient(circle at 35% 30%, var(--gilt-hi), var(--gilt) 55%, var(--gilt-lo));
+  color: var(--ink);
+  box-shadow:
+    inset 0 0 0 2px color-mix(in srgb, var(--gilt-hi) 55%, transparent),
+    0 2px 4px rgb(6 2 18 / 0.5);
 }
 
-/* One press: everything you can tap settles in slightly, the same way. */
+.setting-option[aria-checked='true'],
+.switch-row[aria-checked='true'] .switch {
+  border-color: var(--gilt);
+  background: linear-gradient(180deg, var(--wax), var(--ruby));
+  color: var(--gilt-hi);
+}
+
+/* One press: everything you can tap sinks in slightly, the same way. */
 .btn:active:not(:disabled),
 .picker-card:active,
 button.host-option:active:not(:disabled),
@@ -190,7 +224,7 @@ button.host-option:active:not(:disabled),
   transform: var(--press);
 }
 
-/* One entrance: things that appear fade up and settle. */
+/* One entrance: things that appear rise and settle. */
 @keyframes rise {
   from {
     opacity: 0;
@@ -205,7 +239,7 @@ button.host-option:active:not(:disabled),
   }
 }
 
-/* ---- buttons ---- */
+/* ---- buttons: plaques with engraved small-caps lettering ---- */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -213,13 +247,13 @@ button.host-option:active:not(:disabled),
   gap: var(--s2);
   min-height: var(--tap);
   padding: 0 var(--s5);
-  border: var(--edge-w) solid var(--edge);
-  border-radius: var(--r-m);
-  background: var(--sheen), var(--surface);
+  color: var(--text);
+  font-family: var(--font-display);
   font-weight: 700;
   font-size: var(--t-m);
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
   text-decoration: none;
-  box-shadow: var(--lift);
   transition:
     transform var(--d-fast) var(--ease-out),
     box-shadow var(--d-fast) var(--ease-out),
@@ -233,28 +267,36 @@ button.host-option:active:not(:disabled),
   box-shadow: none;
 }
 
+/* The one action: a crimson wax banner in a bright gilt frame, lettered in gold. */
 .btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 70%, #000);
+  border-color: var(--gilt);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.14), transparent 46%),
+    linear-gradient(180deg, var(--wax), var(--ruby) 70%, #8f1735);
+  color: var(--gilt-hi);
+  outline-color: color-mix(in srgb, var(--gilt-hi) 55%, transparent);
+  text-shadow: 0 1px 0 rgb(60 6 20 / 0.8);
+  box-shadow:
+    0 12px 26px -12px rgb(116 16 40 / 0.95),
+    inset 0 -3px 0 rgb(60 6 20 / 0.35);
 }
 
-/* Not ready yet: a dashed outline in the accent over a faint tint, at full opacity, so it reads
-   as a real button waiting (a 45% fill turns the accent muddy on the dark ground). */
+/* Not ready yet: an empty banner, its frame dashed in gilt, so it reads as a real button waiting. */
 .btn-primary:disabled {
   opacity: 1;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-style: dashed;
-  border-width: var(--pick-w);
-  border-color: color-mix(in srgb, var(--accent) 75%, transparent);
-  color: var(--accent);
+  border-color: var(--gilt-dim);
+  background: color-mix(in srgb, var(--wax) 10%, transparent);
+  color: var(--gilt);
+  outline-color: transparent;
+  text-shadow: none;
   box-shadow: none;
 }
 
 .btn-ghost {
   background: transparent;
   border-color: transparent;
+  outline-color: transparent;
   color: var(--muted);
   box-shadow: none;
 }
@@ -265,6 +307,7 @@ button.host-option:active:not(:disabled),
 
 .btn-danger {
   border-color: var(--danger);
+  outline-color: transparent;
   color: var(--danger);
   background: transparent;
 }
