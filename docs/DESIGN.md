@@ -194,7 +194,7 @@ between them, and the Prince gives the game's welcome in front of it (`welcome` 
 time with the game, `back` after; each game's module exports its `moment` as `welcome`). The game
 itself waits: the server begins it when the curtain rises, `CURTAIN_MS` (10 s) after Start, or
 `CURTAIN_BACK_MS` (5.5 s) on a replay, never more than 15 s. The halves part `CURTAIN_OPEN_MS`
-(1.6 s) before the game begins, so its first screen is revealed. A game's own `useHost` no longer
+(1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part. Phones show the curtain as a band across the top, with the game's How to play under it to read while the Prince talks. A game's own `useHost` no longer
 plays an opening: its first phase starts after the welcome. Skip ahead raises the curtain at once;
 End game drops it and goes back to the lobby.
 

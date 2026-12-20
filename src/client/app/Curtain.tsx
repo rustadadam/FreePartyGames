@@ -2,12 +2,14 @@
 // Its two halves sweep shut, the game's name hangs on the valance, and the Prince welcomes
 // everyone in front of it: the full welcome the room's first time with the game, a short welcome
 // back after. The halves part a moment before the game begins, so the first screen is revealed.
+// Phones show the curtain as a band on top and the game's How to play under it, to read meanwhile.
 import { useEffect, useState } from 'preact/hooks';
 import type { Curtain as CurtainState, Lobby } from '../../shared/types';
 import { PRINCE_ART } from '../cast/prince';
 import { Cameo, type CameoCue } from '../kit/Cameo';
 import { HOST_DELAY_MS } from '../kit/moments';
 import { useServerClock } from '../kit/hooks';
+import { LazyRules } from './Lobby';
 import { useGameModule } from './useGameModule';
 
 /** How long before the game begins the halves start to part (matches --curtain-open in shell.css). */
@@ -37,7 +39,7 @@ export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: Curta
     return () => clearTimeout(id);
   }, [mod, curtain.until]);
 
-  return (
+  const stage = (
     <div class={`curtain curtain-${kind}${opening ? ' is-opening' : ''}`} data-game={curtain.gameId} role="status">
       <div class="curtain-half curtain-left" aria-hidden="true" />
       <div class="curtain-half curtain-right" aria-hidden="true" />
@@ -48,6 +50,16 @@ export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: Curta
         <span class="curtain-note">{opening ? 'Places, everyone' : 'The Prince has a few words'}</span>
       </div>
       {kind === 'screen' && <Cameo cue={cameo} preload={PRINCE_ART} />}
+    </div>
+  );
+  if (kind === 'screen') return stage;
+  return (
+    <div class="curtain-page">
+      {stage}
+      <section class="g-notice curtain-rules" data-game={curtain.gameId} aria-label="How to play">
+        <span class="eyebrow">How to play</span>
+        <LazyRules id={curtain.gameId} />
+      </section>
     </div>
   );
 }

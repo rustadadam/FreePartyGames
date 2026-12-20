@@ -2540,10 +2540,22 @@ button.host-option:active:not(:disabled) {
   position: absolute;
 }
 
-/* Phones: under the header, so the menu stays in reach. */
+/* Phones: the curtain is a band across the top, and the game's How to play reads under it. */
+.curtain-page {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+}
+
 .curtain-phone {
-  position: fixed;
-  z-index: 9;
+  position: relative;
+  height: 34vh;
+  min-height: 180px;
+  margin: calc(-1 * var(--phone-pad-t)) calc(-1 * var(--gutter)) 0;
+}
+
+.curtain-rules {
+  animation: rise var(--d-pop) var(--ease-out) 300ms backwards;
 }
 
 .curtain-half {
@@ -2561,13 +2573,15 @@ button.host-option:active:not(:disabled) {
 .curtain-left {
   left: 0;
   transform-origin: left center;
-  animation: curtain-shut-left 900ms var(--ease-out) both;
+  /* backwards, not both: once shut, the half's own transform rules again, so the parting below
+     transitions instead of jumping (a held animation would override it). */
+  animation: curtain-shut-left 900ms var(--ease-out) backwards;
 }
 
 .curtain-right {
   right: 0;
   transform-origin: right center;
-  animation: curtain-shut-right 900ms var(--ease-out) both;
+  animation: curtain-shut-right 900ms var(--ease-out) backwards;
 }
 
 /* Parting: each half gathers into its wing. */
@@ -2601,6 +2615,12 @@ button.host-option:active:not(:disabled) {
   border-bottom: 3px solid var(--gilt);
   box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.7);
   z-index: 2;
+  transition: transform var(--curtain-open) cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+/* As the halves part, the valance is drawn up out of sight. */
+.is-opening .curtain-valance {
+  transform: translateY(-110%);
 }
 
 /* The bill hung on the curtain: what plays tonight. */
@@ -2613,7 +2633,7 @@ button.host-option:active:not(:disabled) {
   padding: 0 var(--gutter);
   text-align: center;
   transition: opacity 500ms var(--ease-out);
-  animation: rise var(--d-pop) var(--ease-out) 500ms both;
+  animation: rise var(--d-pop) var(--ease-out) 500ms backwards;
 }
 
 .curtain-bill .eyebrow {
