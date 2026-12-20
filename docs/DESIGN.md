@@ -72,9 +72,14 @@ Dead, Hades): variety, chance and a cooldown. In every game:
 - **Cooldown.** After he speaks or pops up, he stays quiet for at least 5 seconds once he is gone.
   A moment in that gap plays its sound effects only. A phase change always plays and cuts him off.
 - **Quiet while players race.** He talks in lulls and reveals, not while players race a timer.
+- **He never covers the game (owner decision).** Over results, timers or anything players read,
+  he pops up small (`small()` in `src/client/cast/prince.ts`) and briefly, or speaks voice only;
+  a game shows its information after his opening when both would share the screen (Put It Back's
+  first feast waits for his welcome), or keeps its results up a few seconds longer.
 - **Pop-ups are rarer than lines.** He pops up while teaching at the start and at a few natural
   moments (the final round, someone going out, a winner), from the side, always facing the middle
-  of the screen. Most lines are voice only.
+  of the screen. The opening takes turns between his stool and his proclamation. King Mustard
+  (`KING`, from the left) slips in rarely, taking turns with the Prince at a mishap. Most lines are voice only.
 - **Title cards** (a parchment banner sweeping across the stage, "The Royal Duel") mark the
   biggest phases only: two or three per game at most.
 - **Suspense.** A result worth waiting for gets a breath first: his line, then the reveal on every
@@ -186,8 +191,8 @@ can still join.
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
 one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
 steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened
-from the gear menu, and under the picker on the remote's phone). Phones that are not the remote
-still show the full rules under Next up, since they have nothing else to do while waiting.
+from the gear menu). Every phone, the remote's included, shows the full rules in its Next up
+card; on the remote's phone that card also holds the game's settings to change.
 
 **Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
 tapping a punch (host only) opens its actions. The picked game is scrolled into view above the
@@ -553,12 +558,21 @@ phone (Royal Decree's "the sceptre is yours" chime): call `sfx.armLocal()` from 
 it with `{ local: true }`. Keep it rare, and always pair it with something visible. Audio starts after the first tap anywhere (browser rule). A TV that
 rejoins mid-game in Safari stays silent until someone taps it.
 
+**Settings, two places (owner decision).** Settings live where people already look, so finding
+them adds no click for anyone playing. **Game settings** (the rules of the picked game, its
+`settingsFields`) are part of the game's **Next up** card, one component with its name and
+tagline: the host edits them there (TV, or the host's phone, where Next up unfolds right under
+the picked game; tapping the picked game again clears the pick, in the lobby; `GameSettingsEditor` in `src/client/app/Settings.tsx`, drawn inside `SelectedGame`), and
+everyone else reads them there as one line. After a game, the host's phone shows Next up under
+the results, so the host can change them before Play again. They are hidden during a game. **Room settings**
+(sound, voices, pop-ups, room actions) are in the gear menu, which reads **Settings** next to the
+gear in the lobby so it is easy to find.
+
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
-`lucide-preact`) opens one panel, top to bottom: **Game settings** (the host, between games, when
-the selected game declares `settingsFields`: a stepper per field), **Custom pack** (the host's
+`lucide-preact`) opens one panel, top to bottom: **Custom pack** (the host's
 phone only, when the game declares `packSlots`: the house pack, packs saved on the device, and a
-full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Sound** (the **Music**,
-**Sound effects** and **Voices** switches, only on the audio device) and the device's room actions (phone: share,
+full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Room settings** (the **Music**,
+**Sound effects**, **Voices** and **Pop-ups** switches, only on the audio device) and the device's room actions (phone: share,
 skip ahead, end game, leave room; TV: skip ahead and end game, for the host). The gear sits in the
 phone header, top-right of the TV lobby, and at the end of the TV's footer rail in a game, where the
 panel opens upward. The sound switches are on by default and saved on that device (`fpg:music`,
@@ -636,7 +650,9 @@ are fetched only once this device becomes the audio device. Voice lines (`voice:
 voice: a line never starts over another unless its `priority` is higher, in which case it cuts the
 other off, and lines duck the music. When a line plays is the game's moment table's call
 (`defineMoments`), not the clip's. The **Voices** switch silences voice lines only; recorded
-effects follow **Sound effects**. Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
+effects follow **Sound effects**. The **Pop-ups** switch hides the host's figures on the TV (title
+cards still show). Turning Voices off hides him too; turning Pop-ups off leaves his voice (owner
+decision). Keep lines under about 3 seconds, trimmed and loudness-matched (mono, 64 kbps). Every file
 must be named by a spec and every name must exist (`tests/clips.test.ts`). Royal Decree is the
 reference: the Prince's lines were made in ElevenLabs with one saved voice, "The Prince".
 

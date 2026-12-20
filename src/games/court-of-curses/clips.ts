@@ -12,6 +12,7 @@ export const clips = defineClips({ ...URLS, ...HOST_URLS }, {
   back: { files: ['back-1', 'back-2'], voice: true, priority: 3 },
   loyal: { files: ['loyal-1', 'loyal-2'], voice: true, priority: 4 },
   offering: { files: ['offering-1', 'offering-2', 'offering-3'], voice: true, priority: 2 },
+  promenade: { files: ['promenade-1', 'promenade-2', 'promenade-3'], voice: true, priority: 2 },
   usurp: { files: ['usurp-1', 'usurp-2'], voice: true, priority: 4 },
   veto: { files: ['veto-1', 'veto-2'], voice: true, priority: 2 },
   welcome: { files: ['welcome-1', 'welcome-2'], voice: true, priority: 3 },

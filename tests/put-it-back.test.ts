@@ -6,7 +6,7 @@ import { Rng } from '../src/core/rng';
 import { createHarness, recordViews, type RoomHarness, type TestClient } from '../src/core/testkit';
 import { BACKGROUNDS } from '../src/games/put-it-back/content';
 import putItBack, { lookalikePairs, objectCount, type PIBState, type PIBView } from '../src/games/put-it-back/logic';
-import {
+import { INTRO_MS,
   BOARD_H,
   BOARD_W,
   MAGNIFIER,
@@ -291,7 +291,8 @@ describe('put-it-back: the room', () => {
       h.send(screen, { type: 'host', cmd: { type: 'start' } });
       for (const c of [screen, ...clients]) {
         const v = c.view() as PIBView;
-        expect([v.background, v.rounds, v.total]).toEqual([background.id, 2, MIN_LOOK_SECONDS * 1000]);
+        // The first look opens with the host's welcome; the looking time follows it.
+        expect([v.background, v.rounds, v.total - v.introMs, v.introMs]).toEqual([background.id, 2, MIN_LOOK_SECONDS * 1000, INTRO_MS]);
       }
     }
   });

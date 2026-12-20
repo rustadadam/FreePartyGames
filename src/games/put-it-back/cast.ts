@@ -4,20 +4,18 @@
 // after that speaks only now and then.
 // He pops up for the opening, the final round, the winner.
 import { HOST_MOMENTS } from '../../client/cast/host';
-import { PRINCE } from '../../client/cast/prince';
 import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { PIBView } from './logic';
 
 export const moment = defineMoments(clips, {
-  // The opening, from his stool while everyone gets going (under 10 s; ui.tsx picks one per room).
-  welcome: { line: 'welcome', shots: [PRINCE.sit], phase: true, always: true, holdMs: 9000 },
-  back: { line: 'back', shots: [PRINCE.sit], phase: true, always: true, holdMs: 3500 },
   // Routine phases: taught once (ui.tsx passes `sure`), then a line now and then.
   look: { line: 'look', phase: true, chance: ROUTINE_CHANCE },
   place: { line: 'place', phase: true, chance: ROUTINE_CHANCE },
   reveal: { line: 'reveal', phase: true, chance: ROUTINE_CHANCE },
   ...HOST_MOMENTS,
+  // The final round's feast is on screen while he speaks: voice only, so he covers none of it.
+  final: { ...HOST_MOMENTS.final, shots: [] },
 });
 
 export type MomentName = (typeof moment.names)[number];

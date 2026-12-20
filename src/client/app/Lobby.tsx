@@ -1,6 +1,6 @@
 // Lobby building blocks shared by the screen and phone views:
 // the player wall, the game picker, the host bar, and the selected-game card.
-import type { JSX } from 'preact';
+import { Fragment, type ComponentChildren, type JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Gamepad2 } from 'lucide-preact';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
@@ -8,6 +8,7 @@ import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
 import { u } from '../kit/units';
 import type { RoomClient } from '../net/room';
+import { canEditSettings, GameSettingsEditor, settingsSummary } from './Settings';
 import { useGameModule } from './useGameModule';
 
 /** Avatar size for a wall of `n` players: shrinks in steps so 30 fit (screen: --u, phone: px). */
@@ -152,8 +153,11 @@ function playersLabel(m: Manifest): string {
 }
 
 /** `compact`: title-only chips (the TV, where seven full cards do not fit beside a wall of players). */
-export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby; client: RoomClient; showRules?: boolean; compact?: boolean }) {
-  const sel = lobby.games.find((g) => g.id === lobby.selectedGameId);
+/**
+ * The host's game list. Tapping the picked game again clears it (in the lobby). `open` is drawn
+ * right under the picked card (the phone's Next up), so its details unfold where the tap was.
+ */
+export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; client: RoomClient; compact?: boolean; open?: ComponentChildren }) {
   const selRef = useRef<HTMLButtonElement>(null);
   // Phone: keep the picked game in view above the docked Start (scroll-margin in shell.css), when
   // it is picked (here or on the TV) and when the phone turns. Only a width change counts as a
@@ -176,7 +180,7 @@ export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby
       <div class={`picker${compact ? ' picker-compact' : ''}`} role="radiogroup" aria-label="Choose a game">
         {lobby.games.map((g) => {
           const on = g.id === lobby.selectedGameId;
-          return (
+          const card = (
             <button
               key={g.id}
               ref={on ? selRef : undefined}
@@ -185,7 +189,7 @@ export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby
               aria-checked={on}
               data-game={g.id}
               class={`picker-card${on ? ' is-on' : ''}`}
-              onClick={() => client.host({ type: 'selectGame', gameId: g.id })}
+              onClick={() => client.host({ type: 'selectGame', gameId: on && lobby.phase === 'lobby' ? null : g.id })}
             >
               <span class="picker-title">{g.title}</span>
               <span class="picker-tag">{g.tagline}</span>
@@ -194,19 +198,17 @@ export function GamePicker({ lobby, client, showRules, compact }: { lobby: Lobby
               </span>
             </button>
           );
+          return on && open ? (
+            <Fragment key={g.id}>
+              {card}
+              <div class="picker-open">{open}</div>
+            </Fragment>
+          ) : (
+            card
+          );
         })}
       </div>
-      {showRules && sel && <GameRules id={sel.id} />}
     </>
-  );
-}
-
-function GameRules({ id }: { id: string }) {
-  return (
-    <div class="picker-rules" data-game={id}>
-      <span class="eyebrow">How to play</span>
-      <LazyRules id={id} />
-    </div>
   );
 }
 
@@ -221,7 +223,8 @@ export function LazyRules({ id }: { id: string }) {
  * The selected game: title and tagline, plus its Rules component (lazy) when `rules` is set.
  * The TV shows the tagline only (read from the couch); the story and steps are in How to play.
  */
-export function SelectedGame({ lobby, seating, rules }: { lobby: Lobby; seating?: boolean; rules?: boolean }) {
+/** Next up: the picked game, its players and time, and its settings (editable when `client` is the host's). */
+export function SelectedGame({ lobby, seating, rules, client }: { lobby: Lobby; seating?: boolean; rules?: boolean; client?: RoomClient }) {
   const g = lobby.games.find((m) => m.id === lobby.selectedGameId);
   // Without the rules, still fetch the game's chunk now, so Start doesn't wait on it.
   useGameModule(g?.id ?? null);
@@ -240,6 +243,11 @@ export function SelectedGame({ lobby, seating, rules }: { lobby: Lobby; seating?
         {playersLabel(g)} · {rules ? 'about ' : ''}
         {g.estMinutes} min
       </span>
+      {canEditSettings(lobby, client) ? (
+        <GameSettingsEditor lobby={lobby} client={client} />
+      ) : (
+        settingsSummary(lobby) && <span class="selected-settings">{settingsSummary(lobby)}</span>
+      )}
       {seating && seatingNote(lobby) && <span class="selected-seating">{seatingNote(lobby)}</span>}
     </section>
   );

@@ -190,7 +190,8 @@ export function PlayerView({
                 <h2 id="phone-pick" class="section-h">
                   Choose a game
                 </h2>
-                <GamePicker lobby={lobby} client={client} showRules />
+                {/* The same Next up every guest sees, opened under the picked game, settings inside. */}
+                <GamePicker lobby={lobby} client={client} open={<SelectedGame lobby={lobby} rules client={client} />} />
                 {lobby.dev && <AddBots client={client} />}
               </section>
             ) : lobby.selectedGameId ? (
@@ -210,7 +211,12 @@ export function PlayerView({
             <LookUp lobby={lobby} words="You're up next" />
           ))}
 
-        {lobby.phase === 'results' && <Results lobby={lobby} meId={meId} kind="phone" />}
+        {lobby.phase === 'results' && (
+          <>
+            <Results lobby={lobby} meId={meId} kind="phone" />
+            {isHost && <SelectedGame lobby={lobby} client={client} />}
+          </>
+        )}
       </main>
 
       {lobby.phase !== 'playing' && (

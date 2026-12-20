@@ -4,21 +4,18 @@
 // announces the grand finale with a title card.
 // He pops up for the opening, the final round, the winner and its big surprise.
 import { HOST_MOMENTS } from '../../client/cast/host';
-import { PRINCE } from '../../client/cast/prince';
+import { PRINCE, small } from '../../client/cast/prince';
 import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { CbView } from './logic';
 
 export const moment = defineMoments(clips, {
-  // The opening, from his stool while everyone gets going (under 10 s; ui.tsx picks one per room).
-  welcome: { line: 'welcome', shots: [PRINCE.sit], phase: true, always: true, holdMs: 9000 },
-  back: { line: 'back', shots: [PRINCE.sit], phase: true, always: true, holdMs: 3500 },
   // Routine phases: taught once (ui.tsx passes `sure`), then a line now and then.
   connect: { line: 'connect', phase: true, chance: ROUTINE_CHANCE },
   write: { line: 'write', phase: true, chance: ROUTINE_CHANCE },
   vote: { line: 'vote', phase: true, chance: ROUTINE_CHANCE },
   // Surprises: always announced.
-  grand: { line: 'grand', shots: [PRINCE.stand], title: 'The Grand Conspiracy', phase: true, always: true, holdMs: 3000 },
+  grand: { line: 'grand', shots: [small(PRINCE.declare, 34)], title: 'The Grand Conspiracy', phase: true, always: true, holdMs: 3000 },
   ...HOST_MOMENTS,
 });
 

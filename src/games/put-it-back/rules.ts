@@ -77,3 +77,7 @@ export function scoreMarker(marker: Point & { ring: Ring }, truth: Point, mult: 
   const pts = inside ? (RINGS[marker.ring].points + (dead ? DEAD_ON_BONUS : 0)) * mult : 0;
   return { pts, dead, dist };
 }
+
+/** The first look starts with the Prince's welcome: the feast and its timer wait this long, so he
+ * covers neither (docs/DESIGN.md, the host never covers the game). */
+export const INTRO_MS = 9500;

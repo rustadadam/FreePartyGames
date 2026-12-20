@@ -50,7 +50,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           ) : (
             <p class="screen-wait">Our host is choosing the next game from their phone.</p>
           )}
-          <SelectedGame lobby={lobby} seating={!isHost} />
+          <SelectedGame lobby={lobby} seating={!isHost} client={client} />
         </div>
         <RoomMenu client={client} lobby={lobby} placement="tv-corner" />
       </main>

@@ -1,21 +1,22 @@
-// The one menu on every device: a gear that opens a panel with, top to bottom,
+// The one menu on every device: a gear (labelled Settings in the lobby) that opens a panel with,
+// top to bottom,
 //   0. How to play    (everyone, once a game is picked or on: the game's own Rules, folded),
-//   1. Game settings  (the host, between games, when the selected game has any),
 //      Custom pack    (the host's phone, between games, when the selected game takes one),
-//   2. Sound          (only the device that plays the room's audio: Music, Sound effects and Voices),
-//   3. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
+//   1. Room settings  (only the device that plays the room's audio: Music, Sound effects, Voices and Pop-ups),
+// Game settings are not here: they sit with the game in the lobby (Settings.tsx).
+//   2. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
 //      skip, end the game, leave).
 // Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { BookOpen, ChevronDown, Settings } from 'lucide-preact';
-import { clampSetting } from '../../shared/settings';
-import type { CustomPack, Lobby, SettingField } from '../../shared/types';
+import type { CustomPack, Lobby } from '../../shared/types';
 import { music, useMusicState } from '../audio/music';
-import { sfx, useSfxState } from '../audio/sfx';
+import { sfx, showsPopups, useSfxState } from '../audio/sfx';
 import type { RoomClient } from '../net/room';
 import { LazyRules } from './Lobby';
 import { PackEditor, PackSection } from './CustomPack';
+import { Switch } from './Settings';
 
 export type MenuPlacement = 'phone' | 'tv-corner' | 'tv-rail';
 
@@ -43,7 +44,6 @@ export function RoomMenu({
   const m = useMusicState();
   const close = () => setOpen(false);
   const actions = typeof children === 'function' ? children(close) : children;
-  const settings = client.isHost && lobby.phase !== 'playing' ? lobby.settings : null;
   // Packs live on the host's phone (its saved list and keyboard), so the TV never offers them.
   const pack = placement === 'phone' && client.isHost && lobby.phase !== 'playing' ? lobby.pack : null;
 
@@ -65,24 +65,20 @@ export function RoomMenu({
       <section ref={root} class={`menu menu-${placement}`} aria-label="Menu">
         <button
           type="button"
-          class="menu-gear"
-          aria-label="Menu"
+          class={`menu-gear${lobby.phase === 'lobby' ? ' menu-gear-labelled' : ''}`}
+          aria-label={lobby.phase === 'lobby' ? 'Settings' : 'Menu'}
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen(!open)}
         >
           <Settings aria-hidden="true" strokeWidth={2.25} />
+          {/* In the lobby, where people look for it, the gear says what it holds. */}
+          {lobby.phase === 'lobby' && <span class="menu-gear-label">Settings</span>}
         </button>
         {open && (
           <div class="menu-panel" id={panelId}>
             {head}
             <HowToPlay lobby={lobby} />
-            {settings && (
-              <div class="menu-section">
-                <h2 class="eyebrow">Game settings</h2>
-                <GameSettings settings={settings} onSet={(key, value) => client.host({ type: 'setSetting', key, value })} />
-              </div>
-            )}
             {pack && (
               <PackSection
                 pack={pack}
@@ -95,7 +91,7 @@ export function RoomMenu({
             )}
             {fx.device && (
               <div class="menu-section">
-                <h2 class="eyebrow">Sound</h2>
+                <h2 class="eyebrow">Room settings</h2>
                 <Switch label="Music" hint="Ballroom tunes for the lobby and each game" on={m.enabled} onChange={(on) => music.setEnabled(on)} />
                 <Switch
                   label="Sound effects"
@@ -107,6 +103,13 @@ export function RoomMenu({
                   }}
                 />
                 <Switch label="Voices" hint="The Prince hosting out loud, in games that have him" on={fx.voices} onChange={(on) => sfx.setVoices(on)} />
+                <Switch
+                  label="Pop-ups"
+                  hint={fx.voices ? 'The Prince appearing on the TV' : 'Turn on Voices to show the Prince'}
+                  on={showsPopups(fx)}
+                  disabled={!fx.voices}
+                  onChange={(on) => sfx.setPopups(on)}
+                />
               </div>
             )}
             <div class="menu-section menu-actions">
@@ -159,96 +162,5 @@ function HowToPlay({ lobby }: { lobby: Lobby }) {
         </div>
       )}
     </div>
-  );
-}
-
-function GameSettings({ settings, onSet }: { settings: NonNullable<Lobby['settings']>; onSet(key: string, value: number): void }) {
-  // Show a tap at once and let the server's value replace it: quick repeat taps keep adding up.
-  const [local, setLocal] = useState<Record<string, number>>({});
-  const served = JSON.stringify(settings.values);
-  useEffect(() => setLocal({}), [served, settings.gameId]);
-  return (
-    <>
-      {settings.fields.map((f) => {
-        const value = local[f.key] ?? settings.values[f.key];
-        const pick = (v: number) => {
-          setLocal((l) => ({ ...l, [f.key]: v }));
-          onSet(f.key, v);
-        };
-        return f.options?.length ? (
-          <OptionPicker key={f.key} field={f} value={value} onChange={pick} />
-        ) : (
-          <Stepper key={f.key} field={f} value={value} onChange={pick} />
-        );
-      })}
-    </>
-  );
-}
-
-function OptionPicker({ field, value, onChange }: { field: SettingField; value: number; onChange(value: number): void }) {
-  const options = field.options ?? [];
-  const active = clampSetting(field, value);
-  return (
-    <div class="menu-choice-field">
-      <span class="switch-label">
-        {field.label}
-        {field.hint && <span class="switch-hint">{field.hint}</span>}
-      </span>
-      <div class="setting-options" role="radiogroup" aria-label={field.label}>
-        {options.map((name, i) => {
-          const on = active === i;
-          return (
-            <button
-              key={name}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              class="setting-option"
-              onClick={() => onChange(i)}
-            >
-              {name}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function Stepper({ field, value, onChange }: { field: SettingField; value: number; onChange(value: number): void }) {
-  const step = (dir: 1 | -1) => onChange(clampSetting(field, value + dir * field.step));
-  return (
-    <div class="menu-row">
-      <span class="switch-label">
-        {field.label}
-        {field.hint && <span class="switch-hint">{field.hint}</span>}
-      </span>
-      <span class="stepper" role="group" aria-label={field.label}>
-        <button type="button" class="stepper-btn" aria-label={`Less ${field.label}`} disabled={value <= field.min} onClick={() => step(-1)}>
-          −
-        </button>
-        <output class="stepper-value">
-          {value}
-          {field.unit && <span class="stepper-unit">{field.unit}</span>}
-        </output>
-        <button type="button" class="stepper-btn" aria-label={`More ${field.label}`} disabled={value >= field.max} onClick={() => step(1)}>
-          +
-        </button>
-      </span>
-    </div>
-  );
-}
-
-function Switch({ label, hint, on, onChange }: { label: string; hint: string; on: boolean; onChange(on: boolean): void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} class="menu-row switch-row" onClick={() => onChange(!on)}>
-      <span class="switch-label">
-        {label}
-        <span class="switch-hint">{hint}</span>
-      </span>
-      <span class="switch" aria-hidden="true">
-        <span class="switch-knob" />
-      </span>
-    </button>
   );
 }

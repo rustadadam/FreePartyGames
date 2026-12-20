@@ -8,10 +8,12 @@ import type { CameoShot } from '../kit/Cameo';
 const ART = byFileName(import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>);
 const named: string[] = [];
 
-function pose(name: string, faces: 'left' | 'right'): CameoShot {
-  named.push(name);
-  return { src: ART.get(`prince-${name}`) ?? '', side: 'right', faces };
+function figure(file: string, side: 'left' | 'right', faces: 'left' | 'right', height?: number): CameoShot {
+  named.push(file);
+  return { src: ART.get(file) ?? '', side, faces, height };
 }
+
+const pose = (name: string, faces: 'left' | 'right', height?: number) => figure(`prince-${name}`, 'right', faces, height);
 
 export const PRINCE = {
   /** On his stool: explaining the game. */
@@ -24,10 +26,32 @@ export const PRINCE = {
   frantic: pose('frantic', 'left'),
   /** Laughing: a win. */
   laugh: pose('laugh', 'right'),
+  /** Holding out a proclamation: explaining the game. */
+  declare: pose('declare', 'right'),
+  /** Hand over his eyes: oh dear. */
+  facepalm: pose('facepalm', 'right'),
+  /** Knocked to the floor: a shock. Low and wide, so it stays below the game. */
+  sitdown: pose('sitdown', 'right', 26),
+  /** Fist in the air: a triumph. */
+  fist: pose('fist', 'left'),
+  /** Leaning on his sword: the last round. */
+  sword: pose('sword', 'left'),
 };
+
+/** King Mustard, the Prince's clumsy father. He enters from the left, rarely, for slapstick. */
+export const KING = {
+  /** Slipping, crown flying: someone's luck just ran out. */
+  slip: figure('king-slip', 'left', 'right', 34),
+};
+
+/** A pose made smaller, for moments over results or a timer, so he never covers the game. */
+export const small = (shot: CameoShot, height = 32): CameoShot => ({ ...shot, height: Math.min(shot.height ?? 44, height) });
+
+/** The opening's poses, taking turns: on his stool, then with his proclamation. */
+export const OPENING = [PRINCE.sit, PRINCE.declare];
 
 /** Every pose image, for Cameo's preload. */
 export const PRINCE_ART = [...ART.values()];
 
 /** Poses whose image the art folder lacks (tests check this is empty). */
-export const PRINCE_MISSING = named.filter((n) => !ART.has(`prince-${n}`));
+export const PRINCE_MISSING = named.filter((n) => !ART.has(n));

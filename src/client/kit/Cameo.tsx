@@ -9,14 +9,18 @@
 //   setCameo({ id: ++n, shots: [{ src: princeLaugh, side: 'right' }], holdMs: 1800 });
 //   <Cameo cue={cameo} preload={Object.values(ART)} />
 //
-// TV only: put it inside a game's Screen. The shell's stage is its positioning box.
+// TV only: put it inside a game's Screen. The shell's stage is its positioning box. The figures
+// follow the room menu's Pop-ups switch (off with Voices too); a title card always shows.
 import { useEffect, useState } from 'preact/hooks';
+import { showsPopups, useSfxState } from '../audio/sfx';
 
 export interface CameoShot {
   src: string;
   side: 'left' | 'right';
   /** Which way the figure looks in its image. It is mirrored when that would face off-screen, so it always faces the middle. */
   faces?: 'left' | 'right';
+  /** Height on the TV in --u (default 44). Smaller over results, so he never covers the game. */
+  height?: number;
 }
 
 /** Mirror a figure that would look away from the middle of the screen. */
@@ -60,7 +64,8 @@ export function Cameo({ cue, preload }: CameoProps) {
     return () => clearTimeout(id);
   }, [cue?.id]);
 
-  if (!shown) return null;
+  const shots = showsPopups(useSfxState()) ? (shown?.shots ?? []) : [];
+  if (!shown || (!shots.length && !shown.title)) return null;
   const hold = shown.holdMs ?? CAMEO_HOLD_MS;
   return (
     <div class="k-cameo" aria-hidden="true" style={{ '--cameo-hold': `${hold}ms`, '--cameo-rise': `${RISE_MS}ms` }}>
@@ -69,11 +74,12 @@ export function Cameo({ cue, preload }: CameoProps) {
           {shown.title}
         </p>
       )}
-      {shown.shots.map((s) => (
+      {shots.map((s) => (
         <img
           key={`${shown.id}-${s.side}`}
           class={`k-cameo-fig k-cameo-${s.side}${outward(s) ? ' k-cameo-flip' : ''}`}
           src={s.src}
+          style={s.height ? { '--k-cameo-h': s.height } : undefined}
           alt=""
           decoding="async"
         />

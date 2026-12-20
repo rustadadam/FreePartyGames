@@ -59,6 +59,7 @@ function loadLib(): void {
 
 const STORE_KEY = 'fpg:sfx';
 const VOICES_KEY = 'fpg:voices';
+const POPUPS_KEY = 'fpg:popups';
 
 export interface SfxState {
   /** This device plays the room's audio. */
@@ -67,10 +68,15 @@ export interface SfxState {
   enabled: boolean;
   /** The Voices setting: a game's spoken lines (clips.ts), saved per device. Needs Sound effects on too. */
   voices: boolean;
+  /** The Pop-ups setting: the host appearing on the TV (Cameo), saved per device. Needs Voices on too. */
+  popups: boolean;
 }
 
+/** The host may pop up: Pop-ups on, and Voices on (turning Voices off hides him too). */
+export const showsPopups = (s: SfxState): boolean => s.voices && s.popups;
+
 class Sfx {
-  state: SfxState = { device: false, enabled: readOn(STORE_KEY), voices: readOn(VOICES_KEY) };
+  state: SfxState = { device: false, enabled: readOn(STORE_KEY), voices: readOn(VOICES_KEY), popups: readOn(POPUPS_KEY) };
   private holds = 0;
   private last = new Map<Recipe, number>();
   private listeners = new Set<() => void>();
@@ -139,6 +145,16 @@ class Sfx {
   setVoices(on: boolean): void {
     saveOn(VOICES_KEY, on);
     this.set({ voices: on });
+  }
+
+  setPopups(on: boolean): void {
+    saveOn(POPUPS_KEY, on);
+    this.set({ popups: on });
+  }
+
+  /** The host may pop up (see showsPopups). */
+  get popupsShown(): boolean {
+    return showsPopups(this.state);
   }
 
   hold(): () => void {

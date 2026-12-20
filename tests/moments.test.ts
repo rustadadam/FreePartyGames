@@ -5,6 +5,7 @@
 // played.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTake } from '../src/client/audio/clips';
+import { sfx } from '../src/client/audio/sfx';
 import { defineMoments, firstTimeInRoom, QUIET_MS } from '../src/client/kit/moments';
 
 const shot = { src: 'prince.webp', side: 'right' } as const;
@@ -87,5 +88,27 @@ describe('host moments', () => {
       }
       for (let r = 0; r < 3; r++) expect(new Set(played.slice(r * 3, r * 3 + 3)).size).toBe(3);
     }
+  });
+
+  it('hides the host with Pop-ups off, and with Voices off; Pop-ups off keeps his voice', () => {
+    sfx.setVoices(true);
+    sfx.setPopups(true);
+    expect(sfx.popupsShown).toBe(true);
+    sfx.setPopups(false);
+    expect(sfx.popupsShown).toBe(false);
+    expect(sfx.state.voices).toBe(true);
+    sfx.setPopups(true);
+    sfx.setVoices(false);
+    expect(sfx.popupsShown).toBe(false);
+    sfx.setVoices(true);
+  });
+
+  it('takes turns between alternate poses', () => {
+    const a = { src: 'a.webp', side: 'right' } as const;
+    const b = { src: 'b.webp', side: 'right' } as const;
+    const m = defineMoments(clips, { open: { line: 'open', shots: [a, b], alternate: true, phase: true } });
+    expect(m('open')?.shots).toEqual([a]);
+    expect(m('open')?.shots).toEqual([b]);
+    expect(m('open')?.shots).toEqual([a]);
   });
 });

@@ -36,7 +36,7 @@ const PackSchema = z.unknown().transform((raw, ctx) => {
 // ---- client -> server ----
 
 export const HostCmdSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('selectGame'), gameId: Id }).strict(),
+  z.object({ type: z.literal('selectGame'), gameId: Id.nullable() }).strict(), // null: deselect (lobby only)
   z.object({ type: z.literal('setSetting'), key: Id, value: z.number().finite() }).strict(),
   /** Use `pack` (or the built-in content, null) for this game's next games. Lobby only. */
   z.object({ type: z.literal('setPack'), gameId: Id, pack: PackSchema.nullable() }).strict(),

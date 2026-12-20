@@ -865,7 +865,7 @@
 .k-cameo-fig {
   position: absolute;
   bottom: 0;
-  height: calc(44 * var(--u));
+  height: calc(var(--k-cameo-h, 44) * var(--u));
   width: auto;
   /* Rises to show him from about the knees up: the stage edge hides his boots. */
   --k-cameo-up: 16%;

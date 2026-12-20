@@ -17,11 +17,11 @@ export type Phase =
   | 'done';
 export type WinReason = 'pure-target' | 'cursed-target' | 'prince-vetoed' | 'round-limit';
 
-export const ROLE_MS = 8000;
+export const ROLE_MS = 16000;
 export const OFFERING_MS = 45_000;
 export const VETO_MS = 30_000;
 export const VETO_REVEAL_MS = 6000;
-export const VERDICT_MS = 8000;
+export const VERDICT_MS = 11000;
 
 const CODE_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 

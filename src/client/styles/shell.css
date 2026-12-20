@@ -580,6 +580,25 @@ button.host-option:active:not(:disabled) {
   gap: var(--s3);
 }
 
+/* Phone: the picked game's Next up unfolds right under its card, across the whole list. */
+.picker-open {
+  grid-column: 1 / -1;
+  animation: picker-open var(--d-pop) var(--ease-out);
+}
+
+@keyframes picker-open {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker-open {
+    animation: none;
+  }
+}
+
 .picker-card {
   display: grid;
   gap: var(--s1);
@@ -630,15 +649,6 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-s);
 }
 
-.picker-rules {
-  display: grid;
-  gap: var(--s1);
-  margin-top: var(--s3);
-  padding: 0 var(--s2);
-  color: var(--muted);
-  font-size: var(--t-s);
-}
-
 .picker-meta {
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.8);
@@ -666,6 +676,22 @@ button.host-option:active:not(:disabled) {
 .selected-rules {
   color: var(--muted);
   font-size: var(--t-s);
+}
+
+/* The host's settings editor, part of the Next up card: a hairline above it, no card of its own. */
+.game-settings {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--s1);
+  margin-top: var(--s2);
+  padding-top: var(--s3);
+  border-top: 1px solid var(--line);
+}
+
+.selected-settings {
+  font-family: var(--font-mono);
+  font-size: calc(var(--t-s) * 0.8);
+  color: var(--text);
 }
 
 .selected-meta {
@@ -919,7 +945,8 @@ button.host-option:active:not(:disabled) {
 }
 
 /* ---- Menu: the one gear on every device ----
-   Game settings (host), sound (audio device) and room actions share one panel.
+   How to play, room settings (audio device) and room actions share one panel; game settings sit
+   with the game in the lobby (.game-settings). In the lobby the gear wears a Settings label.
    Phone: full-width sheet under the header. TV: a card under the lobby gear, or above the footer rail. */
 .menu {
   position: relative;
@@ -936,6 +963,20 @@ button.host-option:active:not(:disabled) {
   background: var(--surface);
   color: var(--muted);
   touch-action: manipulation;
+}
+
+.menu .menu-gear.menu-gear-labelled {
+  display: flex;
+  gap: 0.4em;
+  width: auto;
+  padding: 0 0.9em 0 0.6em;
+  border-radius: 999px;
+  font-weight: 700;
+}
+
+.menu .menu-gear.menu-gear-labelled svg {
+  width: 1.3em;
+  height: 1.3em;
 }
 
 .menu-gear svg {
@@ -1007,6 +1048,7 @@ button.host-option:active:not(:disabled) {
 
 .switch-label {
   flex: 1;
+  min-width: 0;
   display: grid;
 }
 
@@ -1154,6 +1196,10 @@ button.host-option:active:not(:disabled) {
   transition: transform var(--d-fast) var(--ease-out), background var(--d-fast);
 }
 
+.switch-row:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .switch-row[aria-checked='true'] .switch {
   border-color: var(--accent);
   background: var(--accent);
@@ -1285,8 +1331,49 @@ button.host-option:active:not(:disabled) {
   flex-direction: column;
   justify-content: safe center;
   gap: calc(2.6 * var(--u));
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden auto;
+}
+
+/* TV game settings, inside Next up: fields sit in two columns, hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
+   scrolls sideways. */
+.view-screen .game-settings {
+  grid-template-columns: repeat(auto-fit, minmax(calc(36 * var(--u)), 1fr));
+  gap: calc(0.6 * var(--u)) calc(3 * var(--u));
+  margin-top: calc(0.8 * var(--u));
+  padding-top: calc(1.2 * var(--u));
+}
+
+.view-screen .game-settings > .eyebrow,
+.view-screen .game-settings > .menu-choice-field {
+  grid-column: 1 / -1;
+}
+
+.view-screen .game-settings .menu-row,
+.view-screen .game-settings .menu-choice-field {
+  min-height: 0;
+  padding: calc(0.4 * var(--u)) 0;
+  gap: calc(1.4 * var(--u));
+  font-size: calc(2.2 * var(--u));
+}
+
+.view-screen .game-settings .switch-hint {
+  display: none;
+}
+
+.view-screen .game-settings .stepper {
+  gap: calc(0.8 * var(--u));
+}
+
+.view-screen .game-settings .stepper-btn {
+  width: calc(4.6 * var(--u));
+  height: calc(4.6 * var(--u));
+  border-width: 1px;
+}
+
+.view-screen .game-settings .stepper-value {
+  min-width: 2.6em;
 }
 
 .screen-h {
@@ -1316,6 +1403,7 @@ button.host-option:active:not(:disabled) {
 .view-screen .section-h,
 .view-screen .picker-meta,
 .view-screen .selected-meta,
+.view-screen .selected-settings,
 .view-screen .ticket-fine,
 .view-screen .ticket-eyebrow,
 .view-screen .results-total {
@@ -1417,7 +1505,10 @@ button.host-option:active:not(:disabled) {
 
 .is-crowded .selected-tag,
 .is-crowded .selected-seating,
-.screen-host ~ .selected .selected-tag {
+.is-crowded .selected-settings,
+.screen-host ~ .selected .selected-tag,
+.screen-host ~ .selected .selected-settings,
+.screen-host ~ .selected .selected-seating {
   grid-column: 1 / -1;
 }
 

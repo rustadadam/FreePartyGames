@@ -205,6 +205,16 @@ describe('host controls', () => {
     expect(h.lobby().phase).toBe('lobby');
   });
 
+  it('the host can clear the picked game in the lobby', () => {
+    const h = createHarness();
+    const host = h.join('Solo');
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    expect(h.lobby().selectedGameId).toBe(GAME);
+    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: null } });
+    expect(h.lobby().selectedGameId).toBeNull();
+    expect(h.lobby().settings).toBeNull();
+  });
+
   it('return to lobby ends the game, clears views and timers', () => {
     const { h, host, rest } = hostPlayerRoom(2);
     h.send(host, { type: 'host', cmd: { type: 'start' } });

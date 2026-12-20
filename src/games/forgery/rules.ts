@@ -60,7 +60,7 @@ export const ROLE_MS = 5_000;
 export const TURN_MS = 25_000;
 export const VOTE_MS = 30_000;
 export const GUESS_MS = 20_000;
-export const REVEAL_MS = 10_000;
+export const REVEAL_MS = 13_000;
 /** Reveal steps appear this far apart (ms), starting when the reveal phase begins. */
 export const REVEAL_STEP_MS = 1_800;
 
