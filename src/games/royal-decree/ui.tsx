@@ -7,7 +7,6 @@ import {
   Avatar,
   Cameo,
   DoneWall,
-  firstTimeInRoom,
   LookUp,
   RevealStage,
   RulesSheet,
@@ -721,16 +720,13 @@ function useRise(n: number, cue: () => void): void {
 /** The newest turn id that passes `test`, or 0. */
 const newest = (turns: readonly Turn[], test: (t: Turn) => boolean) => turns.reduce((max, t) => (test(t) ? Math.max(max, t.id) : max), 0);
 
-/** The moment each phase opens with (rehearsal is the game's opening: see useCues). */
+/** The moment each phase opens with (the welcome plays over the curtain, before rehearsal: app/Curtain.tsx). */
 const PHASE_MOMENT: Partial<Record<RDView['phase'], MomentName>> = {
   play: 'go',
   duelIntro: 'duel',
   duelResult: 'suspense',
   crown: 'crown',
 };
-
-/** How long after the game opens the Prince starts his welcome (the clips load meanwhile). */
-const INTRO_DELAY_MS = 1500;
 
 /**
  * Cues for the room's audio device. `cameo` (the TV only) receives the figure or title card for
@@ -741,12 +737,6 @@ function useCues(view: RDView, room: string, cameo?: (cue: CameoCue) => void): v
     const cue = moment(name);
     if (cue) cameo?.(cue);
   };
-  // The Prince explains the game from his stool while everyone practises, once per room.
-  useEffect(() => {
-    if (view.phase !== 'rehearsal') return;
-    const id = setTimeout(() => at(firstTimeInRoom(room, 'royal-decree') ? 'welcome' : 'back'), INTRO_DELAY_MS);
-    return () => clearTimeout(id);
-  }, []);
   useSfxCue(view.phase, (p) => {
     const name = PHASE_MOMENT[p];
     if (name) at(name);
@@ -1032,4 +1022,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules } satisfies ClientGameModule;
+export default { Player, Screen, Rules, welcome: moment } satisfies ClientGameModule;

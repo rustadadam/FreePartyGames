@@ -20,7 +20,7 @@ type HostClip = keyof typeof HOST_CLIPS | 'welcome' | 'back';
 /** The shared moments: the opening, the last round breaks the rhythm, and a winner is always news. He stays small
  * and brief here, over scores and a new round's screen. */
 export const HOST_MOMENTS = {
-  // The opening, while everyone gets going (under 10 s; the game's useHost picks one per room).
+  // The opening, over the closed curtain before the game begins (under 10 s; app/Curtain.tsx picks one).
   // He takes turns on his stool and with his proclamation.
   welcome: { line: 'welcome', shots: OPENING, alternate: true, phase: true, always: true, holdMs: 9000 },
   back: { line: 'back', shots: OPENING, alternate: true, phase: true, always: true, holdMs: 3500 },

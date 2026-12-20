@@ -13,7 +13,6 @@ import {
   RoundDots,
   RulesSheet,
   Timer,
-  opening,
   routine,
   useHostCue,
   type HostCue,
@@ -63,10 +62,10 @@ const nameOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.name ?? 'Someo
 const colorOf = (lobby: Lobby, id: string) => playerOf(lobby, id)?.color ?? '#9aa5b1';
 const activeIds = (view: WikiView) => view.players.filter((id) => !view.gone.includes(id));
 
-/** The moment a page opens with: the first is the opening, the last breaks the rhythm (cast.ts). */
+/** The moment a page opens with: the first is the curtain's welcome (app/Curtain.tsx), the last breaks the rhythm (cast.ts). */
 function phaseMoment(view: WikiView, room: string): HostCue<MomentName> | null {
   if (view.phase === 'write') {
-    if (view.qi === 0) return opening(room, 'wiki-what');
+    if (view.qi === 0) return null;
     if (view.qi === view.questions - 1) return { name: 'lastPage', sure: true };
     return { name: 'write' };
   }
@@ -434,4 +433,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules } satisfies ClientGameModule;
+export default { Player, Screen, Rules, welcome: moment } satisfies ClientGameModule;

@@ -2,10 +2,10 @@
 // docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game as the first round
 // opens, gives new rounds a line now and then, and always reacts when the trap springs.
 // When the trap springs, the Prince and a slipping King Mustard take turns.
-// He pops up for the opening, the final round, the winner and its big surprise.
+// He pops up for the the final round, the winner and its big surprise.
 import { HOST_MOMENTS } from '../../client/cast/host';
 import { KING, PRINCE } from '../../client/cast/prince';
-import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, useSfxCue, type CameoCue, type HostCue } from '../../client/kit';
+import { defineMoments, routine, useHostCue, ROUTINE_CHANCE, useSfxCue, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { RHView } from './logic';
 
@@ -31,7 +31,7 @@ export function useHost(view: RHView, room: string, cameo?: (cue: CameoCue) => v
     view.phase === 'done' ? 'done' : `round:${view.round}`,
     () => {
       if (view.phase === 'done') return WINNER;
-      if (view.round === 1) return opening(room, GAME);
+      if (view.round === 1) return null;
       return view.round === view.rounds ? FINAL : routine(room, GAME, 'round');
     },
     cameo,

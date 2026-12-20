@@ -188,6 +188,16 @@ a horizontal ticket sits across the top above the full-width wall and picker. In
 owns the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
 can still join.
 
+**The curtain (owner decision).** Start lowers a stage curtain on every device (phase `curtain`,
+`src/client/app/Curtain.tsx`): two velvet halves sweep shut, the game's name hangs on the bill
+between them, and the Prince gives the game's welcome in front of it (`welcome` the room's first
+time with the game, `back` after; each game's module exports its `moment` as `welcome`). The game
+itself waits: the server begins it when the curtain rises, `CURTAIN_MS` (10 s) after Start, or
+`CURTAIN_BACK_MS` (5.5 s) on a replay, never more than 15 s. The halves part `CURTAIN_OPEN_MS`
+(1.6 s) before the game begins, so its first screen is revealed. A game's own `useHost` no longer
+plays an opening: its first phase starts after the welcome. Skip ahead raises the curtain at once;
+End game drops it and goes back to the lobby.
+
 **Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
 programme on the velvet, not as boxes, so it never fights the background. Games are printed
 entries, each on a faint gilt rule (`--rule`); the picked one is Fraunces italic in the accent over

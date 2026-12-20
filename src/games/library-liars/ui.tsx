@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { Avatar, DoneWall, LookUp, PointsNote, RoleCard, RoundDots, RulesSheet, Timer, playerOf, u, useRevealStep, useServerClock, useSfxCount, useSfxCue } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
-import { useHost } from './cast';
+import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { LLAction, LLView } from './logic';
@@ -324,4 +324,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;

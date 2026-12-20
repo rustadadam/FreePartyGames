@@ -8,6 +8,7 @@ import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
 import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
+import { Curtain } from './Curtain';
 import { RoomMenu } from './RoomMenu';
 import { ShareButton, Ticket, TicketStub } from './Ticket';
 
@@ -47,7 +48,7 @@ export function PlayerView({
   const isRemote = lobby.remoteId === meId;
   const tvRoom = lobby.mode === 'screen';
   const me = lobby.players.find((p) => p.id === meId);
-  const game = lobby.games.find((g) => g.id === lobby.currentGameId);
+  const game = lobby.games.find((g) => g.id === (lobby.currentGameId ?? lobby.curtain?.gameId));
   const playing = lobby.phase === 'playing';
   const seated = lobby.inGame.includes(meId);
   const portraitGame = playing && PORTRAIT_GAME_IDS.has(game?.id ?? '');
@@ -118,7 +119,7 @@ export function PlayerView({
       {portraitGame && sideways && <div class="portrait-overlay" role="status">Turn your phone upright to play {game?.title ?? 'this game'}.</div>}
       <header class="phone-head">
         <TicketStub code={lobby.code} />
-        <span class="phone-head-title">{playing || lobby.phase === 'results' ? (game?.title ?? '') : 'Lobby'}</span>
+        <span class="phone-head-title">{lobby.phase === 'lobby' ? 'Lobby' : (game?.title ?? '')}</span>
         <RoomMenu
           client={client}
           lobby={lobby}
@@ -135,7 +136,7 @@ export function PlayerView({
         >
           {(close) => (
             <>
-              {isHost && playing && (
+              {isHost && (playing || lobby.curtain) && (
                 <>
                   <button type="button" class="btn btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
                     Skip ahead
@@ -211,6 +212,8 @@ export function PlayerView({
             <LookUp lobby={lobby} words="You're up next" />
           ))}
 
+        {lobby.curtain && <Curtain lobby={lobby} curtain={lobby.curtain} kind="phone" />}
+
         {lobby.phase === 'results' && (
           <>
             <Results lobby={lobby} meId={meId} kind="phone" />
@@ -219,7 +222,7 @@ export function PlayerView({
         )}
       </main>
 
-      {lobby.phase !== 'playing' && (
+      {(lobby.phase === 'lobby' || lobby.phase === 'results') && (
         <div class="dock">
           {isHost ? (
             lobby.phase === 'lobby' ? (

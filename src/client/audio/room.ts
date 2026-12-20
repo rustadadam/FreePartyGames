@@ -29,7 +29,10 @@ function useShellCues(lobby: Lobby | null): void {
     if (was.players.some((p) => !now.has(p.id))) sfx.play('leave');
 
     if (lobby.phase !== was.phase) {
-      sfx.play(lobby.phase === 'playing' ? 'start' : lobby.phase === 'results' ? 'fanfare' : 'back');
+      // Start rings as the curtain falls; the curtain rising into the game needs no second cue.
+      if (!(was.phase === 'curtain' && lobby.phase === 'playing')) {
+        sfx.play(lobby.phase === 'playing' || lobby.phase === 'curtain' ? 'start' : lobby.phase === 'results' ? 'fanfare' : 'back');
+      }
     } else if (lobby.phase === 'lobby' && lobby.selectedGameId && lobby.selectedGameId !== was.selectedGameId) {
       sfx.play('pick');
     }

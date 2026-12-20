@@ -2,10 +2,10 @@
 // defineMoments, docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game
 // while everyone snaps suspects, teaches each step the first time the room reaches it, and
 // announces the grand finale with a title card.
-// He pops up for the opening, the final round, the winner and its big surprise.
+// He pops up for the the final round, the winner and its big surprise.
 import { HOST_MOMENTS } from '../../client/cast/host';
 import { PRINCE, small } from '../../client/cast/prince';
-import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
+import { defineMoments, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { CbView } from './logic';
 
@@ -35,7 +35,7 @@ export function useHost(view: CbView, room: string, cameo?: (cue: CameoCue) => v
     () => {
       const step = ROUTINE[view.phase];
       if (step) return routine(room, GAME, step);
-      if (view.phase === 'drop-person') return opening(room, GAME);
+      if (view.phase === 'drop-person') return null;
       if (view.phase === 'grand-pick') return { name: 'grand', sure: true };
       return view.phase === 'done' ? WINNER : null;
     },

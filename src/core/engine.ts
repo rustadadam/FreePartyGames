@@ -8,7 +8,7 @@ import {
   type HostCmd,
   type ServerMsg,
 } from '../shared/protocol';
-import type { CustomPack, LastResult, Lobby, LobbyPlayer, Phase, PlayerInfo, RoomMode, Viewer } from '../shared/types';
+import type { Curtain, CustomPack, LastResult, Lobby, LobbyPlayer, Phase, PlayerInfo, RoomMode, Viewer } from '../shared/types';
 import { packCounts, packError } from '../shared/pack';
 import { normalizeCode } from '../shared/roomCode';
 import { planSeats, readyCount } from '../shared/seating';
@@ -24,6 +24,10 @@ export const LEAVE_GRACE_MS = 30_000;
 /** A player who silently dropped this recently is still seated when the next game starts. */
 export const RECENT_DROP_MS = 10 * 60_000;
 export const BOT_TICK_MS = 600;
+/** How long the curtain stays down before a game begins: the host's full welcome the room's first
+ * time with a game, a short welcome back after (docs/DESIGN.md, The curtain). */
+export const CURTAIN_MS = 10_000;
+export const CURTAIN_BACK_MS = 5_500;
 const BOT_JITTER_MS = 600;
 const MAX_TIMER_FIRES_PER_CALL = 1000;
 /** Max serialized size of one outbound `assets` message (the platform caps a WebSocket message at 1 MiB). */
@@ -60,6 +64,8 @@ export interface RoomDeps {
   log?(level: 'info' | 'warn' | 'error', message: string, data?: unknown): void;
   /** Tests: rethrow errors from game code instead of containing them. */
   strict?: boolean;
+  /** Lower the stage curtain before each game (CURTAIN_MS). Off by default so tests start games at once. */
+  curtain?: boolean;
   /** Optional, non-blocking usage metrics. Never include player identities. */
   gameStarted?(gameId: string, playerCount: number, at: number): void;
   gameEnded?(gameId: string, playerCount: number, startedAt: number, endedAt: number): void;
@@ -111,7 +117,11 @@ export interface RoomSnapshot {
   /** The host's custom pack per game id, kept for the life of the room (never on a server beyond it). */
   packs: Record<string, CustomPack>;
   game: GameRun | null;
-  /** key -> dueAt. Keys: `g:<game key>`, `bot`, `leave:<playerId|screen>`. Insertion order breaks ties. */
+  /** Set while phase is `curtain`: the game that begins when the `curtain` timer fires. */
+  curtain?: Curtain | null;
+  /** Games this room has started, so the curtain knows a first time from a replay. */
+  played?: string[];
+  /** key -> dueAt. Keys: `g:<game key>`, `bot`, `curtain`, `leave:<playerId|screen>`. Insertion order breaks ties. */
   timers: Record<string, number>;
   lastResult: LastResult | null;
   rng: number;
@@ -308,6 +318,7 @@ export class Room {
       settings: this.lobbySettings(),
       pack: this.lobbyPack(),
       currentGameId: this.s.game?.id ?? null,
+      curtain: this.s.phase === 'curtain' ? (this.s.curtain ?? null) : null,
       inGame: [...inGame],
       games: this.listedGames().map((g) => ({ ...g.manifest })),
       lastResult: this.s.lastResult,
@@ -606,7 +617,7 @@ export class Room {
   private hostCommand(cmd: HostCmd, by?: ConnIdentity): string | null {
     switch (cmd.type) {
       case 'selectGame': {
-        if (this.s.phase === 'playing') return 'Finish or end the current game first';
+        if (this.busy()) return 'Finish or end the current game first';
         if (cmd.gameId === null) {
           // Retapping the picked game clears it, in the lobby only: Play again needs a game.
           if (this.s.phase !== 'lobby') return 'Pick a game to play again';
@@ -618,7 +629,7 @@ export class Room {
         return null;
       }
       case 'setSetting': {
-        if (this.s.phase === 'playing') return 'Change settings between games';
+        if (this.busy()) return 'Change settings between games';
         const def = this.s.selectedGameId ? this.deps.games[this.s.selectedGameId] : undefined;
         const field = def?.settingsFields?.find((f) => f.key === cmd.key);
         if (!def || !field) return 'Unknown setting';
@@ -626,7 +637,7 @@ export class Room {
         return null;
       }
       case 'setPack': {
-        if (this.s.phase === 'playing') return 'Change the pack between games';
+        if (this.busy()) return 'Change the pack between games';
         const def = this.listedGames().find((g) => g.manifest.id === cmd.gameId);
         if (!def?.packSlots?.length) return 'This game has no custom pack';
         if (cmd.pack === null) {
@@ -642,6 +653,12 @@ export class Room {
       case 'start':
         return this.start();
       case 'skip': {
+        // Skipping the curtain begins the game now.
+        if (this.s.phase === 'curtain') {
+          delete this.s.timers.curtain;
+          this.raiseCurtain();
+          return null;
+        }
         if (this.s.phase !== 'playing') return 'No game running';
         const key = this.earliestTimer((k) => k.startsWith('g:'));
         if (key === null) return 'Nothing to skip';
@@ -668,11 +685,12 @@ export class Room {
       }
       case 'returnToLobby':
         this.endGame();
+        this.dropCurtain();
         this.s.phase = 'lobby';
         return null;
       case 'addBots': {
         if (!this.deps.dev) return 'Bots are only available in dev builds';
-        if (this.s.phase === 'playing') return 'Add bots between games';
+        if (this.busy()) return 'Add bots between games';
         const room = MAX_PLAYERS - this.s.seats.length;
         if (room <= 0) return 'Room is full';
         for (let i = 0; i < Math.min(cmd.count, room); i++) {
@@ -686,8 +704,13 @@ export class Room {
 
   // ---------- game lifecycle ----------
 
-  private start(): string | null {
-    if (this.s.phase === 'playing') return 'A game is already running';
+  /** A game is running or about to (the curtain is down): the lobby's choices are locked. */
+  private busy(): boolean {
+    return this.s.phase === 'playing' || this.s.phase === 'curtain';
+  }
+
+  /** Why the picked game can't begin now, or null; with the seats that would play it. */
+  private readiness(): { def: AnyGame; seats: Seat[] } | string {
     const def = this.s.selectedGameId ? this.deps.games[this.s.selectedGameId] : undefined;
     if (!def) return 'Pick a game first';
     const { minPlayers, maxPlayers, screen } = def.manifest;
@@ -696,7 +719,41 @@ export class Room {
     const seats = this.s.seats.filter((p) => seated.has(p.id));
     if (readyCount(this.getLobby().players) < minPlayers) return `Needs at least ${minPlayers} players`;
     if (screen === 'required' && !(this.s.screen && this.isConnected('screen'))) return 'This game needs a screen';
+    return { def, seats };
+  }
 
+  /** Start: lower the curtain (the host welcomes everyone), or begin at once where there is none. */
+  private start(): string | null {
+    if (this.busy()) return 'A game is already running';
+    const ready = this.readiness();
+    if (typeof ready === 'string') return ready;
+    if (!this.deps.curtain) return this.begin(ready.def, ready.seats);
+    const id = ready.def.manifest.id;
+    const first = !(this.s.played ?? []).includes(id);
+    this.endGame();
+    this.s.phase = 'curtain';
+    this.s.curtain = { gameId: id, until: this.deps.now() + (first ? CURTAIN_MS : CURTAIN_BACK_MS), first };
+    this.setTimerAt('curtain', this.s.curtain.until);
+    return null;
+  }
+
+  /** The curtain rises: the game begins with whoever is ready now, or the room goes back to the lobby. */
+  private raiseCurtain(): void {
+    if (this.s.phase !== 'curtain') return;
+    this.dropCurtain();
+    this.s.phase = 'lobby';
+    const ready = this.readiness();
+    if (typeof ready === 'string') return;
+    this.begin(ready.def, ready.seats);
+  }
+
+  private dropCurtain(): void {
+    this.s.curtain = null;
+    delete this.s.timers.curtain;
+  }
+
+  private begin(def: AnyGame, seats: Seat[]): string | null {
+    this.s.played = [...new Set([...(this.s.played ?? []), def.manifest.id])];
     this.endGame();
     this.gameRng.state = this.rng.uint32();
     const players: PlayerInfo[] = seats.map(({ id, name, color, isBot }) => ({ id, name, color, isBot }));
@@ -746,7 +803,9 @@ export class Room {
   }
 
   private fireTimer(key: string): void {
-    if (key.startsWith('g:')) {
+    if (key === 'curtain') {
+      this.raiseCurtain();
+    } else if (key.startsWith('g:')) {
       const game = this.s.game;
       if (game && this.s.phase === 'playing') this.callGame((def) => def.onTimer?.(game.state, this.ctx, key.slice(2)));
     } else if (key === 'bot') {

@@ -2,9 +2,9 @@
 // defineMoments, docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game
 // while everyone draws the pantry, teaches cooking and the vote the first time the room reaches
 // them, and after that speaks only now and then.
-// He pops up for the opening, the final round, the winner.
+// He pops up for the the final round, the winner.
 import { HOST_MOMENTS } from '../../client/cast/host';
-import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
+import { defineMoments, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { CookView } from './logic';
 
@@ -27,7 +27,7 @@ export function useHost(view: CookView, room: string, cameo?: (cue: CameoCue) =>
     moment,
     `${view.phase}:${view.round}`,
     () => {
-      if (view.phase === 'draw') return view.round === 1 ? opening(room, GAME) : null;
+      if (view.phase === 'draw') return view.round === 1 ? null : null;
       if (view.phase === 'cook') return routine(room, GAME, 'plate');
       if (view.phase === 'vote') return routine(room, GAME, 'vote');
       return view.phase === 'done' ? WINNER : null;

@@ -42,6 +42,8 @@ export interface HarnessOptions {
   strict?: boolean;
   /** Start time for the fake clock. */
   now?: number;
+  /** Lower the stage curtain before games, as the server does. Default false: games start at once. */
+  curtain?: boolean;
 }
 
 export class RoomHarness {
@@ -64,6 +66,7 @@ export class RoomHarness {
       dev: opts.dev ?? true,
       seed: opts.seed ?? 1,
       strict: opts.strict ?? true,
+      curtain: opts.curtain ?? false,
       makeToken: () => `token-${++tokens}`,
       send: (connId, msg) => {
         // Round-trip through JSON like a real socket would.

@@ -5,6 +5,7 @@ import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
 import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
+import { Curtain } from './Curtain';
 import { RoomMenu } from './RoomMenu';
 import { prettyUrl, Ticket } from './Ticket';
 
@@ -60,7 +61,9 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
   return (
     <main class="view-screen screen-play">
       <div class="screen-stage">
-        {lobby.phase === 'results' ? (
+        {lobby.curtain ? (
+          <Curtain lobby={lobby} curtain={lobby.curtain} kind="screen" />
+        ) : lobby.phase === 'results' ? (
           <div class="screen-results">
             <Results lobby={lobby} kind="screen" />
           </div>
@@ -75,7 +78,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
         </span>
         {isHost && (
           <span class="rail-host">
-            {lobby.phase !== 'playing' && (
+            {lobby.phase === 'results' && (
               <>
                 <button type="button" class="btn btn-s" onClick={() => client.host({ type: 'returnToLobby' })}>
                   Back to lobby
@@ -90,7 +93,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
         <RoomMenu client={client} lobby={lobby} placement="tv-rail">
           {(close) =>
             isHost &&
-            lobby.phase === 'playing' && (
+            (lobby.phase === 'playing' || lobby.phase === 'curtain') && (
               <>
                 <button type="button" class="btn btn-s btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
                   Skip ahead

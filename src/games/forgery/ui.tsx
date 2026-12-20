@@ -8,7 +8,7 @@ import { Avatar, DoneWall, DrawingCanvas, KeepsakeButton, PlayerChip, PointsNote
 import type { Drawing, Stroke } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
-import { useHost } from './cast';
+import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { ForgeryAction, ForgeryView } from './logic';
@@ -652,4 +652,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;

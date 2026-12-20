@@ -2,9 +2,9 @@
 // defineMoments, docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game
 // while the first stand reads, teaches questioning and the reveal the first time the room reaches
 // them, and after that speaks only now and then.
-// He pops up for the opening, the final round, the winner.
+// He pops up for the the final round, the winner.
 import { HOST_MOMENTS } from '../../client/cast/host';
-import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
+import { defineMoments, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { LLView } from './logic';
 
@@ -27,7 +27,7 @@ export function useHost(view: LLView, room: string, cameo?: (cue: CameoCue) => v
     moment,
     `${view.phase}:${view.round}`,
     () => {
-      if (view.phase === 'brief') return view.round === 1 ? opening(room, GAME) : view.round === view.rounds ? FINAL : null;
+      if (view.phase === 'brief') return view.round === 1 ? null : view.round === view.rounds ? FINAL : null;
       if (view.phase === 'ask' || view.phase === 'reveal') return routine(room, GAME, view.phase);
       return view.phase === 'done' ? WINNER : null;
     },

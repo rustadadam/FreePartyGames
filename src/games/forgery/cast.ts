@@ -2,10 +2,10 @@
 // docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game while everyone
 // reads their card, teaches the vote once, then speaks now and then, and always announces whether
 // the Forger was caught.
-// He pops up for the opening, the final round, the winner and its big surprise.
+// He pops up for the the final round, the winner and its big surprise.
 import { HOST_MOMENTS } from '../../client/cast/host';
 import { PRINCE, small } from '../../client/cast/prince';
-import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
+import { defineMoments, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { ForgeryView as V } from './logic';
 
@@ -30,7 +30,7 @@ export function useHost(view: V, room: string, cameo?: (cue: CameoCue) => void):
     moment,
     `${view.phase}:${view.round}`,
     () => {
-      if (view.phase === 'role') return view.round === 1 ? opening(room, GAME) : view.round === view.rounds ? FINAL : null;
+      if (view.phase === 'role') return view.round === 1 ? null : view.round === view.rounds ? FINAL : null;
       if (view.phase === 'vote') return routine(room, GAME, 'vote');
       if (view.phase === 'guess') return { name: 'caught', sure: true };
       if (view.phase === 'reveal') return view.reveal?.outcome === 'escaped' ? { name: 'escaped', sure: true } : null;

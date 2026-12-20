@@ -2,9 +2,9 @@
 // defineMoments, docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game
 // while everyone studies the first feast, teaches each step the first time the room reaches it, and
 // after that speaks only now and then.
-// He pops up for the opening, the final round, the winner.
+// He pops up for the the final round, the winner.
 import { HOST_MOMENTS } from '../../client/cast/host';
-import { defineMoments, opening, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
+import { defineMoments, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';
 import { clips } from './clips';
 import type { PIBView } from './logic';
 
@@ -30,7 +30,7 @@ export function useHost(view: PIBView, room: string, cameo?: (cue: CameoCue) => 
     moment,
     `${view.phase}:${view.round}`,
     () => {
-      if (view.phase === 'look') return view.round === 1 ? opening(room, GAME) : view.round === view.rounds ? FINAL : routine(room, GAME, 'look');
+      if (view.phase === 'look') return view.round === 1 ? null : view.round === view.rounds ? FINAL : routine(room, GAME, 'look');
       if (view.phase === 'place' || view.phase === 'reveal') return routine(room, GAME, view.phase);
       return view.phase === 'done' ? WINNER : null;
     },

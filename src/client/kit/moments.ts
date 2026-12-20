@@ -14,8 +14,8 @@
 //   - He pops up for a few moments only, not every time he speaks: give `shots` sparingly.
 //   - A title card (`title`) names the few phases big enough for it, and shows whenever the
 //     moment plays, voice or not.
-//   - The game's opening explanation plays once per room (`firstTimeInRoom`): a replay gets a
-//     short "welcome back" instead, and every opening line stays under 10 seconds.
+//   - The game's opening explanation plays over the closed curtain (app/Curtain.tsx), the room's
+//     first time with the game; a replay gets a short "welcome back". Every opening stays under 10 s.
 import { useEffect } from 'preact/hooks';
 import { CAMEO_HOLD_MS, type CameoCue, type CameoShot } from './Cameo';
 
@@ -129,12 +129,6 @@ export function useHostCue<K extends string>(
     return () => clearTimeout(id);
   }, [key]);
 }
-
-/** The opening: the full welcome the first time this room plays `game`, a short welcome back after. */
-export const opening = (room: string, game: string): HostCue<'welcome' | 'back'> => ({
-  name: firstTimeInRoom(room, game) ? 'welcome' : 'back',
-  sure: true,
-});
 
 /** A routine phase: taught for sure the room's first time there, then a line now and then. */
 export const routine = <K extends string>(room: string, game: string, name: K): HostCue<K> => ({
