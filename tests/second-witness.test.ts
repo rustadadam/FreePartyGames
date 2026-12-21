@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import secondWitness, { type SWState, type SWView } from '../src/games/second-witness/logic';
 import { PROMPTS, PROMPT_SETS } from '../src/games/second-witness/content';
-import { basePoints, normalize, pointsWhy } from '../src/games/second-witness/match';
-import { MATCH_MS, MAX_ANSWER_LEN, MAX_ROUNDS, POINTS, PROMPT_SET_LABELS, ROUNDS, WRITE_MS } from '../src/games/second-witness/rules';
+import { autoGroup, herdOf, normalize, sameAnswer } from '../src/games/second-witness/match';
+import { GROUP_MS, HERD_POINTS, MAX_ANSWER_LEN, PIE_NOTE, PROMPT_SET_LABELS, REVEAL_HOLD_MS, ROUNDS, WRITE_MS, revealStepMs } from '../src/games/second-witness/rules';
 import { createHarness, findLeaks, recordViews, simulateGame, type RoomHarness, type TestClient } from '../src/core/testkit';
 
 describe('second-witness normalization', () => {
@@ -75,19 +75,26 @@ describe('second-witness content pack', () => {
   }
 });
 
-describe('second-witness scoring table', () => {
-  it('pays 3 / 5 / 1 / 0 and says why', () => {
-    expect(basePoints(1, 1)).toBe(POINTS.single);
-    expect(basePoints(1, 0)).toBe(0);
-    expect(basePoints(2, 2)).toBe(POINTS.second);
-    expect(basePoints(2, 1)).toBe(POINTS.half);
-    expect(basePoints(2, 0)).toBe(0);
-    expect(basePoints(0, 0)).toBe(0);
-    expect([POINTS.single, POINTS.second, POINTS.half]).toEqual([3, 5, 1]);
-    expect(pointsWhy(['Pizza'], [true])).toEqual([{ pts: 3, why: 'Pizza matched' }]);
-    expect(pointsWhy(['Pizza', 'Pasta'], [true, true])).toEqual([{ pts: 5, why: 'Pizza and Pasta both matched' }]);
-    expect(pointsWhy(['Pizza', 'Pasta'], [false, true])).toEqual([{ pts: 1, why: 'Pasta matched, Pizza did not' }]);
-    expect(pointsWhy(['Pizza', 'Pasta'], [false, false])).toEqual([]);
+describe('second-witness grouping helpers', () => {
+  it('treats typos, spacing and plurals as the same answer, but never different numbers', () => {
+    expect(sameAnswer('Brandon Sandersen', 'Brandon Sanderson')).toBe(true);
+    expect(sameAnswer('ice cream', 'icecream')).toBe(true);
+    expect(sameAnswer('Temples', 'the temple')).toBe(true);
+    expect(sameAnswer('Pizza', 'Pizzas')).toBe(true);
+    expect(sameAnswer('cat', 'car')).toBe(false); // too short to forgive a slip
+    expect(sameAnswer('pie', 'apple pie')).toBe(false); // a near-miss is for the guests to move
+    expect(sameAnswer('Area 51', 'Area 52')).toBe(false);
+    expect(sameAnswer('!!!', '!!!')).toBe(false);
+  });
+
+  it('groups each answer with the first earlier one it matches', () => {
+    expect(autoGroup(['Pie', 'cake', 'pies', 'Cake!', 'tart'])).toEqual([0, 1, 0, 1, 2]);
+  });
+
+  it('scores every group tied for biggest, and only with two or more in it', () => {
+    expect(herdOf({ a: 0, b: 0, c: 1, d: 1, e: 2 })).toMatchObject({ herd: [0, 1], lone: ['e'] });
+    expect(herdOf({ a: 0, b: 1, c: 2 })).toMatchObject({ herd: [], lone: ['a', 'b', 'c'] });
+    expect(herdOf({})).toMatchObject({ herd: [], lone: [] });
   });
 });
 
@@ -114,152 +121,222 @@ function setup(n: number, seed = 1, rounds = 1): Env {
 
 /** Stamps the current round, as a phone would; an action that carries its own `round` keeps it. */
 const act = (e: Env, i: number, action: object) => e.h.room.runAction(e.ids[i], { round: e.st().round, ...action });
-const submit = (e: Env, i: number, ...answers: string[]) => act(e, i, { type: 'submit', answers });
-const tap = (e: Env, i: number, word: number, on = true) => act(e, i, { type: 'match', word, on });
+const submit = (e: Env, i: number, answer: string) => act(e, i, { type: 'submit', answer });
+const join = (e: Env, i: number, group: number | null) => act(e, i, { type: 'join', group });
 const done = (e: Env, i: number, on = true) => act(e, i, { type: 'done', on });
 const viewOf = (e: Env, i: number) => secondWitness.view(e.st(), { kind: 'player', id: e.ids[i] }) as SWView;
 const screenView = (e: Env) => secondWitness.view(e.st(), { kind: 'screen' }) as SWView;
 const result = (e: Env) => secondWitness.result(e.st());
+const groupOf = (e: Env, i: number) => e.st().groupOf[e.ids[i]];
 
-/** Everyone submits (index -> answers), which moves the game on to matching. */
-function toMatch(e: Env, answers: string[][]): void {
+/** Everyone submits (index -> answer), which moves the game on to grouping. */
+function toGroup(e: Env, answers: string[]): void {
   expect(e.st().phase).toBe('write');
-  answers.forEach((a, i) => submit(e, i, ...a));
-  expect(e.st().phase).toBe('match');
+  answers.forEach((a, i) => submit(e, i, a));
+  expect(e.st().phase).toBe('group');
 }
 
-describe('second-witness scoring', () => {
-  it('pays one answer, two answers, half matches, live in the view and in the result', () => {
-    const e = setup(6);
-    toMatch(e, [['x'], ['x'], ['y', 'z'], ['y', 'z'], ['w', 'q'], ['x', 'h2']]);
-    tap(e, 0, 0); // one answer, matched: 3
-    tap(e, 1, 0);
-    tap(e, 2, 0); // both matched: 5
-    tap(e, 2, 1);
-    tap(e, 3, 1); // only one of two: 1
-    // player 5 taps nothing: 0. Player 6 taps its first word only: 1
-    tap(e, 5, 0);
-    expect(viewOf(e, 0).you).toMatchObject({ points: 3, matched: [true], why: [{ pts: 3, why: 'x matched' }] });
-    expect(viewOf(e, 2).you).toMatchObject({ points: 5, why: [{ pts: 5, why: 'y and z both matched' }] });
-    expect(viewOf(e, 3).you).toMatchObject({ points: 1, why: [{ pts: 1, why: 'z matched, y did not' }] });
-    expect(viewOf(e, 4).you).toMatchObject({ points: 0, why: [] });
-    tap(e, 0, 0, false); // taking it back takes the points back
-    expect(viewOf(e, 0).you).toMatchObject({ points: 0, matched: [false], why: [] });
-    tap(e, 0, 0);
-    [0, 1, 2, 3, 4, 5].forEach((i) => done(e, i));
-    expect(e.st().phase).toBe('done');
-    expect(Object.values(result(e)!.scores)).toEqual([3, 3, 5, 1, 0, 1]);
+/** Everyone checks off Done, then the reveal turns every group over (and is told). */
+function toTold(e: Env): void {
+  e.ids.forEach((_, i) => done(e, i));
+  expect(e.st().phase).toBe('reveal');
+  while (e.st().shown < e.st().order.length) e.h.step();
+}
+
+/** Plays a whole round from writing to the next round (or the end). */
+function playRound(e: Env, answers: string[]): void {
+  toGroup(e, answers);
+  toTold(e);
+  e.h.step();
+}
+
+describe('second-witness grouping', () => {
+  it('groups the obvious matches itself and shows the answers, never who wrote them', () => {
+    const e = setup(5);
+    toGroup(e, ['Pie', 'pies', 'apple pie', 'cake', 'tart']);
+    expect(groupOf(e, 0)).toBe(groupOf(e, 1));
+    const sv = screenView(e);
+    expect(sv.groups.map((g) => [g.answers, g.count])).toEqual([
+      [['Pie'], 2],
+      [['apple pie'], 1],
+      [['cake'], 1],
+      [['tart'], 1],
+    ]);
+    expect(sv.groups.every((g) => g.members === null)).toBe(true);
+    expect(viewOf(e, 2).you!.group).toBe(groupOf(e, 2));
   });
 
-  it('counts two answers that normalize the same as one', () => {
-    const e = setup(3);
-    toMatch(e, [['Temple', 'temples'], ['the temple'], ['x']]);
-    expect(e.st().answers[e.ids[0]]).toEqual(['Temple']);
-    tap(e, 0, 0);
-    tap(e, 0, 1); // there is no second word
-    expect(e.st().matched[e.ids[0]]).toEqual([0]);
-    expect(viewOf(e, 0).you!.points).toBe(3);
-  });
-
-  it('ignores matches out of range, from players with no words, in other phases, and after Done', () => {
+  it('lets a guest move only their own answer, and split it off only when shared', () => {
     const e = setup(4);
-    tap(e, 0, 0); // still writing
+    toGroup(e, ['pie', 'pie', 'apple pie', 'cake']);
+    join(e, 2, groupOf(e, 0)); // "apple pie" joins "pie"
+    expect(groupOf(e, 2)).toBe(groupOf(e, 0));
+    expect(screenView(e).groups[0].answers).toEqual(['pie', 'apple pie']);
+    join(e, 3, 99); // no such group
+    join(e, 3, null); // alone already: nothing to split from
+    expect(Object.values(e.st().groupOf).filter((g) => g === groupOf(e, 3))).toHaveLength(1);
+    expect(e.st().nextGroup).toBe(3);
+    join(e, 2, null); // changed their mind
+    expect(groupOf(e, 2)).toBe(3);
+    expect(e.st().nextGroup).toBe(4);
+  });
+
+  it('ends only when every guest with an answer is Done; Done can be undone until then', () => {
+    const e = setup(3);
+    toGroup(e, ['x', 'x', 'y']);
     done(e, 0);
-    expect(e.st().matched).toEqual({});
-    expect(e.st().done).toEqual([]);
-    toMatch(e, [['a'], ['b'], ['c'], ['d']]);
-    tap(e, 0, 1); // no second word
-    expect(e.st().matched[e.ids[0]] ?? []).toEqual([]);
-    tap(e, 0, 0);
+    done(e, 1);
+    done(e, 1, false);
+    expect(screenView(e).done).toEqual([e.ids[0]]);
+    done(e, 2);
+    expect(e.st().phase).toBe('group');
+    done(e, 1);
+    expect(e.st().phase).toBe('reveal');
+    join(e, 2, groupOf(e, 0)); // too late to move
+    expect(e.st().groupOf[e.ids[2]]).not.toBe(groupOf(e, 0));
+  });
+
+  it('the backstop timer ends grouping when someone never taps Done', () => {
+    const e = setup(3);
+    toGroup(e, ['x', 'x', 'y']);
+    expect(screenView(e).deadline! - e.h.clock.now()).toBe(GROUP_MS);
     done(e, 0);
-    tap(e, 0, 0, false); // locked while Done is on
-    expect(e.st().matched[e.ids[0]]).toEqual([0]);
-    done(e, 0, false);
-    tap(e, 0, 0, false);
-    expect(e.st().matched[e.ids[0]]).toEqual([]);
+    e.h.step();
+    expect(e.st().phase).toBe('reveal');
+  });
+
+  it('a guest who left, or wrote nothing, never blocks', () => {
+    const e = setup(4);
+    submit(e, 0, 'a');
+    submit(e, 1, 'a');
+    submit(e, 2, 'b');
+    expect(e.h.room.runHostCommand({ type: 'kick', playerId: e.ids[3] })).toBeNull();
+    expect(e.st().phase).toBe('group');
+    done(e, 0);
+    done(e, 1);
+    expect(e.h.room.runHostCommand({ type: 'kick', playerId: e.ids[2] })).toBeNull();
+    expect(e.st().phase).toBe('reveal');
+
+    const f = setup(3);
+    submit(f, 0, 'a');
+    submit(f, 1, 'a');
+    f.h.step(); // time is up; guest 3 wrote nothing
+    expect(f.st().phase).toBe('group');
+    expect(viewOf(f, 2).you).toMatchObject({ answer: null, group: null });
+    expect(screenView(f).done).toEqual([f.ids[2]]);
+  });
+});
+
+describe('second-witness reveal and scoring', () => {
+  it('turns groups over smallest first, then tells the herd and the pie', () => {
+    const e = setup(5);
+    toGroup(e, ['pie', 'pie', 'pie', 'cake', 'cake']);
+    e.ids.forEach((_, i) => done(e, i));
+    let sv = screenView(e);
+    expect(sv.groups.map((g) => g.count)).toEqual([2, 3]);
+    expect(sv.shown).toBe(0);
+    expect(sv.herd).toEqual([]);
+    expect(viewOf(e, 0).you).toMatchObject({ scored: 0, banked: 0 }); // held back until told
+    e.h.step();
+    sv = screenView(e);
+    expect(sv.shown).toBe(1);
+    expect(sv.groups[0].members).toEqual([e.ids[3], e.ids[4]]);
+    expect(sv.groups[1].members).toBeNull();
+    e.h.step();
+    sv = screenView(e);
+    expect(sv.herd).toEqual([groupOf(e, 0)]);
+    expect(sv.pie).toBeNull();
+    expect(viewOf(e, 0).you).toMatchObject({ scored: HERD_POINTS, banked: 0 });
+    expect(viewOf(e, 3).you).toMatchObject({ scored: 0 });
+    e.h.step(); // the hold is over
+    expect(e.st().phase).toBe('done');
+    expect(Object.values(result(e)!.scores)).toEqual([1, 1, 1, 0, 0].map((n) => n * HERD_POINTS));
+  });
+
+  it('times the reveal by the number of groups, with a hold at the end', () => {
+    expect(revealStepMs(3)).toBe(1_600);
+    expect(revealStepMs(20)).toBe(600);
+    expect(revealStepMs(0)).toBe(0);
+    const e = setup(3);
+    toGroup(e, ['a', 'b', 'c']);
+    e.ids.forEach((_, i) => done(e, i));
+    const t0 = e.h.clock.now();
+    while (e.st().phase === 'reveal') e.h.step();
+    expect(e.h.clock.now() - t0).toBe(3 * revealStepMs(3) + REVEAL_HOLD_MS);
+  });
+
+  it('every group tied for biggest scores; a pie goes only to a guest alone on their own', () => {
+    const e = setup(5);
+    toGroup(e, ['a', 'a', 'b', 'b', 'c']);
+    toTold(e);
+    const sv = screenView(e);
+    expect(sv.herd).toHaveLength(2);
+    expect(sv).toMatchObject({ lone: [e.ids[4]], pie: e.ids[4], pieNew: true });
+    expect(viewOf(e, 4).you!.scored).toBe(0);
+  });
+
+  it('keeps the pie where it is when two or more guests are alone, or nobody is', () => {
+    const e = setup(4, 1, 3);
+    playRound(e, ['a', 'a', 'a', 'lonely']); // the pie goes to guest 4
+    expect(e.st().pie).toBe(e.ids[3]);
+    toGroup(e, ['a', 'a', 'b', 'c']); // two alone: it stays
+    toTold(e);
+    expect(screenView(e)).toMatchObject({ pie: e.ids[3], pieNew: false });
+    e.h.step();
+    playRound(e, ['a', 'a', 'b', 'b']); // nobody alone: it stays
+    expect(e.st().pie).toBe(e.ids[3]);
+    expect(e.st().phase).toBe('done');
+  });
+
+  it('shows the pie where it was until the reveal is told', () => {
+    const e = setup(3, 1, 2);
+    playRound(e, ['a', 'a', 'first']);
+    toGroup(e, ['b', 'b', 'b']);
+    // guest 3 is not alone this round, so the pie stays with them
+    e.ids.forEach((_, i) => done(e, i));
+    expect(screenView(e).pie).toBe(e.ids[2]);
+  });
+
+  it('bars the pie holder from the crown, whatever their points', () => {
+    const e = setup(4, 1, 4);
+    playRound(e, ['a', 'a', 'b', 'b']);
+    playRound(e, ['c', 'e', 'd', 'e']);
+    playRound(e, ['c', 'e', 'd', 'e']);
+    playRound(e, ['f', 'f', 'f', 'solo']); // guest 4 gets the pie, with more points than guests 1 and 3
+    expect(Object.values(result(e)!.scores)).toEqual([2, 4, 2, 3].map((n) => n * HERD_POINTS));
+    expect(result(e)).toMatchObject({ barred: { ids: [e.ids[3]], note: PIE_NOTE } });
+    // The room ranks the pie holder last and keeps the note for the results page.
+    const last = e.h.room.snapshot().lastResult!;
+    expect(last.ranking[last.ranking.length - 1]).toBe(e.ids[3]);
+    expect(last.barred).toEqual({ ids: [e.ids[3]], note: PIE_NOTE });
+    const g = setup(4, 1, 1);
+    playRound(g, ['a', 'a', 'b', 'c']);
+    expect(result(g)!.barred).toBeUndefined();
+    expect(result(g)!.summary).toBe('Nobody got the soggy pie');
   });
 });
 
 describe('second-witness phases', () => {
   it('writing ends early once everyone is in, and the host settings set the timers', () => {
     const e = setup(3);
-    expect([WRITE_MS, MATCH_MS]).toEqual([30_000, 120_000]);
+    expect([WRITE_MS, GROUP_MS]).toEqual([30_000, 30_000]);
     expect(screenView(e).deadline! - e.h.clock.now()).toBe(WRITE_MS);
     submit(e, 0, 'x');
     submit(e, 1, 'x');
     expect(e.st().phase).toBe('write');
     submit(e, 2, 'y');
-    expect(e.st().phase).toBe('match');
-    expect(screenView(e).deadline! - e.h.clock.now()).toBe(MATCH_MS);
+    expect(e.st().phase).toBe('group');
   });
 
-  it('matching ends only when every present player is Done; Done can be undone until then', () => {
-    const e = setup(3);
-    toMatch(e, [['x'], ['x'], ['y']]);
-    done(e, 0);
-    done(e, 1);
-    expect(e.st().phase).toBe('match');
-    expect(screenView(e).done).toEqual([e.ids[0], e.ids[1]]);
-    done(e, 1, false); // changed their mind
-    expect(screenView(e).done).toEqual([e.ids[0]]);
-    done(e, 2);
-    expect(e.st().phase).toBe('match');
-    done(e, 1);
-    expect(e.st().phase).toBe('done');
-    const final = result(e);
-    expect(final).not.toBeNull();
-    done(e, 1, false); // too late: the game is over
-    expect(e.st().phase).toBe('done');
-    expect(result(e)).toEqual(final);
-  });
-
-  it('a player who left never blocks, and neither does one who wrote nothing', () => {
-    const e = setup(4);
-    submit(e, 0, 'a');
-    submit(e, 1, 'a');
-    submit(e, 2, 'b');
-    expect(e.h.room.runHostCommand({ type: 'kick', playerId: e.ids[3] })).toBeNull(); // the last writer leaves: writing is over
-    expect(e.st().phase).toBe('match');
-    done(e, 0);
-    done(e, 1);
-    expect(e.st().phase).toBe('match');
-    expect(e.h.room.runHostCommand({ type: 'kick', playerId: e.ids[2] })).toBeNull(); // the last one still to tap Done leaves
-    expect(e.st().phase).toBe('done');
-
-    const f = setup(3);
-    submit(f, 0, 'a');
-    submit(f, 1, 'a');
-    f.h.step(); // time is up; player 3 wrote nothing
-    expect(f.st().phase).toBe('match');
-    expect(viewOf(f, 2).you!.answers).toBeNull();
-    expect(screenView(f).done).toEqual([f.ids[2]]); // nothing to match, so already done
-    done(f, 0);
-    done(f, 1);
-    expect(f.st().phase).toBe('done');
-    expect(result(f)!.scores[f.ids[2]]).toBe(0);
-  });
-
-  it('drops an answer that arrives after its round has passed', () => {
+  it('drops an answer that arrives after its round has passed, and one that is only punctuation', () => {
     const e = setup(3, 1, 2);
-    e.h.runUntil(() => e.st().phase === 'write' && e.st().round === 1);
-    submit(e, 0, 'river');
-    submit(e, 1, 'stone');
-    submit(e, 2, 'cloud');
-    e.h.runUntil(() => e.st().phase === 'write' && e.st().round === 2);
-    act(e, 0, { type: 'submit', round: 1, answers: ['late'] });
-    act(e, 1, { type: 'draft', round: 1, answers: ['late', ''] });
+    submit(e, 0, '!!!');
+    expect(e.st().answers).toEqual({});
+    playRound(e, ['river', 'stone', 'cloud']);
+    act(e, 0, { type: 'submit', round: 1, answer: 'late' });
+    act(e, 1, { type: 'draft', round: 1, answer: 'late' });
     expect(e.st().answers).toEqual({});
     expect(e.st().drafts).toEqual({});
-  });
-
-  it('the backstop timer ends matching when someone never taps Done, keeping the points marked', () => {
-    const e = setup(3);
-    toMatch(e, [['x'], ['x'], ['y']]);
-    tap(e, 0, 0);
-    done(e, 0);
-    e.h.step(); // the 2 minutes are up
-    expect(e.st().phase).toBe('done');
-    expect(Object.values(result(e)!.scores)).toEqual([3, 0, 0]);
   });
 
   it('nobody writing anything ends the game at the writing timer', () => {
@@ -279,34 +356,22 @@ describe('second-witness rounds', () => {
     for (let r = 1; r <= ROUNDS; r++) {
       expect(screenView(e)).toMatchObject({ phase: 'write', round: r, rounds: ROUNDS });
       prompts.push(screenView(e).prompt.id);
-      toMatch(e, [['x'], ['x'], ['y']]);
-      tap(e, 0, 0); // 3 a round for player 1, nothing for the others
-      expect(viewOf(e, 0).you).toMatchObject({ points: 3, banked: 3 * (r - 1) });
-      [0, 1, 2].forEach((i) => done(e, i));
+      playRound(e, ['x', 'x', 'y']);
     }
     expect(new Set(prompts).size).toBe(ROUNDS);
     expect(e.st().phase).toBe('done');
-    expect(Object.values(result(e)!.scores)).toEqual([3 * ROUNDS, 0, 0]);
-    expect(result(e)!.summary).toBe(`${ROUNDS} words matched`);
+    expect(Object.values(result(e)!.scores)).toEqual([ROUNDS, ROUNDS, 0].map((n) => n * HERD_POINTS));
+    expect(result(e)!.summary).toBe(`The soggy pie was handed out ${ROUNDS} times`);
   });
 
-  it('starts each round clean: no answers, marks, Done or drafts carry over', () => {
+  it('starts each round clean: no answers, groups, Done or drafts carry over', () => {
     const e = setup(3, 1, 2);
-    toMatch(e, [['a', 'b'], ['a'], ['c']]);
-    tap(e, 0, 0);
-    act(e, 2, { type: 'draft', answers: ['stale'] }); // a draft in the wrong phase is ignored
-    [0, 1, 2].forEach((i) => done(e, i));
-    expect(e.st()).toMatchObject({ phase: 'write', round: 2, answers: {}, matched: {}, done: [], drafts: {} });
-    expect(viewOf(e, 0).you).toMatchObject({ answers: null, draft: null, matched: [], points: 0, banked: 1 });
-  });
-
-  it('the host picks the number of rounds, and the timers still end every round', () => {
-    expect(secondWitness.settingsFields!.find((f) => f.key === 'rounds')).toMatchObject({ min: 1, max: MAX_ROUNDS, step: 1 });
-    const e = setup(3, 2, 3);
-    expect(screenView(e).rounds).toBe(3);
-    for (let i = 0; i < 3; i++) e.h.step(); // nobody writes: each round ends at its writing timer
-    expect(e.st().phase).toBe('done');
-    expect(Object.values(result(e)!.scores)).toEqual([0, 0, 0]);
+    toGroup(e, ['a', 'a', 'c']);
+    act(e, 2, { type: 'draft', answer: 'stale' }); // a draft in the wrong phase is ignored
+    toTold(e);
+    e.h.step();
+    expect(e.st()).toMatchObject({ phase: 'write', round: 2, answers: {}, groupOf: {}, done: [], drafts: {}, order: [], shown: 0 });
+    expect(viewOf(e, 0).you).toMatchObject({ answer: null, draft: null, group: null, banked: HERD_POINTS, scored: 0 });
   });
 
   it('defaults to General and lets the host pick any prompt set', () => {
@@ -332,57 +397,57 @@ describe('second-witness rounds', () => {
 });
 
 describe('second-witness drafts', () => {
-  it('submits half-typed answers when time runs out, and never counts a draft as locked in', () => {
+  it('submits a half-typed answer when time runs out, and never counts a draft as locked in', () => {
     const e = setup(4);
-    act(e, 0, { type: 'draft', answers: ['  half typed ', ''] });
-    act(e, 0, { type: 'draft', answers: ['half typed', 'and more'] }); // latest wins
-    act(e, 1, { type: 'draft', answers: ['', ''] }); // nothing to submit
-    act(e, 3, { type: 'draft', answers: ['drafted'] });
+    act(e, 0, { type: 'draft', answer: '  half typed ' });
+    act(e, 0, { type: 'draft', answer: 'half typed more' }); // latest wins
+    act(e, 1, { type: 'draft', answer: '' }); // nothing to submit
+    act(e, 3, { type: 'draft', answer: 'drafted' });
     submit(e, 3, 'real'); // the real submit beats the draft
-    act(e, 3, { type: 'draft', answers: ['late draft'] }); // stale
+    act(e, 3, { type: 'draft', answer: 'late draft' }); // stale
     submit(e, 2, 'y');
     expect(e.st().phase).toBe('write');
     expect(screenView(e).locked).toEqual([e.ids[3], e.ids[2]]);
-    expect(viewOf(e, 0).you).toMatchObject({ answers: null, draft: ['half typed', 'and more'] });
+    expect(viewOf(e, 0).you).toMatchObject({ answer: null, draft: 'half typed more' });
     e.h.step();
-    expect(e.st().phase).toBe('match');
-    expect(e.st().answers[e.ids[0]]).toEqual(['half typed', 'and more']);
+    expect(e.st().phase).toBe('group');
+    expect(e.st().answers[e.ids[0]]).toBe('half typed more');
     expect(e.st().answers[e.ids[1]]).toBeUndefined();
-    expect(e.st().answers[e.ids[3]]).toEqual(['real']);
+    expect(e.st().answers[e.ids[3]]).toBe('real');
     expect(e.st().drafts).toEqual({});
-    expect(viewOf(e, 0).you!.draft).toBeNull();
   });
 
-  it('refuses drafts over the answer limit, like a real submit', () => {
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['x'.repeat(MAX_ANSWER_LEN + 1)] }).success).toBe(false);
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['a', 'b', 'c'] }).success).toBe(false);
-    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answers: ['ok', ''] }).success).toBe(true);
+  it('refuses drafts and answers over the answer limit', () => {
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answer: 'x'.repeat(MAX_ANSWER_LEN + 1) }).success).toBe(false);
+    expect(secondWitness.actionSchema.safeParse({ type: 'submit', round: 1, answer: 'x'.repeat(MAX_ANSWER_LEN + 1) }).success).toBe(false);
+    expect(secondWitness.actionSchema.safeParse({ type: 'draft', round: 1, answer: '' }).success).toBe(true);
+    expect(secondWitness.actionSchema.safeParse({ type: 'submit', round: 1, answer: '  ' }).success).toBe(false);
   });
 
-  it('keeps a draft in nobody else\'s view', () => {
+  it("keeps a draft in nobody else's view", () => {
     const e = setup(3);
-    act(e, 0, { type: 'draft', answers: ['zzqx-draft'] });
+    act(e, 0, { type: 'draft', answer: 'zzqx-draft' });
     const seen = (c: TestClient) => JSON.stringify(c.view());
-    expect(seen(e.clients[0])).toContain('zzqx-draft'); // the author's own view, to restore the input
+    expect(seen(e.clients[0])).toContain('zzqx-draft');
     expect(seen(e.screen)).not.toContain('zzqx');
     expect(seen(e.clients[1])).not.toContain('zzqx');
-    expect(seen(e.clients[2])).not.toContain('zzqx');
   });
 });
 
 describe('second-witness secrets', () => {
   for (const players of [3, 8, 20]) {
     for (const seed of [1, 2, 3]) {
-      it(`no view ever holds another player's answers, marks or drafts (${players} players, seed ${seed})`, () => {
+      it(`no view shows another guest's answer or draft while writing (${players} players, seed ${seed})`, () => {
         const { records } = recordViews<SWState>(secondWitness, { players, seed, screen: true });
         let checked = 0;
         const leaks = findLeaks(records, (r) => {
           const s = r.state;
+          if (s.phase !== 'write') return { exact: [] };
           const prompt = (r.view as SWView).prompt.text.toLowerCase();
-          const own = new Set([...(s.answers[r.viewerKey] ?? []), ...(s.drafts[r.viewerKey] ?? [])].map((t) => t.toLowerCase()));
+          const own = new Set([s.answers[r.viewerKey], s.drafts[r.viewerKey]].filter(Boolean).map((t) => t!.toLowerCase()));
           const others = Object.entries({ ...s.drafts, ...s.answers })
             .filter(([p]) => p !== r.viewerKey)
-            .flatMap(([, a]) => a)
+            .map(([, a]) => a)
             .filter((t) => t && !own.has(t.toLowerCase()) && t.toLowerCase() !== prompt);
           if (others.length) checked++;
           return { exact: others };
@@ -393,25 +458,12 @@ describe('second-witness secrets', () => {
     }
   }
 
-  it('shows distinctive answers only to their author, in both phases, and never on the screen', () => {
-    const e = setup(4, 4);
-    const secret = (i: number) => `zzqx-secret-${i}`;
-    [0, 1, 2].forEach((i) => submit(e, i, secret(i), `${secret(i)}-two`));
-    const seen = (c: TestClient) => JSON.stringify(c.view());
-    const check = () => {
-      expect(seen(e.screen)).not.toContain('zzqx');
-      expect(seen(e.clients[3])).not.toContain('zzqx');
-      [0, 1, 2].forEach((i) => {
-        expect(seen(e.clients[i])).toContain(secret(i));
-        for (const j of [0, 1, 2]) if (j !== i) expect(seen(e.clients[i])).not.toContain(secret(j));
-      });
-    };
-    expect(e.st().phase).toBe('write');
-    check();
-    submit(e, 3, 'other');
-    expect(e.st().phase).toBe('match');
-    tap(e, 0, 0);
-    check();
+  it('never names who wrote an answer before the reveal turns it over', () => {
+    const e = setup(4);
+    toGroup(e, ['a', 'a', 'b', 'c']);
+    const seen = (c: TestClient) => JSON.stringify((c.view() as { view?: SWView }).view ?? c.view());
+    expect(screenView(e).groups.every((g) => g.members === null)).toBe(true);
+    expect(seen(e.clients[0])).not.toContain('"members":["');
   });
 });
 
@@ -423,7 +475,7 @@ describe('second-witness play', () => {
     expect(Object.values(idle.result.scores).every((x) => x === 0)).toBe(true);
   });
 
-  it('bots write, tap matches and check off Done, with up to 20 players', () => {
+  it('bots write, move answers and check off Done, with up to 20 players', () => {
     const r = simulateGame(secondWitness, { players: 20, seed: 3, screen: true });
     expect(Object.keys(r.result.scores)).toHaveLength(20);
     expect(Object.values(r.result.scores).some((x) => x > 0)).toBe(true);

@@ -1,7 +1,6 @@
-// Second Witness answer and scoring helpers. Pure TypeScript, no zod: logic.ts, the bot and the
-// tests all use these, and so can the UI. Players decide for themselves what matches; `normalize`
-// is only for de-duplicating your own two answers.
-import { POINTS } from './rules';
+// Second Witness answer helpers. Pure TypeScript, no zod: logic.ts, the bot and the tests all use
+// these, and so can the UI. The game groups the obvious matches itself (`autoGroup`); guests move
+// their own answer for the near-misses it can't know ("pie" and "apple pie").
 
 function foldWord(w: string): string {
   if (w.length <= 3 || /\d/.test(w)) return w;
@@ -32,42 +31,62 @@ export function normalize(raw: string): string {
   return words.map(foldWord).join(' ');
 }
 
-/** Trims, drops answers that normalize to nothing, and drops a second answer that normalizes like the first. */
-export function cleanAnswers(raw: readonly string[]): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const r of raw) {
-    const t = r.trim();
-    const key = normalize(t);
-    if (!t || !key || seen.has(key)) continue;
-    seen.add(key);
-    out.push(t);
+/** Edit distance (Levenshtein), stopping early once it passes `max`. */
+function distance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]);
+    }
+    if (best > max) return max + 1;
+    prev = cur;
   }
-  return out;
-}
-
-/** Points for a player's answers. `answered` is 0, 1 or 2; `witnessed` counts those answers they marked as matched. */
-export function basePoints(answered: number, witnessed: number): number {
-  if (answered === 1) return witnessed >= 1 ? POINTS.single : 0;
-  if (answered === 2) return witnessed >= 2 ? POINTS.second : witnessed === 1 ? POINTS.half : 0;
-  return 0;
-}
-
-export interface PointsWhy {
-  pts: number;
-  why: string;
+  return prev[b.length];
 }
 
 /**
- * Where a player's points come from, one line, in plain words, for the PointsNote footer.
- * `matched[j]` says whether answer `j` is marked as matched. No line when nothing is matched yet.
+ * True when two answers are the same answer: equal once normalized, or (spaces aside) a typo or two
+ * apart, one slip from five letters and two from nine ("Brandon Sandersen" = "Brandon Sanderson").
+ * Answers with digits must match exactly, so "Area 51" never joins "Area 52".
  */
-export function pointsWhy(answers: readonly string[], matched: readonly boolean[]): PointsWhy[] {
-  const hit = answers.filter((_, j) => matched[j]);
-  const pts = basePoints(answers.length, hit.length);
-  if (!hit.length) return [];
-  if (answers.length === 1) return [{ pts, why: `${hit[0]} matched` }];
-  if (hit.length === 2) return [{ pts, why: `${hit[0]} and ${hit[1]} both matched` }];
-  const miss = answers.find((_, j) => !matched[j]);
-  return [{ pts, why: `${hit[0]} matched, ${miss} did not` }];
+export function sameAnswer(a: string, b: string): boolean {
+  const x = normalize(a);
+  const y = normalize(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const xs = x.replace(/ /g, '');
+  const ys = y.replace(/ /g, '');
+  if (xs === ys) return true;
+  if (/\d/.test(xs) || /\d/.test(ys)) return false;
+  const len = Math.min(xs.length, ys.length);
+  const max = len >= 9 ? 2 : len >= 5 ? 1 : 0;
+  return max > 0 && distance(xs, ys, max) <= max;
+}
+
+/**
+ * The game's first grouping of the round's answers: each answer joins the first earlier group it is
+ * the same answer as (`sameAnswer`), else starts its own. Returns group ids from 0, in answer order.
+ */
+export function autoGroup(answers: readonly string[]): number[] {
+  const out: number[] = [];
+  let next = 0;
+  answers.forEach((t, i) => {
+    const j = answers.findIndex((u, k) => k < i && sameAnswer(t, u));
+    out.push(j >= 0 ? out[j] : next++);
+  });
+  return out;
+}
+
+/** The round's outcome from each answering guest's group: the biggest group(s) score, a guest alone is a lone witness. */
+export function herdOf(groupOf: Readonly<Record<string, number>>): { herd: number[]; lone: string[]; sizes: Map<number, number> } {
+  const sizes = new Map<number, number>();
+  for (const g of Object.values(groupOf)) sizes.set(g, (sizes.get(g) ?? 0) + 1);
+  const top = Math.max(0, ...sizes.values());
+  const herd = top >= 2 ? [...sizes].filter(([, n]) => n === top).map(([g]) => g) : [];
+  const lone = Object.keys(groupOf).filter((p) => sizes.get(groupOf[p]) === 1);
+  return { herd, lone, sizes };
 }

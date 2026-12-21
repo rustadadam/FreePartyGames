@@ -66,15 +66,6 @@
 }
 
 /* ---- shared text ---- */
-.sw-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--t-s);
-  line-height: 1.4;
-}
-.sw-hint.is-warn {
-  color: var(--accent-2);
-}
 .sw-lede {
   margin: 0;
   font-size: var(--t-m);
@@ -83,18 +74,6 @@
 }
 .sw-lede:empty {
   display: none;
-}
-.sw-vn {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  min-width: 1.6em;
-  font-family: var(--font-display);
-  font-size: var(--t-l);
-  color: var(--accent);
-}
-.sw-gamble {
-  color: var(--accent-2);
 }
 /* ---- phone frame ---- */
 .sw-phone {
@@ -122,22 +101,10 @@
   display: grid;
   gap: var(--s3);
 }
-.sw-line {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-}
 .sw-input {
   flex: 1;
   min-width: 0;
   min-height: var(--tap);
-}
-.sw-verses {
-  display: grid;
-  gap: var(--s3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .sw-ans {
   display: flex;
@@ -158,29 +125,31 @@
   hyphens: manual;
 }
 
-/* ---- match: your own words, tap if someone matched ---- */
-.sw-words {
+/* ---- group: every answer, grouped; tap the one yours matches ---- */
+.sw-groups {
   display: grid;
-  gap: var(--s3);
 }
-.sw-word {
+.sw-group,
+.sw-reveal-row {
   display: flex;
   align-items: center;
   gap: var(--s3);
   width: 100%;
   min-height: var(--tap);
   font: inherit;
-  text-align: left;
+}
+.sw-group {
   cursor: pointer;
   touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: transform var(--d-fast), filter var(--d-fast);
+  transition: transform var(--d-fast);
 }
-.sw-word:active:not(.is-locked) {
+.sw-group:active:not(:disabled) {
   transform: scale(0.98);
 }
-.sw-word-text {
+.sw-group:disabled {
+  cursor: default;
+}
+.sw-group-text {
   flex: 1;
   min-width: 0;
   font-family: var(--font-display);
@@ -188,25 +157,102 @@
   line-height: 1.1;
   overflow-wrap: break-word;
 }
-/* The check ring: an empty gilt ring until matched, then it fills with the accent. */
-.sw-box {
+/* How many wrote it: a small gilt-ringed number. */
+.sw-count {
   display: grid;
   place-items: center;
   flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 var(--s1);
   border: 1px solid var(--gilt);
-  color: var(--accent-ink);
-  transition: background var(--d-fast), border-color var(--d-fast);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  color: var(--gilt);
 }
-.sw-word.is-on .sw-box {
+.sw-group.is-on .sw-count {
   background: var(--accent);
   border-color: var(--accent);
+  color: var(--accent-ink);
+  font-style: normal;
 }
-.sw-word.is-locked {
-  cursor: default;
-  opacity: 0.8;
+.sw-split {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+/* ---- the soggy pie: who holds it, in the header ---- */
+.sw-pie-holder {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  margin-left: auto;
+  color: var(--accent-2);
+  font-size: var(--t-s);
+  font-style: italic;
+}
+.sw-pie-holder + .sw-sofar {
+  margin-left: var(--s3);
+}
+.sw-pie-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 12ch;
+}
+
+/* ---- reveal: the groups turn over, smallest first ---- */
+.sw-reveal {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sw-reveal-row {
+  opacity: 0.35;
+  transition: opacity var(--d-pop) var(--ease-out);
+}
+.sw-reveal-row.is-turned {
+  opacity: 1;
+  animation: sw-turn var(--d-pop) var(--ease-out);
+}
+.sw-reveal-row.is-lone {
+  color: var(--accent-2);
+}
+.sw-faces {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s1);
+  max-width: 55%;
+}
+.sw-tag {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  color: var(--accent);
+}
+.sw-tag-pie {
+  color: var(--accent-2);
+}
+.sw-told {
+  color: var(--accent);
+  font-style: italic;
+}
+@keyframes sw-turn {
+  from {
+    transform: rotateX(80deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-reveal-row.is-turned {
+    animation: none;
+  }
 }
 
 /* ---- screen (--u sizes: readable at 3 m) ---- */
@@ -241,12 +287,55 @@
   line-height: 1.1;
   text-align: center;
 }
-.sw-aloud {
-  display: grid;
-  justify-items: center;
-  gap: calc(1 * var(--u));
-  color: var(--accent);
+
+/* The TV's grouping board: one notice per group, the answers and how many wrote them. */
+.sw-board {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(2 * var(--u)) calc(4 * var(--u));
+  width: min(100%, calc(160 * var(--u)));
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.sw-aloud .sw-stage-hint {
-  color: var(--text);
+.sw-card {
+  display: flex;
+  align-items: baseline;
+  gap: calc(2 * var(--u));
+  padding: calc(1.5 * var(--u)) 0;
+}
+.sw-card-text {
+  font-family: var(--font-display);
+  font-size: calc(4.4 * var(--u));
+  line-height: 1.1;
+}
+.sw-card-count {
+  font-family: var(--font-mono);
+  font-size: calc(3 * var(--u));
+  color: var(--gilt);
+}
+.sw-stage .sw-reveal {
+  width: min(100%, calc(140 * var(--u)));
+}
+.view-screen .sw-group-text {
+  font-size: calc(4.4 * var(--u));
+}
+.view-screen .sw-reveal-row {
+  min-height: calc(9 * var(--u));
+}
+.view-screen .sw-tag {
+  font-size: calc(4.4 * var(--u));
+}
+.view-screen .sw-pie-holder {
+  font-size: calc(2.6 * var(--u));
+}
+.sw-verdict {
+  min-height: 1.1em;
+  max-width: none;
+  color: var(--accent);
+  font-style: italic;
+}
+.view-screen .sw-strip-text {
+  font-size: calc(4 * var(--u));
 }

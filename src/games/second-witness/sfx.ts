@@ -10,9 +10,19 @@ function plate(v: Voice, f: number, at: number, vol: number, dur: number) {
 
 export const play = defineSfx({
   /**
-   * A word marked as matched: a chime that grows with the witnesses (Voice.n), one rising note per
+   * A group of witnesses turns over in the reveal: a chime that grows with its size (Voice.n), one rising note per
    * witness up to eight, ringing longer the more there are.
    */
+  /** The soggy pie lands on a lone witness: a wet plop that sags down a minor third. */
+  pie: {
+    gap: 400,
+    vary: 0,
+    play(v) {
+      v.noise({ dur: 0.12, vol: 0.3, filter: 'lowpass', freq: 600 });
+      v.tone({ f: 220, to: 185, at: 0.02, dur: 0.35, vol: 0.25 });
+      v.tone({ f: 165, to: 130, at: 0.18, dur: 0.5, vol: 0.2 });
+    },
+  },
   witness: {
     gap: 150,
     vary: 0,

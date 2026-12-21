@@ -1,50 +1,47 @@
-// Second Witness: each round, everyone answers a category prompt with one or two answers, hoping
-// someone else wrote the same thing. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
+// Second Witness: think like the herd. Each round everyone answers the same category prompt with one
+// answer; the biggest group of matching answers scores, and a guest alone with an answer gets King
+// Mustard's soggy pie. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 //
 // Rules (also shown in the Rules text of ui.tsx; constants live in rules.ts):
-//  - Several rounds (5, host setting), each with a new prompt and two phases.
-//  - Write (30 s, host setting): each player locks in one or two answers (<= 40 chars). Two answers that
-//    normalize the same count as one. A half-typed answer is sent as a `draft` and submitted when the
-//    timer runs out. The phase ends early when every present player has locked in.
-//  - Match (no turns): players say their words out loud, round the room, and on their own phone tap
-//    the words that someone else matched. It is an honor system: the game does not check. Each player
-//    sees only their own words. The phase ends when every present player has checked off Done (a
-//    player who wrote nothing has nothing to do, so counts as done); Done can be undone until then.
-//    A backstop timer (120 s, host setting) ends it anyway.
-//  - Scoring: one answer, matched: 3. Two answers, both matched: 5; only one: 1. Otherwise 0.
-//  - Points add up over the rounds. After the last round the game is over: the shell's podium and
-//    ranking take it from here.
+//  - Several rounds (5, host setting), each with a new prompt and three phases.
+//  - Write (30 s, host setting): each guest locks in one answer (<= 40 chars). A half-typed answer is
+//    sent as a `draft` and submitted when the timer runs out. Ends early once everyone has locked in.
+//  - Group: the game groups the answers itself (match.ts `autoGroup`: the same once normalized, or a
+//    typo or two apart). Everyone sees the groups' answers, not who wrote them, and may move their own
+//    answer onto another group or split it off on its own. Ends when every guest with an answer has
+//    checked off Done (Done can be undone until then), or at the backstop (30 s, host setting).
+//  - Reveal: the groups turn over one at a time, smallest first, with who wrote them. Every guest in
+//    the biggest group (every group tied for it, at least two guests) scores HERD_POINTS. If exactly one
+//    guest is alone with an answer, the soggy pie passes to them; with two or more alone it stays put.
+//  - After the last round the game is over. Whoever holds the pie can't take the crown: the result's
+//    `barred` ranks them last and keeps them off the podium.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
 import { addTo, allPresent, armPhase, disarmPhase, flushDrafts, isPresent, markGone, markReturned } from '../../core/phases';
 import type { PackSlot, SettingField } from '../../shared/types';
 import { GENERIC_ANSWERS, PROMPT_BY_ID, PROMPT_SETS, PROMPT_SET_BY_ID, PROMPT_SET_BY_PROMPT_ID, type PromptSetId } from './content';
-import { basePoints, cleanAnswers, pointsWhy, type PointsWhy } from './match';
-import { MATCH_MS, MAX_ANSWER_LEN, MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, ROUNDS, WRITE_MS } from './rules';
+import { autoGroup, herdOf, normalize } from './match';
+import { GROUP_MS, HERD_POINTS, MAX_ANSWER_LEN, MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, PIE_NOTE, REVEAL_HOLD_MS, ROUNDS, WRITE_MS, revealStepMs } from './rules';
 
-const Answer = z
+const Line = z
   .string()
   .max(MAX_ANSWER_LEN * 4)
-  .transform((t) => t.trim())
-  .pipe(z.string().min(1).max(MAX_ANSWER_LEN));
-
-/** The same limits as a real answer, except that a half-typed line may be empty. */
-const DraftLine = z
-  .string()
-  .max(MAX_ANSWER_LEN * 4)
-  .transform((t) => t.trim())
-  .pipe(z.string().max(MAX_ANSWER_LEN));
+  .transform((t) => t.trim());
+/** A locked-in answer. */
+const Answer = Line.pipe(z.string().min(1).max(MAX_ANSWER_LEN));
+/** The same limits, except that a half-typed line may be empty. */
+const DraftLine = Line.pipe(z.string().max(MAX_ANSWER_LEN));
 
 /** The round an action was tapped in: one that arrives in a later round is dropped. */
 const Round = z.number().int().min(1);
 
 export const actionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('submit'), round: Round, answers: z.array(Answer).min(1).max(2) }).strict(),
-  /** Autosave of the two input lines (see docs/ADDING_A_GAME.md, Drafts). Never locks the player in. */
-  z.object({ type: z.literal('draft'), round: Round, answers: z.array(DraftLine).min(1).max(2) }).strict(),
-  /** "Someone else matched my word `word`" (on), or taking it back (off). */
-  z.object({ type: z.literal('match'), round: Round, word: z.number().int().min(0).max(1), on: z.boolean() }).strict(),
-  /** Checks off (or un-checks) Done. */
+  z.object({ type: z.literal('submit'), round: Round, answer: Answer }).strict(),
+  /** Autosave of the input line (see docs/ADDING_A_GAME.md, Drafts). Never locks the guest in. */
+  z.object({ type: z.literal('draft'), round: Round, answer: DraftLine }).strict(),
+  /** Moves your own answer onto group `group`, or (null) splits it off on its own. */
+  z.object({ type: z.literal('join'), round: Round, group: z.number().int().min(0).nullable() }).strict(),
+  /** Checks off (or un-checks) Done with the grouping. */
   z.object({ type: z.literal('done'), round: Round, on: z.boolean() }).strict(),
 ]);
 export type SWAction = z.infer<typeof actionSchema>;
@@ -55,10 +52,10 @@ export interface SWSettings {
   set: number;
   /** How many prompts the game plays. */
   rounds: number;
-  /** How long everyone has to write their words. */
+  /** How long everyone has to write their answer. */
   writeSeconds: number;
-  /** Backstop for the matching phase: it normally ends when everyone is Done. */
-  matchSeconds: number;
+  /** Backstop for the grouping phase: it normally ends when everyone is Done. */
+  groupSeconds: number;
 }
 
 const settingsFields: SettingField[] = [
@@ -72,8 +69,8 @@ const settingsFields: SettingField[] = [
     options: PROMPT_SETS.map((s) => s.label),
   },
   { key: 'rounds', label: 'Rounds', hint: 'A fresh prompt each round', min: 1, max: MAX_ROUNDS, step: 1 },
-  { key: 'writeSeconds', label: 'Writing time', hint: 'To jot your answers', min: 10, max: 90, step: 5, unit: 's' },
-  { key: 'matchSeconds', label: 'Matching time', hint: 'Safety limit if someone forgets Done', min: 30, max: 300, step: 15, unit: 's' },
+  { key: 'writeSeconds', label: 'Writing time', hint: 'To write your answer', min: 10, max: 90, step: 5, unit: 's' },
+  { key: 'groupSeconds', label: 'Grouping time', hint: 'To move near-matches together', min: 15, max: 120, step: 5, unit: 's' },
 ];
 
 /** The host's own prompts replace the built-in set. At least MAX_ROUNDS, so even the longest game never runs short. */
@@ -81,7 +78,7 @@ const packSlots: PackSlot[] = [
   { key: 'prompts', label: 'Prompts', hint: 'Played instead of the built-in set. One category per line, like “Things in a pantry”', minEntries: MAX_ROUNDS, maxEntries: 60, itemsPerEntry: { min: 1, max: 1 }, maxItemLength: 80 },
 ];
 
-export type Phase = 'write' | 'match' | 'done';
+export type Phase = 'write' | 'group' | 'reveal' | 'done';
 
 export interface SWState {
   playerIds: string[];
@@ -90,7 +87,7 @@ export interface SWState {
   setId: PromptSetId;
   /** Phase lengths chosen by the host, in ms. */
   writeMs: number;
-  matchMs: number;
+  groupMs: number;
   /** One prompt per round, all different, in round order. A custom prompt's id is `#<index in custom>`. */
   promptIds: string[];
   /** The host's own prompts when a custom pack is in use (it replaces the built-in set), else null. */
@@ -98,24 +95,45 @@ export interface SWState {
   /** 1-based. */
   round: number;
   phase: Phase;
-  /** Server ms the current phase times out (0 when none). */
+  /** Server ms the current phase times out (0 when none, as in the reveal). */
   deadline: number;
-  /** Locked-in answers (1 or 2 each, already de-duplicated). */
-  answers: Record<string, string[]>;
-  /** Half-typed answers, by player, during write only. Never in any view but the author's own. */
-  drafts: Record<string, string[]>;
-  /** Indexes of each player's words they marked as matched. */
-  matched: Record<string, number[]>;
-  /** Players who checked off Done. */
+  /** Locked-in answers, one per guest. */
+  answers: Record<string, string>;
+  /** Half-typed answers, by guest, during write only. Never in any view but the author's own. */
+  drafts: Record<string, string>;
+  /** Group and reveal: which group each answering guest's answer is in. */
+  groupOf: Record<string, number>;
+  /** The next unused group id (for a guest who splits off). */
+  nextGroup: number;
+  /** Guests who checked off Done with the grouping. */
   done: string[];
-  /** Points from the rounds already played (this round's live points are added on top). */
+  /** Reveal: group ids in turning order (smallest first), how many are turned, the scoring groups, the lone witnesses. */
+  order: number[];
+  shown: number;
+  herd: number[];
+  lone: string[];
+  /** Who holds the soggy pie; who held it when the round began; whether it was handed out this round. */
+  pie: string | null;
+  piePrev: string | null;
+  pieNew: boolean;
+  /** Points from the rounds already scored. */
   totals: Record<string, number>;
-  /** Words marked as matched over the finished rounds, for the results summary. */
-  witnessed: number;
+  /** How many times the pie was handed out, for the results summary. */
+  pieMoves: number;
 }
 
 /** Custom prompt ids start with '#', which no built-in id can. */
 const customIndex = (id: string): number => (id.startsWith('#') ? Number(id.slice(1)) : -1);
+
+/** One group of answers as the views show it. */
+export interface SWGroup {
+  id: number;
+  /** The different spellings in it (one per normalized form), in seat order. */
+  answers: string[];
+  count: number;
+  /** Who wrote them: only once the reveal has turned the group over (null before). */
+  members: string[] | null;
+}
 
 export interface SWView {
   phase: Phase;
@@ -123,41 +141,70 @@ export interface SWView {
   rounds: number;
   /** Active prompt set name (e.g. "General"). */
   set: string;
-  /** The prompt's place in the pack, shown as the "chapter" on the plate. */
+  /** The prompt's place in the pack, shown as the "chapter". */
   chapter: number;
   deadline: number | null;
   /** Length of the phase, for the timer ring. */
   writeMs: number;
-  matchMs: number;
+  groupMs: number;
   players: string[];
   gone: string[];
   prompt: { id: string; text: string };
   /** Write: who has locked in. Never any answers. */
   locked: string[];
-  /** Match: who is done (players with nothing to match count as done). */
+  /** Group: who is done (guests with no answer count as done). */
   done: string[];
-  /** Only about the viewing player, and never about anyone else. */
+  /** Group: every group, by id, without names. Reveal: in turning order; the first `shown` carry their members. */
+  groups: SWGroup[];
+  shown: number;
+  /** Reveal, once every group is turned: the scoring groups and the lone witnesses (empty before). */
+  herd: number[];
+  lone: string[];
+  /** Who holds the soggy pie (until the reveal is told, who held it when the round began). */
+  pie: string | null;
+  /** The pie was handed out this round (only once the reveal is told). */
+  pieNew: boolean;
+  /** Only about the viewing guest. */
   you: null | {
-    /** Your own locked answers. */
-    answers: string[] | null;
-    /** Your own half-typed answers, to restore the inputs after a reload (write only). */
-    draft: string[] | null;
-    /** Per answer of yours: marked as matched. */
-    matched: boolean[];
+    /** Your own locked answer. */
+    answer: string | null;
+    /** Your own half-typed answer, to restore the input after a reload (write only). */
+    draft: string | null;
+    /** Your answer's group (group and reveal). */
+    group: number | null;
     done: boolean;
-    /** This round's points and why, live as you tap. */
-    points: number;
-    why: PointsWhy[];
-    /** Points from the earlier rounds. */
+    /** Points from the earlier rounds (this round's are `scored`). */
     banked: number;
+    /** This round's points (only once the reveal is told). */
+    scored: number;
   };
 }
 
-/** A player with no words has nothing to match, so never holds the room up. */
-const isDone = (s: SWState, p: string): boolean => s.done.includes(p) || !(s.answers[p]?.length ?? 0);
+/** A guest with no answer has nothing to group, so never holds the room up. */
+const isDone = (s: SWState, p: string): boolean => s.done.includes(p) || s.answers[p] === undefined;
 
-const matchedFlags = (s: SWState, p: string): boolean[] => (s.answers[p] ?? []).map((_, j) => (s.matched[p] ?? []).includes(j));
-const pointsOf = (s: SWState, p: string): number => basePoints(s.answers[p]?.length ?? 0, matchedFlags(s, p).filter(Boolean).length);
+/** Every group that has a member, in id order, with its spellings (one per different normalized form). */
+function groupsOf(s: SWState): SWGroup[] {
+  const by = new Map<number, string[]>();
+  for (const p of s.playerIds) {
+    const g = s.groupOf[p];
+    if (g !== undefined) by.set(g, [...(by.get(g) ?? []), p]);
+  }
+  return [...by.keys()]
+    .sort((a, b) => a - b)
+    .map((id) => {
+      const ps = by.get(id)!;
+      const seen = new Set<string>();
+      const answers: string[] = [];
+      for (const p of ps) {
+        const key = normalize(s.answers[p]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        answers.push(s.answers[p]);
+      }
+      return { id, answers, count: ps.length, members: ps };
+    });
+}
 
 // ---------- phases ----------
 
@@ -166,27 +213,57 @@ function endWrite(s: SWState, ctx: GameCtx): void {
   flushDrafts(
     s,
     (p, d) => {
-      if (s.answers[p] !== undefined) return;
-      const draft = cleanAnswers(d);
-      if (draft.length) s.answers[p] = draft;
+      const t = d.trim().slice(0, MAX_ANSWER_LEN);
+      if (s.answers[p] === undefined && normalize(t)) s.answers[p] = t;
     },
     s.playerIds,
   );
-  s.phase = 'match';
-  armPhase(s, ctx, s.matchMs);
+  s.drafts = {};
+  const ids = s.playerIds.filter((p) => s.answers[p] !== undefined);
+  if (!ids.length) {
+    endRound(s, ctx);
+    return;
+  }
+  const g = autoGroup(ids.map((p) => s.answers[p]));
+  s.groupOf = Object.fromEntries(ids.map((p, i) => [p, g[i]]));
+  s.nextGroup = Math.max(...g) + 1;
+  s.phase = 'group';
+  armPhase(s, ctx, s.groupMs);
   checkDone(s, ctx);
 }
 
-/** Matching is over: bank this round's points, then start the next round or end the game. */
-function endRound(s: SWState, ctx: GameCtx): void {
-  for (const p of s.playerIds) {
-    addTo(s.totals, p, pointsOf(s, p));
-    s.witnessed += matchedFlags(s, p).filter(Boolean).length;
+/** Grouping is over: score the round, then turn the groups over one at a time. */
+function startReveal(s: SWState, ctx: GameCtx): void {
+  const { herd, lone, sizes } = herdOf(s.groupOf);
+  s.herd = herd;
+  s.lone = lone;
+  s.order = [...sizes.keys()].sort((a, b) => sizes.get(a)! - sizes.get(b)! || a - b);
+  s.shown = 0;
+  for (const p of Object.keys(s.groupOf)) if (herd.includes(s.groupOf[p])) addTo(s.totals, p, HERD_POINTS);
+  s.piePrev = s.pie;
+  s.pieNew = lone.length === 1;
+  if (s.pieNew) {
+    s.pie = lone[0];
+    s.pieMoves += 1;
   }
+  s.phase = 'reveal';
+  disarmPhase(s, ctx, 0);
+  ctx.setTimer('phase', revealStepMs(s.order.length));
+}
+
+/** The round is over: start the next one, or end the game. */
+function endRound(s: SWState, ctx: GameCtx): void {
   s.answers = {};
   s.drafts = {};
-  s.matched = {};
+  s.groupOf = {};
+  s.nextGroup = 0;
   s.done = [];
+  s.order = [];
+  s.shown = 0;
+  s.herd = [];
+  s.lone = [];
+  s.pieNew = false;
+  s.piePrev = s.pie;
   if (s.round < s.promptIds.length) {
     s.round += 1;
     s.phase = 'write';
@@ -200,8 +277,8 @@ function endRound(s: SWState, ctx: GameCtx): void {
 function checkDone(s: SWState, ctx: GameCtx): void {
   if (s.phase === 'write') {
     if (allPresent(s, (p) => s.answers[p] !== undefined)) endWrite(s, ctx);
-  } else if (s.phase === 'match') {
-    if (allPresent(s, (p) => isDone(s, p))) endRound(s, ctx);
+  } else if (s.phase === 'group') {
+    if (allPresent(s, (p) => isDone(s, p))) startReveal(s, ctx);
   }
 }
 
@@ -211,13 +288,13 @@ export default defineGame<SWState, SWAction, SWSettings>({
   manifest: {
     id: 'second-witness',
     title: 'Second Witness',
-    tagline: 'Think alike with the room—your answer only scores if a guest wrote it too.',
+    tagline: 'Think like the herd: the biggest group scores, and a lone answer gets the soggy pie.',
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
     estMinutes: 10,
   },
-  defaultSettings: { set: 0, rounds: ROUNDS, writeSeconds: WRITE_MS / 1000, matchSeconds: MATCH_MS / 1000 },
+  defaultSettings: { set: 0, rounds: ROUNDS, writeSeconds: WRITE_MS / 1000, groupSeconds: GROUP_MS / 1000 },
   settingsFields,
   packSlots,
   actionSchema,
@@ -232,7 +309,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
       gone: [],
       setId: promptSet.id,
       writeMs: settings.writeSeconds * 1000,
-      matchMs: settings.matchSeconds * 1000,
+      groupMs: (settings.groupSeconds ?? GROUP_MS / 1000) * 1000,
       promptIds: custom?.length
         ? ctx.rng.shuffle(custom.map((_, i) => `#${i}`)).slice(0, rounds)
         : ctx.rng.shuffle(promptSet.prompts).slice(0, rounds).map((p) => p.id),
@@ -242,10 +319,18 @@ export default defineGame<SWState, SWAction, SWSettings>({
       deadline: 0,
       answers: {},
       drafts: {},
-      matched: {},
+      groupOf: {},
+      nextGroup: 0,
       done: [],
+      order: [],
+      shown: 0,
+      herd: [],
+      lone: [],
+      pie: null,
+      piePrev: null,
+      pieNew: false,
       totals: {},
-      witnessed: 0,
+      pieMoves: 0,
     };
     armPhase(s, ctx, s.writeMs);
     return s;
@@ -255,26 +340,30 @@ export default defineGame<SWState, SWAction, SWSettings>({
     if (!isPresent(s, playerId) || a.round !== s.round) return;
     switch (a.type) {
       case 'submit': {
-        if (s.phase !== 'write' || s.answers[playerId] !== undefined) return;
-        const answers = cleanAnswers(a.answers);
-        if (!answers.length) return;
-        s.answers[playerId] = answers;
+        if (s.phase !== 'write' || s.answers[playerId] !== undefined || !normalize(a.answer)) return;
+        s.answers[playerId] = a.answer;
         delete s.drafts[playerId];
         break;
       }
       case 'draft':
         // Never locks in, never ends the phase, never shows in a view (only the author's own).
-        if (s.phase === 'write' && s.answers[playerId] === undefined) s.drafts[playerId] = a.answers;
+        if (s.phase === 'write' && s.answers[playerId] === undefined) s.drafts[playerId] = a.answer;
         return;
-      case 'match': {
-        const n = s.answers[playerId]?.length ?? 0;
-        if (s.phase !== 'match' || a.word >= n || isDone(s, playerId)) return;
-        const rest = (s.matched[playerId] ?? []).filter((j) => j !== a.word);
-        s.matched[playerId] = a.on ? [...rest, a.word].sort() : rest;
+      case 'join': {
+        const mine = s.groupOf[playerId];
+        if (s.phase !== 'group' || mine === undefined || a.group === mine) return;
+        if (a.group === null) {
+          // Split off: only worth a new group when someone else shares yours.
+          if (Object.values(s.groupOf).filter((g) => g === mine).length < 2) return;
+          s.groupOf[playerId] = s.nextGroup++;
+        } else {
+          if (!Object.values(s.groupOf).includes(a.group)) return;
+          s.groupOf[playerId] = a.group;
+        }
         return;
       }
       case 'done': {
-        if (s.phase !== 'match' || !s.answers[playerId]?.length) return;
+        if (s.phase !== 'group' || s.answers[playerId] === undefined) return;
         s.done = s.done.filter((p) => p !== playerId);
         if (a.on) s.done.push(playerId);
         break;
@@ -286,7 +375,13 @@ export default defineGame<SWState, SWAction, SWSettings>({
   onTimer(s, ctx, key) {
     if (key !== 'phase') return;
     if (s.phase === 'write') endWrite(s, ctx);
-    else if (s.phase === 'match') endRound(s, ctx);
+    else if (s.phase === 'group') startReveal(s, ctx);
+    else if (s.phase === 'reveal') {
+      if (s.shown < s.order.length) {
+        s.shown += 1;
+        ctx.setTimer('phase', s.shown < s.order.length ? revealStepMs(s.order.length) : REVEAL_HOLD_MS);
+      } else endRound(s, ctx);
+    }
   },
 
   onPlayerLeave(s, ctx, playerId) {
@@ -304,18 +399,30 @@ export default defineGame<SWState, SWAction, SWSettings>({
     const own = customIndex(promptId);
     const pr = s.custom ? { id: promptId, text: s.custom[own] ?? '' } : PROMPT_BY_ID.get(promptId);
     const promptSet = PROMPT_SET_BY_ID.get(s.setId) ?? PROMPT_SET_BY_PROMPT_ID.get(promptId) ?? PROMPT_SETS[0];
+    // The reveal is told once every group is turned: only then do the herd, the pie and the points show.
+    const told = s.phase === 'reveal' && s.shown >= s.order.length;
+    let groups: SWGroup[] = [];
+    if (s.phase === 'group') groups = groupsOf(s).map((g) => ({ ...g, members: null }));
+    else if (s.phase === 'reveal') {
+      const byId = new Map(groupsOf(s).map((g) => [g.id, g]));
+      groups = s.order.map((id, i) => {
+        const g = byId.get(id)!;
+        return { ...g, members: i < s.shown ? g.members : null };
+      });
+    }
+    const inHerd = (p: string) => s.groupOf[p] !== undefined && s.herd.includes(s.groupOf[p]);
     let you: SWView['you'] = null;
     if (me) {
-      const answers = s.answers[me] ?? null;
-      const matched = matchedFlags(s, me);
+      const answer = s.answers[me] ?? null;
+      // Points are banked when the reveal starts, but this round's show apart, as `scored`, once it is told.
+      const early = s.phase === 'reveal' && inHerd(me) ? HERD_POINTS : 0;
       you = {
-        answers,
-        draft: s.phase === 'write' && !answers ? (s.drafts[me] ?? null) : null,
-        matched,
+        answer,
+        draft: s.phase === 'write' && answer === null ? (s.drafts[me] ?? null) : null,
+        group: s.groupOf[me] ?? null,
         done: s.done.includes(me),
-        points: pointsOf(s, me),
-        why: answers ? pointsWhy(answers, matched) : [],
-        banked: s.totals[me] ?? 0,
+        banked: (s.totals[me] ?? 0) - early,
+        scored: told && inHerd(me) ? HERD_POINTS : 0,
       };
     }
     return {
@@ -326,12 +433,19 @@ export default defineGame<SWState, SWAction, SWSettings>({
       chapter: s.custom ? own + 1 : Math.max(0, promptSet.prompts.findIndex((p) => p.id === promptId)) + 1,
       deadline: s.deadline || null,
       writeMs: s.writeMs,
-      matchMs: s.matchMs,
+      groupMs: s.groupMs,
       players: s.playerIds,
       gone: s.gone,
       prompt: { id: pr?.id ?? '', text: pr?.text ?? '' },
       locked: s.phase === 'write' ? Object.keys(s.answers) : [],
-      done: s.phase === 'match' ? s.playerIds.filter((p) => isDone(s, p)) : [],
+      done: s.phase === 'group' ? s.playerIds.filter((p) => isDone(s, p)) : [],
+      groups,
+      shown: s.phase === 'reveal' ? s.shown : 0,
+      herd: told ? s.herd : [],
+      lone: told ? s.lone : [],
+      // Until the reveal is told, the pie shows where it was when the round began.
+      pie: s.phase === 'reveal' && !told ? s.piePrev : s.pie,
+      pieNew: told && s.pieNew,
       you,
     };
   },
@@ -339,8 +453,8 @@ export default defineGame<SWState, SWAction, SWSettings>({
   result(s) {
     if (s.phase !== 'done') return null;
     const scores = Object.fromEntries(s.playerIds.map((p) => [p, s.totals[p] ?? 0]));
-    const words = s.witnessed === 1 ? '1 word' : `${s.witnessed} words`;
-    return { scores, summary: `${words} matched` };
+    const summary = s.pieMoves === 0 ? 'Nobody got the soggy pie' : s.pieMoves === 1 ? 'The soggy pie was handed out once' : `The soggy pie was handed out ${s.pieMoves} times`;
+    return { scores, summary, ...(s.pie ? { barred: { ids: [s.pie], note: PIE_NOTE } } : {}) };
   },
 
   bot: {
@@ -348,17 +462,16 @@ export default defineGame<SWState, SWAction, SWSettings>({
       const v = view as SWView;
       if (!v.you || v.gone.includes(me)) return null;
       if (v.phase === 'write') {
-        if (v.you.answers || !rng.chance(0.6)) return null;
+        if (v.you.answer || !rng.chance(0.6)) return null;
         const prompt = PROMPT_BY_ID.get(v.prompt.id);
         const fallback = PROMPT_SET_BY_PROMPT_ID.get(v.prompt.id)?.genericAnswers ?? GENERIC_ANSWERS;
         const pool = prompt && prompt.samples.length >= 2 ? prompt.samples : fallback;
-        const picks = rng.shuffle(pool).slice(0, rng.chance(0.5) ? 1 : 2);
-        return { type: 'submit', round: v.round, answers: picks.map((t) => t.slice(0, MAX_ANSWER_LEN)) };
+        return { type: 'submit', round: v.round, answer: rng.pick(pool).slice(0, MAX_ANSWER_LEN) };
       }
-      if (v.phase === 'match' && v.you.answers && !v.you.done) {
-        // Sometimes tap a word as matched, then check off Done.
-        const open = v.you.matched.map((m, j) => (m ? -1 : j)).filter((j) => j >= 0);
-        if (open.length && rng.chance(0.4)) return { type: 'match', round: v.round, word: rng.pick(open), on: true };
+      if (v.phase === 'group' && v.you.answer && !v.you.done) {
+        // Now and then join the biggest other group, then check off Done.
+        const other = v.groups.filter((g) => g.id !== v.you!.group).sort((a, b) => b.count - a.count)[0];
+        if (other && rng.chance(0.15)) return { type: 'join', round: v.round, group: other.id };
         if (rng.chance(0.5)) return { type: 'done', round: v.round, on: true };
       }
       return null;
