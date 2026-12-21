@@ -1,0 +1,31 @@
+name: Deploy staging
+
+# Every push to the `staging` branch updates the free staging site (free-party-games-staging), so a
+# change can be played with friends before it merges into master and goes live. Run it by hand to
+# put any branch, tag or commit on staging.
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA, branch or tag to put on staging (blank for the staging branch)
+        required: false
+        default: ''
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: ./.github/actions/setup
+      - run: npm run deploy:staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          VITE_SITE_URL: ${{ vars.STAGING_SITE_URL }}

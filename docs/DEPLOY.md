@@ -37,6 +37,14 @@ You can also start it by hand (**Actions → Deploy → Run workflow**) to redep
 
 CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every push and pull request; it never deploys.
 
+## Staging
+
+A second, free Worker, `free-party-games-staging`, for trying changes before they go live. It has its own rooms and usage data, and bots are on (`env.staging` in `wrangler.jsonc`).
+
+- **Update it:** push a branch to `staging` (`git push origin my-branch:staging --force`), or run **Actions → Deploy staging** by hand with any branch, tag or commit as `ref`. From your machine: `npm run deploy:staging`.
+- **Its address:** `https://free-party-games-staging.<your-subdomain>.workers.dev`. For link previews, add it as the optional repo variable `STAGING_SITE_URL`.
+- It uses the same `CLOUDFLARE_API_TOKEN` secret, and counts toward the same free daily limits, though only while someone is playing on it.
+
 ## Rolling back
 
 - **Fastest (seconds):** Cloudflare keeps every version it deployed. In the dashboard, open **Workers & Pages → free-party-games → Deployments** and roll back to an earlier one, or run `npx wrangler rollback` (it offers the previous version; pass a version ID for an older one).
@@ -53,11 +61,15 @@ CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every push an
 
 - Durable Objects: 100,000 requests per day, and SQLite writes are capped per day. A room writes seats, scores and phase changes immediately and batches other game changes to at most one write per second, so a night of games stays far below the limits.
 - If you ever exceed a daily limit, requests fail until the next UTC day; nothing is billed on the free plan.
+- The limits are per Cloudflare account, so every Worker on it shares them: the live site, staging and any other sites you host. A Worker nobody visits uses none.
 
 ## Running locally
 
 ```sh
 npm run build && npm run worker   # http://localhost:8787, with dev bots
+npm run build && npm run worker:lan  # the same, reachable from phones on your Wi-Fi
 npm run dev                       # Vite only, proxies /api and /ws to :8787
 npm run smoke                     # plays every game over real WebSockets
 ```
+
+With `worker:lan`, open `http://<your computer's local IP>:8787` on the TV and the phones (on a Mac, `ipconfig getifaddr en0` prints it; on Windows, `ipconfig`). They must be on the same Wi-Fi, and your firewall may ask to allow incoming connections the first time.
