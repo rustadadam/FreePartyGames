@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Browser } from 'playwright';
+import { shoot } from './shoot';
 import type { ChaosResult, Failure } from './checks';
 import { PHONE_VIEWPORTS, TV_VIEWPORTS, vpName, type Size } from './party';
 
@@ -60,8 +61,7 @@ export async function contactSheet(browser: Browser, out: string, rep: GameRepor
     await page.goto(`file://${htmlFile}`);
     await page.waitForFunction(() => [...document.images].every((i) => i.complete));
     const png = join(out, rep.game, `${device}.png`);
-    await page.screenshot({ path: png, fullPage: true });
-    return relative(out, png);
+    return (await shoot(page, png, true)) ? relative(out, png) : null;
   } finally {
     await page.close();
   }

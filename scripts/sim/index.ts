@@ -23,6 +23,7 @@
 // Chaos modes: offline = context.setOffline 10 s; freeze = CDP Page.setWebLifecycleState frozen
 // 20 s; halfopen = after 10 s the network is back but the phone's socket stays silently dead
 // (frames dropped both ways, no close), like a Wi-Fi to cellular handoff.
+import { shoot } from './shoot';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -108,8 +109,7 @@ async function sweep(game: string, phase: string, page: SimPage, sizes: Size[], 
     await sleep(RESIZE_MS);
     const problems = await layoutProblems(page.page);
     const file = join(game, `${page.kind}-${slug(phase)}-${vpName(size)}.png`);
-    await page.page.screenshot({ path: join(OUT, file) });
-    rep.shots.push({ device: page.kind, phase, viewport: vpName(size), file, bad: problems.length > 0 });
+    if (await shoot(page.page, join(OUT, file))) rep.shots.push({ device: page.kind, phase, viewport: vpName(size), file, bad: problems.length > 0 });
     for (const p of problems) fail({ game, check: p.check, page: page.label, phase, viewport: vpName(size), detail: p.detail, shot: file });
   }
   await page.page.setViewportSize(home);
