@@ -15,8 +15,10 @@
     "sim": "tsx scripts/sim/index.ts",
     "sim:quick": "tsx scripts/sim/index.ts --quick",
     "deploy": "vite build && wrangler deploy",
+    "deploy:staging": "vite build && wrangler deploy --env staging",
     "brand": "tsx scripts/og-image.ts",
-    "worker": "wrangler dev --var DEV_BOTS:1"
+    "worker": "wrangler dev --var DEV_BOTS:1",
+    "worker:lan": "wrangler dev --var DEV_BOTS:1 --ip 0.0.0.0"
   },
   "dependencies": {
     "@fontsource/atkinson-hyperlegible-next": "5.3.0",

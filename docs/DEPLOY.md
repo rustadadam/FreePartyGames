@@ -26,14 +26,31 @@ VITE_SITE_URL=https://free-party-games.<your-subdomain>.workers.dev npm run depl
 
 The preview image and the app icons (`favicon.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`) are generated and committed. Re-render them with `npm run brand` after changing the palette in `tokens.css` or the letter's look (it uses Playwright's Chromium and renders the real letter from `src/client/styles`; `public/favicon.svg` is the hand-drawn source of the icons). The web app manifest is `public/manifest.webmanifest`.
 
-## Deploying from GitHub (optional)
+## Deploying from GitHub
 
-`.github/workflows/deploy.yml` runs only when started by hand (**Actions → Deploy → Run workflow**). It needs one repo secret (and, for link previews, one optional repo variable `SITE_URL`, the site address from the section above):
+`.github/workflows/deploy.yml` deploys every merge into `master`: it runs the typecheck and tests, then `npm run deploy`. Deploys run one at a time, in merge order. It needs one repo secret (and, for link previews, one optional repo variable `SITE_URL`, the site address from the section above):
 
 1. In Cloudflare, create an API token from the **Edit Cloudflare Workers** template.
 2. In GitHub, add it under **Settings → Secrets and variables → Actions** as `CLOUDFLARE_API_TOKEN`.
 
+You can also start it by hand (**Actions → Deploy → Run workflow**) to redeploy, or give a commit SHA, branch or tag as `ref` to put that version live.
+
 CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every push and pull request; it never deploys.
+
+## Staging
+
+A second, free Worker, `free-party-games-staging`, for trying changes before they go live. It has its own rooms and usage data, and bots are on (`env.staging` in `wrangler.jsonc`).
+
+- **Update it:** push a branch to `staging` (`git push origin my-branch:staging --force`), or run **Actions → Deploy staging** by hand with any branch, tag or commit as `ref`. From your machine: `npm run deploy:staging`.
+- **Its address:** `https://free-party-games-staging.<your-subdomain>.workers.dev`. For link previews, add it as the optional repo variable `STAGING_SITE_URL`.
+- It uses the same `CLOUDFLARE_API_TOKEN` secret, and counts toward the same free daily limits, though only while someone is playing on it.
+
+## Rolling back
+
+- **Fastest (seconds):** Cloudflare keeps every version it deployed. In the dashboard, open **Workers & Pages → free-party-games → Deployments** and roll back to an earlier one, or run `npx wrangler rollback` (it offers the previous version; pass a version ID for an older one).
+- **From GitHub:** run **Actions → Deploy** by hand with the old commit's SHA as `ref`.
+- **For good:** revert the bad pull request on GitHub (its **Revert** button opens a pull request); merging that deploys the fix. A Cloudflare rollback alone is undone by the next merge, because every merge deploys `master`.
+- A rollback can't go back past a Durable Object migration (`wrangler.jsonc` → `migrations`). There is only `v1` today.
 
 ## Settings
 
@@ -44,11 +61,15 @@ CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every push an
 
 - Durable Objects: 100,000 requests per day, and SQLite writes are capped per day. A room writes seats, scores and phase changes immediately and batches other game changes to at most one write per second, so a night of games stays far below the limits.
 - If you ever exceed a daily limit, requests fail until the next UTC day; nothing is billed on the free plan.
+- The limits are per Cloudflare account, so every Worker on it shares them: the live site, staging and any other sites you host. A Worker nobody visits uses none.
 
 ## Running locally
 
 ```sh
 npm run build && npm run worker   # http://localhost:8787, with dev bots
+npm run build && npm run worker:lan  # the same, reachable from phones on your Wi-Fi
 npm run dev                       # Vite only, proxies /api and /ws to :8787
 npm run smoke                     # plays every game over real WebSockets
 ```
+
+With `worker:lan`, open `http://<your computer's local IP>:8787` on the TV and the phones (on a Mac, `ipconfig getifaddr en0` prints it; on Windows, `ipconfig`). They must be on the same Wi-Fi, and your firewall may ask to allow incoming connections the first time.
