@@ -503,3 +503,12 @@
   font-size: var(--t-l);
   color: var(--accent);
 }
+
+/* What the top mind twins win: a quiet line under the board. */
+.sw-stake {
+  margin: var(--s-2) 0 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-variant: small-caps;
+  color: var(--gold);
+}

@@ -101,22 +101,11 @@ describe('second-witness matching helpers', () => {
     expect(Object.keys(bonds)).toHaveLength(3);
   });
 
-  it('ranks pairs strongest first, each guest in one pair, ties broken by answers shared alone', () => {
+  it('ranks pairs strongest first, a guest in more than one pair, ties broken by answers shared alone', () => {
     const seats = ['a', 'b', 'c', 'd', 'e'];
-    const board = twinRanking({ 'a|b': 3, 'a|c': 2.5, 'c|d': 2, 'd|e': 2, 'b|e': 1 }, { 'd|e': 2, 'c|d': 1 }, seats, 5);
-    expect(board.map((t) => `${t.a}${t.b}`)).toEqual(['ab', 'de']); // a is taken, so a|c can't rank; d|e beats c|d on the tie
+    const board = twinRanking({ 'a|b': 3, 'a|c': 2.5, 'c|d': 2, 'd|e': 2, 'b|e': 1 }, { 'd|e': 2, 'c|d': 1 }, seats, 4);
+    expect(board.map((t) => `${t.a}${t.b}`)).toEqual(['ab', 'ac', 'de', 'cd']); // d|e beats c|d on the tie; size cuts b|e
     expect(twinRanking({}, {}, seats, 5)).toEqual([]);
-  });
-
-  it('keeps a pair on the board until a rival is clearly stronger, so the board does not reshuffle', () => {
-    const seats = ['a', 'b', 'c', 'd'];
-    const prev = [{ a: 'a', b: 'b', bond: 2, only: 2 }, { a: 'c', b: 'd', bond: 1, only: 1 }];
-    // a|c edges past both held pairs by a little: they stay together.
-    const close = twinRanking({ 'a|b': 2, 'c|d': 1.5, 'a|c': 2.25 }, {}, seats, 5, prev);
-    expect(close.map((t) => `${t.a}${t.b}`)).toEqual(['ab', 'cd']);
-    // A clear lead breaks a pair up.
-    const clear = twinRanking({ 'a|b': 2, 'c|d': 1.5, 'a|c': 3 }, {}, seats, 5, prev);
-    expect(clear.map((t) => `${t.a}${t.b}`)).toEqual(['ac']);
   });
 });
 
@@ -305,16 +294,16 @@ describe('second-witness reveal and scoring', () => {
     expect(e.st().phase).toBe('done');
   });
 
-  it('keeps each guest in one pair, and tells a guest off the board who is closest', () => {
+  it('lets a guest appear in more than one pair on the board', () => {
     const e = setup(5);
     toGroup(e, [['a', 'b'], ['a'], ['b'], ['c'], ['c']]); // player 1 bonds with 2 and 3; 4 and 5 bond
     toTwins(e);
-    const sv = screenView(e);
-    expect(sv.board.map((t) => [t.a, t.b])).toEqual([
-      [e.ids[0], e.ids[1]],
-      [e.ids[3], e.ids[4]],
-    ]);
-    expect(viewOf(e, 2).you!.twin).toEqual({ rank: null, with: e.ids[0], bond: 1 });
+    const pairs = screenView(e).board.map((t) => [t.a, t.b].sort().join('|'));
+    expect(pairs).toHaveLength(3);
+    expect(pairs).toContain([e.ids[0], e.ids[1]].sort().join('|'));
+    expect(pairs).toContain([e.ids[0], e.ids[2]].sort().join('|'));
+    expect(pairs).toContain([e.ids[3], e.ids[4]].sort().join('|'));
+    expect(viewOf(e, 2).you!.twin!.rank).not.toBeNull();
   });
 
   it('weakens a bond when more guests shared the answer', () => {
@@ -325,16 +314,16 @@ describe('second-witness reveal and scoring', () => {
     expect(e.st().bonds[pair(e, 0, 2)]).toBeCloseTo(0.5);
   });
 
-  it('pays the top three pairs a bonus at the end, and nothing below them', () => {
+  it('pays only the strongest pair a bonus at the end', () => {
     const e = setup(8);
     toGroup(e, [['a', 'b', 'c'], ['a', 'b', 'c'], ['d', 'e'], ['d', 'e'], ['f'], ['f'], ['g'], ['g']]);
     toTwins(e);
     const sv = screenView(e);
     expect(sv.final).toBe(true);
-    expect(sv.board.map((t) => t.bonus)).toEqual([...TWIN_BONUS, 0]);
+    expect(sv.board.map((t) => t.bonus)).toEqual([TWIN_BONUS, 0, 0, 0]);
     e.h.step();
     const scores = Object.values(result(e)!.scores);
-    expect(scores).toEqual([3 + TWIN_BONUS[0], 3 + TWIN_BONUS[0], 2 + TWIN_BONUS[1], 2 + TWIN_BONUS[1], 1 + TWIN_BONUS[2], 1 + TWIN_BONUS[2], 1, 1]);
+    expect(scores).toEqual([3 + TWIN_BONUS, 3 + TWIN_BONUS, 2, 2, 1, 1, 1, 1]);
     expect(result(e)!.summary).toBe('14 answers found a second witness');
   });
 });
@@ -389,7 +378,7 @@ describe('second-witness rounds', () => {
     }
     expect(new Set(prompts).size).toBe(ROUNDS);
     expect(e.st().phase).toBe('done');
-    expect(Object.values(result(e)!.scores)).toEqual([ROUNDS * MATCH_POINTS + TWIN_BONUS[0], ROUNDS * MATCH_POINTS + TWIN_BONUS[0], 0]);
+    expect(Object.values(result(e)!.scores)).toEqual([ROUNDS * MATCH_POINTS + TWIN_BONUS, ROUNDS * MATCH_POINTS + TWIN_BONUS, 0]);
   });
 
   it('starts each round clean but keeps the bonds', () => {

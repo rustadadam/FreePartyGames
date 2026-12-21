@@ -308,16 +308,23 @@ function boardTitle(view: SWView, lobby: Lobby): string {
   return 'Mind twins';
 }
 
+/** What being the top mind twins is worth, shown under every board so the prize is never a surprise. */
+function stakeLine(view: SWView): string {
+  return view.final ? `The top mind twins win +${TWIN_BONUS} points each` : `The top mind twins at the end win +${TWIN_BONUS} points each`;
+}
+
 function TwinsPlayer({ view, lobby, me }: { view: SWView; lobby: Lobby; me?: string }) {
   const t = view.you?.twin;
   let line = 'No twin for you yet. Keep matching!';
-  if (t?.rank != null) line = `You and ${nameOf(lobby, t.with)} are #${t.rank + 1} mind twins${view.final && TWIN_BONUS[t.rank] ? `: +${TWIN_BONUS[t.rank]}` : ''}`;
+  const bonus = t?.rank != null ? view.board[t.rank]?.bonus ?? 0 : 0;
+  if (t?.rank != null) line = `You and ${nameOf(lobby, t.with)} are #${t.rank + 1} mind twins${bonus ? `: +${bonus} points each` : ''}`;
   else if (t) line = `Your closest twin: ${nameOf(lobby, t.with)}`;
   return (
     <section class="sw-phone">
       <Header view={view} />
       <p class={`sw-lede sw-told${view.leaderNew ? ' is-new-leader' : ''}`}>{line}</p>
       {!lobby.screenConnected && <Board view={view} lobby={lobby} size="26px" me={me} />}
+      <p class="sw-stake">{stakeLine(view)}</p>
     </section>
   );
 }
@@ -384,6 +391,7 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
           <>
             <p class={`sw-stage-hint sw-verdict is-told${view.leaderNew || view.final ? ' is-new-leader' : ''}`}>{boardTitle(view, lobby)}</p>
             <Board view={view} lobby={lobby} size={u(7)} />
+            <p class="sw-stake">{stakeLine(view)}</p>
           </>
         )}
       </div>
@@ -403,7 +411,7 @@ function Rules() {
       scoring={[
         `Each of your answers that anyone else wrote too scores ${MATCH_POINTS}, however many wrote it.`,
         'Every shared answer builds a bond between the guests who wrote it. It is strongest when only the two of you wrote it.',
-        `At the end the top three mind-twin pairs score a bonus: ${TWIN_BONUS.join(', ')} each. You can only be in one pair.`,
+        `At the end the top mind-twin pair wins a bonus of ${TWIN_BONUS} points each.`,
       ]}
       note="Only you can move your own answers."
     />

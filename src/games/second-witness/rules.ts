@@ -40,8 +40,8 @@ export const PROMPT_SET_LABELS = ['General', 'Utah', 'Fantasy', 'Brandon Sanders
 export const MATCH_POINTS = 1;
 /** How many pairs the mind-twins board shows. */
 export const BOARD_SIZE = 5;
-/** Bonus points at the end for each guest of the 1st, 2nd and 3rd mind-twin pairs. */
-export const TWIN_BONUS = [10, 5, 2] as const;
+/** Bonus points at the end for each guest of the strongest mind-twin pair (every pair tied for strongest). */
+export const TWIN_BONUS = 10;
 
 /** The reveal's step length for a round with `steps` groups to turn over. */
 export function revealStepMs(steps: number): number {
