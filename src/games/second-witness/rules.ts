@@ -9,26 +9,42 @@ export const ROUNDS = 5;
 /** The most rounds the host can pick. */
 export const MAX_ROUNDS = 10;
 
+/** Most answers a guest may write in a round. */
+export const MAX_ANSWERS = 3;
 /** Longest answer, in characters after trimming. */
 export const MAX_ANSWER_LEN = 40;
 
-/** Time to come up with the answers (the default of the host's "Writing time" setting). */
+/** Time to write your answers (the default of the host's "Writing time" setting). */
 export const WRITE_MS = 30_000;
 /**
- * Backstop for the matching phase (the default of the host's "Matching time" setting). The phase
- * normally ends when every player has checked off Done; this only stops a stuck phone from holding the room.
+ * Backstop for the grouping phase (the default of the host's "Grouping time" setting). The phase
+ * normally ends when every guest has checked off Done; this only stops a stuck phone holding the room.
  */
-export const MATCH_MS = 120_000;
+export const GROUP_MS = 30_000;
+
+/** The reveal turns one group over per step; steps shrink so a big room stays quick. */
+export const REVEAL_STEP_MS = 1_600;
+export const REVEAL_MIN_STEP_MS = 500;
+/** The longest all the steps together may take. */
+export const REVEAL_STEPS_MAX_MS = 12_000;
+/** The last turned step stays up this long before the mind-twins board. */
+export const REVEAL_HOLD_MS = 2_500;
+/** The mind-twins board after each round, and longer when a new pair takes the lead. */
+export const TWINS_MS = 5_000;
+export const TWINS_NEW_MS = 7_500;
 
 /** Names of the themed prompt sets, in setting-index order (0 = default). */
 export const PROMPT_SET_LABELS = ['General', 'Utah', 'Fantasy', 'Brandon Sanderson', 'Christmas'] as const;
 
-/** Points. Shown in Rules, applied by match.ts. */
-export const POINTS = {
-  /** One answer, and someone else wrote it too. */
-  single: 3,
-  /** Two answers, and both were witnessed. */
-  second: 5,
-  /** Two answers, only one witnessed. */
-  half: 1,
-} as const;
+/** Points for each of your answers that anyone else wrote too, however many did. Shown in Rules. */
+export const MATCH_POINTS = 1;
+/** How many pairs the mind-twins board shows. */
+export const BOARD_SIZE = 5;
+/** Bonus points at the end for each guest of the 1st, 2nd and 3rd mind-twin pairs. */
+export const TWIN_BONUS = [10, 5, 2] as const;
+
+/** The reveal's step length for a round with `steps` groups to turn over. */
+export function revealStepMs(steps: number): number {
+  if (steps <= 0) return 0;
+  return Math.max(REVEAL_MIN_STEP_MS, Math.min(REVEAL_STEP_MS, Math.floor(REVEAL_STEPS_MAX_MS / steps)));
+}

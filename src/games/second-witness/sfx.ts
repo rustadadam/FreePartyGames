@@ -10,9 +10,19 @@ function plate(v: Voice, f: number, at: number, vol: number, dur: number) {
 
 export const play = defineSfx({
   /**
-   * A word marked as matched: a chime that grows with the witnesses (Voice.n), one rising note per
+   * A group of witnesses turns over in the reveal: a chime that grows with its size (Voice.n), one rising note per
    * witness up to eight, ringing longer the more there are.
    */
+  /** A new pair takes the lead on the mind-twins board (and the final board): two bells answering each other, then a chord. */
+  twins: {
+    gap: 400,
+    vary: 0,
+    play(v) {
+      plate(v, 660, 0, 0.16, 0.5);
+      plate(v, 880, 0.14, 0.16, 0.5);
+      [0, 4, 7].forEach((n) => plate(v, 880 * 2 ** (n / 12), 0.32, 0.11, 1.1));
+    },
+  },
   witness: {
     gap: 150,
     vary: 0,

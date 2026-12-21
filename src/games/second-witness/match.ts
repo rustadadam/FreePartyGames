@@ -1,7 +1,6 @@
-// Second Witness answer and scoring helpers. Pure TypeScript, no zod: logic.ts, the bot and the
-// tests all use these, and so can the UI. Players decide for themselves what matches; `normalize`
-// is only for de-duplicating your own two answers.
-import { POINTS } from './rules';
+// Second Witness answer helpers. Pure TypeScript, no zod: logic.ts, the bot and the tests all use
+// these, and so can the UI. The game groups the obvious matches itself (`autoGroup`); guests move
+// their own answer for the near-misses it can't know ("pie" and "apple pie").
 
 function foldWord(w: string): string {
   if (w.length <= 3 || /\d/.test(w)) return w;
@@ -32,7 +31,57 @@ export function normalize(raw: string): string {
   return words.map(foldWord).join(' ');
 }
 
-/** Trims, drops answers that normalize to nothing, and drops a second answer that normalizes like the first. */
+/** Edit distance (Levenshtein), stopping early once it passes `max`. */
+function distance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]);
+    }
+    if (best > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/**
+ * True when two answers are the same answer: equal once normalized, or (spaces aside) a typo or two
+ * apart, one slip from five letters and two from nine ("Brandon Sandersen" = "Brandon Sanderson").
+ * Answers with digits must match exactly, so "Area 51" never joins "Area 52".
+ */
+export function sameAnswer(a: string, b: string): boolean {
+  const x = normalize(a);
+  const y = normalize(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const xs = x.replace(/ /g, '');
+  const ys = y.replace(/ /g, '');
+  if (xs === ys) return true;
+  if (/\d/.test(xs) || /\d/.test(ys)) return false;
+  const len = Math.min(xs.length, ys.length);
+  const max = len >= 9 ? 2 : len >= 5 ? 1 : 0;
+  return max > 0 && distance(xs, ys, max) <= max;
+}
+
+/**
+ * The game's first grouping of the round's answers: each answer joins the first earlier group it is
+ * the same answer as (`sameAnswer`), else starts its own. Returns group ids from 0, in answer order.
+ */
+export function autoGroup(answers: readonly string[]): number[] {
+  const out: number[] = [];
+  let next = 0;
+  answers.forEach((t, i) => {
+    const j = answers.findIndex((u, k) => k < i && sameAnswer(t, u));
+    out.push(j >= 0 ? out[j] : next++);
+  });
+  return out;
+}
+
+/** Trims, drops answers that normalize to nothing, and drops one that normalizes like an earlier one. */
 export function cleanAnswers(raw: readonly string[]): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -46,28 +95,55 @@ export function cleanAnswers(raw: readonly string[]): string[] {
   return out;
 }
 
-/** Points for a player's answers. `answered` is 0, 1 or 2; `witnessed` counts those answers they marked as matched. */
-export function basePoints(answered: number, witnessed: number): number {
-  if (answered === 1) return witnessed >= 1 ? POINTS.single : 0;
-  if (answered === 2) return witnessed >= 2 ? POINTS.second : witnessed === 1 ? POINTS.half : 0;
-  return 0;
+/** A pair of guests, as one key, in seat order. */
+export const pairKey = (a: string, b: string, seats: readonly string[]): string =>
+  seats.indexOf(a) <= seats.indexOf(b) ? `${a}|${b}` : `${b}|${a}`;
+
+/**
+ * Adds one shared answer to the bonds: every pair among the `writers` gains 1 / (writers - 1), so a
+ * pair alone on an answer gains a whole point and a crowd only a sliver each. `only` counts the
+ * answers a pair shared with nobody else, which breaks ties.
+ */
+export function addBond(bonds: Record<string, number>, only: Record<string, number>, writers: readonly string[], seats: readonly string[]): void {
+  if (writers.length < 2) return;
+  const w = 1 / (writers.length - 1);
+  for (let i = 0; i < writers.length; i++)
+    for (let j = i + 1; j < writers.length; j++) {
+      const k = pairKey(writers[i], writers[j], seats);
+      bonds[k] = (bonds[k] ?? 0) + w;
+      if (writers.length === 2) only[k] = (only[k] ?? 0) + 1;
+    }
 }
 
-export interface PointsWhy {
-  pts: number;
-  why: string;
+export interface TwinPair {
+  a: string;
+  b: string;
+  /** Bond strength (see addBond). */
+  bond: number;
+  /** Answers the two shared with nobody else. */
+  only: number;
 }
 
 /**
- * Where a player's points come from, one line, in plain words, for the PointsNote footer.
- * `matched[j]` says whether answer `j` is marked as matched. No line when nothing is matched yet.
+ * The mind-twin rankings: strongest bond first (ties: more answers alone together, then seat order),
+ * each guest in one pair at most, so a pair is taken only when neither guest is already ranked.
  */
-export function pointsWhy(answers: readonly string[], matched: readonly boolean[]): PointsWhy[] {
-  const hit = answers.filter((_, j) => matched[j]);
-  const pts = basePoints(answers.length, hit.length);
-  if (!hit.length) return [];
-  if (answers.length === 1) return [{ pts, why: `${hit[0]} matched` }];
-  if (hit.length === 2) return [{ pts, why: `${hit[0]} and ${hit[1]} both matched` }];
-  const miss = answers.find((_, j) => !matched[j]);
-  return [{ pts, why: `${hit[0]} matched, ${miss} did not` }];
+export function twinRanking(bonds: Readonly<Record<string, number>>, only: Readonly<Record<string, number>>, seats: readonly string[], size: number): TwinPair[] {
+  const pairs = Object.entries(bonds)
+    .filter(([, b]) => b > 1e-9)
+    .map(([k, bond]) => {
+      const [a, b] = k.split('|');
+      return { a, b, bond, only: only[k] ?? 0, at: seats.indexOf(a) * seats.length + seats.indexOf(b) };
+    })
+    .sort((x, y) => y.bond - x.bond || y.only - x.only || x.at - y.at);
+  const taken = new Set<string>();
+  const out: TwinPair[] = [];
+  for (const p of pairs) {
+    if (out.length >= size) break;
+    if (taken.has(p.a) || taken.has(p.b)) continue;
+    taken.add(p.a);
+    taken.add(p.b);
+    out.push({ a: p.a, b: p.b, bond: p.bond, only: p.only });
+  }
+  return out;
 }
