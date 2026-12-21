@@ -131,7 +131,12 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
   await hbAck;
 
   screen.send({ type: 'host', cmd: { type: 'selectGame', gameId } });
+  // Start lowers the stage curtain (about 10 s of the host's welcome). Check it falls,
+  // then skip it the way the host's Skip ahead does, so the run stays quick.
+  const curtain = screen.waitFor((m) => m.type === 'room' && m.lobby.phase === 'curtain');
   screen.send({ type: 'host', cmd: { type: 'start' } });
+  await curtain;
+  screen.send({ type: 'host', cmd: { type: 'skip' } });
   const started = (await screen.waitFor((m) => m.type === 'room' && m.lobby.phase === 'playing')) as Extract<ServerMsg, { type: 'room' }>;
   const seats = Math.min(PLAYERS, def.manifest.maxPlayers);
   if (started.lobby.inGame.length !== seats) throw new Error(`expected ${seats} seated, got ${started.lobby.inGame.length}`);
