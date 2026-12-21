@@ -18,8 +18,6 @@ interface Row {
   place: number;
   pts: number;
   p: LobbyPlayer | undefined;
-  /** Can't take the crown this game (GameResult.barred): ranked last, never on the podium. */
-  barred: boolean;
 }
 
 const ORDINAL = ['', '1st', '2nd', '3rd'];
@@ -45,22 +43,19 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
   const rows: Row[] = [];
   if (r) {
     let place = 0;
-    let prev: string | null = null;
+    let prev: number | null = null;
     for (const id of r.ranking) {
       const pts = r.scores[id] ?? 0;
-      const barred = r.barred?.ids.includes(id) ?? false;
-      // A barred player starts a place of their own below everyone, however they scored.
-      const key = `${barred}:${pts}`;
-      if (key !== prev) place++;
-      prev = key;
-      rows.push({ id, place, pts, p: playerOf(lobby, id), barred });
+      if (pts !== prev) place++;
+      prev = pts;
+      rows.push({ id, place, pts, p: playerOf(lobby, id) });
     }
   }
-  const scored = rows.length > 0 && rows[0].pts > 0 && !rows[0].barred;
+  const scored = rows.length > 0 && rows[0].pts > 0;
   const winners = scored ? rows.filter((x) => x.place === 1) : [];
   // Steps in rising order: 3rd, 2nd, 1st (only the places that exist and have points).
   const steps = [3, 2, 1]
-    .map((place) => ({ place, members: rows.filter((x) => x.place === place && x.pts > 0 && !x.barred) }))
+    .map((place) => ({ place, members: rows.filter((x) => x.place === place && x.pts > 0) }))
     .filter((s) => s.members.length > 0);
   const stepKey = steps.map((s) => `${s.place}:${s.members.length}`).join(',');
   const gameId = r?.gameId;
@@ -159,7 +154,6 @@ export function Results({ lobby, meId, kind }: { lobby: Lobby; meId?: string; ki
               <span class="results-name">
                 {nameOf(x)}
                 {x.id === meId && <span class="results-you"> (you)</span>}
-                {x.barred && r.barred?.note && <span class="results-barred">{r.barred.note}</span>}
               </span>
               <span class="results-pts">
                 +{x.pts}

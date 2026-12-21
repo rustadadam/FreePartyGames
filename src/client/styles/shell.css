@@ -2064,14 +2064,6 @@ button.host-option:active:not(:disabled) {
   font-weight: 400;
   color: var(--muted);
 }
-/* Why a player can't take the crown (GameResult.barred), under their name. */
-.results-barred {
-  display: block;
-  font-size: var(--t-s);
-  font-style: italic;
-  font-weight: 400;
-  color: var(--accent-2);
-}
 
 .results-pts {
   display: grid;

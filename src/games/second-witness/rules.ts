@@ -9,10 +9,12 @@ export const ROUNDS = 5;
 /** The most rounds the host can pick. */
 export const MAX_ROUNDS = 10;
 
+/** Most answers a guest may write in a round. */
+export const MAX_ANSWERS = 3;
 /** Longest answer, in characters after trimming. */
 export const MAX_ANSWER_LEN = 40;
 
-/** Time to write your answer (the default of the host's "Writing time" setting). */
+/** Time to write your answers (the default of the host's "Writing time" setting). */
 export const WRITE_MS = 30_000;
 /**
  * Backstop for the grouping phase (the default of the host's "Grouping time" setting). The phase
@@ -20,25 +22,29 @@ export const WRITE_MS = 30_000;
  */
 export const GROUP_MS = 30_000;
 
-/** The reveal turns one group over per step, smallest first; steps shrink so a big room stays quick. */
+/** The reveal turns one group over per step; steps shrink so a big room stays quick. */
 export const REVEAL_STEP_MS = 1_600;
-export const REVEAL_MIN_STEP_MS = 600;
+export const REVEAL_MIN_STEP_MS = 500;
 /** The longest all the steps together may take. */
 export const REVEAL_STEPS_MAX_MS = 12_000;
-/** The last group stays up this long, with the herd and the pie, before the next round. */
-export const REVEAL_HOLD_MS = 5_000;
+/** The last turned step stays up this long before the mind-twins board. */
+export const REVEAL_HOLD_MS = 2_500;
+/** The mind-twins board after each round, and longer when a new pair takes the lead. */
+export const TWINS_MS = 5_000;
+export const TWINS_NEW_MS = 7_500;
 
 /** Names of the themed prompt sets, in setting-index order (0 = default). */
 export const PROMPT_SET_LABELS = ['General', 'Utah', 'Fantasy', 'Brandon Sanderson', 'Christmas'] as const;
 
-/** Points for each guest in the biggest group (every group tied for biggest scores). Shown in Rules. */
-export const HERD_POINTS = 1;
+/** Points for each of your answers that anyone else wrote too, however many did. Shown in Rules. */
+export const MATCH_POINTS = 1;
+/** How many pairs the mind-twins board shows. */
+export const BOARD_SIZE = 5;
+/** Bonus points at the end for each guest of the 1st, 2nd and 3rd mind-twin pairs. */
+export const TWIN_BONUS = [10, 5, 2] as const;
 
-/** Beside the pie holder's name on the results: why they can't take the crown. */
-export const PIE_NOTE = 'Holds the soggy pie, so no crown';
-
-/** The reveal's step length for a round with `groups` groups. */
-export function revealStepMs(groups: number): number {
-  if (groups <= 0) return 0;
-  return Math.max(REVEAL_MIN_STEP_MS, Math.min(REVEAL_STEP_MS, Math.floor(REVEAL_STEPS_MAX_MS / groups)));
+/** The reveal's step length for a round with `steps` groups to turn over. */
+export function revealStepMs(steps: number): number {
+  if (steps <= 0) return 0;
+  return Math.max(REVEAL_MIN_STEP_MS, Math.min(REVEAL_STEP_MS, Math.floor(REVEAL_STEPS_MAX_MS / steps)));
 }

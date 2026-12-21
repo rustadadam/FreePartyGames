@@ -184,27 +184,6 @@
   gap: var(--s2);
 }
 
-/* ---- the soggy pie: who holds it, in the header ---- */
-.sw-pie-holder {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  min-width: 0;
-  margin-left: auto;
-  color: var(--accent-2);
-  font-size: var(--t-s);
-  font-style: italic;
-}
-.sw-pie-holder + .sw-sofar {
-  margin-left: var(--s3);
-}
-.sw-pie-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 12ch;
-}
-
 /* ---- reveal: the groups turn over, smallest first ---- */
 .sw-reveal {
   display: grid;
@@ -222,7 +201,11 @@
   animation: sw-turn var(--d-pop) var(--ease-out);
 }
 .sw-reveal-row.is-lone {
-  color: var(--accent-2);
+  color: var(--muted);
+}
+/* A pair alone on an answer: the moment the game is named for. */
+.sw-reveal-row.is-pair.is-turned .sw-group-text {
+  font-style: italic;
 }
 .sw-faces {
   display: flex;
@@ -288,8 +271,8 @@
   text-align: center;
 }
 
-/* The TV's grouping board: one notice per group, the answers and how many wrote them. */
-.sw-board {
+/* The TV's grouping cards: one notice per group, the answers and how many wrote them. */
+.sw-cards {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -327,9 +310,6 @@
 .view-screen .sw-tag {
   font-size: calc(4.4 * var(--u));
 }
-.view-screen .sw-pie-holder {
-  font-size: calc(2.6 * var(--u));
-}
 .sw-verdict {
   min-height: 1.1em;
   max-width: none;
@@ -338,4 +318,188 @@
 }
 .view-screen .sw-strip-text {
   font-size: calc(4 * var(--u));
+}
+
+/* ---- group: pick which of your answers to move ---- */
+.sw-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.sw-pick {
+  min-height: var(--tap);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.sw-pick.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-style: italic;
+}
+.sw-group.is-mine:not(.is-on) {
+  opacity: 0.55;
+}
+
+/* ---- the mind-twins board: each row slides up from where it stood last round ---- */
+.sw-board {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sw-stage .sw-board {
+  width: min(100%, calc(140 * var(--u)));
+}
+.sw-twin {
+  --row: calc(var(--tap) + var(--s2));
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(3em, 22%) auto;
+  align-items: center;
+  gap: var(--s3);
+  min-height: var(--tap);
+  padding: var(--s2) 2px;
+  border-bottom: 1px solid var(--rule);
+  animation: sw-climb 900ms var(--ease-out) calc(var(--at) * 90ms + 200ms) backwards;
+}
+.view-screen .sw-twin {
+  --row: calc(11 * var(--u));
+  min-height: calc(10 * var(--u));
+  gap: calc(2 * var(--u));
+}
+.sw-twin.is-first {
+  border-bottom: 2px solid var(--accent);
+  color: var(--accent);
+}
+.sw-twin.is-me .sw-twin-names {
+  font-style: italic;
+}
+.sw-twin-rank {
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  color: var(--gilt);
+  min-width: 1.2em;
+  text-align: center;
+}
+.sw-twin-pair {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+}
+.sw-twin-names {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: var(--t-m);
+}
+.view-screen .sw-twin-names,
+.view-screen .sw-twin-rank {
+  font-size: calc(4 * var(--u));
+}
+/* The bond: a gilt thread, as long as this pair's bond against the leaders'. */
+.sw-twin-bond {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rule);
+  overflow: hidden;
+}
+.sw-twin-bar {
+  display: block;
+  width: var(--w);
+  height: 100%;
+  background: var(--gilt);
+  animation: sw-bar 900ms var(--ease-out) 400ms backwards;
+}
+.sw-twin.is-first .sw-twin-bar {
+  background: var(--accent);
+}
+.sw-twin-move,
+.sw-twin-bonus {
+  min-width: 3.5em;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  color: var(--muted);
+}
+.sw-twin-move.is-up,
+.sw-twin-move.is-new {
+  color: var(--accent-2);
+}
+.sw-twin-bonus {
+  color: var(--accent);
+  font-family: var(--font-display);
+}
+.view-screen .sw-twin-move,
+.view-screen .sw-twin-bonus {
+  font-size: calc(2.8 * var(--u));
+}
+/* A new leading pair: the title swells and the top row glows once. */
+.sw-verdict.is-new-leader,
+.sw-lede.is-new-leader {
+  animation: sw-swell 700ms var(--ease-pop) backwards;
+}
+.sw-board.is-new-leader .sw-twin.is-first {
+  animation:
+    sw-climb 900ms var(--ease-out) 200ms backwards,
+    sw-glow 1600ms ease-out 1100ms;
+}
+@keyframes sw-climb {
+  from {
+    transform: translateY(calc(var(--from) * var(--row)));
+    opacity: 0.4;
+  }
+}
+@keyframes sw-bar {
+  from {
+    width: 0;
+  }
+}
+@keyframes sw-swell {
+  from {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+}
+@keyframes sw-glow {
+  30% {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sw-twin,
+  .sw-twin-bar,
+  .sw-verdict.is-new-leader,
+  .sw-lede.is-new-leader,
+  .sw-board.is-new-leader .sw-twin.is-first {
+    animation: none;
+  }
+}
+
+.sw-verses {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sw-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.sw-vn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.6em;
+  font-family: var(--font-display);
+  font-size: var(--t-l);
+  color: var(--accent);
 }

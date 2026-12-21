@@ -81,12 +81,69 @@ export function autoGroup(answers: readonly string[]): number[] {
   return out;
 }
 
-/** The round's outcome from each answering guest's group: the biggest group(s) score, a guest alone is a lone witness. */
-export function herdOf(groupOf: Readonly<Record<string, number>>): { herd: number[]; lone: string[]; sizes: Map<number, number> } {
-  const sizes = new Map<number, number>();
-  for (const g of Object.values(groupOf)) sizes.set(g, (sizes.get(g) ?? 0) + 1);
-  const top = Math.max(0, ...sizes.values());
-  const herd = top >= 2 ? [...sizes].filter(([, n]) => n === top).map(([g]) => g) : [];
-  const lone = Object.keys(groupOf).filter((p) => sizes.get(groupOf[p]) === 1);
-  return { herd, lone, sizes };
+/** Trims, drops answers that normalize to nothing, and drops one that normalizes like an earlier one. */
+export function cleanAnswers(raw: readonly string[]): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const r of raw) {
+    const t = r.trim();
+    const key = normalize(t);
+    if (!t || !key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+  }
+  return out;
+}
+
+/** A pair of guests, as one key, in seat order. */
+export const pairKey = (a: string, b: string, seats: readonly string[]): string =>
+  seats.indexOf(a) <= seats.indexOf(b) ? `${a}|${b}` : `${b}|${a}`;
+
+/**
+ * Adds one shared answer to the bonds: every pair among the `writers` gains 1 / (writers - 1), so a
+ * pair alone on an answer gains a whole point and a crowd only a sliver each. `only` counts the
+ * answers a pair shared with nobody else, which breaks ties.
+ */
+export function addBond(bonds: Record<string, number>, only: Record<string, number>, writers: readonly string[], seats: readonly string[]): void {
+  if (writers.length < 2) return;
+  const w = 1 / (writers.length - 1);
+  for (let i = 0; i < writers.length; i++)
+    for (let j = i + 1; j < writers.length; j++) {
+      const k = pairKey(writers[i], writers[j], seats);
+      bonds[k] = (bonds[k] ?? 0) + w;
+      if (writers.length === 2) only[k] = (only[k] ?? 0) + 1;
+    }
+}
+
+export interface TwinPair {
+  a: string;
+  b: string;
+  /** Bond strength (see addBond). */
+  bond: number;
+  /** Answers the two shared with nobody else. */
+  only: number;
+}
+
+/**
+ * The mind-twin rankings: strongest bond first (ties: more answers alone together, then seat order),
+ * each guest in one pair at most, so a pair is taken only when neither guest is already ranked.
+ */
+export function twinRanking(bonds: Readonly<Record<string, number>>, only: Readonly<Record<string, number>>, seats: readonly string[], size: number): TwinPair[] {
+  const pairs = Object.entries(bonds)
+    .filter(([, b]) => b > 1e-9)
+    .map(([k, bond]) => {
+      const [a, b] = k.split('|');
+      return { a, b, bond, only: only[k] ?? 0, at: seats.indexOf(a) * seats.length + seats.indexOf(b) };
+    })
+    .sort((x, y) => y.bond - x.bond || y.only - x.only || x.at - y.at);
+  const taken = new Set<string>();
+  const out: TwinPair[] = [];
+  for (const p of pairs) {
+    if (out.length >= size) break;
+    if (taken.has(p.a) || taken.has(p.b)) continue;
+    taken.add(p.a);
+    taken.add(p.b);
+    out.push({ a: p.a, b: p.b, bond: p.bond, only: p.only });
+  }
+  return out;
 }

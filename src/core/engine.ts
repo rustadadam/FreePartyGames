@@ -885,16 +885,8 @@ export class Room {
       scores[id] = Number.isFinite(pts) ? pts : 0;
     }
     for (const seat of this.s.seats) seat.score += scores[seat.id] ?? 0;
-    const barredIds = Array.isArray(result.barred?.ids) ? result.barred.ids.filter((id) => game.playerIds.includes(id)) : [];
-    const isBarred = (id: string) => (barredIds.includes(id) ? 1 : 0);
-    const ranking = [...game.playerIds].sort((a, b) => isBarred(a) - isBarred(b) || scores[b] - scores[a]);
-    this.s.lastResult = {
-      gameId: game.id,
-      scores,
-      ranking,
-      ...(result.summary ? { summary: String(result.summary) } : {}),
-      ...(barredIds.length ? { barred: { ids: barredIds, note: String(result.barred?.note ?? '') } } : {}),
-    };
+    const ranking = [...game.playerIds].sort((a, b) => scores[b] - scores[a]);
+    this.s.lastResult = { gameId: game.id, scores, ranking, ...(result.summary ? { summary: String(result.summary) } : {}) };
     game.endedAt = this.deps.now();
     if (game.analyticsStarted && game.startedAt !== undefined) this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, game.endedAt);
     this.s.phase = 'results';

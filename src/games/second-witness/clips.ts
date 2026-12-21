@@ -10,8 +10,9 @@ export const clips = defineClips({ ...URLS, ...HOST_URLS }, {
   ...HOST_CLIPS,
   back: { files: ['back-1', 'back-2'], voice: true, priority: 3 },
   group: { files: ['group-1', 'group-2', 'group-3', 'group-4'], voice: true, priority: 2 },
-  herd: { files: ['herd-1', 'herd-2'], voice: true, priority: 2 },
-  pie: { files: ['pie-1', 'pie-2', 'pie-3'], voice: true, priority: 3 },
+  shared: { files: ['shared-1'], voice: true, priority: 2 },
+  twins: { files: ['twins-1', 'twins-2'], voice: true, priority: 3 },
+  crown: { files: ['crown-1'], voice: true, priority: 3 },
   welcome: { files: ['welcome-1', 'welcome-2'], voice: true, priority: 3 },
   write: { files: ['write-1', 'write-2', 'write-3'], voice: true, priority: 2 },
 });

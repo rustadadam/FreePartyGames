@@ -1,20 +1,21 @@
 // Second Witness UI. Motif: the chapter and its verses, on the playbill. The prompt is a chapter heading
 // between gilt rules, answers are gilt-ruled lines, and a temple sits quietly behind the prompt.
 //
-// Each round has three pages: write (your one answer), group (every answer, grouped; move yours onto the
-// group it really matches, then Done) and the reveal (the groups turn over smallest first, with who wrote
-// them; the biggest group scores and a lone witness gets King Mustard's soggy pie). The header shows the
-// round as dots and, on a phone, your points so far.
+// Each round has four pages: write (up to three answers), group (every answer, grouped; move yours onto
+// the group it really matches, then Done), the reveal (the shared groups turn over, biggest first, with
+// who wrote them) and the mind-twins board (the five strongest pairs, with a flourish when a new pair
+// takes the lead). The header shows the round as dots and, on a phone, your points so far.
 import { useEffect, useState } from 'preact/hooks';
-import { CakeSlice, Check, Split, Star } from 'lucide-preact';
+import { Check, Split, Star } from 'lucide-preact';
 import { Avatar, DoneWall, PromptCard, RoundDots, RulesSheet, Timer, playerOf, u, useDraft, useSfxCount } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { isTold, moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
-import type { SWAction, SWGroup, SWView } from './logic';
-import { HERD_POINTS, MAX_ANSWER_LEN } from './rules';
+import type { SWAction, SWGroup, SWTwin, SWView } from './logic';
+import { normalize } from './match';
+import { MATCH_POINTS, MAX_ANSWERS, MAX_ANSWER_LEN, TWIN_BONUS } from './rules';
 import { play } from './sfx';
 import './ui.css';
 
@@ -26,7 +27,7 @@ function Temple({ class: cls }: { class?: string }) {
   );
 }
 
-function Header({ view, lobby }: { view: SWView; lobby: Lobby }) {
+function Header({ view }: { view: SWView }) {
   const you = view.you;
   const sofar = you ? you.banked + you.scored : null;
   const total = view.phase === 'write' ? view.writeMs : view.groupMs;
@@ -36,7 +37,6 @@ function Header({ view, lobby }: { view: SWView; lobby: Lobby }) {
         <Temple />
         {view.rounds > 1 && <RoundDots round={view.round} rounds={view.rounds} />}
       </span>
-      {view.pie && <PieHolder lobby={lobby} id={view.pie} />}
       {sofar !== null && view.rounds > 1 && (
         <span class="sw-sofar" role="img" aria-label={`${sofar} points so far`}>
           <Star size={14} strokeWidth={2.5} aria-hidden="true" />
@@ -45,17 +45,6 @@ function Header({ view, lobby }: { view: SWView; lobby: Lobby }) {
       )}
       {view.deadline && <Timer deadline={view.deadline} total={total} urgentAt={view.phase === 'write' ? 10 : 8} quiet={view.phase !== 'write'} />}
     </div>
-  );
-}
-
-/** Who holds the soggy pie, in the header. */
-function PieHolder({ lobby, id }: { lobby: Lobby; id: string }) {
-  const name = playerOf(lobby, id)?.name ?? 'Someone';
-  return (
-    <span class="sw-pie-holder" role="img" aria-label={`${name} holds the soggy pie`}>
-      <CakeSlice size={16} strokeWidth={2.2} aria-hidden="true" />
-      <span class="sw-pie-name">{name}</span>
-    </span>
   );
 }
 
@@ -80,6 +69,7 @@ function Strip({ view }: { view: SWView }) {
 }
 
 const here = (view: SWView): string[] => view.players.filter((id) => !view.gone.includes(id));
+const nameOf = (lobby: Lobby, id: string): string => playerOf(lobby, id)?.name ?? 'Someone';
 
 /** A group's spellings as one line: "Pie / Apple pie". */
 const label = (g: SWGroup): string => g.answers.join(' / ');
@@ -87,33 +77,42 @@ const label = (g: SWGroup): string => g.answers.join(' / ');
 // ---------- write ----------
 
 function WriteForm({ view, send }: { view: SWView; send(a: SWAction): void }) {
-  const [a, setA] = useState(view.you?.draft ?? '');
-  const ta = a.trim();
-  // A half-typed answer is sent when the page hides and just before time is up, and submitted for you then.
-  useDraft(ta, (answer) => send({ type: 'draft', round: view.round, answer }), { deadline: view.deadline, isEmpty: (v) => !v });
+  const [lines, setLines] = useState<string[]>(() => Array.from({ length: MAX_ANSWERS }, (_, i) => view.you?.draft?.[i] ?? ''));
+  const trimmed = lines.map((t) => t.trim());
+  // The answers that count: filled, and not the same answer twice.
+  const list = trimmed.filter((t, i) => t && normalize(t) && trimmed.findIndex((x) => normalize(x) === normalize(t)) === i);
+  // Half-typed answers are sent when the page hides and just before time is up, and submitted for you then.
+  useDraft(trimmed, (answers) => send({ type: 'draft', round: view.round, answers }), { deadline: view.deadline, isEmpty: (v) => !v.some(Boolean) });
   const lock = (e: Event) => {
     e.preventDefault();
-    if (ta) send({ type: 'submit', round: view.round, answer: ta });
+    if (list.length) send({ type: 'submit', round: view.round, answers: list });
   };
   return (
     <>
-      <p class="sw-lede">Write what most of the room will write</p>
+      <p class="sw-lede">Write what someone else will write</p>
       <form id="sw-form" class="sw-form" onSubmit={lock}>
-        <input
-          class="input sw-input"
-          type="text"
-          value={a}
-          maxLength={MAX_ANSWER_LEN}
-          autocomplete="off"
-          autocapitalize="sentences"
-          enterkeyhint="done"
-          aria-label="Your answer"
-          onInput={(e) => setA((e.target as HTMLInputElement).value)}
-        />
+        {lines.map((val, i) => (
+          <label key={i} class="sw-line">
+            <span class="sw-vn" aria-hidden="true">
+              {i + 1}
+            </span>
+            <input
+              class="input sw-input"
+              type="text"
+              value={val}
+              maxLength={MAX_ANSWER_LEN}
+              autocomplete="off"
+              autocapitalize="sentences"
+              enterkeyhint={i < MAX_ANSWERS - 1 ? 'next' : 'done'}
+              aria-label={i === 0 ? 'Answer 1' : `Answer ${i + 1}, optional`}
+              onInput={(e) => setLines(lines.map((x, j) => (j === i ? (e.target as HTMLInputElement).value : x)))}
+            />
+          </label>
+        ))}
       </form>
       <div class="sw-dock">
-        <button type="submit" form="sw-form" class="btn btn-primary btn-block" disabled={!ta}>
-          Submit answer
+        <button type="submit" form="sw-form" class="btn btn-primary btn-block" disabled={!list.length}>
+          {list.length > 1 ? `Submit ${list.length} answers` : 'Submit answer'}
         </button>
       </div>
     </>
@@ -121,17 +120,21 @@ function WriteForm({ view, send }: { view: SWView; send(a: SWAction): void }) {
 }
 
 function WritePlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): void; lobby: Lobby }) {
-  const mine = view.you?.answer;
+  const mine = view.you?.answers;
   return (
     <section class="sw-phone">
-      <Header view={view} lobby={lobby} />
+      <Header view={view} />
       <Chapter view={view} />
       {mine ? (
         <>
-          <p class="g-entry is-on sw-ans">
-            <span class="sw-ans-text">{mine}</span>
-            <Check class="sw-ans-check" size={26} strokeWidth={3} aria-hidden="true" />
-          </p>
+          <ol class="sw-verses">
+            {mine.map((t, i) => (
+              <li key={i} class="g-entry is-on sw-ans">
+                <span class="sw-ans-text">{t}</span>
+                <Check class="sw-ans-check" size={26} strokeWidth={3} aria-hidden="true" />
+              </li>
+            ))}
+          </ol>
           {!lobby.screenConnected && <DoneWall lobby={lobby} ids={here(view)} done={view.locked} size="30px" />}
         </>
       ) : (
@@ -145,26 +148,42 @@ function WritePlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
 
 function GroupPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): void; lobby: Lobby }) {
   const you = view.you!;
-  const mine = view.groups.find((g) => g.id === you.group);
-  const join = (group: number | null) => send({ type: 'join', round: view.round, group });
+  const mine = you.answers ?? [];
+  // Which of your answers a tap on a group moves.
+  const [pick, setPick] = useState(0);
+  const at = Math.min(pick, Math.max(0, mine.length - 1));
+  const myGroup = you.groups[at];
+  const group = view.groups.find((g) => g.id === myGroup);
+  const ownGroups = new Set(you.groups);
   return (
     <section class="sw-phone">
-      <Header view={view} lobby={lobby} />
+      <Header view={view} />
       <Strip view={view} />
-      {mine ? (
+      {mine.length ? (
         <>
-          <p class="sw-lede">Tap the group your answer really matches</p>
+          <p class="sw-lede">{mine.length > 1 ? 'Pick your answer, then the group it really matches' : 'Tap the group your answer really matches'}</p>
+          {mine.length > 1 && (
+            <div class="sw-picks" role="radiogroup" aria-label="Your answers">
+              {mine.map((t, i) => (
+                <button key={i} type="button" role="radio" aria-checked={i === at} class={`sw-pick${i === at ? ' is-on' : ''}`} onClick={() => setPick(i)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
           <div class="sw-groups" role="group" aria-label="Every answer, grouped">
             {view.groups.map((g) => {
-              const yours = g.id === you.group;
+              const current = g.id === myGroup;
+              // Another of your answers is already there: two of yours never share a group.
+              const blocked = !current && ownGroups.has(g.id);
               return (
                 <button
                   key={g.id}
                   type="button"
-                  class={`g-entry sw-group${yours ? ' is-on' : ''}`}
-                  aria-pressed={yours}
-                  disabled={yours}
-                  onClick={() => join(g.id)}
+                  class={`g-entry sw-group${current ? ' is-on' : ''}${ownGroups.has(g.id) ? ' is-mine' : ''}`}
+                  aria-pressed={current}
+                  disabled={current || blocked}
+                  onClick={() => send({ type: 'join', round: view.round, answer: at, group: g.id })}
                 >
                   <span class="sw-group-text">{label(g)}</span>
                   <span class="sw-count" aria-label={`${g.count} wrote it`}>
@@ -174,8 +193,8 @@ function GroupPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
               );
             })}
           </div>
-          {mine.count > 1 && (
-            <button type="button" class="btn btn-ghost sw-split" onClick={() => join(null)}>
+          {group && group.count > 1 && (
+            <button type="button" class="btn btn-ghost sw-split" onClick={() => send({ type: 'join', round: view.round, answer: at, group: null })}>
               <Split size={18} strokeWidth={2.2} aria-hidden="true" />
               Mine is different: split it off
             </button>
@@ -185,7 +204,7 @@ function GroupPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
         <p class="sw-lede">You sat out this round</p>
       )}
       {!lobby.screenConnected && <DoneWall lobby={lobby} ids={here(view)} done={view.done} size="26px" />}
-      {mine && (
+      {mine.length > 0 && (
         <div class="sw-dock">
           <button type="button" class={`btn btn-block ${you.done ? 'btn-ghost' : 'btn-primary'}`} onClick={() => send({ type: 'done', round: view.round, on: !you.done })}>
             {you.done ? 'Done. Tap to undo' : 'Done'}
@@ -201,11 +220,9 @@ function GroupPlayer({ view, send, lobby }: { view: SWView; send(a: SWAction): v
 /** One turned (or still face-down) group in the reveal list. */
 function RevealRow({ g, i, view, lobby, size }: { g: SWGroup; i: number; view: SWView; lobby: Lobby; size: string }) {
   const turned = i < view.shown;
-  const herd = view.herd.includes(g.id);
-  const lone = g.count === 1 && view.lone.length > 0;
-  const pie = view.pieNew && g.members?.[0] === view.pie && g.count === 1;
+  const shared = g.count > 1;
   return (
-    <li class={`g-entry sw-reveal-row${turned ? ' is-turned' : ''}${herd ? ' is-on' : ''}${lone ? ' is-lone' : ''}`}>
+    <li class={`g-entry sw-reveal-row${turned ? ' is-turned' : ''}${shared ? ' is-on' : ' is-lone'}${g.count === 2 ? ' is-pair' : ''}`}>
       <span class="sw-group-text">{turned ? label(g) : '…'}</span>
       {turned && g.members && (
         <span class="sw-faces">
@@ -215,34 +232,18 @@ function RevealRow({ g, i, view, lobby, size }: { g: SWGroup; i: number; view: S
           })}
         </span>
       )}
-      {herd && <span class="sw-tag">+{HERD_POINTS}</span>}
-      {pie && <CakeSlice class="sw-tag sw-tag-pie" size={22} strokeWidth={2.2} aria-label="The soggy pie" />}
+      {turned && shared && <span class="sw-tag">+{MATCH_POINTS}</span>}
     </li>
   );
-}
-
-/** What the round came to, in a line: the pie, else the herd. */
-function verdict(view: SWView, lobby: Lobby): string {
-  const name = (id: string) => playerOf(lobby, id)?.name ?? 'Someone';
-  if (view.pieNew && view.pie) return `${name(view.pie)} gets the soggy pie!`;
-  if (!view.herd.length) return view.lone.length ? 'All alone, every one. No herd this round' : '';
-  return view.lone.length > 1 ? 'The herd scores. Too many lone witnesses: the pie stays put' : 'The herd scores!';
 }
 
 function RevealPlayer({ view, lobby }: { view: SWView; lobby: Lobby }) {
   const you = view.you!;
   const told = isTold(view);
-  let line = 'Watch the groups turn over';
-  if (told) {
-    // The pie only moves when exactly one guest is alone, so being alone then means it's yours.
-    if (view.pieNew && view.groups.some((g) => g.id === you.group && g.count === 1)) line = 'You get the soggy pie!';
-    else if (you.scored) line = `You're in the herd! +${you.scored}`;
-    else if (you.answer) line = 'Not the biggest group this time';
-    else line = 'You sat out this round';
-  }
+  const line = !you.answers ? 'You sat out this round' : !told ? 'Watch the answers turn over' : you.scored ? `${you.scored / MATCH_POINTS} of your answers found a witness! +${you.scored}` : 'Nobody shared your answers this time';
   return (
     <section class="sw-phone">
-      <Header view={view} lobby={lobby} />
+      <Header view={view} />
       <Strip view={view} />
       <p class={`sw-lede${told ? ' sw-told' : ''}`}>{line}</p>
       {!lobby.screenConnected && (
@@ -256,48 +257,112 @@ function RevealPlayer({ view, lobby }: { view: SWView; lobby: Lobby }) {
   );
 }
 
+// ---------- the mind-twins board ----------
+
+/** How a pair moved since the last board: up so many places, new on it, or the same. */
+function moved(t: SWTwin, i: number): { text: string; cls: string } {
+  if (t.prev === null) return { text: 'New', cls: 'is-new' };
+  if (t.prev > i) return { text: `▲ ${t.prev - i}`, cls: 'is-up' };
+  if (t.prev < i) return { text: `▼ ${i - t.prev}`, cls: 'is-down' };
+  return { text: '', cls: '' };
+}
+
+/** The board: the five strongest pairs, each row sliding up from where it stood last round. */
+function Board({ view, lobby, size, me }: { view: SWView; lobby: Lobby; size: string; me?: string }) {
+  const top = view.board[0]?.bond || 1;
+  return (
+    <ol class={`sw-board${view.leaderNew ? ' is-new-leader' : ''}`} aria-label="Mind twins">
+      {view.board.map((t, i) => {
+        const m = moved(t, i);
+        const mine = me === t.a || me === t.b;
+        // A row slides from its old place (or from below the board when it is new).
+        const from = (t.prev ?? view.board.length) - i;
+        return (
+          <li key={`${t.a}|${t.b}`} class={`sw-twin${i === 0 ? ' is-first' : ''}${mine ? ' is-me' : ''}`} style={{ '--from': String(from), '--at': String(i) } as Record<string, string>}>
+            <span class="sw-twin-rank">{i + 1}</span>
+            <span class="sw-twin-pair">
+              {[t.a, t.b].map((id) => {
+                const p = playerOf(lobby, id);
+                return <Avatar key={id} name={p?.name ?? 'Someone'} color={p?.color ?? '#9aa5b1'} size={size} />;
+              })}
+              <span class="sw-twin-names">
+                {nameOf(lobby, t.a)} &amp; {nameOf(lobby, t.b)}
+              </span>
+            </span>
+            <span class="sw-twin-bond" aria-label={`Bond ${t.bond.toFixed(1)}`}>
+              <span class="sw-twin-bar" style={{ '--w': `${Math.round((t.bond / top) * 100)}%` } as Record<string, string>} />
+            </span>
+            {t.bonus > 0 ? <span class="sw-twin-bonus">+{t.bonus} each</span> : <span class={`sw-twin-move ${m.cls}`}>{m.text}</span>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function boardTitle(view: SWView, lobby: Lobby): string {
+  const lead = view.board[0];
+  if (!lead) return 'No mind twins yet';
+  if (view.final) return `Mind twins: ${nameOf(lobby, lead.a)} & ${nameOf(lobby, lead.b)}!`;
+  if (view.leaderNew) return `New mind twins: ${nameOf(lobby, lead.a)} & ${nameOf(lobby, lead.b)}!`;
+  return 'Mind twins';
+}
+
+function TwinsPlayer({ view, lobby, me }: { view: SWView; lobby: Lobby; me?: string }) {
+  const t = view.you?.twin;
+  let line = 'No twin for you yet. Keep matching!';
+  if (t?.rank != null) line = `You and ${nameOf(lobby, t.with)} are #${t.rank + 1} mind twins${view.final && TWIN_BONUS[t.rank] ? `: +${TWIN_BONUS[t.rank]}` : ''}`;
+  else if (t) line = `Your closest twin: ${nameOf(lobby, t.with)}`;
+  return (
+    <section class="sw-phone">
+      <Header view={view} />
+      <p class={`sw-lede sw-told${view.leaderNew ? ' is-new-leader' : ''}`}>{line}</p>
+      {!lobby.screenConnected && <Board view={view} lobby={lobby} size="26px" me={me} />}
+    </section>
+  );
+}
+
 // ---------- shells ----------
 
-function Player({ view, send, lobby }: PlayerProps<SWView, SWAction>) {
+function Player({ view, send, lobby, me }: PlayerProps<SWView, SWAction>) {
   useSfxCount(view.phase === 'write' ? view.locked.length : view.done.length); // a tick per answer in, then per Done
-  // Keyed by round, so a new round always starts with an empty input.
+  // Keyed by round, so a new round always starts with empty inputs.
   if (view.phase === 'write') return <WritePlayer key={view.round} view={view} send={send} lobby={lobby} />;
   if (view.phase === 'group' && view.you) return <GroupPlayer key={view.round} view={view} send={send} lobby={lobby} />;
   if (view.phase === 'reveal' && view.you) return <RevealPlayer key={view.round} view={view} lobby={lobby} />;
+  if (view.phase === 'twins') return <TwinsPlayer key={view.round} view={view} lobby={lobby} me={me} />;
   return null; // 'done': the shell's podium takes over
 }
 
-/** The reveal's sounds, on the room's audio device: a chime per group (bigger for more), then the pie. */
+/** The reveal's sounds, on the room's audio device: a chime per shared group (bigger for more). */
 function useRevealSounds(view: SWView): void {
   useEffect(() => {
     if (view.phase !== 'reveal' || view.shown < 1) return;
     const g = view.groups[view.shown - 1];
     if (g && g.count > 1) play('witness', { n: g.count });
   }, [view.phase, view.round, view.shown]);
-  const told = isTold(view);
   useEffect(() => {
-    if (told && view.pieNew) play('pie');
-  }, [told, view.round]);
+    if (view.phase === 'twins' && (view.leaderNew || view.final)) play('twins');
+  }, [view.phase, view.round]);
 }
 
 function Screen({ view, lobby }: ScreenProps<SWView>) {
   useSfxCount(view.phase === 'write' ? view.locked.length : view.done.length);
   useRevealSounds(view);
-  const told = isTold(view);
   return (
     <section class="sw-screen">
-      <Header view={view} lobby={lobby} />
+      <Header view={view} />
       <div class="sw-stage">
-        {view.phase === 'reveal' ? <Strip view={view} /> : <Chapter view={view} size="l" />}
+        {view.phase === 'write' || view.phase === 'group' ? <Chapter view={view} size="l" /> : <Strip view={view} />}
         {view.phase === 'write' && (
           <>
-            <p class="sw-stage-hint">Write what most of the room will write</p>
+            <p class="sw-stage-hint">Write what someone else will write</p>
             <DoneWall lobby={lobby} ids={here(view)} done={view.locked} size={u(10)} />
           </>
         )}
         {view.phase === 'group' && (
           <>
-            <ul class="sw-board" aria-label="Every answer, grouped">
+            <ul class="sw-cards" aria-label="Every answer, grouped">
               {view.groups.map((g) => (
                 <li key={g.id} class="g-notice sw-card">
                   <span class="sw-card-text">{label(g)}</span>
@@ -309,13 +374,16 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
           </>
         )}
         {view.phase === 'reveal' && (
+          <ol class="sw-reveal">
+            {view.groups.map((g, i) => (
+              <RevealRow key={g.id} g={g} i={i} view={view} lobby={lobby} size={u(6)} />
+            ))}
+          </ol>
+        )}
+        {view.phase === 'twins' && (
           <>
-            <ol class="sw-reveal">
-              {view.groups.map((g, i) => (
-                <RevealRow key={g.id} g={g} i={i} view={view} lobby={lobby} size={u(6)} />
-              ))}
-            </ol>
-            <p class={`sw-stage-hint sw-verdict${told ? ' is-told' : ''}`}>{told ? verdict(view, lobby) : ''}</p>
+            <p class={`sw-stage-hint sw-verdict is-told${view.leaderNew || view.final ? ' is-new-leader' : ''}`}>{boardTitle(view, lobby)}</p>
+            <Board view={view} lobby={lobby} size={u(7)} />
           </>
         )}
       </div>
@@ -326,18 +394,18 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="There's an old royal rule that a story is proven by witnesses, and King Mustard insists on it, especially about missing pies. Here, the most popular answer wins the day, and whoever thinks of something nobody else did gets the King's soggy pie!"
+      story="There's an old royal rule that a story is proven by a second witness, and King Mustard insists on it, especially about missing pies. Here, every answer someone else also wrote scores, and the two guests who think most alike become the ball's mind twins!"
       how={[
-        'Everyone gets the same prompt. Write one answer on your phone, in secret.',
+        `Everyone gets the same prompt. Write up to ${MAX_ANSWERS} answers on your phone, in secret.`,
         'Every answer shows up in groups. If yours really matches another group, like "pie" and "apple pie", tap that group.',
-        'Tap Done, then watch the groups turn over, smallest first.',
+        'Tap Done, then watch the answers turn over and the mind-twins board change.',
       ]}
       scoring={[
-        `Everyone in the biggest group scores ${HERD_POINTS}. A tie for biggest? They all score.`,
-        'Alone with your answer? You get the soggy pie, unless someone else is alone too.',
-        'Whoever holds the pie at the end can\'t take the crown, whatever their points!',
+        `Each of your answers that anyone else wrote too scores ${MATCH_POINTS}, however many wrote it.`,
+        'Every shared answer builds a bond between the guests who wrote it. It is strongest when only the two of you wrote it.',
+        `At the end the top three mind-twin pairs score a bonus: ${TWIN_BONUS.join(', ')} each. You can only be in one pair.`,
       ]}
-      note="Only you can move your own answer."
+      note="Only you can move your own answers."
     />
   );
 }

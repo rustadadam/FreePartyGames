@@ -13,14 +13,14 @@ export const play = defineSfx({
    * A group of witnesses turns over in the reveal: a chime that grows with its size (Voice.n), one rising note per
    * witness up to eight, ringing longer the more there are.
    */
-  /** The soggy pie lands on a lone witness: a wet plop that sags down a minor third. */
-  pie: {
+  /** A new pair takes the lead on the mind-twins board (and the final board): two bells answering each other, then a chord. */
+  twins: {
     gap: 400,
     vary: 0,
     play(v) {
-      v.noise({ dur: 0.12, vol: 0.3, filter: 'lowpass', freq: 600 });
-      v.tone({ f: 220, to: 185, at: 0.02, dur: 0.35, vol: 0.25 });
-      v.tone({ f: 165, to: 130, at: 0.18, dur: 0.5, vol: 0.2 });
+      plate(v, 660, 0, 0.16, 0.5);
+      plate(v, 880, 0.14, 0.16, 0.5);
+      [0, 4, 7].forEach((n) => plate(v, 880 * 2 ** (n / 12), 0.32, 0.11, 1.1));
     },
   },
   witness: {

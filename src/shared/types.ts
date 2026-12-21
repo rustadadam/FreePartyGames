@@ -113,11 +113,6 @@ export interface GameResult {
   scores: Record<string, number>;
   /** Optional one-line recap shown in the results screen. */
   summary?: string;
-  /**
-   * Players who can't take the crown whatever their score (Second Witness's soggy pie): they rank
-   * after everyone else and never stand on the podium. `note` says why, beside their name.
-   */
-  barred?: { ids: string[]; note: string };
 }
 
 export interface LastResult extends GameResult {
