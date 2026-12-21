@@ -1,14 +1,33 @@
 name: Deploy
 
+# Every merge into master goes live once the checks pass. Run it by hand from the Actions tab to
+# redeploy, or to put an older commit back live: give its commit SHA (or a branch or tag) as `ref`.
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA, branch or tag to deploy (blank for master)
+        required: false
+        default: ''
+
+# One deploy at a time, in order, so a quick second merge never races the first.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: ./.github/actions/setup
+      # The same checks as CI, so a red master never reaches the site.
+      - run: npm run typecheck
+      - run: npm test
       - run: npm run deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
