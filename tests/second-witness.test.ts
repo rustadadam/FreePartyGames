@@ -107,6 +107,17 @@ describe('second-witness matching helpers', () => {
     expect(board.map((t) => `${t.a}${t.b}`)).toEqual(['ab', 'de']); // a is taken, so a|c can't rank; d|e beats c|d on the tie
     expect(twinRanking({}, {}, seats, 5)).toEqual([]);
   });
+
+  it('keeps a pair on the board until a rival is clearly stronger, so the board does not reshuffle', () => {
+    const seats = ['a', 'b', 'c', 'd'];
+    const prev = [{ a: 'a', b: 'b', bond: 2, only: 2 }, { a: 'c', b: 'd', bond: 1, only: 1 }];
+    // a|c edges past both held pairs by a little: they stay together.
+    const close = twinRanking({ 'a|b': 2, 'c|d': 1.5, 'a|c': 2.25 }, {}, seats, 5, prev);
+    expect(close.map((t) => `${t.a}${t.b}`)).toEqual(['ab', 'cd']);
+    // A clear lead breaks a pair up.
+    const clear = twinRanking({ 'a|b': 2, 'c|d': 1.5, 'a|c': 3 }, {}, seats, 5, prev);
+    expect(clear.map((t) => `${t.a}${t.b}`)).toEqual(['ac']);
+  });
 });
 
 // ---- scenario helpers: real room, humans only, no bots ----

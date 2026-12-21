@@ -302,7 +302,7 @@ function startReveal(s: SWState, ctx: GameCtx): void {
 /** Every group is turned: show the mind-twins board. */
 function startTwins(s: SWState, ctx: GameCtx): void {
   s.boardPrev = s.board;
-  s.board = twinRanking(s.bonds, s.only, s.playerIds, BOARD_SIZE);
+  s.board = twinRanking(s.bonds, s.only, s.playerIds, BOARD_SIZE, s.boardPrev);
   s.phase = 'twins';
   disarmPhase(s, ctx, 0);
   ctx.setTimer('phase', leaderChanged(s) ? TWINS_NEW_MS : TWINS_MS);

@@ -104,6 +104,9 @@ export const pairKey = (a: string, b: string, seats: readonly string[]): string 
  * pair alone on an answer gains a whole point and a crowd only a sliver each. `only` counts the
  * answers a pair shared with nobody else, which breaks ties.
  */
+/** How much stronger a rival pair's bond must be to break up a pair already on the board. */
+export const STICKY_BOND = 0.75;
+
 export function addBond(bonds: Record<string, number>, only: Record<string, number>, writers: readonly string[], seats: readonly string[]): void {
   if (writers.length < 2) return;
   const w = 1 / (writers.length - 1);
@@ -128,14 +131,24 @@ export interface TwinPair {
  * The mind-twin rankings: strongest bond first (ties: more answers alone together, then seat order),
  * each guest in one pair at most, so a pair is taken only when neither guest is already ranked.
  */
-export function twinRanking(bonds: Readonly<Record<string, number>>, only: Readonly<Record<string, number>>, seats: readonly string[], size: number): TwinPair[] {
+export function twinRanking(
+  bonds: Readonly<Record<string, number>>,
+  only: Readonly<Record<string, number>>,
+  seats: readonly string[],
+  size: number,
+  prev: readonly TwinPair[] = [],
+): TwinPair[] {
+  // Pairs already on the board hold their place unless a rival is clearly stronger
+  // (by STICKY_BOND), so a near-tie or one crowd answer doesn't reshuffle everyone.
+  const held = new Set(prev.map((t) => `${t.a}|${t.b}`));
   const pairs = Object.entries(bonds)
     .filter(([, b]) => b > 1e-9)
     .map(([k, bond]) => {
       const [a, b] = k.split('|');
-      return { a, b, bond, only: only[k] ?? 0, at: seats.indexOf(a) * seats.length + seats.indexOf(b) };
+      const sticky = held.has(k) ? STICKY_BOND : 0;
+      return { a, b, bond, rank: bond + sticky, only: only[k] ?? 0, at: seats.indexOf(a) * seats.length + seats.indexOf(b) };
     })
-    .sort((x, y) => y.bond - x.bond || y.only - x.only || x.at - y.at);
+    .sort((x, y) => y.rank - x.rank || y.only - x.only || x.at - y.at);
   const taken = new Set<string>();
   const out: TwinPair[] = [];
   for (const p of pairs) {
@@ -145,5 +158,6 @@ export function twinRanking(bonds: Readonly<Record<string, number>>, only: Reado
     taken.add(p.b);
     out.push({ a: p.a, b: p.b, bond: p.bond, only: p.only });
   }
-  return out;
+  // Show the board strongest first by real bond; ties keep the held pair above.
+  return out.sort((x, y) => y.bond - x.bond || y.only - x.only);
 }
