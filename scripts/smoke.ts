@@ -10,6 +10,7 @@ import { Rng } from '../src/core/rng';
 import { serverGames } from '../src/games/registry.server';
 import { HB_REQUEST, type ClientMsgInput, type ServerMsg } from '../src/shared/protocol';
 import type { Lobby, Viewer } from '../src/shared/types';
+import { annotateError } from './lib/annotate';
 import { startWrangler, stopWrangler, wranglerLogTail } from './lib/wrangler';
 
 const PLAYERS = Number(process.env.SMOKE_PLAYERS ?? 6);
@@ -211,7 +212,9 @@ async function main(): Promise<number> {
       console.log(await playGame(base, id, seed++));
     } catch (err) {
       failures++;
-      console.log(`FAIL ${id}: ${err instanceof Error ? err.message : String(err)}`);
+      const why = err instanceof Error ? err.message : String(err);
+      console.log(`FAIL ${id}: ${why}`);
+      annotateError(`smoke: ${id}`, why);
     }
   }
   if (failures) console.log(`--- wrangler log tail ---\n${wranglerLogTail()}`);
@@ -222,6 +225,7 @@ async function main(): Promise<number> {
 main()
   .catch((err) => {
     console.error('smoke: fatal:', err);
+    annotateError('smoke: fatal', err instanceof Error ? err.message : String(err));
     return 1;
   })
   .then(async (code) => {

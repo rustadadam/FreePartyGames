@@ -27,6 +27,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { serverGames } from '../../src/games/registry.server';
+import { annotateError } from '../lib/annotate';
 import { ROOT, wranglerLogTail } from '../lib/wrangler';
 import { CHAOS_MODES, layoutProblems, lobbySyncProblems, runChaos, SYNC_MS, type ChaosMode, type ChaosResult, type Failure } from './checks';
 import { Party, PHONE_HOME, PHONE_VIEWPORTS, TV_HOME, TV_VIEWPORTS, vpName, type SimPage, type Size } from './party';
@@ -74,7 +75,9 @@ const chaosResults: ChaosResult[] = [];
 
 function fail(f: Failure): void {
   failures.push(f);
-  console.log(`  FAIL ${f.check} ${f.page}${f.phase ? ` @${f.phase}` : ''}${f.viewport ? ` ${f.viewport}` : ''}: ${f.detail}`);
+  const where = `${f.page}${f.phase ? ` @${f.phase}` : ''}${f.viewport ? ` ${f.viewport}` : ''}`;
+  console.log(`  FAIL ${f.check} ${where}: ${f.detail}`);
+  annotateError(`sim: ${f.game} ${f.check}`, `${where}: ${f.detail}${f.shot ? ` (screenshot ${f.shot})` : ''}`);
 }
 
 // ---------- capture ----------
@@ -327,6 +330,7 @@ async function main(): Promise<number> {
 main()
   .catch((err) => {
     console.error('sim: fatal:', err);
+    annotateError('sim: fatal', err instanceof Error ? err.message : String(err));
     return 1;
   })
   .then((code) => process.exit(code));
