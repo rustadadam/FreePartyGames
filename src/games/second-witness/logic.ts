@@ -1,6 +1,6 @@
-// Second Witness: find your mind twin. Each round everyone answers the same category prompt with up to
+// Second Witness: find your kindred spirit. Each round everyone answers the same category prompt with up to
 // three answers; an answer scores when anyone else wrote it too, and every shared answer builds a bond
-// between the guests who wrote it. The strongest pairs are the room's mind twins, and the strongest
+// between the guests who wrote it. The strongest pairs are the room's kindred spirits, and the strongest
 // pair takes bonus points at the end. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 //
 // Rules (also shown in the Rules text of ui.tsx; constants live in rules.ts):
@@ -135,7 +135,7 @@ export interface SWState {
   /** Bonds between pairs (`pairKey`), and how many answers each pair shared with nobody else. */
   bonds: Record<string, number>;
   only: Record<string, number>;
-  /** The mind-twins board after the last told round, and the one before it. */
+  /** The kindred-spirits board after the last told round, and the one before it. */
   board: TwinPair[];
   boardPrev: TwinPair[];
   /** Points from the rounds already scored. */
@@ -161,7 +161,7 @@ export interface SWGroup {
   members: string[] | null;
 }
 
-/** A pair on the mind-twins board. */
+/** A pair on the kindred-spirits board. */
 export interface SWTwin extends TwinPair {
   /** Its place on the board before this round (0-based), or null when it was not on it. */
   prev: number | null;
@@ -299,7 +299,7 @@ function startReveal(s: SWState, ctx: GameCtx): void {
   ctx.setTimer('phase', revealStepMs(s.order.length));
 }
 
-/** Every group is turned: show the mind-twins board. */
+/** Every group is turned: show the kindred-spirits board. */
 function startTwins(s: SWState, ctx: GameCtx): void {
   s.boardPrev = s.board;
   s.board = twinRanking(s.bonds, s.only, s.playerIds, BOARD_SIZE);
@@ -348,7 +348,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
   manifest: {
     id: 'second-witness',
     title: 'Second Witness',
-    tagline: 'Write what someone else will write, and find your mind twin.',
+    tagline: 'Write what someone else will write, and find your kindred spirit.',
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',

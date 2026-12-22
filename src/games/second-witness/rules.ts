@@ -27,9 +27,9 @@ export const REVEAL_STEP_MS = 1_600;
 export const REVEAL_MIN_STEP_MS = 500;
 /** The longest all the steps together may take. */
 export const REVEAL_STEPS_MAX_MS = 12_000;
-/** The last turned step stays up this long before the mind-twins board. */
+/** The last turned step stays up this long before the kindred-spirits board. */
 export const REVEAL_HOLD_MS = 2_500;
-/** The mind-twins board after each round, and longer when a new pair takes the lead. */
+/** The kindred-spirits board after each round, and longer when a new pair takes the lead. */
 export const TWINS_MS = 5_000;
 export const TWINS_NEW_MS = 7_500;
 
@@ -38,9 +38,9 @@ export const PROMPT_SET_LABELS = ['General', 'Utah', 'Fantasy', 'Brandon Sanders
 
 /** Points for each of your answers that anyone else wrote too, however many did. Shown in Rules. */
 export const MATCH_POINTS = 1;
-/** How many pairs the mind-twins board shows. */
+/** How many pairs the kindred-spirits board shows. */
 export const BOARD_SIZE = 5;
-/** Bonus points at the end for each guest of the strongest mind-twin pair (every pair tied for strongest). */
+/** Bonus points at the end for each guest of the strongest kindred-spirit pair (every pair tied for strongest). */
 export const TWIN_BONUS = 10;
 
 /** The reveal's step length for a round with `steps` groups to turn over. */

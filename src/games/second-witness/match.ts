@@ -125,7 +125,7 @@ export interface TwinPair {
 }
 
 /**
- * The mind-twin rankings: strongest bond first (ties: more answers alone together, then seat order).
+ * The kindred-spirit rankings: strongest bond first (ties: more answers alone together, then seat order).
  * A guest can appear in more than one pair.
  */
 export function twinRanking(

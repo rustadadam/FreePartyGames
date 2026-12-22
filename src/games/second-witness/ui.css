@@ -345,7 +345,7 @@
   opacity: 0.55;
 }
 
-/* ---- the mind-twins board: each row slides up from where it stood last round ---- */
+/* ---- the kindred-spirits board: each row slides up from where it stood last round ---- */
 .sw-board {
   display: grid;
   width: 100%;
@@ -504,7 +504,7 @@
   color: var(--accent);
 }
 
-/* What the top mind twins win: a quiet line under the board. */
+/* What the top kindred spirits win: a quiet line under the board. */
 .sw-stake {
   margin: var(--s-2) 0 0;
   text-align: center;

@@ -148,7 +148,7 @@ function toGroup(e: Env, answers: string[][]): void {
   expect(e.st().phase).toBe('group');
 }
 
-/** Everyone checks off Done, then the reveal turns every step over: the mind-twins board is up. */
+/** Everyone checks off Done, then the reveal turns every step over: the kindred-spirits board is up. */
 function toTwins(e: Env): void {
   e.ids.forEach((_, i) => done(e, i));
   expect(e.st().phase).toBe('reveal');
