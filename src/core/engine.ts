@@ -2,6 +2,7 @@
 // asset store and bots. No Cloudflare or DOM imports. src/server/RoomDO.ts wraps it.
 import {
   ClientMsgSchema,
+  CURTAIN_OPEN_MS,
   MAX_MESSAGE_BYTES,
   MAX_NAME_LENGTH,
   type ErrorCode,
@@ -24,10 +25,12 @@ export const LEAVE_GRACE_MS = 30_000;
 /** A player who silently dropped this recently is still seated when the next game starts. */
 export const RECENT_DROP_MS = 10 * 60_000;
 export const BOT_TICK_MS = 600;
-/** How long the curtain stays down before a game begins: the host's full welcome the room's first
- * time with a game, a short welcome back after (docs/DESIGN.md, The curtain). */
+/** The soonest a game begins after Start: the host's full welcome the room's first time with a game
+ * (the curtain then waits for Start again), a short welcome back after (docs/DESIGN.md, The curtain). */
 export const CURTAIN_MS = 10_000;
 export const CURTAIN_BACK_MS = 5_500;
+/** A Skip from a device waits this long, so phones can send what they were still typing. */
+export const SKIP_GRACE_MS = 800;
 const BOT_JITTER_MS = 600;
 const MAX_TIMER_FIRES_PER_CALL = 1000;
 /** Max serialized size of one outbound `assets` message (the platform caps a WebSocket message at 1 MiB). */
@@ -64,7 +67,7 @@ export interface RoomDeps {
   log?(level: 'info' | 'warn' | 'error', message: string, data?: unknown): void;
   /** Tests: rethrow errors from game code instead of containing them. */
   strict?: boolean;
-  /** Lower the stage curtain before each game (CURTAIN_MS). Off by default so tests start games at once. */
+  /** Lower the stage curtain before each game. Off by default so tests start games at once. */
   curtain?: boolean;
   /** Optional, non-blocking usage metrics. Never include player identities. */
   gameStarted?(gameId: string, playerCount: number, at: number): void;
@@ -117,12 +120,23 @@ export interface RoomSnapshot {
   /** The host's custom pack per game id, kept for the life of the room (never on a server beyond it). */
   packs: Record<string, CustomPack>;
   game: GameRun | null;
-  /** Set while phase is `curtain`: the game that begins when the `curtain` timer fires. */
+  /** Set while phase is `curtain`: the game that begins when the `curtain` timer fires (none while it waits). */
   curtain?: Curtain | null;
   /** Games this room has started, so the curtain knows a first time from a replay. */
   played?: string[];
-  /** key -> dueAt. Keys: `g:<game key>`, `bot`, `curtain`, `leave:<playerId|screen>`. Insertion order breaks ties. */
+  /**
+   * key -> due time. Keys: `g:<game key>`, `bot`, `curtain`, `leave:<playerId|screen>`. Insertion order
+   * breaks ties. `g:` and `bot` are in game time (see gameNow), the rest in server time (see dueAt).
+   */
   timers: Record<string, number>;
+  /** When the host paused the current game (server ms), and the ms of its finished pauses. */
+  pausedAt: number | null;
+  pausedMs: number;
+  /** `g:` key -> which arming it is (counted by armSeq), so a Skip can name the timer it meant. */
+  armed: Record<string, number>;
+  armSeq: number;
+  /** Host-player mode: who made the room, and so takes host controls back on returning. Null once they leave. */
+  ownerId: string | null;
   lastResult: LastResult | null;
   rng: number;
   gameRng: number;
@@ -142,6 +156,9 @@ function defaultToken(): string {
 }
 
 class GameCodeError extends Error {}
+
+/** Timers that belong to the running game: they are kept in game time, freeze on pause and end with it. */
+const isGameTimer = (key: string) => key.startsWith('g:') || key === 'bot';
 
 export class Room {
   readonly code: string;
@@ -178,6 +195,11 @@ export class Room {
       packs: {},
       game: null,
       timers: {},
+      pausedAt: null,
+      pausedMs: 0,
+      armed: {},
+      armSeq: 0,
+      ownerId: null,
       lastResult: null,
       rng: seed >>> 0,
       gameRng: 0,
@@ -198,6 +220,13 @@ export class Room {
     room.s.packs ??= {}; // snapshots from before custom packs
     room.s.recentActionIds ??= {};
     room.s.remoteId ??= null; // snapshots from before the phone remote
+    room.s.pausedAt ??= null; // snapshots from before pause
+    room.s.pausedMs ??= 0;
+    room.s.armed ??= {};
+    room.s.armSeq ??= 0;
+    if (room.s.ownerId === undefined) room.s.ownerId = room.s.mode === 'hostPlayer' ? room.s.hostId : null;
+    // Snapshots from before the curtain could wait: every curtain had its timer at `until`.
+    if (room.s.curtain && room.s.curtain.opensAt === undefined) room.s.curtain.opensAt = room.s.curtain.until;
     for (const [id, data] of assets ?? []) room.assets.set(id, data);
     return room;
   }
@@ -254,17 +283,17 @@ export class Room {
     return this.conns.get(connId) ?? null;
   }
 
-  /** Earliest timer due time, for the single DO alarm. */
+  /** Earliest timer due time, for the single DO alarm. Timers a pause holds don't count. */
   nextAlarmAt(): number | null {
-    let min: number | null = null;
-    for (const at of Object.values(this.s.timers)) if (min === null || at < min) min = at;
-    return min;
+    const key = this.earliestTimer(() => true);
+    const at = key === null ? Infinity : this.dueAt(key);
+    return at === Infinity ? null : at;
   }
 
   fireDueTimers(): void {
     for (let i = 0; i < MAX_TIMER_FIRES_PER_CALL; i++) {
       const key = this.earliestTimer(() => true);
-      if (key === null || this.s.timers[key] > this.deps.now()) break;
+      if (key === null || this.dueAt(key) > this.deps.now()) break;
       delete this.s.timers[key];
       this.fireTimer(key);
     }
@@ -319,6 +348,7 @@ export class Room {
       pack: this.lobbyPack(),
       currentGameId: this.s.game?.id ?? null,
       curtain: this.s.phase === 'curtain' ? (this.s.curtain ?? null) : null,
+      pause: { since: this.s.pausedAt, total: this.s.pausedMs },
       inGame: [...inGame],
       games: this.listedGames().map((g) => ({ ...g.manifest })),
       lastResult: this.s.lastResult,
@@ -476,10 +506,11 @@ export class Room {
       seat = this.addSeat(name, false);
       if (this.s.mode === null) {
         this.s.mode = 'hostPlayer';
-        this.s.hostId = seat.id;
+        this.s.ownerId = seat.id;
       }
     }
-    if (this.s.mode === 'hostPlayer' && this.s.hostId === null) this.s.hostId = seat.id;
+    // The one who made the room takes host controls back.
+    if (this.s.mode === 'hostPlayer' && (this.s.hostId === null || seat.id === this.s.ownerId)) this.s.hostId = seat.id;
     if (this.s.mode === 'screen' && this.s.remoteId === null) this.s.remoteId = seat.id;
     this.bind(connId, { kind: 'player', id: seat.id }, seat.token, now);
     if (seat.away) {
@@ -544,6 +575,7 @@ export class Room {
     if (!seat) return;
     seat.away = true;
     delete seat.droppedAt; // they chose to go: never seated as a sleeping phone
+    if (this.s.ownerId === id) this.s.ownerId = null; // and the room is no longer theirs to take back
     this.playerGone(id); // before removal, so host passes to the next seat in order
     if (!keepSeat) {
       this.s.seats = this.s.seats.filter((p) => p !== seat);
@@ -558,10 +590,10 @@ export class Room {
     this.deps.close?.(connId, code);
   }
 
-  /** Seat is gone for now (grace expired, left or kicked): tell the game, move host. */
-  private playerGone(id: string): void {
+  /** Seat is gone for now (grace expired, left or kicked): tell the game (unless `tell` is false), move host. */
+  private playerGone(id: string, tell = true): void {
     const game = this.s.game;
-    if (game && this.s.phase === 'playing' && game.playerIds.includes(id) && !game.left.includes(id)) {
+    if (tell && game && this.s.phase === 'playing' && game.playerIds.includes(id) && !game.left.includes(id)) {
       game.left.push(id);
       this.callGame((def) => def.onPlayerLeave?.(game.state, this.ctx, id));
     }
@@ -652,20 +684,14 @@ export class Room {
       }
       case 'start':
         return this.start();
-      case 'skip': {
-        // Skipping the curtain begins the game now.
-        if (this.s.phase === 'curtain') {
-          delete this.s.timers.curtain;
-          this.raiseCurtain();
-          return null;
-        }
-        if (this.s.phase !== 'playing') return 'No game running';
-        const key = this.earliestTimer((k) => k.startsWith('g:'));
-        if (key === null) return 'Nothing to skip';
-        delete this.s.timers[key];
-        this.fireTimer(key);
+      case 'pause':
+        if (this.s.phase === 'playing') this.s.pausedAt ??= this.deps.now();
         return null;
-      }
+      case 'resume':
+        this.resume();
+        return null;
+      case 'skip':
+        return this.skip(cmd.step);
       case 'kick': {
         const seat = this.seat(cmd.playerId);
         if (!seat) return 'No such player';
@@ -702,6 +728,69 @@ export class Room {
     }
   }
 
+  // ---------- pause and skip ----------
+
+  /** Game time: what the game and its timers run on. It stands still while the host has paused. */
+  private gameNow(): number {
+    return (this.s.pausedAt ?? this.deps.now()) - this.s.pausedMs;
+  }
+
+  /** Banks the running pause, if any. Game time carries on from where it stood. */
+  private endPause(): void {
+    if (this.s.pausedAt === null) return;
+    this.s.pausedMs += this.deps.now() - this.s.pausedAt;
+    this.s.pausedAt = null;
+  }
+
+  private resume(): void {
+    const game = this.s.game;
+    if (this.s.pausedAt === null || !game) return;
+    this.endPause();
+    // A grace that ran out during the pause told the game nothing: whoever is still gone gets a fresh one.
+    const at = this.deps.now() + LEAVE_GRACE_MS;
+    for (const id of game.playerIds) {
+      const seat = this.seat(id);
+      if (seat && !seat.isBot && !game.left.includes(id) && !this.isConnected(id)) this.setTimerAt(`leave:${id}`, at);
+    }
+  }
+
+  /** The timer Skip would fire: the game's next one. Game timers share a clock, so this holds while paused. */
+  private skipTarget(): string | null {
+    return this.earliestTimer((k) => k.startsWith('g:'), (k) => this.s.timers[k]);
+  }
+
+  /** Names the current skip target for clients (opaque: keys can be secret), or null when there is none. */
+  private step(): string | null {
+    const key = this.s.phase === 'playing' ? this.skipTarget() : null;
+    return key === null ? null : String(this.s.armed[key] ?? 0);
+  }
+
+  /**
+   * Fires the game's next timer early. A device names the step it saw: then phones first send their
+   * drafts and the timer fires SKIP_GRACE_MS later. Without a step (trusted callers) it fires at once.
+   * The curtain is left to Start.
+   */
+  private skip(step?: string): string | null {
+    if (this.s.phase === 'curtain') return null;
+    if (step !== undefined && step !== this.step()) return null; // that phase is already over
+    if (this.s.phase !== 'playing') return 'No game running';
+    if (this.s.pausedAt !== null) return null;
+    const key = this.skipTarget();
+    if (key === null) return 'Nothing to skip';
+    if (step === undefined) {
+      delete this.s.timers[key];
+      this.fireTimer(key);
+      return null;
+    }
+    // Due within the grace anyway (this also covers a second Skip during it): let it run.
+    const at = this.gameNow() + SKIP_GRACE_MS;
+    if (this.s.timers[key] <= at) return null;
+    for (const [connId, who] of this.conns) if (who.kind === 'player') this.deps.send(connId, { type: 'flush' });
+    // The timer itself moves up, so it freezes with a pause and is dropped if the phase ends first.
+    this.s.timers[key] = at;
+    return null;
+  }
+
   // ---------- game lifecycle ----------
 
   /** A game is running or about to (the curtain is down): the lobby's choices are locked. */
@@ -724,6 +813,7 @@ export class Room {
 
   /** Start: lower the curtain (the host welcomes everyone), or begin at once where there is none. */
   private start(): string | null {
+    if (this.s.phase === 'curtain') return this.openCurtain();
     if (this.busy()) return 'A game is already running';
     const ready = this.readiness();
     if (typeof ready === 'string') return ready;
@@ -732,8 +822,28 @@ export class Room {
     const first = !(this.s.played ?? []).includes(id);
     this.endGame();
     this.s.phase = 'curtain';
-    this.s.curtain = { gameId: id, until: this.deps.now() + (first ? CURTAIN_MS : CURTAIN_BACK_MS), first };
-    this.setTimerAt('curtain', this.s.curtain.until);
+    const until = this.deps.now() + (first ? CURTAIN_MS : CURTAIN_BACK_MS);
+    // The first time, it waits for the host; a replay opens on its own.
+    this.s.curtain = { gameId: id, until, first, opensAt: first ? null : until };
+    if (!first) this.setTimerAt('curtain', until);
+    return null;
+  }
+
+  /**
+   * Start while the curtain is down opens one that waits, never so soon that the game would begin
+   * before `until`. Anything else (too early, twice, a replay's) is ignored. A dev room opens any
+   * curtain at once, so the smoke script and the simulator stay quick.
+   */
+  private openCurtain(): null {
+    const curtain = this.s.curtain;
+    if (this.deps.dev) {
+      this.raiseCurtain();
+      return null;
+    }
+    const now = this.deps.now();
+    if (!curtain || curtain.opensAt !== null || now < curtain.until - CURTAIN_OPEN_MS) return null;
+    curtain.opensAt = Math.max(curtain.until, now + CURTAIN_OPEN_MS);
+    this.setTimerAt('curtain', curtain.opensAt);
     return null;
   }
 
@@ -787,7 +897,14 @@ export class Room {
       this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, this.deps.now());
     }
     this.s.game = null;
-    for (const key of Object.keys(this.s.timers)) if (key.startsWith('g:') || key === 'bot') delete this.s.timers[key];
+    this.s.pausedAt = null;
+    this.s.pausedMs = 0;
+    this.clearGameTimers();
+  }
+
+  private clearGameTimers(): void {
+    for (const key of Object.keys(this.s.timers)) if (isGameTimer(key)) delete this.s.timers[key];
+    this.s.armed = {};
   }
 
   private playerAction(playerId: string, payload: unknown): { code: ErrorCode; message: string } | null {
@@ -818,15 +935,15 @@ export class Room {
         const seat = this.seat(id);
         if (seat && !this.isConnected(id)) {
           seat.away = true;
-          seat.droppedAt = this.deps.now();
-          this.playerGone(id);
+          seat.droppedAt ??= this.deps.now(); // kept when a pause held the game's notice back
+          this.playerGone(id, this.s.pausedAt === null);
         }
       }
     }
   }
 
   private armBots(): void {
-    this.setTimerAt('bot', this.deps.now() + BOT_TICK_MS + this.botRng.int(BOT_JITTER_MS));
+    this.setTimerAt('bot', this.gameNow() + BOT_TICK_MS + this.botRng.int(BOT_JITTER_MS));
   }
 
   private runBots(): void {
@@ -890,14 +1007,15 @@ export class Room {
     game.endedAt = this.deps.now();
     if (game.analyticsStarted && game.startedAt !== undefined) this.deps.gameEnded?.(game.id, game.playerIds.length, game.startedAt, game.endedAt);
     this.s.phase = 'results';
-    for (const key of Object.keys(this.s.timers)) if (key.startsWith('g:') || key === 'bot') delete this.s.timers[key];
+    this.endPause(); // an action that arrived during a pause can end the game
+    this.clearGameTimers();
   }
 
   private makeCtx(): GameCtx {
     return {
       rng: this.gameRng,
-      now: () => this.deps.now(),
-      setTimer: (key, ms) => this.setTimerAt(`g:${key}`, this.deps.now() + Math.max(0, Number(ms) || 0)),
+      now: () => this.gameNow(),
+      setTimer: (key, ms) => this.setTimerAt(`g:${key}`, this.gameNow() + Math.max(0, Number(ms) || 0)),
       clearTimer: (key) => {
         delete this.s.timers[`g:${key}`];
       },
@@ -927,6 +1045,7 @@ export class Room {
     // The game id is part of what was "last sent", so a new game always sends a fresh view
     // even when it projects the same data (e.g. null for a viewer outside both games).
     const gameId = this.s.game?.id ?? null;
+    const step = this.step();
     const cache = new Map<string, string>();
     for (const [connId, who] of this.conns) {
       if (lobbyChanged) this.deps.send(connId, { type: 'room', lobby });
@@ -936,10 +1055,10 @@ export class Room {
         json = this.viewJson(who);
         cache.set(key, json);
       }
-      const sent = `${gameId ?? ''}\n${json}`;
+      const sent = `${gameId ?? ''}\n${step ?? ''}\n${json}`;
       if (this.lastView.get(connId) !== sent) {
         this.lastView.set(connId, sent);
-        this.deps.send(connId, { type: 'view', gameId, gameView: JSON.parse(json) });
+        this.deps.send(connId, { type: 'view', gameId, step, gameView: JSON.parse(json) });
       }
     }
   }
@@ -1035,12 +1154,20 @@ export class Room {
   private setTimerAt(key: string, at: number): void {
     delete this.s.timers[key]; // re-insert so insertion order reflects arming order
     this.s.timers[key] = at;
+    if (key.startsWith('g:')) this.s.armed[key] = ++this.s.armSeq;
   }
 
-  private earliestTimer(filter: (key: string) => boolean): string | null {
+  /** When timer `key` is due in server time: never (Infinity) while a pause holds it. */
+  private dueAt(key: string): number {
+    const at = this.s.timers[key];
+    if (!isGameTimer(key)) return at;
+    return this.s.pausedAt === null ? at + this.s.pausedMs : Infinity;
+  }
+
+  private earliestTimer(filter: (key: string) => boolean, time = (key: string) => this.dueAt(key)): string | null {
     let best: string | null = null;
-    for (const [key, at] of Object.entries(this.s.timers)) {
-      if (filter(key) && (best === null || at < this.s.timers[best])) best = key;
+    for (const key of Object.keys(this.s.timers)) {
+      if (filter(key) && (best === null || time(key) < time(best))) best = key;
     }
     return best;
   }

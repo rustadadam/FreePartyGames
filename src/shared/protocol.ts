@@ -40,8 +40,12 @@ export const HostCmdSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setSetting'), key: Id, value: z.number().finite() }).strict(),
   /** Use `pack` (or the built-in content, null) for this game's next games. Lobby only. */
   z.object({ type: z.literal('setPack'), gameId: Id, pack: PackSchema.nullable() }).strict(),
+  /** In the lobby or results: begin the picked game. While the curtain waits: open it. */
   z.object({ type: z.literal('start') }).strict(),
-  z.object({ type: z.literal('skip') }).strict(),
+  z.object({ type: z.literal('pause') }).strict(),
+  z.object({ type: z.literal('resume') }).strict(),
+  /** `step` is the one from the sender's latest `view`; a skip meant for a phase that is over is ignored. */
+  z.object({ type: z.literal('skip'), step: Id.optional() }).strict(),
   z.object({ type: z.literal('kick'), playerId: Id }).strict(),
   /** Screen mode: hand the phone remote (host controls beside the TV) to another human player. */
   z.object({ type: z.literal('setRemote'), playerId: Id }).strict(),
@@ -91,8 +95,13 @@ export type ErrorCode =
 export type ServerMsg =
   | { type: 'welcome'; you: Viewer; token: string; serverNow: number }
   | { type: 'room'; lobby: Lobby }
-  /** `gameId` is the game this view belongs to (null between games), so a client never shows one game's view in another. */
-  | { type: 'view'; gameId: string | null; gameView: unknown }
+  /**
+   * `gameId` is the game this view belongs to (null between games), so a client never shows one game's view in another.
+   * `step` is an opaque token for what Skip would skip now (null when nothing), sent back with `skip`.
+   */
+  | { type: 'view'; gameId: string | null; step: string | null; gameView: unknown }
+  /** The host is skipping: send any half-finished draft now (players only). */
+  | { type: 'flush' }
   | { type: 'ephemeral'; payload: unknown }
   | { type: 'assets'; items: Record<string, unknown> }
   | { type: 'pong'; c: number; s: number }

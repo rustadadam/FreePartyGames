@@ -20,6 +20,9 @@ export const MAX_PACK_ITEMS_PER_ENTRY = 16;
 export const MAX_PACK_ENTRIES = 200;
 export const MAX_PACK_SLOTS = 4;
 
+/** How long the curtain's halves take to part: the least time between the host's Start and the game. */
+export const CURTAIN_OPEN_MS = 1600;
+
 /**
  * Heartbeat. The client sends exactly HB_REQUEST; the Durable Object answers HB_RESPONSE at the
  * edge (setWebSocketAutoResponse) without waking, so the strings must stay byte-identical to
