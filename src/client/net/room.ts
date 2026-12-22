@@ -318,6 +318,8 @@ export class RoomClient {
         this.ping();
         return;
       case 'room': {
+        // Right after a deploy, a room may still run the version from before pause.
+        msg.lobby.pause ??= { since: null, total: 0 };
         // Before the view that follows, so its deadlines are read against the right game time.
         this.clock.setPause(msg.lobby.pause);
         telemetry.lobby(msg.lobby);
