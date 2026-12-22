@@ -66,9 +66,9 @@ A second, free Worker, `free-party-games-staging`, for trying changes before the
 
 ## Caching
 
-`public/_headers` lets browsers keep the hashed audio, fonts and images under `/assets/` for a year. Everything else, including `index.html` and the unhashed files in `public/`, is checked again on each visit.
+`public/_headers` lets browsers keep the hashed audio, fonts and images under `/assets/` for a week (`max-age=604800`, not `immutable`). Everything else, including `index.html` and the unhashed files in `public/`, is checked again on each visit.
 
-**Never add `.js`, `.css` or a bare `/assets/*` rule.** A file that doesn't exist (mid-deploy, or an old tab) is answered with `index.html` and status 200, and the rule applies to that answer too, so a browser would keep HTML as a script for a year. A missing sound or picture can be cached the same way, which silences or blanks that one file for that browser but leaves the app working. The Worker can't catch this today: with `run_worker_first` set, a missing file never reaches it.
+**Never add `.js`, `.css` or a bare `/assets/*` rule.** A file that doesn't exist (mid-deploy, or an old tab) is answered with `index.html` and status 200, and the rule applies to that answer too, so a browser would keep HTML as a script for a week. A missing sound or picture can be cached the same way, which silences or blanks that one file for that browser but leaves the app working. That is why it is a week and not a year: the browser asks again within a week, so the file heals by itself. The Worker can't catch this today: with `run_worker_first` set, a missing file never reaches it.
 
 ## Free-plan limits worth knowing
 
