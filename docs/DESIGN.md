@@ -347,7 +347,7 @@ second one.
 Everything below is exported from `src/client/kit/index.ts`:
 
 ```ts
-import { Timer, Vote, KeepsakeButton, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
+import { Timer, Vote, HowStepsList, KeepsakeButton, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
 ```
 
 Kit styles load once with the shell; a game never imports kit CSS. Preview every component
@@ -450,6 +450,12 @@ closing Total line. Renders nothing for an empty list. Put it as the last child 
 above the dock. `size="l"` for the TV. Never a table. Compute the lines in `logic.ts` and put
 only the viewer's own lines in that viewer's view (e.g. `you.earned`); a line that names a secret role
 waits until that role is revealed.
+
+**`<HowStepsList steps size? />`**: a game in three steps, the short version of its `Rules`: a big
+symbol in the game's accent with one line beside it, between gilt rules, no boxes. `steps` is the
+game module's `steps` (`HowSteps`: exactly three `{ icon, text }`; the writing rules are in **Three
+steps**, `docs/ADDING_A_GAME.md`). It is sized by `--u` inside `.view-screen`. `size="l"` where the
+steps are the main thing on the page.
 
 **`<RulesSheet story how scoring? note? />`**: the body of every game's `Rules`. `story` is one
 scene-setting paragraph in the storyteller's voice; `how` is the steps of play, in order; `scoring`

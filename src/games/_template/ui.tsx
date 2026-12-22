@@ -5,8 +5,10 @@
 //   - Screen: the same state, couch-sized (the shell already sets --u-based type tokens; use u(n) for your own sizes).
 //   - Names and colors come from `lobby` via PlayerChip / playerOf; views carry ids.
 //   - Theming is automatic: the shell wraps you in data-game="<id>" (tokens.css).
+import { Hourglass, Pointer, Trophy } from 'lucide-preact';
 import { PlayerChip, RevealStage, RoundDots, Timer, playerOf, u } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { TapAction, TapView } from './logic';
@@ -89,8 +91,14 @@ function Screen({ view, lobby }: ScreenProps<TapView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: Hourglass, text: 'Wait for the word TAP.' },
+  { icon: Pointer, text: 'Tap as fast as you can.' },
+  { icon: Trophy, text: 'First tap wins. Too early, you’re out.' },
+];
+
 function Rules() {
   return <p>When the screen calls TAP, be the first to tap! Jump the gun and you kindly sit the round out.</p>;
 }
 
-export default { Player, Screen, Rules } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps } satisfies ClientGameModule;

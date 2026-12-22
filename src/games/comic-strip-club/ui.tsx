@@ -1,7 +1,7 @@
 // Comic Strip Club UI. Phone: write a premise, draw a panel, watch, vote. Screen: big 3-up strips.
 // With no screen connected the phones play the reveal themselves (single panel at a time).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Check, Dices, ImageOff, Maximize2, Pencil, X } from 'lucide-preact';
+import { Brush, Check, Dices, ImageOff, Maximize2, Pencil, PencilLine, Trophy, X } from 'lucide-preact';
 import {
   Avatar,
   DoneWall,
@@ -28,6 +28,7 @@ import {
   type Stroke,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps, AssetMap } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -541,18 +542,24 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
   }
 }
 
+const steps: HowSteps = [
+  { icon: PencilLine, text: 'Type one sentence to start a comic.' },
+  { icon: Brush, text: 'Draw one panel of someone else’s story.' },
+  { icon: Trophy, text: 'Vote for your favourite. Votes win points.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
-      story="Welcome to the royal drawing room, friends! Father swears he once drew a masterpiece, though we all agreed it was a little bit of an ugly horse. Tonight, every comic strip starts with one idea from one of you, and nobody gets to finish their own. Pass it down the table and let's see what kind of trouble it turns into."
+      story="Welcome to the royal drawing room, friends! Father swears he once drew a masterpiece, though we all agreed it was a little bit of an ugly horse. Tonight, every comic strip starts with one idea from one of you, and with four or more of you, nobody gets to finish their own. Pass it down the table and let's see what kind of trouble it turns into."
       how={[
         'First, everyone dreams up the opening idea for a comic and types it as a sentence.',
         `Next, you receive a fellow guest's premise and draw the first panel. From there, you only see the panel just before yours and draw what happens next. Every strip runs ${PANELS} panels long.`,
         'When the ink dries, we enjoy every strip together, then vote for our favourite. Naturally, you may not vote for your own premise.',
       ]}
-      scoring={['Everyone who lent a hand—or a pencil—to a strip scores for each vote it wins.']}
+      scoring={['Everyone who lent a hand—or a pencil—to a strip scores for each vote it wins. A blank panel earns nothing.']}
     />
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;

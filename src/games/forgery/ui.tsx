@@ -3,10 +3,11 @@
 // wall and one big reveal page. With no screen the phone also shows the shared parts itself.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Ban, Check, Clock, Equal, Eye, EyeOff, Gavel, Pencil, Repeat2, Smartphone, Trophy, X } from 'lucide-preact';
+import { Ban, Brush, Check, Clock, Equal, Eye, EyeOff, Gavel, Pencil, Repeat2, Smartphone, Trophy, VenetianMask, X } from 'lucide-preact';
 import { Avatar, DoneWall, DrawingCanvas, KeepsakeButton, PlayerChip, PointsNote, PromptCard, RoleCard, RoundDots, RulesSheet, StrokeView, Timer, Vote, playerOf, sfx, u, useAssets, useDraft, useEphemeral, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
 import type { Drawing, Stroke } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -416,13 +417,16 @@ function PeekEye({ view }: { view: V }) {
   );
 }
 
-/** The forger's last chance: type the word, pick it from the matches, and lock it in. One guess. */
+/**
+ * The forger's last chance: type the word, pick it from the matches, and lock it in. One guess. With a
+ * custom pack there is no list to match against, so any text can be sent.
+ */
 function GuessBox({ view, onGuess, onDraft }: { view: V; onGuess(word: string): void; onDraft(word: string): void }) {
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
-  const typed = normalizeGuess(text);
-  const matches = suggestWords(text);
-  const valid = GUESS_WORDS.includes(typed);
+  const typed = view.freeGuess ? text.trim() : normalizeGuess(text);
+  const matches = view.freeGuess ? [] : suggestWords(text);
+  const valid = view.freeGuess ? typed !== '' : GUESS_WORDS.includes(typed);
   // A word typed but not yet sent is submitted when time runs out.
   useDraft(valid ? typed : '', onDraft, { deadline: view.deadline, enabled: !sent });
   const submit = () => {
@@ -464,7 +468,7 @@ function GuessBox({ view, onGuess, onDraft }: { view: V; onGuess(word: string): 
         </ul>
       )}
       <button class="btn btn-primary btn-block" disabled={!valid || sent}>
-        {sent ? 'Guess sent' : valid ? `Guess “${typed}”` : 'Pick a word from the matches'}
+        {sent ? 'Guess sent' : valid ? `Guess “${typed}”` : view.freeGuess ? 'Type your guess' : 'Pick a word from the matches'}
       </button>
     </form>
   );
@@ -631,13 +635,19 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: Eye, text: 'Check your word. One player gets none.' },
+  { icon: Brush, text: 'Take turns adding one line to the drawing.' },
+  { icon: VenetianMask, text: 'Vote for who doesn’t know the word.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
       story="My honoured guests, welcome to the palace gallery! King Mustard has commissioned a grand royal portrait, and you've all been invited to paint it together. Only one tiny catch: a sneaky Forger slipped past the guards and doesn't know the secret word. Keep an eye out, and try not to look too guilty yourself."
       how={[
-        'Everyone sees the category, say, Kitchen tools. Every true artist also sees the secret word, but the Forger does not.',
-        'Take turns adding one brushstroke to the shared canvas, and show you know the word without giving it away.',
+        'Everyone sees the category, say, Everyday things. Every true artist also sees the secret word, but the Forger does not.',
+        'Take turns adding one brushstroke at a time to the shared canvas, usually two laps, and show you know the word without giving it away.',
         'Time to point a polite finger! Vote for who you suspect is the Forger.',
         'If the Forger is caught, they get one last guess at the secret word.',
       ]}
@@ -652,4 +662,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;

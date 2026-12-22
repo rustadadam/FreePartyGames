@@ -1073,6 +1073,14 @@ export function normalizeGuess(text: string): string {
   return text.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * The form a custom pack's word and the guess at it are compared in: any script, ignoring case, accents,
+ * spaces and punctuation. A word with no letters or digits at all is compared as typed.
+ */
+export function looseGuess(text: string): string {
+  return text.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') || text.trim();
+}
+
 /** Words to offer for what has been typed so far: words that start with it first, then words that contain it. */
 export function suggestWords(typed: string, limit = 6): string[] {
   const q = normalizeGuess(typed);

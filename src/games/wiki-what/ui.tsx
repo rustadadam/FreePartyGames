@@ -2,7 +2,7 @@
 // mono under a hairline, and at the reveal every fib gets a tilted "HEARSAY" stamp, with its
 // author(s) named and its victims shown as punches.
 import { useState } from 'preact/hooks';
-import { Check, Clock, Library, Pencil, Trophy, Users, X } from 'lucide-preact';
+import { Check, Clock, Library, Pencil, Search, Trophy, Users, VenetianMask, X } from 'lucide-preact';
 import {
   Avatar,
   Cameo,
@@ -26,6 +26,7 @@ import {
 } from '../../client/kit';
 import { PRINCE_ART } from '../../client/cast/prince';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { RevealOpt, WikiAction, WikiView } from './logic';
@@ -418,6 +419,12 @@ function Screen({ view, lobby }: ScreenProps<WikiView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: VenetianMask, text: 'Make up a fake answer for the blank.' },
+  { icon: Search, text: 'Tap the answer you think is real.' },
+  { icon: Trophy, text: 'Win points: guess right, or fool friends.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
@@ -433,4 +440,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps, welcome: moment } satisfies ClientGameModule;

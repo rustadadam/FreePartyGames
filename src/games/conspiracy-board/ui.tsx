@@ -2,10 +2,13 @@
 // red-marker circles/arrows over evidence, and tilted crimson Operation Stamps.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import {
+  Camera,
   Check,
   Lock,
   Plus,
   Shuffle,
+  Spline,
+  Trophy,
   Upload,
 } from 'lucide-preact';
 import {
@@ -27,6 +30,7 @@ import {
   type Stroke,
 } from '../../client/kit';
 import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -1489,6 +1493,12 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CbView>) {
   }
 }
 
+const steps: HowSteps = [
+  { icon: Camera, text: 'Take photos of a friend and a clue.' },
+  { icon: Spline, text: 'Link the photos, then invent a story.' },
+  { icon: Trophy, text: 'Vote for the best story. Votes score.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
@@ -1509,4 +1519,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;

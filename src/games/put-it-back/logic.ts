@@ -349,6 +349,7 @@ export default defineGame<PIBState, PIBAction, PIBSettings>({
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
     estMinutes: 5,
+    classic: true,
   },
   defaultSettings: { background: 0, rounds: DEFAULT_ROUNDS, lookSeconds: DEFAULT_LOOK_SECONDS },
   settingsFields,
