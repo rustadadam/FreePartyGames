@@ -2776,6 +2776,13 @@ p.shelf-more {
   position: absolute;
 }
 
+/* On the velvet the steps and buttons are gold whatever the game: its own accent can vanish into
+   the crimson. */
+.curtain[data-game] {
+  --accent: var(--marquee);
+  --accent-ink: var(--night);
+}
+
 /* Phones: the curtain is a band across the top, and the game's How to play reads under it. */
 .curtain-page {
   display: grid;
@@ -3026,6 +3033,10 @@ p.shelf-more {
 
   .paused-page .dock {
     padding-top: var(--s2);
+  }
+
+  .paused-page .k-steps-row {
+    padding-block: var(--s2);
   }
 }
 
