@@ -2780,6 +2780,44 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-mega);
 }
 
+/* The TV's first curtain: the title, the three steps under it, then room for Start. The steps keep
+   to the middle, clear of the Prince, who stands about 34u in from the right edge. */
+.curtain-bill.is-teaching {
+  width: 100%;
+  gap: calc(1.4 * var(--u));
+  padding-top: calc(5 * var(--u));
+}
+
+.view-screen .curtain-bill.is-teaching .curtain-title {
+  font-size: calc(10 * var(--u));
+}
+
+.view-screen .curtain-bill .k-steps-l {
+  --ico: calc(8 * var(--u));
+  --step-t: var(--t-l);
+  max-width: min(calc(120 * var(--u)), calc(100vw - 72 * var(--u)));
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .view-screen .curtain-bill .k-steps-l {
+    max-width: 100%;
+  }
+}
+
+.curtain-go {
+  display: grid;
+  place-items: center;
+  min-height: calc(8 * var(--u));
+  margin-top: calc(1 * var(--u));
+}
+
+.curtain-go .btn {
+  min-width: calc(30 * var(--u));
+  min-height: calc(8 * var(--u));
+  font-size: calc(3.6 * var(--u));
+  animation: rise var(--d-pop) var(--ease-out);
+}
+
 @keyframes rise {
   from {
     opacity: 0;

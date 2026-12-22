@@ -72,7 +72,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
     <main class="view-screen screen-play">
       <div class="screen-stage">
         {lobby.curtain ? (
-          <Curtain lobby={lobby} curtain={lobby.curtain} kind="screen" />
+          <Curtain client={client} lobby={lobby} curtain={lobby.curtain} kind="screen" />
         ) : lobby.phase === 'results' ? (
           <div class="screen-results">
             <Results lobby={lobby} kind="screen" />

@@ -3,13 +3,17 @@
 // everyone in front of it: the full welcome the room's first time with the game, a short welcome
 // back after. The halves part a moment before the game begins, so the first screen is revealed.
 // Phones show the curtain as a band on top and the game's How to play under it, to read meanwhile.
+// The room's first time with a game the curtain stays shut: the TV puts the three steps under the
+// title, and the host's devices get a Start button once the Prince has had his time.
 import { useEffect, useState } from 'preact/hooks';
 import { CURTAIN_OPEN_MS } from '../../shared/limits';
 import type { Curtain as CurtainState, Lobby } from '../../shared/types';
 import { PRINCE_ART } from '../cast/prince';
 import { Cameo, type CameoCue } from '../kit/Cameo';
+import { HowStepsList } from '../kit/HowSteps';
 import { HOST_DELAY_MS } from '../kit/moments';
 import { useServerClock } from '../kit/hooks';
+import type { RoomClient } from '../net/room';
 import { HowToPlay } from './HowToPlay';
 import { useGameModule } from './useGameModule';
 
@@ -24,12 +28,51 @@ export function Drapes() {
   );
 }
 
-export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: CurtainState; kind: 'screen' | 'phone' }) {
+/** Past the earliest the room takes Start, so a clock that runs a little ahead never offers a dead button. */
+const START_SLACK_MS = 200;
+
+/**
+ * True on a waiting curtain from the moment Start counts: it parts the halves CURTAIN_OPEN_MS
+ * later, so the game never begins before `curtain.until`.
+ */
+export function useStartReady(curtain: CurtainState | null): boolean {
+  const clock = useServerClock();
+  const waiting = curtain && curtain.opensAt === null ? curtain.until : null;
+  const [ready, setReady] = useState<number | null>(null);
+  useEffect(() => {
+    if (waiting === null) return;
+    return clock.at(waiting - CURTAIN_OPEN_MS + START_SLACK_MS, () => setReady(waiting));
+  }, [waiting, clock]);
+  return waiting !== null && ready === waiting;
+}
+
+export function CurtainStart({ client, class: cls = '' }: { client: RoomClient; class?: string }) {
+  return (
+    <button type="button" class={`btn btn-primary${cls}`} data-must-see="" onClick={() => client.host({ type: 'start' })}>
+      Start
+    </button>
+  );
+}
+
+export function Curtain({
+  client,
+  lobby,
+  curtain,
+  kind,
+}: {
+  client: RoomClient;
+  lobby: Lobby;
+  curtain: CurtainState;
+  kind: 'screen' | 'phone';
+}) {
   const clock = useServerClock();
   const game = lobby.games.find((g) => g.id === curtain.gameId);
   const { mod } = useGameModule(curtain.gameId);
   const [opening, setOpening] = useState(false);
   const [cameo, setCameo] = useState<CameoCue | null>(null);
+  const ready = useStartReady(curtain);
+  // The TV's first curtain carries the steps (a phone shows How to play under its band instead).
+  const teach = kind === 'screen' && curtain.first;
 
   // Part the halves CURTAIN_OPEN_MS (--curtain-open in shell.css) before the game begins, at once
   // if that has passed. A curtain waiting for the host's Start stays shut.
@@ -52,10 +95,13 @@ export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: Curta
   const stage = (
     <div class={`curtain curtain-${kind}${opening ? ' is-opening' : ''}`} data-game={curtain.gameId} role="status">
       <Drapes />
-      <div class="curtain-bill">
+      <div class={`curtain-bill${teach ? ' is-teaching' : ''}`}>
         <span class="eyebrow">{curtain.first ? 'Tonight at court' : 'Once more at court'}</span>
         <h1 class="curtain-title">{game?.title ?? 'The next game'}</h1>
-        <span class="curtain-note">{opening ? 'Places, everyone' : 'The Prince has a few words'}</span>
+        {!curtain.first && <span class="curtain-note">{opening ? 'Places, everyone' : 'The Prince has a few words'}</span>}
+        {teach && mod && <HowStepsList steps={mod.steps} size="l" />}
+        {/* The button's room is kept from the start, so nothing moves when it appears. */}
+        {teach && client.isHost && <div class="curtain-go">{ready && <CurtainStart client={client} />}</div>}
       </div>
       {kind === 'screen' && <Cameo cue={cameo} preload={PRINCE_ART} />}
     </div>
