@@ -947,17 +947,39 @@ p.shelf-more {
   border-bottom: 1px solid var(--line);
 }
 
+/* Shown whole, on up to two lines, or not at all: beside an empty strut, a name that has no room
+   (under 7em, or under its longest word) wraps below the box and is clipped. Screen readers still
+   read it. */
 .phone-head-title {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
   min-width: 0;
+  height: 2.5em;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.86);
+  line-height: 1.25;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.phone-head-title::before {
+  content: '';
+  height: 100%;
+}
+
+.phone-head-title > span {
+  flex: 1 0 min-content;
+  align-self: center;
+  min-width: 7em;
+}
+
+/* One short word, never a third line: it needs no floor. */
+.phase-lobby .phone-head-title > span {
+  min-width: 0;
 }
 
 /* ---- Phone frame sizes, shared with games (docs/ADDING_A_GAME.md, Filling the phone) ----

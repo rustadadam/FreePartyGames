@@ -162,6 +162,10 @@
   font-size: var(--t-xl);
   line-height: 1.05;
 }
+.k-lookup-eyebrow {
+  display: block;
+  margin-bottom: var(--s3);
+}
 /* Landscape phone: glyph and words side by side, so the page needs no scroll. */
 @media (orientation: landscape) and (max-height: 520px) {
   .k-lookup {

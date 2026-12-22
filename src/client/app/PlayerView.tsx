@@ -60,6 +60,8 @@ export function PlayerView({
   const page = `${lobby.phase}:${lobby.currentGameId ?? lobby.curtain?.gameId ?? ''}`;
   useLayoutEffect(() => window.scrollTo(0, 0), [page]);
   const paused = playing && lobby.pause.since !== null;
+  // Seatless during a game: the page names it, where a long name always fits.
+  const watching = playing && !seated && !paused;
   const curtainStart = useCurtainStart(client, lobby.curtain);
   // The lobby's Next up, the curtain page and the pause page show How to play themselves.
   const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results');
@@ -129,7 +131,9 @@ export function PlayerView({
       {portraitGame && sideways && <div class="portrait-overlay" role="status">Turn your phone upright to play {game?.title ?? 'this game'}.</div>}
       <header class="phone-head">
         <TicketStub code={lobby.code} />
-        <span class="phone-head-title">{lobby.phase === 'lobby' ? 'Lobby' : (game?.title ?? '')}</span>
+        <span class="phone-head-title">
+          <span>{lobby.phase === 'lobby' ? 'Lobby' : watching ? '' : (game?.title ?? '')}</span>
+        </span>
         <RoomMenu
           client={client}
           lobby={lobby}
@@ -227,8 +231,8 @@ export function PlayerView({
           (seated ? (
             <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="player" />
           ) : (
-            // Watching this one (the header names the game): look up, you're in the next.
-            <LookUp lobby={lobby} words="You're up next" />
+            // Watching this one: look up, you're in the next.
+            <LookUp lobby={lobby} eyebrow={game?.title} words="You're up next" />
           ))}
 
         {lobby.curtain && <Curtain client={client} lobby={lobby} curtain={lobby.curtain} kind="phone" />}

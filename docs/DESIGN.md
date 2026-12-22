@@ -438,7 +438,7 @@ rounds small and filled, the current one larger in the accent, rounds to come ho
 <RoundDots round={view.round} rounds={view.rounds} />
 ```
 
-**`<LookUp lobby words? />`**: the phone page while the TV shows the thing (a reveal, a tally, a
+**`<LookUp lobby words? eyebrow? />`**: the phone page while the TV shows the thing (a reveal, a tally, a
 song, a game you sit out): one big TV glyph in the game accent and at most three words ("Watch the
 strips"). Without a TV (`lobby.screenConnected` false, or not a TV room) the glyph hides and only
 the words stay, so the same call works in both rooms. In landscape the glyph and words sit side by
@@ -634,8 +634,9 @@ the results, so the host can change them before Play again. They are hidden duri
 gear in the lobby so it is easy to find.
 
 **Header buttons.** Beside the gear, in one row and one style (`.tool-btn`): **?** then the host's
-**pause**. On a phone they are 48px (44px at 380px wide or less) and the game's title gives way
-first.
+**pause**. On a phone they are 48px (44px at 380px wide or less) and the game's title takes what
+is left: whole, on up to two lines, or not at all (never cut off). Whoever watches a game without a
+seat reads its name on the page instead, over "You're up next".
 
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
 `lucide-preact`) opens one panel, top to bottom: **Custom pack** (the host's
