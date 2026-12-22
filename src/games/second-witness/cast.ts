@@ -1,9 +1,9 @@
 // Second Witness's host moments: when the Prince speaks and pops up on the TV (the kit's
 // defineMoments, docs/DESIGN.md "The host announces, he doesn't narrate"). He explains the game
 // over the curtain, teaches grouping the first time the room reaches it, and after that speaks only
-// now and then. A new pair taking the lead on the mind-twins board is the game's surprise: he always
+// now and then. A new pair taking the lead on the kindred-spirits board is the game's surprise: he always
 // announces it, and pops up for it small, so the board stays clear. After the last round he crowns the
-// mind twins, then the shared winner line plays on the podium.
+// kindred spirits, then the shared winner line plays on the podium.
 import { HOST_MOMENTS } from '../../client/cast/host';
 import { PRINCE, small } from '../../client/cast/prince';
 import { defineMoments, routine, useHostCue, ROUTINE_CHANCE, type CameoCue, type HostCue } from '../../client/kit';

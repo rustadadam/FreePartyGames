@@ -3,7 +3,7 @@
 //
 // Each round has four pages: write (up to three answers), group (every answer, grouped; move yours onto
 // the group it really matches, then Done), the reveal (the shared groups turn over, biggest first, with
-// who wrote them) and the mind-twins board (the five strongest pairs, with a flourish when a new pair
+// who wrote them) and the kindred-spirits board (the five strongest pairs, with a flourish when a new pair
 // takes the lead). The header shows the round as dots and, on a phone, your points so far.
 import { useEffect, useState } from 'preact/hooks';
 import { Check, Split, Star } from 'lucide-preact';
@@ -257,7 +257,7 @@ function RevealPlayer({ view, lobby }: { view: SWView; lobby: Lobby }) {
   );
 }
 
-// ---------- the mind-twins board ----------
+// ---------- the kindred-spirits board ----------
 
 /** How a pair moved since the last board: up so many places, new on it, or the same. */
 function moved(t: SWTwin, i: number): { text: string; cls: string } {
@@ -271,7 +271,7 @@ function moved(t: SWTwin, i: number): { text: string; cls: string } {
 function Board({ view, lobby, size, me }: { view: SWView; lobby: Lobby; size: string; me?: string }) {
   const top = view.board[0]?.bond || 1;
   return (
-    <ol class={`sw-board${view.leaderNew ? ' is-new-leader' : ''}`} aria-label="Mind twins">
+    <ol class={`sw-board${view.leaderNew ? ' is-new-leader' : ''}`} aria-label="Kindred spirits">
       {view.board.map((t, i) => {
         const m = moved(t, i);
         const mine = me === t.a || me === t.b;
@@ -302,22 +302,29 @@ function Board({ view, lobby, size, me }: { view: SWView; lobby: Lobby; size: st
 
 function boardTitle(view: SWView, lobby: Lobby): string {
   const lead = view.board[0];
-  if (!lead) return 'No mind twins yet';
-  if (view.final) return `Mind twins: ${nameOf(lobby, lead.a)} & ${nameOf(lobby, lead.b)}!`;
-  if (view.leaderNew) return `New mind twins: ${nameOf(lobby, lead.a)} & ${nameOf(lobby, lead.b)}!`;
-  return 'Mind twins';
+  if (!lead) return 'No kindred spirits yet';
+  if (view.final) return `Kindred spirits: ${nameOf(lobby, lead.a)} & ${nameOf(lobby, lead.b)}!`;
+  if (view.leaderNew) return `New kindred spirits: ${nameOf(lobby, lead.a)} & ${nameOf(lobby, lead.b)}!`;
+  return 'Kindred spirits';
+}
+
+/** What being the top kindred spirits is worth, shown under every board so the prize is never a surprise. */
+function stakeLine(view: SWView): string {
+  return view.final ? `The top kindred spirits win +${TWIN_BONUS} points each` : `The top kindred spirits at the end win +${TWIN_BONUS} points each`;
 }
 
 function TwinsPlayer({ view, lobby, me }: { view: SWView; lobby: Lobby; me?: string }) {
   const t = view.you?.twin;
   let line = 'No twin for you yet. Keep matching!';
-  if (t?.rank != null) line = `You and ${nameOf(lobby, t.with)} are #${t.rank + 1} mind twins${view.final && TWIN_BONUS[t.rank] ? `: +${TWIN_BONUS[t.rank]}` : ''}`;
+  const bonus = t?.rank != null ? view.board[t.rank]?.bonus ?? 0 : 0;
+  if (t?.rank != null) line = `You and ${nameOf(lobby, t.with)} are #${t.rank + 1} kindred spirits${bonus ? `: +${bonus} points each` : ''}`;
   else if (t) line = `Your closest twin: ${nameOf(lobby, t.with)}`;
   return (
     <section class="sw-phone">
       <Header view={view} />
       <p class={`sw-lede sw-told${view.leaderNew ? ' is-new-leader' : ''}`}>{line}</p>
       {!lobby.screenConnected && <Board view={view} lobby={lobby} size="26px" me={me} />}
+      <p class="sw-stake">{stakeLine(view)}</p>
     </section>
   );
 }
@@ -384,6 +391,7 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
           <>
             <p class={`sw-stage-hint sw-verdict is-told${view.leaderNew || view.final ? ' is-new-leader' : ''}`}>{boardTitle(view, lobby)}</p>
             <Board view={view} lobby={lobby} size={u(7)} />
+            <p class="sw-stake">{stakeLine(view)}</p>
           </>
         )}
       </div>
@@ -394,16 +402,16 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
 function Rules() {
   return (
     <RulesSheet
-      story="There's an old royal rule that a story is proven by a second witness, and King Mustard insists on it, especially about missing pies. Here, every answer someone else also wrote scores, and the two guests who think most alike become the ball's mind twins!"
+      story="There's an old royal rule that a story is proven by a second witness, and King Mustard insists on it, especially about missing pies. Here, every answer someone else also wrote scores, and the two guests who think most alike become the ball's kindred spirits!"
       how={[
         `Everyone gets the same prompt. Write up to ${MAX_ANSWERS} answers on your phone, in secret.`,
         'Every answer shows up in groups. If yours really matches another group, like "pie" and "apple pie", tap that group.',
-        'Tap Done, then watch the answers turn over and the mind-twins board change.',
+        'Tap Done, then watch the answers turn over and the kindred-spirits board change.',
       ]}
       scoring={[
         `Each of your answers that anyone else wrote too scores ${MATCH_POINTS}, however many wrote it.`,
         'Every shared answer builds a bond between the guests who wrote it. It is strongest when only the two of you wrote it.',
-        `At the end the top three mind-twin pairs score a bonus: ${TWIN_BONUS.join(', ')} each. You can only be in one pair.`,
+        `At the end the top pair of kindred spirits wins a bonus of ${TWIN_BONUS} points each.`,
       ]}
       note="Only you can move your own answers."
     />

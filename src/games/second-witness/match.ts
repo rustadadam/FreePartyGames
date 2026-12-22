@@ -125,25 +125,25 @@ export interface TwinPair {
 }
 
 /**
- * The mind-twin rankings: strongest bond first (ties: more answers alone together, then seat order),
- * each guest in one pair at most, so a pair is taken only when neither guest is already ranked.
+ * The kindred-spirit rankings: strongest bond first (ties: more answers alone together, then seat order).
+ * A guest can appear in more than one pair.
  */
-export function twinRanking(bonds: Readonly<Record<string, number>>, only: Readonly<Record<string, number>>, seats: readonly string[], size: number): TwinPair[] {
-  const pairs = Object.entries(bonds)
+export function twinRanking(
+  bonds: Readonly<Record<string, number>>,
+  only: Readonly<Record<string, number>>,
+  seats: readonly string[],
+  size: number,
+): TwinPair[] {
+  return Object.entries(bonds)
     .filter(([, b]) => b > 1e-9)
     .map(([k, bond]) => {
       const [a, b] = k.split('|');
       return { a, b, bond, only: only[k] ?? 0, at: seats.indexOf(a) * seats.length + seats.indexOf(b) };
     })
-    .sort((x, y) => y.bond - x.bond || y.only - x.only || x.at - y.at);
-  const taken = new Set<string>();
-  const out: TwinPair[] = [];
-  for (const p of pairs) {
-    if (out.length >= size) break;
-    if (taken.has(p.a) || taken.has(p.b)) continue;
-    taken.add(p.a);
-    taken.add(p.b);
-    out.push({ a: p.a, b: p.b, bond: p.bond, only: p.only });
-  }
-  return out;
+    .sort((x, y) => y.bond - x.bond || y.only - x.only || x.at - y.at)
+    .slice(0, size)
+    .map(({ a, b, bond, only }) => ({ a, b, bond, only }));
 }
+
+/** Whether two board pairs are equally strong (same bond and same answers shared alone). */
+export const sameStrength = (x: TwinPair, y: TwinPair): boolean => Math.abs(x.bond - y.bond) < 1e-9 && x.only === y.only;

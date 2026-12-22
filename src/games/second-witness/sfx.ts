@@ -13,7 +13,7 @@ export const play = defineSfx({
    * A group of witnesses turns over in the reveal: a chime that grows with its size (Voice.n), one rising note per
    * witness up to eight, ringing longer the more there are.
    */
-  /** A new pair takes the lead on the mind-twins board (and the final board): two bells answering each other, then a chord. */
+  /** A new pair takes the lead on the kindred-spirits board (and the final board): two bells answering each other, then a chord. */
   twins: {
     gap: 400,
     vary: 0,

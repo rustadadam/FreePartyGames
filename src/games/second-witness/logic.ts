@@ -1,7 +1,7 @@
-// Second Witness: find your mind twin. Each round everyone answers the same category prompt with up to
+// Second Witness: find your kindred spirit. Each round everyone answers the same category prompt with up to
 // three answers; an answer scores when anyone else wrote it too, and every shared answer builds a bond
-// between the guests who wrote it. The strongest pairs are the room's mind twins, and the top three
-// pairs take bonus points at the end. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
+// between the guests who wrote it. The strongest pairs are the room's kindred spirits, and the strongest
+// pair takes bonus points at the end. Pure TypeScript: no DOM, no Cloudflare, no Math.random / Date.now.
 //
 // Rules (also shown in the Rules text of ui.tsx; constants live in rules.ts):
 //  - Several rounds (5, host setting), each with a new prompt and four phases.
@@ -15,15 +15,15 @@
 //    shared in one go. Each answer anyone else wrote too scores MATCH_POINTS, however many wrote it.
 //    Each shared answer adds to the bond of every pair who wrote it: a whole point for a pair alone on
 //    it, less the more guests shared it (match.ts `addBond`).
-//  - Twins: the board of the five strongest pairs (each guest in one pair at most), with a fanfare
-//    when a new pair takes the lead. After the last round, the 1st, 2nd and 3rd pairs each take
-//    TWIN_BONUS points per guest, and the shell's podium takes it from there.
+//  - Twins: the board of the five strongest pairs (a guest can be in more than one), with a fanfare
+//    when a new pair takes the lead. After the last round, the strongest pair (and any pair tied with
+//    it) takes TWIN_BONUS points per guest, and the shell's podium takes it from there.
 import { z } from 'zod';
 import { defineGame, type GameCtx } from '../../core/game';
 import { addTo, allPresent, armPhase, disarmPhase, flushDrafts, isPresent, markGone, markReturned } from '../../core/phases';
 import type { PackSlot, SettingField } from '../../shared/types';
 import { GENERIC_ANSWERS, PROMPT_BY_ID, PROMPT_SETS, PROMPT_SET_BY_ID, PROMPT_SET_BY_PROMPT_ID, type PromptSetId } from './content';
-import { addBond, autoGroup, cleanAnswers, normalize, pairKey, twinRanking, type TwinPair } from './match';
+import { addBond, autoGroup, cleanAnswers, normalize, pairKey, sameStrength, twinRanking, type TwinPair } from './match';
 import {
   BOARD_SIZE,
   GROUP_MS,
@@ -135,7 +135,7 @@ export interface SWState {
   /** Bonds between pairs (`pairKey`), and how many answers each pair shared with nobody else. */
   bonds: Record<string, number>;
   only: Record<string, number>;
-  /** The mind-twins board after the last told round, and the one before it. */
+  /** The kindred-spirits board after the last told round, and the one before it. */
   board: TwinPair[];
   boardPrev: TwinPair[];
   /** Points from the rounds already scored. */
@@ -161,7 +161,7 @@ export interface SWGroup {
   members: string[] | null;
 }
 
-/** A pair on the mind-twins board. */
+/** A pair on the kindred-spirits board. */
 export interface SWTwin extends TwinPair {
   /** Its place on the board before this round (0-based), or null when it was not on it. */
   prev: number | null;
@@ -299,7 +299,7 @@ function startReveal(s: SWState, ctx: GameCtx): void {
   ctx.setTimer('phase', revealStepMs(s.order.length));
 }
 
-/** Every group is turned: show the mind-twins board. */
+/** Every group is turned: show the kindred-spirits board. */
 function startTwins(s: SWState, ctx: GameCtx): void {
   s.boardPrev = s.board;
   s.board = twinRanking(s.bonds, s.only, s.playerIds, BOARD_SIZE);
@@ -339,8 +339,8 @@ function checkDone(s: SWState, ctx: GameCtx): void {
   }
 }
 
-/** Bonus points per guest for each place on the final board. */
-const bonusAt = (i: number): number => TWIN_BONUS[i] ?? 0;
+/** Bonus points per guest for each place on the final board: only the strongest pair (and any pair tied with it). */
+const bonusAt = (board: readonly TwinPair[], i: number): number => (board[0] && sameStrength(board[i], board[0]) ? TWIN_BONUS : 0);
 
 // ---------- the game ----------
 
@@ -348,7 +348,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
   manifest: {
     id: 'second-witness',
     title: 'Second Witness',
-    tagline: 'Write what someone else will write, and find your mind twin.',
+    tagline: 'Write what someone else will write, and find your kindred spirit.',
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
@@ -487,7 +487,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
       s.phase === 'twins'
         ? s.board.map((t, i) => {
             const prev = s.boardPrev.findIndex((u) => samePair(u, t));
-            return { ...t, prev: prev >= 0 ? prev : null, bonus: final ? bonusAt(i) : 0 };
+            return { ...t, prev: prev >= 0 ? prev : null, bonus: final ? bonusAt(s.board, i) : 0 };
           })
         : [];
 
@@ -549,8 +549,8 @@ export default defineGame<SWState, SWAction, SWSettings>({
     if (s.phase !== 'done') return null;
     const scores = Object.fromEntries(s.playerIds.map((p) => [p, s.totals[p] ?? 0]));
     s.board.forEach((t, i) => {
-      scores[t.a] += bonusAt(i);
-      scores[t.b] += bonusAt(i);
+      scores[t.a] += bonusAt(s.board, i);
+      scores[t.b] += bonusAt(s.board, i);
     });
     const words = s.matched === 1 ? '1 answer' : `${s.matched} answers`;
     return { scores, summary: `${words} found a second witness` };
