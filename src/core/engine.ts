@@ -29,6 +29,8 @@ export const BOT_TICK_MS = 600;
  * (the curtain then waits for Start again), a short welcome back after (docs/DESIGN.md, The curtain). */
 export const CURTAIN_MS = 10_000;
 export const CURTAIN_BACK_MS = 5_500;
+/** A Start this long before it counts is still taken: the sender's clock may run a little fast. */
+export const START_EARLY_MS = 1_000;
 /** A Skip from a device waits this long, so phones can send what they were still typing. */
 export const SKIP_GRACE_MS = 800;
 const BOT_JITTER_MS = 600;
@@ -841,7 +843,7 @@ export class Room {
       return null;
     }
     const now = this.deps.now();
-    if (!curtain || curtain.opensAt !== null || now < curtain.until - CURTAIN_OPEN_MS) return null;
+    if (!curtain || curtain.opensAt !== null || now < curtain.until - CURTAIN_OPEN_MS - START_EARLY_MS) return null;
     curtain.opensAt = Math.max(curtain.until, now + CURTAIN_OPEN_MS);
     this.setTimerAt('curtain', curtain.opensAt);
     return null;

@@ -544,7 +544,7 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
 
 const steps: HowSteps = [
   { icon: PencilLine, text: 'Type one sentence to start a comic.' },
-  { icon: Brush, text: 'Draw one panel of someone else’s story.' },
+  { icon: Brush, text: 'Draw what happens next in three stories.' },
   { icon: Trophy, text: 'Vote for your favourite. Votes win points.' },
 ];
 

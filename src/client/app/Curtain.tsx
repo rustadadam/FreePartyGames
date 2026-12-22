@@ -28,27 +28,40 @@ export function Drapes() {
   );
 }
 
-/** Past the earliest the room takes Start, so a clock that runs a little ahead never offers a dead button. */
+/** The button appears this long after Start counts, so a clock that runs a little ahead never offers a dead one. */
 const START_SLACK_MS = 200;
+/** A tap takes the button away; it is offered again if the curtain still waits after this long. */
+const START_RETRY_MS = 1500;
 
 /**
- * True on a waiting curtain from the moment Start counts: it parts the halves CURTAIN_OPEN_MS
- * later, so the game never begins before `curtain.until`.
+ * The host's Start on a waiting curtain: what a tap does while the button should show, else null.
+ * It shows from the moment Start counts, which parts the halves CURTAIN_OPEN_MS later, so the game
+ * never begins before `curtain.until`.
  */
-export function useStartReady(curtain: CurtainState | null): boolean {
+export function useCurtainStart(client: RoomClient, curtain: CurtainState | null): (() => void) | null {
   const clock = useServerClock();
   const waiting = curtain && curtain.opensAt === null ? curtain.until : null;
   const [ready, setReady] = useState<number | null>(null);
+  const [tapped, setTapped] = useState(false);
   useEffect(() => {
     if (waiting === null) return;
     return clock.at(waiting - CURTAIN_OPEN_MS + START_SLACK_MS, () => setReady(waiting));
   }, [waiting, clock]);
-  return waiting !== null && ready === waiting;
+  useEffect(() => {
+    if (!tapped) return;
+    const id = setTimeout(() => setTapped(false), START_RETRY_MS);
+    return () => clearTimeout(id);
+  }, [tapped]);
+  if (waiting === null || ready !== waiting || tapped) return null;
+  return () => {
+    setTapped(true);
+    client.host({ type: 'start' });
+  };
 }
 
-export function CurtainStart({ client, class: cls = '' }: { client: RoomClient; class?: string }) {
+export function CurtainStart({ onStart, class: cls = '' }: { onStart: () => void; class?: string }) {
   return (
-    <button type="button" class={`btn btn-primary${cls}`} data-must-see="" onClick={() => client.host({ type: 'start' })}>
+    <button type="button" class={`btn btn-primary${cls}`} data-must-see="" onClick={onStart}>
       Start
     </button>
   );
@@ -70,7 +83,7 @@ export function Curtain({
   const { mod } = useGameModule(curtain.gameId);
   const [opening, setOpening] = useState(false);
   const [cameo, setCameo] = useState<CameoCue | null>(null);
-  const ready = useStartReady(curtain);
+  const start = useCurtainStart(client, curtain);
   // The TV's first curtain carries the steps (a phone shows How to play under its band instead).
   const teach = kind === 'screen' && curtain.first;
 
@@ -101,7 +114,7 @@ export function Curtain({
         {!curtain.first && <span class="curtain-note">{opening ? 'Places, everyone' : 'The Prince has a few words'}</span>}
         {teach && mod && <HowStepsList steps={mod.steps} size="l" />}
         {/* The button's room is kept from the start, so nothing moves when it appears. */}
-        {teach && client.isHost && <div class="curtain-go">{ready && <CurtainStart client={client} />}</div>}
+        {teach && client.isHost && <div class="curtain-go">{start && <CurtainStart onStart={start} />}</div>}
       </div>
       {kind === 'screen' && <Cameo cue={cameo} preload={PRINCE_ART} />}
     </div>

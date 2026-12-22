@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createHarness, findLeaks, recordViews, type TestClient } from '../src/core/testkit';
-import { Room, CURTAIN_BACK_MS, CURTAIN_MS, LEAVE_GRACE_MS, SKIP_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
+import { Room, CURTAIN_BACK_MS, CURTAIN_MS, START_EARLY_MS, LEAVE_GRACE_MS, SKIP_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
 import { CODE_ALPHABET, generateCode, isValidCode, normalizeCode } from '../src/shared/roomCode';
@@ -244,7 +244,7 @@ describe('host controls', () => {
     expect(host.last('error')?.code).toBe('bad_command');
     const errors = host.all('error').length;
     cmd({ type: 'skip' });
-    wait(CURTAIN_MS - CURTAIN_OPEN_MS - 1);
+    wait(CURTAIN_MS - CURTAIN_OPEN_MS - START_EARLY_MS - 1);
     cmd({ type: 'start' });
     expect(h.lobby().curtain!.opensAt).toBeNull();
     wait(1);
@@ -252,7 +252,8 @@ describe('host controls', () => {
     cmd({ type: 'start' }); // repeated: ignored
     expect(h.lobby().curtain!.opensAt).toBe(until);
     expect(host.all('error')).toHaveLength(errors);
-    wait(CURTAIN_OPEN_MS - 1);
+    // Taken early, the game still begins no sooner than `until`.
+    wait(CURTAIN_OPEN_MS + START_EARLY_MS - 1);
     expect(h.lobby().phase).toBe('curtain');
     wait(1);
     expect(h.lobby().phase).toBe('playing');

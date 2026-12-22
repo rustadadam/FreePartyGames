@@ -10,7 +10,7 @@ import { useHowToSheet } from './HowToPlay';
 import { PauseButton, PausedPage } from './Pause';
 import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
-import { Curtain, CurtainStart, useStartReady } from './Curtain';
+import { Curtain, CurtainStart, useCurtainStart } from './Curtain';
 import { RoomMenu } from './RoomMenu';
 import { ShareButton, Ticket, TicketStub } from './Ticket';
 
@@ -60,7 +60,7 @@ export function PlayerView({
   const page = `${lobby.phase}:${lobby.currentGameId ?? lobby.curtain?.gameId ?? ''}`;
   useLayoutEffect(() => window.scrollTo(0, 0), [page]);
   const paused = playing && lobby.pause.since !== null;
-  const startReady = useStartReady(lobby.curtain);
+  const curtainStart = useCurtainStart(client, lobby.curtain);
   // The lobby's Next up, the curtain page and the pause page show How to play themselves.
   const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results');
 
@@ -243,9 +243,9 @@ export function PlayerView({
 
       {paused && game && <PausedPage client={client} gameId={game.id} />}
 
-      {isHost && startReady && (
+      {isHost && curtainStart && (
         <div class="dock">
-          <CurtainStart client={client} class=" btn-block" />
+          <CurtainStart onStart={curtainStart} class=" btn-block" />
         </div>
       )}
 
