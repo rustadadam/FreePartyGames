@@ -319,7 +319,7 @@ function Rules() {
         'The bluffers are unmasked first, then the Scholar and the true story.',
       ]}
       scoring={['Find the Scholar: 2 points.', 'The Scholar: 1 point for each guest who found them.', 'A bluffer: 1 point for each guest fooled.']}
-      note="Everyone takes the stand in turn. A guest who leaves keeps their seat for the round, and nobody waits for them."
+      note="Turns on the stand are shared out as evenly as we can. A guest who leaves keeps their seat for the round, and nobody waits for them."
     />
   );
 }

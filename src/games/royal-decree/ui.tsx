@@ -1013,11 +1013,11 @@ function Rules() {
         'Try each move once. Say yes to motion.',
         'When the sceptre lands on you, do each move as it appears.',
         'Trace shapes in one line, and read every “tap” and “spell” decree closely.',
-        'Out of lives? Wait for the golden sceptre: obey all five moves to come back with one life.',
+        'Out of lives? The golden sceptre may find you: obey all five moves to come back with one life.',
         'The last two meet in the Royal Duel: ten moves each, at once, faster and faster.',
       ]}
       scoring={['One point, plus one for every guest you outlast.']}
-      note="A wrong move or a slow one costs a life, but a poor shape can be drawn again while there’s time. Freeze means touch nothing and hold still. The golden sceptre comes once to each guest who is out, first out first."
+      note="A wrong move or a slow one costs a life, but a poor shape can be drawn again while there’s time. Freeze means touch nothing and hold still. While three or more are still in, the golden sceptre visits guests who are out, first out first, once each at most."
     />
   );
 }

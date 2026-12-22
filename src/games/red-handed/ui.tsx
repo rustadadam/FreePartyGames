@@ -25,7 +25,6 @@ import type { Lobby } from '../../shared/types';
 import type { BailReveal, Clue, LedgerEntry, OutcomeReveal, RHAction, RHView } from './logic';
 import {
   BAIL_CIRCLE_MS,
-  DEFAULT_ROUNDS,
   MAX_DEATH_PCT,
   SABOTAGE_COST,
   SABOTAGE_STEP_PCT,
@@ -553,9 +552,9 @@ function Rules() {
     <RulesSheet
       story="King Mustard's treasury is open tonight, though I'm afraid he has rigged the vault. Each guest has glimpsed a single clue about how close the trap is to springing, and nobody has the full picture. Trade what you know, bluff a little, and slip out with your share of the purse before the doors slam shut."
       how={[
-        `We play ${DEFAULT_ROUNDS} rounds. In each one, the treasure grows with every step the guests survive.`,
+        'We play a few rounds. In each one, the treasure grows with every step the guests survive.',
         'Every step, the vault might spring its trap. Each guest gets a private hint on their phone about how dangerous it is. Share it aloud, or fib!',
-        'Tap Bail to slip out with a share of the treasure. Stay too long and the trap takes you.',
+        'Tap Bail to slip out with a share of the treasure. Stay too long and the trap takes you. If your time to choose runs out, you bail.',
         'Once you’ve bailed, you can spend a point to make the trap a little more likely for those still inside. Mischief is allowed.',
       ]}
       scoring={[

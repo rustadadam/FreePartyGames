@@ -639,8 +639,8 @@ function Rules() {
     <RulesSheet
       story="My honoured guests, welcome to the palace gallery! King Mustard has commissioned a grand royal portrait, and you've all been invited to paint it together. Only one tiny catch: a sneaky Forger slipped past the guards and doesn't know the secret word. Keep an eye out, and try not to look too guilty yourself."
       how={[
-        'Everyone sees the category, say, Kitchen tools. Every true artist also sees the secret word, but the Forger does not.',
-        'Take turns adding one brushstroke to the shared canvas, and show you know the word without giving it away.',
+        'Everyone sees the category, say, Everyday things. Every true artist also sees the secret word, but the Forger does not.',
+        'Take turns adding one brushstroke at a time to the shared canvas, usually two laps, and show you know the word without giving it away.',
         'Time to point a polite finger! Vote for who you suspect is the Forger.',
         'If the Forger is caught, they get one last guess at the secret word.',
       ]}

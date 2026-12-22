@@ -449,7 +449,7 @@ function Rules() {
     <RulesSheet
       story="Oh dear, King Mustard has knocked over the royal soup pot again, and the noodle letters have spilled onto everyone's phones! Each colour is one word, and the guests wearing your colour hold the rest of your letters. Find each other before the soup gets cold!"
       how={[
-        'Your phone shows a colour and a letter or two. Find the guests who share your colour, without saying it out loud!',
+        'Your phone shows a colour and a letter or two. Call out your colour and find the guests who share it!',
         'Put your letters together to spell your team’s word. Anyone on the team can type it in, and you may try as often as you like.',
         'The round ends when every team has its word, or when the clock runs out. Then fresh soup is served!',
       ]}
