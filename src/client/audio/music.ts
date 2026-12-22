@@ -41,6 +41,8 @@ const STORE_KEY = 'fpg:music';
 interface Deck {
   el: HTMLAudioElement;
   gain: GainNode | null;
+  /** The song on this deck. */
+  url: string | null;
   /** Bumped whenever the deck is reassigned, so a stale fade-out never pauses it. */
   gen: number;
 }
@@ -58,6 +60,8 @@ class Music {
   private live = 0;
   private url: string | null = null;
   private crossing = false;
+  /** The game is paused: no deck plays. */
+  private held = false;
   private blobs = new Map<string, Promise<string>>();
   private listeners = new Set<() => void>();
   state: MusicState = { wanted: false, enabled: readEnabled(), blocked: false };
@@ -78,6 +82,19 @@ class Music {
     }
     this.set({ enabled: on });
     this.apply();
+  }
+
+  /** Stops the song where it is, or carries on from there (a song changed meanwhile fades in). */
+  setHeld(on: boolean): void {
+    if (on === this.held) return;
+    this.held = on;
+    if (on) {
+      for (const d of this.decks) d.el.pause();
+      return;
+    }
+    const deck = this.decks[this.live];
+    if (deck && this.url && deck.url === this.url && this.state.enabled) void this.start(deck);
+    else this.apply();
   }
 
   /** Called from a tap (engine.bindUnlock): browsers only start audio inside a user gesture. */
@@ -116,11 +133,12 @@ class Music {
     } catch {
       return; // offline or missing file: stay silent rather than break the room
     }
-    if (url !== this.url || !this.state.enabled) return; // changed while downloading
+    if (url !== this.url || !this.state.enabled || this.held) return; // changed while downloading
     const prev = this.decks[this.live];
     this.live = this.decks.length < 2 ? this.decks.length : 1 - this.live;
     const next = this.deck(this.live);
     next.gen++;
+    next.url = url;
     next.el.src = src;
     next.el.currentTime = 0;
     if (prev && prev !== next) this.fadeOut(prev);
@@ -128,15 +146,17 @@ class Music {
   }
 
   private async start(deck: Deck): Promise<void> {
+    if (this.held) return;
     try {
       await deck.el.play();
+      if (this.held) return deck.el.pause();
       const ctx = audioCtx();
       if (ctx && ctx.state !== 'running') await ctx.resume().catch(() => {});
       const running = !ctx || ctx.state === 'running';
       this.set({ blocked: !running });
       this.fadeIn(deck);
     } catch {
-      this.set({ blocked: true }); // NotAllowedError: wait for a tap (see bindUnlock)
+      if (!this.held) this.set({ blocked: true }); // NotAllowedError: wait for a tap (see bindUnlock)
     }
   }
 
@@ -194,7 +214,7 @@ class Music {
     } else {
       el.volume = 0;
     }
-    d = { el, gain, gen: 0 };
+    d = { el, gain, url: null, gen: 0 };
     this.decks[i] = d;
     return d;
   }

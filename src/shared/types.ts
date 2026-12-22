@@ -127,11 +127,25 @@ export type RoomMode = 'screen' | 'hostPlayer';
 /** `curtain`: the game is picked and about to begin; the stage curtain is closed while the host welcomes everyone. */
 export type Phase = 'lobby' | 'curtain' | 'playing' | 'results';
 
-/** The stage curtain before a game: which game, when it begins (server ms), and whether this room's first time with it. */
+/** The stage curtain before a game: which game, whether this room's first time with it, and when it begins. */
 export interface Curtain {
   gameId: string;
+  /** The earliest the game may begin (server ms). */
   until: number;
   first: boolean;
+  /** When the game begins (server ms). Null: the curtain waits for the host's Start (first time only). */
+  opensAt: number | null;
+}
+
+/**
+ * The host's pause. Games and clients run on game time (server time less every pause of this
+ * game), which stands still while paused: deadlines and other timestamps in views are game time.
+ */
+export interface Pause {
+  /** Server ms the host paused at, or null while the game runs. */
+  since: number | null;
+  /** Ms of finished pauses so far in this game. */
+  total: number;
 }
 
 export interface Lobby {
@@ -158,6 +172,8 @@ export interface Lobby {
   currentGameId: string | null;
   /** Set while `phase` is `curtain`. */
   curtain: Curtain | null;
+  /** `{ since: null, total: 0 }` outside a game. */
+  pause: Pause;
   /** Player ids seated in the current game. Players who joined later wait for the next one. */
   inGame: string[];
   games: Manifest[];

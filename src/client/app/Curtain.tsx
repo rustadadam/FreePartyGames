@@ -4,6 +4,7 @@
 // back after. The halves part a moment before the game begins, so the first screen is revealed.
 // Phones show the curtain as a band on top and the game's How to play under it, to read meanwhile.
 import { useEffect, useState } from 'preact/hooks';
+import { CURTAIN_OPEN_MS } from '../../shared/limits';
 import type { Curtain as CurtainState, Lobby } from '../../shared/types';
 import { PRINCE_ART } from '../cast/prince';
 import { Cameo, type CameoCue } from '../kit/Cameo';
@@ -12,9 +13,6 @@ import { useServerClock } from '../kit/hooks';
 import { LazyRules } from './Lobby';
 import { useGameModule } from './useGameModule';
 
-/** How long before the game begins the halves start to part (matches --curtain-open in shell.css). */
-export const CURTAIN_OPEN_MS = 1600;
-
 export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: CurtainState; kind: 'screen' | 'phone' }) {
   const clock = useServerClock();
   const game = lobby.games.find((g) => g.id === curtain.gameId);
@@ -22,12 +20,13 @@ export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: Curta
   const [opening, setOpening] = useState(false);
   const [cameo, setCameo] = useState<CameoCue | null>(null);
 
-  // Part the halves CURTAIN_OPEN_MS before the game begins (at once if that has passed).
+  // Part the halves CURTAIN_OPEN_MS (--curtain-open in shell.css) before the game begins, at once
+  // if that has passed. A curtain waiting for the host's Start stays shut.
   useEffect(() => {
     setOpening(false);
-    const id = setTimeout(() => setOpening(true), Math.max(0, curtain.until - CURTAIN_OPEN_MS - clock.now()));
-    return () => clearTimeout(id);
-  }, [curtain.until]);
+    if (curtain.opensAt === null) return;
+    return clock.at(curtain.opensAt - CURTAIN_OPEN_MS, () => setOpening(true));
+  }, [curtain.opensAt]);
 
   // The Prince's opening, once the game's lines have loaded. Sounds play only on the audio device.
   useEffect(() => {

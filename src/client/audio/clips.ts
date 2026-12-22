@@ -47,15 +47,19 @@ interface Speaking {
 
 let speaking: Speaking | null = null;
 
-// Turning Voices (or Sound effects) off stops a line mid-sentence rather than letting it finish.
-sfx.subscribe(() => {
-  if (!speaking || (sfx.state.voices && sfx.state.enabled)) return;
+/** Stops a line mid-sentence (the game is paused). */
+export function hush(): void {
   try {
-    speaking.src.stop();
+    speaking?.src.stop();
   } catch {
     /* already stopped */
   }
   speaking = null;
+}
+
+// Turning Voices (or Sound effects) off stops a line mid-sentence rather than letting it finish.
+sfx.subscribe(() => {
+  if (!sfx.state.voices || !sfx.state.enabled) hush();
 });
 
 class ClipBank {
