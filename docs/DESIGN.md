@@ -196,12 +196,30 @@ itself waits. The room's first time with it, the curtain stays shut until the ho
 again, which is accepted once the parting would not begin the game before `CURTAIN_MS` (10 s) after
 the lobby's Start (`curtain.opensAt` is null until then). A replay opens on its own after
 `CURTAIN_BACK_MS` (5.5 s). The halves part `CURTAIN_OPEN_MS`
-(1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part. Phones show the curtain as a band across the top, with the game's How to play under it to read while the Prince talks. A game's own `useHost` no longer
+(1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part.
+
+On the room's first time the TV puts the game's three steps, large, under the title, kept to the
+middle so the Prince stands clear; the Start button appears under them on the host's devices once it
+counts (docked on a host's phone), and nothing stands there before, not even a greyed button. A
+replay shows the title alone. Phones show the curtain as a band across the top with How to play
+under it. Steps and buttons on the velvet are gold in every game. A game's own `useHost` no longer
 plays an opening: its first phase starts after the welcome. Skip ahead leaves the curtain alone;
 End game drops it and goes back to the lobby. In a dev room, Start opens any curtain at once.
 
 **Pause (owner decision).** Only the host pauses. Game time stands still: every deadline, `Timer`,
 reveal and song holds, ticks and cues are silent, and all of it carries on with the same time left.
+The host's pause button sits beside the gear (`src/client/app/Pause.tsx`). While paused nothing of
+the game shows: the TV sweeps the curtain shut over the board (so nobody can study it) with
+"Paused", the three steps and Resume; a phone lays an opaque page under its header with the pause
+mark, "Paused", How to play and, for the host, a docked Resume. The game stays mounted and inert
+underneath, so typed text and drawings survive, and the keyboard closes.
+
+**How to play (owner decision).** One component (`src/client/app/HowToPlay.tsx`): the game's three
+steps, then **Full rules**, folded, which unfolds its `Rules`. The long text is never shown unasked.
+It is in a phone's Next up card, under a phone's curtain, on the pause page, and behind the **?**
+beside the gear: during a game and its results on every device (watchers too), and in the TV lobby
+for the picked game. The "?" opens a sheet over the page (a modal `<dialog>`: close button, Escape
+or a tap outside), which pauses nothing and leaves the game mounted.
 
 **Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
 programme on the velvet, not as boxes, so it never fights the background. Games are printed
@@ -220,14 +238,22 @@ Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "
 `tests/styles.test.ts` enforces that.
 
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
-one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
-steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened
-from the gear menu). Every phone, the remote's included, shows the full rules in its Next up
-card; on the remote's phone that card also holds the game's settings to change.
+one-line manifest tagline, both large enough to read from the couch, and the settings. The steps
+are not on it: they are behind the **?** in the top corner, and on the curtain before the game.
+Every phone, the remote's included, has How to play in its Next up card; on the host's or remote's
+phone that card also holds the game's settings to change.
+
+**The classics shelf (owner decision).** The game list first shows only the games whose manifest
+says `classic`, then one quiet **More games** that unfolds the rest below (dev games only there).
+On the TV the five are set larger; unfolded, the whole programme is one grid four across with More
+games in its last cell, so the picked game's settings stay on screen at 1366x657 and 1920x1080. A
+picked game that is not a classic holds the list open, with More games as a plain heading on
+phones. Open or closed is remembered on the device for that room (`sessionStorage`).
 
 **Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
 tapping a punch (host only) opens its actions. The picked game is scrolled into view above the
-docked Start when it is picked, on this phone or on the TV, and when the phone turns.
+docked Start when it is picked, on this phone or on the TV, and when the phone turns. Any other new
+page (a phase change, a new game) starts at its top, under an opaque header.
 
 ```
 Lobby                                   In game
@@ -460,7 +486,7 @@ waits until that role is revealed.
 symbol in the game's accent with one line beside it, between gilt rules, no boxes. `steps` is the
 game module's `steps` (`HowSteps`: exactly three `{ icon, text }`; the writing rules are in **Three
 steps**, `docs/ADDING_A_GAME.md`). It is sized by `--u` inside `.view-screen`. `size="l"` where the
-steps are the main thing on the page.
+steps are the main thing on the page. The shell always draws it through **How to play**.
 
 **`<RulesSheet story how scoring? note? />`**: the body of every game's `Rules`. `story` is one
 scene-setting paragraph in the storyteller's voice; `how` is the steps of play, in order; `scoring`
@@ -606,12 +632,17 @@ the results, so the host can change them before Play again. They are hidden duri
 (sound, voices, pop-ups, room actions) are in the gear menu, which reads **Settings** next to the
 gear in the lobby so it is easy to find.
 
+**Header buttons.** Beside the gear, in one row and one style (`.tool-btn`): **?** then the host's
+**pause**. On a phone they are 48px (44px at 380px wide or less) and the game's title gives way
+first.
+
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
 `lucide-preact`) opens one panel, top to bottom: **Custom pack** (the host's
 phone only, when the game declares `packSlots`: the house pack, packs saved on the device, and a
 full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Room settings** (the **Music**,
 **Sound effects**, **Voices** and **Pop-ups** switches, only on the audio device) and the device's room actions (phone: share,
-skip ahead, end game, leave room; TV: skip ahead and end game, for the host). The gear sits in the
+skip ahead, end game, leave room; TV: skip ahead and end game, for the host). Skip ahead is only
+there while a game runs unpaused; How to play is not in this menu (see **How to play**). The gear sits in the
 phone header, top-right of the TV lobby, and at the end of the TV's footer rail in a game, where the
 panel opens upward. The sound switches are on by default and saved on that device (`fpg:music`,
 `fpg:sfx`, `fpg:voices`), so choices made in the lobby carry into games. Game settings live in the room, not on

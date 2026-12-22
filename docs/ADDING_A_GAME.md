@@ -32,9 +32,9 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
 
 ## Three steps
 
-Players have a few seconds before a game starts, too few to read its rules. So every game also
-tells itself in three `steps`, shown with the kit's `HowStepsList`; `Rules` stays as the full text
-behind them.
+Players rarely finish reading a game's rules. So every game also tells itself in three `steps`,
+shown with the kit's `HowStepsList` on the TV's first curtain, on the pause page and wherever a
+phone shows How to play; `Rules` stays as the full text behind them.
 
 ```ts
 const steps: HowSteps = [
