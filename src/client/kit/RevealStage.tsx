@@ -52,14 +52,14 @@ export function useRevealStep(startAt: number | undefined, interval: number | un
   const [step, setStep] = useState(calc);
   useEffect(() => {
     if (!enabled || !interval) return;
-    let t: ReturnType<typeof setTimeout>;
+    let cancel = () => {};
     const tick = () => {
       const s = calc();
       setStep(s);
-      if (s < count - 1) t = setTimeout(tick, Math.max(16, origin + (s + 1) * interval - clock.now()));
+      if (s < count - 1) cancel = clock.at(origin + (s + 1) * interval, tick);
     };
     tick();
-    return () => clearTimeout(t);
+    return () => cancel();
   }, [enabled, origin, interval, count, clock]);
   return step;
 }

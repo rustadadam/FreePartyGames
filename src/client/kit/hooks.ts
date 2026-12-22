@@ -8,9 +8,23 @@ import type { AssetMap } from '../gameModule';
 
 const localClock = new ServerClock();
 
-/** The NTP-style server clock: `.now()` (server ms), `.toLocal(serverMs)`, `.offset`, `.rtt`, `.synced`. */
+/**
+ * The NTP-style server clock, on game time: `.now()` (server ms less pauses), `.toLocal(serverMs)`,
+ * `.at(serverMs, fn)` (a timeout that holds through pauses), `.paused`, `.offset`, `.rtt`, `.synced`.
+ */
 export function useServerClock(): ServerClock {
   return useRoomClient()?.clock ?? localClock;
+}
+
+/** True while the host has paused the game. */
+export function usePaused(): boolean {
+  const clock = useServerClock();
+  const [paused, setPaused] = useState(() => clock.paused);
+  useEffect(() => {
+    setPaused(clock.paused);
+    return clock.subscribe(() => setPaused(clock.paused));
+  }, [clock]);
+  return paused;
 }
 
 /** Server time in ms, re-rendering every `everyMs` (default 250). Pass 0 to pause ticking. */
