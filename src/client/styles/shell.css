@@ -713,6 +713,76 @@ button.host-option:active:not(:disabled) {
   text-align: left;
 }
 
+/* The "?" sheet: up from the bottom on a phone, a card in the middle of the TV. */
+.howto-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - var(--safe-t) - var(--s7));
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-top: 2px solid var(--gilt);
+  border-radius: var(--r-l) var(--r-l) 0 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.howto-sheet[open] {
+  animation: rise var(--d-pop) var(--ease-out);
+}
+
+.howto-sheet::backdrop {
+  background: rgb(6 2 16 / 0.72);
+}
+
+.howto-sheet-body {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s4) calc(var(--gutter) + var(--safe-r)) calc(var(--safe-b) + var(--s4)) calc(var(--gutter) + var(--safe-l));
+}
+
+.howto-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.howto-head h2 {
+  font-size: var(--t-l);
+  font-style: italic;
+}
+
+.howto-head .tool-btn {
+  width: 48px;
+  height: 48px;
+}
+
+.view-screen .howto-sheet {
+  width: calc(130 * var(--u));
+  max-width: 92vw;
+  max-height: 88vh;
+  margin: auto;
+  border: 2px solid var(--gilt);
+  border-radius: calc(2 * var(--u));
+}
+
+.view-screen .howto-sheet-body {
+  gap: calc(2.4 * var(--u));
+  padding: calc(3.5 * var(--u)) calc(5 * var(--u));
+}
+
+.view-screen .howto-head h2 {
+  font-size: var(--t-xl);
+}
+
+.view-screen .howto-head .tool-btn {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+}
+
 /* The host's settings editor, part of the Next up card: a hairline above it, no card of its own. */
 .game-settings {
   grid-column: 1 / -1;
@@ -1005,9 +1075,19 @@ button.host-option:active:not(:disabled) {
    Phone: full-width sheet under the header. TV: a card under the lobby gear, or above the footer rail. */
 .menu {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
 }
 
+.menu-tools {
+  display: contents;
+}
+
+/* The gear and the buttons beside it ("?", pause, a sheet's close). */
+.tool-btn,
 .menu-gear {
+  flex: none;
   display: grid;
   place-items: center;
   width: var(--tap);
@@ -1018,6 +1098,22 @@ button.host-option:active:not(:disabled) {
   background: var(--surface);
   color: var(--muted);
   touch-action: manipulation;
+}
+
+.tool-btn {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--t-m) * 1.35);
+  line-height: 1;
+}
+
+.tool-btn:active {
+  opacity: 0.7;
+}
+
+.tool-btn svg {
+  width: 50%;
+  height: 50%;
 }
 
 .menu .menu-gear.menu-gear-labelled {
@@ -1105,32 +1201,6 @@ button.host-option:active:not(:disabled) {
   flex: 1;
   min-width: 0;
   display: grid;
-}
-
-/* "How to play": one folded row; the game's Rules open inside the panel, in the game's palette. */
-.menu-row-icon,
-.menu-chevron {
-  flex: none;
-  width: 1.2em;
-  height: 1.2em;
-}
-
-.menu-row-icon {
-  color: var(--accent);
-}
-
-.menu-chevron {
-  color: var(--muted);
-  transition: transform var(--d-fast) var(--ease-out);
-}
-
-.menu-disclose[aria-expanded='true'] .menu-chevron {
-  transform: rotate(180deg);
-}
-
-.menu-rules-body {
-  padding: var(--s2) 0 var(--s3);
-  font-size: var(--t-s);
 }
 
 .switch-hint {
@@ -1297,10 +1367,19 @@ button.host-option:active:not(:disabled) {
   max-height: 80vh;
 }
 
-/* Phone: a header-sized gear. */
-.menu-phone .menu-gear {
+/* Phone: header-sized buttons, a little smaller on a narrow phone so the title keeps some room. */
+.menu-phone .menu-gear,
+.menu-phone .tool-btn {
   width: 48px;
   height: 48px;
+}
+
+@media (max-width: 380px) {
+  .menu-phone .menu-gear,
+  .menu-phone .tool-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* TV, in a game: the gear ends the footer rail and the card opens upward. */
@@ -1312,7 +1391,8 @@ button.host-option:active:not(:disabled) {
   margin-left: 0;
 }
 
-.menu-tv-rail .menu-gear {
+.menu-tv-rail .menu-gear,
+.menu-tv-rail .tool-btn {
   width: calc(6 * var(--u));
   height: calc(6 * var(--u));
 }

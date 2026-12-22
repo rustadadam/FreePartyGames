@@ -6,6 +6,7 @@ import { LookUp } from '../kit/LookUp';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
+import { useHowToSheet } from './HowToPlay';
 import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { Curtain } from './Curtain';
@@ -53,6 +54,8 @@ export function PlayerView({
   const seated = lobby.inGame.includes(meId);
   const portraitGame = playing && PORTRAIT_GAME_IDS.has(game?.id ?? '');
   const sideways = useHeldSideways();
+  // The lobby's Next up and the curtain page show How to play themselves.
+  const help = useHowToSheet(game, playing || lobby.phase === 'results');
 
   useEffect(() => {
     if (!portraitGame || typeof window === 'undefined') return;
@@ -124,6 +127,7 @@ export function PlayerView({
           client={client}
           lobby={lobby}
           placement="phone"
+          tools={help.button}
           head={
             <p class="menu-who">
               {me && <Avatar name={me.name} color={me.color} size="36px" host={me.isHost} />}
@@ -155,6 +159,7 @@ export function PlayerView({
           )}
         </RoomMenu>
       </header>
+      {help.sheet}
 
       <main class="phone-body">
         {lobby.phase === 'lobby' && (

@@ -3,6 +3,7 @@ import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
+import { useHowToSheet } from './HowToPlay';
 import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { Curtain } from './Curtain';
@@ -14,6 +15,12 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
   const kick = (id: string) => client.host({ type: 'kick', playerId: id });
   const makeRemote = (id: string) => client.host({ type: 'setRemote', playerId: id });
   const remote = remotePlayer(lobby);
+  // In the lobby "?" explains the picked game; the curtain has the steps on it already.
+  const gameId = lobby.phase === 'lobby' ? lobby.selectedGameId : lobby.currentGameId;
+  const help = useHowToSheet(
+    lobby.games.find((g) => g.id === gameId),
+    lobby.phase !== 'curtain',
+  );
 
   if (lobby.phase === 'lobby') {
     return (
@@ -53,7 +60,8 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           )}
           <SelectedGame lobby={lobby} seating={!isHost} client={client} />
         </div>
-        <RoomMenu client={client} lobby={lobby} placement="tv-corner" />
+        <RoomMenu client={client} lobby={lobby} placement="tv-corner" tools={help.button} />
+        {help.sheet}
       </main>
     );
   }
@@ -90,7 +98,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
             )}
           </span>
         )}
-        <RoomMenu client={client} lobby={lobby} placement="tv-rail">
+        <RoomMenu client={client} lobby={lobby} placement="tv-rail" tools={help.button}>
           {(close) =>
             isHost &&
             (lobby.phase === 'playing' || lobby.phase === 'curtain') && (
@@ -109,6 +117,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           }
         </RoomMenu>
       </footer>
+      {help.sheet}
     </main>
   );
 }
