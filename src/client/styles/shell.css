@@ -674,6 +674,17 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-m);
 }
 
+/* Held open over the picked game it is no button, and reads as the heading it is. */
+p.shelf-more {
+  min-height: 44px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: calc(var(--t-s) * 0.86);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .shelf-more[aria-expanded='true'] .howto-chevron {
   transform: rotate(180deg);
 }
@@ -1676,6 +1687,16 @@ button.host-option:active:not(:disabled) {
 
 .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
   font-size: calc(3.5 * var(--u));
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
+    padding: calc(1.1 * var(--u)) 2px;
+  }
+
+  .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
+    font-size: calc(3 * var(--u));
+  }
 }
 
 /* Crowded room (see DENSE_WALL): the wall needs the height, so chips and Next-up tighten. */
