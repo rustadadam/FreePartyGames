@@ -902,7 +902,8 @@ button.host-option:active:not(:disabled) {
   gap: var(--s3);
   height: calc(var(--safe-t) + var(--phone-head-h));
   padding: calc(var(--safe-t) + var(--s2)) calc(var(--gutter) + var(--safe-r)) var(--s2) calc(var(--gutter) + var(--safe-l));
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  /* Opaque: a page scrolled under it must not show through. */
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 

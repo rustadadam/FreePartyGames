@@ -1,5 +1,5 @@
 // A phone in the room: portrait, one-handed. Header stub, content, docked action.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
 import { Avatar } from '../kit/Avatar';
 import { LookUp } from '../kit/LookUp';
@@ -55,6 +55,10 @@ export function PlayerView({
   const seated = lobby.inGame.includes(meId);
   const portraitGame = playing && PORTRAIT_GAME_IDS.has(game?.id ?? '');
   const sideways = useHeldSideways();
+  // A new page starts at its top: the lobby's list may have been scrolled far down when Start was
+  // tapped. A layout effect, so the picker's scroll to the picked game still comes after it.
+  const page = `${lobby.phase}:${lobby.currentGameId ?? lobby.curtain?.gameId ?? ''}`;
+  useLayoutEffect(() => window.scrollTo(0, 0), [page]);
   const paused = playing && lobby.pause.since !== null;
   const startReady = useStartReady(lobby.curtain);
   // The lobby's Next up, the curtain page and the pause page show How to play themselves.
