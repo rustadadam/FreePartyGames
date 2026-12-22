@@ -10,7 +10,7 @@ import { PRINCE_ART } from '../cast/prince';
 import { Cameo, type CameoCue } from '../kit/Cameo';
 import { HOST_DELAY_MS } from '../kit/moments';
 import { useServerClock } from '../kit/hooks';
-import { LazyRules } from './Lobby';
+import { HowToPlay } from './HowToPlay';
 import { useGameModule } from './useGameModule';
 
 export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: CurtainState; kind: 'screen' | 'phone' }) {
@@ -55,9 +55,8 @@ export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: Curta
   return (
     <div class="curtain-page">
       {stage}
-      <section class="g-notice curtain-rules" data-game={curtain.gameId} aria-label="How to play">
-        <span class="eyebrow">How to play</span>
-        <LazyRules id={curtain.gameId} />
+      <section class="curtain-rules" aria-label="How to play">
+        <HowToPlay id={curtain.gameId} />
       </section>
     </div>
   );

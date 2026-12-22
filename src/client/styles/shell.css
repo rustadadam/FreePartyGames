@@ -676,9 +676,41 @@ button.host-option:active:not(:disabled) {
   font-weight: 700;
 }
 
-.selected-rules {
+/* ---- How to play (app/HowToPlay.tsx): the three steps, the full rules behind one quiet line ---- */
+.howto {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.howto-more {
+  display: flex;
+  justify-self: center;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 0;
+  background: none;
+  color: var(--gilt);
+  font-size: var(--t-s);
+  font-weight: 700;
+}
+
+.howto-chevron {
+  width: 1.2em;
+  height: 1.2em;
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.howto-more[aria-expanded='true'] .howto-chevron {
+  transform: rotate(180deg);
+}
+
+.howto-full {
   color: var(--muted);
   font-size: var(--t-s);
+  text-align: left;
 }
 
 /* The host's settings editor, part of the Next up card: a hairline above it, no card of its own. */
@@ -1536,7 +1568,6 @@ button.host-option:active:not(:disabled) {
 }
 
 .is-crowded .selected>.eyebrow,
-.is-crowded .selected-rules,
 .screen-host ~ .selected>.eyebrow {
   display: none;
 }

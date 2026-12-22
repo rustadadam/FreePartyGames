@@ -14,7 +14,7 @@ import type { CustomPack, Lobby } from '../../shared/types';
 import { music, useMusicState } from '../audio/music';
 import { sfx, showsPopups, useSfxState } from '../audio/sfx';
 import type { RoomClient } from '../net/room';
-import { LazyRules } from './Lobby';
+import { HowToPlay } from './HowToPlay';
 import { PackEditor, PackSection } from './CustomPack';
 import { Switch } from './Settings';
 
@@ -78,7 +78,7 @@ export function RoomMenu({
         {open && (
           <div class="menu-panel" id={panelId}>
             {head}
-            <HowToPlay lobby={lobby} />
+            <MenuHowTo lobby={lobby} />
             {pack && (
               <PackSection
                 pack={pack}
@@ -140,8 +140,8 @@ export function RoomMenu({
   );
 }
 
-/** The playing (else the picked) game's Rules, folded behind one row so the panel stays short. */
-function HowToPlay({ lobby }: { lobby: Lobby }) {
+/** The playing (else the picked) game's How to play, folded behind one row so the panel stays short. */
+function MenuHowTo({ lobby }: { lobby: Lobby }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const game = lobby.games.find((g) => g.id === (lobby.currentGameId ?? lobby.selectedGameId));
@@ -158,7 +158,7 @@ function HowToPlay({ lobby }: { lobby: Lobby }) {
       </button>
       {open && (
         <div class="menu-rules-body" id={id}>
-          <LazyRules id={game.id} />
+          <HowToPlay id={game.id} />
         </div>
       )}
     </div>

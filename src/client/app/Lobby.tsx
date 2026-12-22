@@ -8,6 +8,7 @@ import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
 import { u } from '../kit/units';
 import type { RoomClient } from '../net/room';
+import { HowToPlay } from './HowToPlay';
 import { canEditSettings, GameSettingsEditor, settingsSummary } from './Settings';
 import { useGameModule } from './useGameModule';
 
@@ -212,18 +213,11 @@ export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; cli
   );
 }
 
-/** A game's own Rules component, loaded with its UI chunk (the picker, Next up and the menu share it). */
-export function LazyRules({ id }: { id: string }) {
-  const { mod } = useGameModule(id);
-  const Rules = mod?.Rules;
-  return Rules ? <Rules /> : null;
-}
-
 /**
- * The selected game: title and tagline, plus its Rules component (lazy) when `rules` is set.
- * The TV shows the tagline only (read from the couch); the story and steps are in How to play.
+ * Next up: the picked game, its players and time, its settings (editable when `client` is the
+ * host's) and, when `rules` is set, How to play. The TV shows no rules (read from the couch, the
+ * name and tagline are enough until the curtain).
  */
-/** Next up: the picked game, its players and time, and its settings (editable when `client` is the host's). */
 export function SelectedGame({ lobby, seating, rules, client }: { lobby: Lobby; seating?: boolean; rules?: boolean; client?: RoomClient }) {
   const g = lobby.games.find((m) => m.id === lobby.selectedGameId);
   // Without the rules, still fetch the game's chunk now, so Start doesn't wait on it.
@@ -234,11 +228,6 @@ export function SelectedGame({ lobby, seating, rules, client }: { lobby: Lobby; 
       <span class="eyebrow">Next up</span>
       <h2 class="selected-title">{g.title}</h2>
       <p class="selected-tag">{g.tagline}</p>
-      {rules && (
-        <div class="selected-rules">
-          <LazyRules id={g.id} />
-        </div>
-      )}
       <span class="selected-meta">
         {playersLabel(g)} · {rules ? 'about ' : ''}
         {g.estMinutes} min
@@ -249,6 +238,7 @@ export function SelectedGame({ lobby, seating, rules, client }: { lobby: Lobby; 
         settingsSummary(lobby) && <span class="selected-settings">{settingsSummary(lobby)}</span>
       )}
       {seating && seatingNote(lobby) && <span class="selected-seating">{seatingNote(lobby)}</span>}
+      {rules && <HowToPlay id={g.id} />}
     </section>
   );
 }
