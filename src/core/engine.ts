@@ -683,7 +683,7 @@ export class Room {
         return null;
       }
       case 'start':
-        return this.start();
+        return this.start(cmd.now);
       case 'pause':
         if (this.s.phase === 'playing') this.s.pausedAt ??= this.deps.now();
         return null;
@@ -812,8 +812,8 @@ export class Room {
   }
 
   /** Start: lower the curtain (the host welcomes everyone), or begin at once where there is none. */
-  private start(): string | null {
-    if (this.s.phase === 'curtain') return this.openCurtain();
+  private start(now?: boolean): string | null {
+    if (this.s.phase === 'curtain') return this.openCurtain(now);
     if (this.busy()) return 'A game is already running';
     const ready = this.readiness();
     if (typeof ready === 'string') return ready;
@@ -831,12 +831,12 @@ export class Room {
 
   /**
    * Start while the curtain is down opens one that waits, never so soon that the game would begin
-   * before `until`. Anything else (too early, twice, a replay's) is ignored. A dev room opens any
-   * curtain at once, so the smoke script and the simulator stay quick.
+   * before `until`. Anything else (too early, twice, a replay's) is ignored. `skipWait` (scripts
+   * only) opens any curtain at once, in a dev room.
    */
-  private openCurtain(): null {
+  private openCurtain(skipWait?: boolean): null {
     const curtain = this.s.curtain;
-    if (this.deps.dev) {
+    if (skipWait && this.deps.dev) {
       this.raiseCurtain();
       return null;
     }

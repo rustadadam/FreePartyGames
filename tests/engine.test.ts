@@ -218,7 +218,7 @@ describe('host controls', () => {
     expect(h.lobby().phase).toBe('lobby');
   });
 
-  /** A curtain room. Not a dev room unless asked: a dev room lets Start open any curtain at once. */
+  /** A curtain room, as in production unless `dev`. */
   function curtainRoom(dev = false) {
     const shown = { ...tapDuel, manifest: { ...tapDuel.manifest, hidden: false } } as AnyGame;
     const h = createHarness({ curtain: true, dev, games: { [GAME]: shown } });
@@ -277,9 +277,15 @@ describe('host controls', () => {
     expect(h.lobby().phase).toBe('playing');
   });
 
-  it('a dev room opens any curtain on Start, so scripts stay fast', () => {
+  it('only a script\'s start-now opens a curtain at once, and only in a dev room', () => {
+    const prod = curtainRoom();
+    prod.cmd({ type: 'start', now: true });
+    expect(prod.h.lobby().curtain!.opensAt).toBeNull();
     const { h, cmd } = curtainRoom(true);
+    cmd({ type: 'start' }); // a double tap on Start behaves as in production
     cmd({ type: 'start' });
+    expect(h.lobby().curtain!.opensAt).toBeNull();
+    cmd({ type: 'start', now: true });
     expect(h.lobby().phase).toBe('playing');
   });
 

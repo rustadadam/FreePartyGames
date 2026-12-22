@@ -198,7 +198,8 @@ the lobby's Start (`curtain.opensAt` is null until then). A replay opens on its 
 `CURTAIN_BACK_MS` (5.5 s). The halves part `CURTAIN_OPEN_MS`
 (1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part. Phones show the curtain as a band across the top, with the game's How to play under it to read while the Prince talks. A game's own `useHost` no longer
 plays an opening: its first phase starts after the welcome. Skip ahead leaves the curtain alone;
-End game drops it and goes back to the lobby. In a dev room, Start opens any curtain at once.
+End game drops it and goes back to the lobby. Scripts (smoke, sim) send `start` with `now: true`,
+which only a dev room honours, to open any curtain at once; a plain Start is the same everywhere.
 
 **Pause (owner decision).** Only the host pauses. Game time stands still: every deadline, `Timer`,
 reveal and song holds, ticks and cues are silent, and all of it carries on with the same time left.
