@@ -6,7 +6,7 @@ import type { CustomPack } from '../src/shared/types';
 import forgery, { type ForgeryState, type ForgeryView } from '../src/games/forgery/logic';
 import { CATEGORIES } from '../src/games/forgery/content';
 import { POINTS, QUEUE_CAP, ROLE_MS, turnQueue } from '../src/games/forgery/rules';
-import { GUESS_WORDS, normalizeGuess, suggestWords } from '../src/games/forgery/words';
+import { looseGuess, GUESS_WORDS, normalizeGuess, suggestWords } from '../src/games/forgery/words';
 
 // ---------- content ----------
 
@@ -383,6 +383,11 @@ describe('forgery with a custom pack', () => {
     const wrong = caught(1);
     wrong.r.act(wrong.forger, { type: 'guess', word: 'Golden Retriever' });
     expect(wrong.r.st()).toMatchObject({ outcome: 'caught', guess: 'Golden Retriever' });
+  });
+
+  it('forgives accents, but not a different letter in scripts that write letters as marks', () => {
+    for (const [a, b] of [['Café', 'CAFE'], ['İzmir', 'izmir'], ['كِتاب', 'كتاب']]) expect(looseGuess(a), a).toBe(looseGuess(b));
+    for (const [a, b] of [['दिन', 'दान'], ['が', 'か'], ['ビール', 'ビル'], ['❤️', '🍕']]) expect(looseGuess(a), a).not.toBe(looseGuess(b));
   });
 
   it('submits the autosaved guess on time out, and shows the forger no word from the pack before the reveal', () => {
