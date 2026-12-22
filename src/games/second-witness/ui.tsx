@@ -6,9 +6,10 @@
 // who wrote them) and the kindred-spirits board (the five strongest pairs, with a flourish when a new pair
 // takes the lead). The header shows the round as dots and, on a phone, your points so far.
 import { useEffect, useState } from 'preact/hooks';
-import { Check, Split, Star } from 'lucide-preact';
+import { Check, Link2, PencilLine, Split, Star, Users } from 'lucide-preact';
 import { Avatar, DoneWall, PromptCard, RoundDots, RulesSheet, Timer, playerOf, u, useDraft, useSfxCount } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { isTold, moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -399,6 +400,12 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: PencilLine, text: 'Write up to three answers in secret.' },
+  { icon: Link2, text: 'Tap a group that matches your answer.' },
+  { icon: Users, text: 'Score each answer someone else wrote too.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
@@ -418,4 +425,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;

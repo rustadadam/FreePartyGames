@@ -2,6 +2,7 @@
 import type { FunctionComponent } from 'preact';
 import type { Lobby } from '../shared/types';
 import type { CameoCue } from './kit/Cameo';
+import type { HowSteps } from './kit/HowSteps';
 
 /** Asset id -> data, filled as `assets` messages arrive. */
 export type AssetMap = Record<string, unknown>;
@@ -28,6 +29,8 @@ export interface ClientGameModule {
   Player: FunctionComponent<PlayerProps>;
   Screen: FunctionComponent<ScreenProps>;
   Rules: FunctionComponent;
+  /** The game in three steps, shown with the kit's HowStepsList. `Rules` is the full text behind them. */
+  steps: HowSteps;
   /**
    * The host's opening, played over the closed curtain before the game begins (app/Curtain.tsx):
    * the full `welcome` the room's first time with the game, a short `back` after. Returns the

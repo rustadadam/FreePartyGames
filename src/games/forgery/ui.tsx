@@ -3,10 +3,11 @@
 // wall and one big reveal page. With no screen the phone also shows the shared parts itself.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Ban, Check, Clock, Equal, Eye, EyeOff, Gavel, Pencil, Repeat2, Smartphone, Trophy, X } from 'lucide-preact';
+import { Ban, Brush, Check, Clock, Equal, Eye, EyeOff, Gavel, Pencil, Repeat2, Smartphone, Trophy, VenetianMask, X } from 'lucide-preact';
 import { Avatar, DoneWall, DrawingCanvas, KeepsakeButton, PlayerChip, PointsNote, PromptCard, RoleCard, RoundDots, RulesSheet, StrokeView, Timer, Vote, playerOf, sfx, u, useAssets, useDraft, useEphemeral, useServerNow, useSfxCount, useSfxCue } from '../../client/kit';
 import type { Drawing, Stroke } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -634,6 +635,12 @@ function Screen({ view, lobby }: ScreenProps<V>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: Eye, text: 'Check your word. One player gets none.' },
+  { icon: Brush, text: 'Take turns adding one line to the drawing.' },
+  { icon: VenetianMask, text: 'Vote for who doesn’t know the word.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
@@ -655,4 +662,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;

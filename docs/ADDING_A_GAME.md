@@ -5,7 +5,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
 ## Steps
 
 1. **Copy the template.** `cp -r src/games/_template src/games/my-game`. The template is Tap Duel, a tiny reference game.
-2. **Set the manifest** in `logic.ts`: a unique kebab-case `id`, `title`, `tagline`, `minPlayers`, `maxPlayers`, `screen` (`'required' | 'optional' | 'none'`) and `estMinutes`. Leave out `hidden: true` (that flag only lists a game in dev builds). `maxPlayers` is your game's own cap (at most 30, the room size): `setup` never gets more players than that, and players over it spectate your game and get no view.
+2. **Set the manifest** in `logic.ts`: a unique kebab-case `id`, `title`, `tagline`, `minPlayers`, `maxPlayers`, `screen` (`'required' | 'optional' | 'none'`) and `estMinutes`. Leave out `classic: true` (the short list the lobby shows first; which games are on it is the owner's call). Leave out `hidden: true` (that flag only lists a game in dev builds). `maxPlayers` is your game's own cap (at most 30, the room size): `setup` never gets more players than that, and players over it spectate your game and get no view.
 3. **Write the logic** in `logic.ts`. It stays pure TypeScript: no DOM, no Cloudflare, no `Math.random` or `Date.now` (use `ctx.rng` and `ctx.now()`).
    - `actionSchema`: a strict zod schema for every action a phone can send. Nothing reaches `onAction` without passing it.
    - `setup(ctx, players, settings, pack)` returns the initial state. State must be plain JSON: it is snapshotted when the room hibernates.
@@ -15,7 +15,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    - `view(state, viewer)` projects the state for one viewer (`{kind:'player', id}` or `{kind:'screen'}`). **Hide every secret here.** Keep views under 64 KB: reference drawings by asset id.
    - `result(state)` returns `null` until the game is over, then `{scores, summary?}`.
    - `bot.act(view, rng, me)` returns a legal action or `null`. Bots let one person test an 8-player game and let the contract test play your game.
-4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one. Give the game's classes and keyframes a prefix no other game uses (`cc-`, `coc-`): every stylesheet stays loaded once played, and `tests/styles.test.ts` fails on a shared name. Where players make something worth showing (a drawing, a board, a dish), give the phone a small `KeepsakeButton` that shares it as a picture stamped with the site's address: write the game's picture in a `keepsake.ts` and let the kit do the footer and the sharing (**Keepsakes** in `docs/DESIGN.md`).
+4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules, steps}` (see `src/client/gameModule.ts` and **Three steps** below). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one. Give the game's classes and keyframes a prefix no other game uses (`cc-`, `coc-`): every stylesheet stays loaded once played, and `tests/styles.test.ts` fails on a shared name. Where players make something worth showing (a drawing, a board, a dish), give the phone a small `KeepsakeButton` that shares it as a picture stamped with the site's address: write the game's picture in a `keepsake.ts` and let the kit do the footer and the sharing (**Keepsakes** in `docs/DESIGN.md`).
 5. **Register it** with one line in each registry:
    ```ts
    // src/games/registry.server.ts
@@ -25,9 +25,30 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    // src/games/registry.client.ts
    'my-game': () => import('./my-game/ui').then((m) => m.default),
    ```
+   The lobby lists games in the registry's order, so add yours at the end (before `tap-duel`), in both.
 6. **Add music (optional).** Drop an MP3 named after the game id into `songs/` (`songs/my-game.mp3`). The TV, or the host's phone when there's no TV, loops it during the game; the lobby does the same with `songs/lobby.mp3`. A game or the lobby may have several (`my-game2.mp3`, `lobby2.mp3`, ...): one is picked at random each time, never the same twice in a row. A game without a file plays in silence. No code change is needed, and `tests/songs.test.ts` fails if a file's name matches no game. Kit components already make sound (timer ticks, reveal whooshes, card flicks); add a few signature cues from your game's own `sfx.ts` with `defineSfx` (see **Sound** in `docs/DESIGN.md`).
 7. **Test it.** `npm test` runs `tests/contract.test.ts` over every registered game. Add `tests/my-game.test.ts` for your game's own rules, and for any secret use `recordViews()` / `findLeaks()` from `src/core/testkit.ts`.
 8. **Play it.** `npm run build && npm run worker`, open `http://localhost:8787`, host a room, and use **Add bots**. `npm run smoke` plays every game end to end over real WebSockets.
+
+## Three steps
+
+Players have a few seconds before a game starts, too few to read its rules. So every game also
+tells itself in three `steps`, shown with the kit's `HowStepsList`; `Rules` stays as the full text
+behind them.
+
+```ts
+const steps: HowSteps = [
+  { icon: Eye, text: 'Look at the picture and remember it.' },
+  { icon: MapPin, text: 'Tap where your object was.' },
+  { icon: Target, text: 'Pick a ring. Smaller wins more points.' },
+];
+```
+
+- One `lucide-preact` icon and one line of **at most 8 words** each; all three are read in 10 seconds.
+- Plain, literal English that a non-native speaker understands, in play order, saying what **you**
+  do. The third usually says how you win.
+- No game-only words unless the step itself explains them.
+- True to `logic.ts`. No settings, numbers or odds that a host can change.
 
 ## Game settings
 

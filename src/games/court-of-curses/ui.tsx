@@ -39,6 +39,7 @@ import {
   Skull,
   Smartphone,
   Sparkles,
+  Vault,
   Wine,
   X,
 } from 'lucide-preact';
@@ -59,6 +60,7 @@ import {
 } from '../../client/kit';
 import type { VoteOption } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -1466,6 +1468,12 @@ function Screen({ view, lobby }: ScreenProps<V>) {
 
 // ---------- Rules ----------
 
+const steps: HowSteps = [
+  { icon: Eye, text: 'Check your phone: loyal, or Usurper traitor?' },
+  { icon: ArrowLeftRight, text: 'Swap items, then put one in the vault.' },
+  { icon: Vault, text: 'Loyalists want Pure items. Usurpers want Cursed.' },
+];
+
 function Rules() {
   const [rolesOpen, setRolesOpen] = useState(false);
   return (
@@ -1501,4 +1509,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;

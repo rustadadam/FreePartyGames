@@ -1,5 +1,6 @@
 // Kit preview: every kit component with sample data. Dev only, not in the production build.
 // Open with `npm run dev`, then /dev/kit.html (add ?game=forgery etc. to preview a sub-palette).
+import { Eye, MapPin, Target } from 'lucide-preact';
 import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import '../src/client/fonts';
@@ -14,6 +15,7 @@ import {
   DoneWall,
   DrawingCanvas,
   ExpandableText,
+  HowStepsList,
   makeDrawing,
   PlayerChip,
   PointsNote,
@@ -141,6 +143,16 @@ function Preview() {
         <div style={{ width: '50%' }}>
           <StrokeView key={strokes.length} drawing={makeDrawing(strokes, 4 / 3)} animate />
         </div>
+      </section>
+      <section class="g-stack">
+        <span class="eyebrow">HowStepsList</span>
+        <HowStepsList
+          steps={[
+            { icon: Eye, text: 'Look at the picture and remember it.' },
+            { icon: MapPin, text: 'Tap where your object was.' },
+            { icon: Target, text: 'Pick a ring. Smaller wins more points.' },
+          ]}
+        />
       </section>
       <section class="g-stack">
         <span class="eyebrow">Vote</span>

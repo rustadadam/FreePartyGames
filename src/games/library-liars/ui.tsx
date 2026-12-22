@@ -1,10 +1,11 @@
 // Library Liars UI. Phones: the stand holds a card (face up while it is read, face down to peek at while
 // the room asks questions out loud); everyone else votes for the real reader. The TV makes the title and
 // the three guests on the stand the stars. Nothing here asks a question or shows one: questioning is talk.
-import { BookOpen, Check, Fingerprint, MessageCircleQuestionMark, VenetianMask } from 'lucide-preact';
+import { BookOpen, Check, Fingerprint, MessageCircleQuestionMark, VenetianMask, Vote } from 'lucide-preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { Avatar, DoneWall, LookUp, PointsNote, RoleCard, RoundDots, RulesSheet, Timer, playerOf, u, useRevealStep, useServerClock, useSfxCount, useSfxCue } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -307,6 +308,12 @@ function Screen({ view, lobby }: ScreenProps<LLView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: BookOpen, text: 'Three players answer. Only one read the article.' },
+  { icon: MessageCircleQuestionMark, text: 'Ask them questions. Two are only pretending.' },
+  { icon: Vote, text: 'Vote for who really read it.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
@@ -324,4 +331,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;

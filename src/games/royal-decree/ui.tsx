@@ -1,6 +1,6 @@
 // Royal Decree UI. On the holder's phone the whole page is the gesture pad; the TV shows who
 // holds a sceptre, what they are being asked and who is still in.
-import { ArrowDown, ArrowUp, Check, Hash, Heart, LayoutGrid, Snowflake, Type, Vibrate, X } from 'lucide-preact';
+import { ArrowDown, ArrowUp, Check, Hash, Heart, LayoutGrid, Pointer, Snowflake, Type, Vibrate, Wand, X } from 'lucide-preact';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -22,6 +22,7 @@ import {
 } from '../../client/kit';
 import { PRINCE_ART } from '../../client/cast/prince';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { localNow } from '../../client/net/clock';
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
@@ -1005,6 +1006,12 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: Pointer, text: 'Practise each move on your phone.' },
+  { icon: Wand, text: 'Your turn? Do each move, fast.' },
+  { icon: Heart, text: 'Last player with lives left wins.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
@@ -1022,4 +1029,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps, welcome: moment } satisfies ClientGameModule;

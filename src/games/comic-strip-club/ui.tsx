@@ -1,7 +1,7 @@
 // Comic Strip Club UI. Phone: write a premise, draw a panel, watch, vote. Screen: big 3-up strips.
 // With no screen connected the phones play the reveal themselves (single panel at a time).
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Check, Dices, ImageOff, Maximize2, Pencil, X } from 'lucide-preact';
+import { Brush, Check, Dices, ImageOff, Maximize2, Pencil, PencilLine, Trophy, X } from 'lucide-preact';
 import {
   Avatar,
   DoneWall,
@@ -28,6 +28,7 @@ import {
   type Stroke,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps, AssetMap } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -541,6 +542,12 @@ function Screen({ view, assets: _a, lobby }: ScreenProps<CscView>) {
   }
 }
 
+const steps: HowSteps = [
+  { icon: PencilLine, text: 'Type one sentence to start a comic.' },
+  { icon: Brush, text: 'Draw one panel of someone else’s story.' },
+  { icon: Trophy, text: 'Vote for your favourite. Votes win points.' },
+];
+
 function Rules() {
   return (
     <RulesSheet
@@ -555,4 +562,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
