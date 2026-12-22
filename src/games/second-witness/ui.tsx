@@ -403,7 +403,7 @@ function Screen({ view, lobby }: ScreenProps<SWView>) {
 const steps: HowSteps = [
   { icon: PencilLine, text: 'Write up to three answers in secret.' },
   { icon: Link2, text: 'Tap a group that matches your answer.' },
-  { icon: Users, text: 'Score each answer someone else wrote too.' },
+  { icon: Users, text: 'Same answer as someone else? You both score.' },
 ];
 
 function Rules() {
