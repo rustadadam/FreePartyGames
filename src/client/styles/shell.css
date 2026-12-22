@@ -1502,6 +1502,10 @@ button.host-option:active:not(:disabled) {
   overflow: hidden auto;
 }
 
+.screen-lobby:not(.is-crowded) .screen-lobby-side:has(.screen-host) {
+  gap: calc(1.8 * var(--u));
+}
+
 /* TV game settings, inside Next up: fields sit in two columns, hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
    scrolls sideways. */
 .view-screen .game-settings {
@@ -1511,9 +1515,23 @@ button.host-option:active:not(:disabled) {
   padding-top: calc(1.2 * var(--u));
 }
 
-.view-screen .game-settings > .eyebrow,
 .view-screen .game-settings > .menu-choice-field {
   grid-column: 1 / -1;
+}
+
+/* Height is what the TV lobby lacks: the steppers say what they are, and a choice keeps to one line. */
+.view-screen .game-settings > .eyebrow {
+  display: none;
+}
+
+.view-screen .game-settings > .menu-choice-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.view-screen .game-settings > .menu-choice-field > .switch-label {
+  flex: none;
 }
 
 .view-screen .game-settings .menu-row,
@@ -1540,6 +1558,12 @@ button.host-option:active:not(:disabled) {
 
 .view-screen .game-settings .stepper-value {
   min-width: 2.6em;
+}
+
+/* As tall as the corner buttons, so the guests' wall starts below them. */
+.screen-who .screen-h {
+  align-items: center;
+  min-height: calc(6 * var(--u));
 }
 
 .screen-h {
@@ -1611,6 +1635,29 @@ button.host-option:active:not(:disabled) {
 .picker-compact .picker-tag,
 .picker-compact .picker-meta {
   display: none;
+}
+
+/* TV, the whole programme: one grid, four across, so the picked game's settings stay on screen.
+   "More games" closes it from the last cell. */
+.view-screen .screen-host .shelf.is-open {
+  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
+  column-gap: calc(1.6 * var(--u));
+}
+
+.view-screen .screen-host .shelf.is-open :is(.picker, .shelf-rest) {
+  display: contents;
+}
+
+.view-screen .screen-host .shelf.is-open .shelf-more {
+  order: 1;
+}
+
+.view-screen .screen-host p.shelf-more {
+  display: none;
+}
+
+.view-screen .screen-host .shelf.is-open .picker-title {
+  font-size: var(--t-s);
 }
 
 /* The classics alone on the TV: five titles have room to be bigger. */
@@ -1814,6 +1861,10 @@ button.host-option:active:not(:disabled) {
   .screen-h,
   .is-crowded .screen-h {
     margin-bottom: calc(0.6 * var(--u));
+  }
+
+  .screen-who .screen-h {
+    margin-bottom: calc(1.2 * var(--u));
   }
 
   .view-screen .wall-grid {

@@ -246,7 +246,7 @@ export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; cli
 
   if (!shelved) return list(lobby.games, 'Choose a game');
   return (
-    <div class="shelf">
+    <div class={`shelf${more ? ' is-open' : ''}`}>
       {list(classics, 'Choose a game', !!compact && !more)}
       {forced ? (
         // It can't fold away over the picked game, so it is only the heading of the rest.
