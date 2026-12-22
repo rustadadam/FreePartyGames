@@ -22,6 +22,7 @@ export const ManifestSchema = z
     maxPlayers: z.number().int().min(1).max(30),
     screen: z.enum(['required', 'optional', 'none']),
     estMinutes: z.number().positive().max(120),
+    classic: z.boolean().optional(),
     hidden: z.boolean().optional(),
   })
   .strict();

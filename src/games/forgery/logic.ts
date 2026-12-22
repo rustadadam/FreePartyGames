@@ -322,6 +322,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
     estMinutes: 12,
+    classic: true,
   },
   defaultSettings: { rounds: MAX_ROUNDS, turnSeconds: TURN_MS / 1000, laps: LAPS },
   settingsFields,

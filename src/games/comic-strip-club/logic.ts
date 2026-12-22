@@ -315,6 +315,7 @@ export default defineGame<CscState, CscAction, CscSettings>({
     maxPlayers: 20,
     screen: 'optional',
     estMinutes: 15,
+    classic: true,
   },
   defaultSettings: { promptSeconds: PROMPT_MS / 1000, drawSeconds: DRAW_MS / 1000, stripSeconds: STRIP_MS / 1000 },
   settingsFields,

@@ -287,6 +287,7 @@ export default defineGame<WikiState, WikiAction, WikiSettings>({
     maxPlayers: 16,
     screen: 'optional',
     estMinutes: 10,
+    classic: true,
   },
   defaultSettings: { questions: 6, writeSeconds: WRITE_MS / 1000, guessSeconds: GUESS_MS / 1000, revealSeconds: REVEAL_MS / 1000 },
   settingsFields,

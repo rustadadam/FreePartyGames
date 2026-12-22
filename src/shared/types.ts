@@ -35,6 +35,8 @@ export interface Manifest {
   maxPlayers: number;
   screen: ScreenMode;
   estMinutes: number;
+  /** One of the classics, the short list the lobby shows first. */
+  classic?: boolean;
   /** Hidden games (e.g. the dev template) are listed only in dev builds. */
   hidden?: boolean;
 }
