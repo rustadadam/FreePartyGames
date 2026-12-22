@@ -2,6 +2,7 @@
 // identity must not reach anyone who shouldn't know them before the reveal).
 import { describe, expect, it } from 'vitest';
 import { createHarness, findLeaks, recordViews, type RoomHarness, type TestClient } from '../src/core/testkit';
+import type { CustomPack } from '../src/shared/types';
 import forgery, { type ForgeryState, type ForgeryView } from '../src/games/forgery/logic';
 import { CATEGORIES } from '../src/games/forgery/content';
 import { POINTS, QUEUE_CAP, ROLE_MS, turnQueue } from '../src/games/forgery/rules';
@@ -64,11 +65,12 @@ interface Rig {
   act(id: string, action: unknown): void;
 }
 
-function rig(n: number, seed = 1): Rig {
+function rig(n: number, seed = 1, pack?: CustomPack): Rig {
   const h = createHarness({ seed });
   const screen = h.join('Screen', { role: 'screen' });
   const clients = Array.from({ length: n }, (_, i) => h.join(`P${i + 1}`));
   expect(h.room.runHostCommand({ type: 'selectGame', gameId: 'forgery' })).toBeNull();
+  if (pack) expect(h.room.runHostCommand({ type: 'setPack', gameId: 'forgery', pack })).toBeNull();
   expect(h.room.runHostCommand({ type: 'start' })).toBeNull();
   const st = () => h.room.snapshot().game!.state as ForgeryState;
   // Stamps the current round and turn, as a phone would; an action that carries its own keeps it.
@@ -349,6 +351,50 @@ describe('forgery rules', () => {
     r.act(forger, { type: 'draft', word: r.st().word });
     expect(r.st().guessDraft).toBeNull();
     expect(r.st().outcome).toBe('caught');
+  });
+});
+
+// ---------- custom packs ----------
+
+describe('forgery with a custom pack', () => {
+  // Proper nouns, capitals, accents and hyphens: none of these are on the built-in list.
+  const WORDS = ['Golden Gate', 'Crème Brûlée', 'Spider-Man', 'Route 66'];
+  const pack: CustomPack = { v: 1, gameId: 'forgery', name: 'Ours', slots: { categories: Array.from({ length: 6 }, (_, i) => [`Group ${i + 1}`, ...WORDS]) } };
+
+  /** A round where the forger has been caught and is about to guess. */
+  function caught(seed: number) {
+    const r = rig(4, seed, pack);
+    drawAll(r);
+    const { forger, playerIds, word } = r.st();
+    const artist = playerIds.find((id) => id !== forger)!;
+    voteAll(r, (v) => (v === forger ? artist : forger));
+    const phone = r.clients.find((c) => c.id === forger)!;
+    return { r, forger, word, phone, view: () => phone.view() as ForgeryView };
+  }
+
+  it('lets the caught forger win with the word typed any reasonable way', () => {
+    const typed: Record<string, string> = { 'Golden Gate': 'golden gate', 'Crème Brûlée': 'creme  brulee', 'Spider-Man': ' spiderman ', 'Route 66': 'route 66' };
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { r, forger, word, view } = caught(seed);
+      expect(view().freeGuess).toBe(true);
+      r.act(forger, { type: 'guess', word: typed[word] });
+      expect(r.st().outcome, word).toBe('stolen');
+    }
+    const wrong = caught(1);
+    wrong.r.act(wrong.forger, { type: 'guess', word: 'Golden Retriever' });
+    expect(wrong.r.st()).toMatchObject({ outcome: 'caught', guess: 'Golden Retriever' });
+  });
+
+  it('submits the autosaved guess on time out, and shows the forger no word from the pack before the reveal', () => {
+    const { r, forger, word, phone } = caught(1);
+    r.act(forger, { type: 'draft', word: word.toUpperCase() });
+    r.h.runUntil(() => r.st().phase === 'reveal');
+    expect(r.st().outcome).toBe('stolen');
+    const before = phone.all('view').map((m) => m.gameView as ForgeryView | null).filter((v) => v && v.phase !== 'reveal' && v.phase !== 'done') as ForgeryView[];
+    expect(before.some((v) => v.phase === 'guess')).toBe(true);
+    for (const v of before) {
+      for (const w of WORDS) expect(JSON.stringify(v).toLowerCase()).not.toContain(w.toLowerCase());
+    }
   });
 });
 

@@ -416,13 +416,16 @@ function PeekEye({ view }: { view: V }) {
   );
 }
 
-/** The forger's last chance: type the word, pick it from the matches, and lock it in. One guess. */
+/**
+ * The forger's last chance: type the word, pick it from the matches, and lock it in. One guess. With a
+ * custom pack there is no list to match against, so any text can be sent.
+ */
 function GuessBox({ view, onGuess, onDraft }: { view: V; onGuess(word: string): void; onDraft(word: string): void }) {
   const [text, setText] = useState('');
   const [sent, setSent] = useState(false);
-  const typed = normalizeGuess(text);
-  const matches = suggestWords(text);
-  const valid = GUESS_WORDS.includes(typed);
+  const typed = view.freeGuess ? text.trim() : normalizeGuess(text);
+  const matches = view.freeGuess ? [] : suggestWords(text);
+  const valid = view.freeGuess ? typed !== '' : GUESS_WORDS.includes(typed);
   // A word typed but not yet sent is submitted when time runs out.
   useDraft(valid ? typed : '', onDraft, { deadline: view.deadline, enabled: !sent });
   const submit = () => {
@@ -464,7 +467,7 @@ function GuessBox({ view, onGuess, onDraft }: { view: V; onGuess(word: string): 
         </ul>
       )}
       <button class="btn btn-primary btn-block" disabled={!valid || sent}>
-        {sent ? 'Guess sent' : valid ? `Guess “${typed}”` : 'Pick a word from the matches'}
+        {sent ? 'Guess sent' : valid ? `Guess “${typed}”` : view.freeGuess ? 'Type your guess' : 'Pick a word from the matches'}
       </button>
     </form>
   );
