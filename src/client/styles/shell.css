@@ -1661,6 +1661,9 @@ p.shelf-more {
 
 .view-screen .screen-host .shelf.is-open .shelf-more {
   order: 1;
+  /* It sits in one cell of the grid: on one line. */
+  padding: 0;
+  white-space: nowrap;
 }
 
 .view-screen .screen-host p.shelf-more {
