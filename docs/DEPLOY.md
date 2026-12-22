@@ -64,6 +64,12 @@ A second, free Worker, `free-party-games-staging`, for trying changes before the
 - **`DEV_BOTS`** (in `wrangler.jsonc` → `vars`) is `"0"`, so production has no **Add bots** button and hides the dev-only Tap Duel game. Set it to `"1"` and redeploy to turn bots on. `npm run worker` and `npm run smoke` already turn it on locally.
 - **Rooms clean themselves up**: a room with no connected devices for 2 hours deletes its storage.
 
+## Caching
+
+`public/_headers` lets browsers keep the hashed audio, fonts and images under `/assets/` for a year. Everything else, including `index.html` and the unhashed files in `public/`, is checked again on each visit.
+
+**Never add `.js`, `.css` or a bare `/assets/*` rule.** A file that doesn't exist (mid-deploy, or an old tab) is answered with `index.html` and status 200, and the rule applies to that answer too, so a browser would keep HTML as a script for a year. A missing sound or picture can be cached the same way, which silences or blanks that one file for that browser but leaves the app working. The Worker can't catch this today: with `run_worker_first` set, a missing file never reaches it.
+
 ## Free-plan limits worth knowing
 
 - Durable Objects: 100,000 requests per day, and SQLite writes are capped per day. A room writes seats, scores and phase changes immediately and batches other game changes to at most one write per second, so a night of games stays far below the limits.
