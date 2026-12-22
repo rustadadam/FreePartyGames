@@ -23,10 +23,12 @@
 // Chaos modes: offline = context.setOffline 10 s; freeze = CDP Page.setWebLifecycleState frozen
 // 20 s; halfopen = after 10 s the network is back but the phone's socket stays silently dead
 // (frames dropped both ways, no close), like a Wi-Fi to cellular handoff.
+import { shoot } from './shoot';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { serverGames } from '../../src/games/registry.server';
+import { annotateError } from '../lib/annotate';
 import { ROOT, wranglerLogTail } from '../lib/wrangler';
 import { CHAOS_MODES, layoutProblems, lobbySyncProblems, runChaos, SYNC_MS, type ChaosMode, type ChaosResult, type Failure } from './checks';
 import { Party, PHONE_HOME, PHONE_VIEWPORTS, TV_HOME, TV_VIEWPORTS, vpName, type SimPage, type Size } from './party';
@@ -74,7 +76,9 @@ const chaosResults: ChaosResult[] = [];
 
 function fail(f: Failure): void {
   failures.push(f);
-  console.log(`  FAIL ${f.check} ${f.page}${f.phase ? ` @${f.phase}` : ''}${f.viewport ? ` ${f.viewport}` : ''}: ${f.detail}`);
+  const where = `${f.page}${f.phase ? ` @${f.phase}` : ''}${f.viewport ? ` ${f.viewport}` : ''}`;
+  console.log(`  FAIL ${f.check} ${where}: ${f.detail}`);
+  annotateError(`sim: ${f.game} ${f.check}`, `${where}: ${f.detail}${f.shot ? ` (screenshot ${f.shot})` : ''}`);
 }
 
 // ---------- capture ----------
@@ -105,8 +109,7 @@ async function sweep(game: string, phase: string, page: SimPage, sizes: Size[], 
     await sleep(RESIZE_MS);
     const problems = await layoutProblems(page.page);
     const file = join(game, `${page.kind}-${slug(phase)}-${vpName(size)}.png`);
-    await page.page.screenshot({ path: join(OUT, file) });
-    rep.shots.push({ device: page.kind, phase, viewport: vpName(size), file, bad: problems.length > 0 });
+    if (await shoot(page.page, join(OUT, file))) rep.shots.push({ device: page.kind, phase, viewport: vpName(size), file, bad: problems.length > 0 });
     for (const p of problems) fail({ game, check: p.check, page: page.label, phase, viewport: vpName(size), detail: p.detail, shot: file });
   }
   await page.page.setViewportSize(home);
@@ -327,6 +330,7 @@ async function main(): Promise<number> {
 main()
   .catch((err) => {
     console.error('sim: fatal:', err);
+    annotateError('sim: fatal', err instanceof Error ? err.message : String(err));
     return 1;
   })
   .then((code) => process.exit(code));

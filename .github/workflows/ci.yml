@@ -13,3 +13,34 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  # Plays every game end to end on the real server (wrangler dev, no account) over real WebSockets.
+  # A failure shows as an annotation naming the game.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npm run build
+      - run: npm run smoke
+
+  # The quick browser check: the lobby in headless Chromium on TV and phone sizes (layout, console
+  # errors, sync). Failures show as annotations; the screenshots and report are saved as the
+  # `sim-quick` artifact. The full run is in sim.yml.
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run sim:quick
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-quick
+          path: sim-out
+          retention-days: 14
+          if-no-files-found: ignore
