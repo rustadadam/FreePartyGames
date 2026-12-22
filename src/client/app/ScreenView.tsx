@@ -4,6 +4,7 @@ import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
 import { useHowToSheet } from './HowToPlay';
+import { PauseButton, PauseCurtain } from './Pause';
 import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { Curtain } from './Curtain';
@@ -15,11 +16,12 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
   const kick = (id: string) => client.host({ type: 'kick', playerId: id });
   const makeRemote = (id: string) => client.host({ type: 'setRemote', playerId: id });
   const remote = remotePlayer(lobby);
-  // In the lobby "?" explains the picked game; the curtain has the steps on it already.
+  const paused = lobby.pause.since !== null;
+  // In the lobby "?" explains the picked game; both curtains have the steps on them already.
   const gameId = lobby.phase === 'lobby' ? lobby.selectedGameId : lobby.currentGameId;
   const help = useHowToSheet(
     lobby.games.find((g) => g.id === gameId),
-    lobby.phase !== 'curtain',
+    lobby.phase !== 'curtain' && !paused,
   );
 
   if (lobby.phase === 'lobby') {
@@ -78,6 +80,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
         ) : (
           <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="screen" />
         )}
+        {lobby.phase === 'playing' && lobby.currentGameId && <PauseCurtain client={client} gameId={lobby.currentGameId} paused={paused} />}
       </div>
       <footer class="rail">
         <span class="ticket-mini">{lobby.code}</span>
@@ -98,14 +101,26 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
             )}
           </span>
         )}
-        <RoomMenu client={client} lobby={lobby} placement="tv-rail" tools={help.button}>
+        <RoomMenu
+          client={client}
+          lobby={lobby}
+          placement="tv-rail"
+          tools={
+            <>
+              {help.button}
+              {isHost && lobby.phase === 'playing' && !paused && <PauseButton client={client} />}
+            </>
+          }
+        >
           {(close) =>
             isHost &&
             (lobby.phase === 'playing' || lobby.phase === 'curtain') && (
               <>
-                <button type="button" class="btn btn-s btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
-                  Skip ahead
-                </button>
+                {lobby.phase === 'playing' && !paused && (
+                  <button type="button" class="btn btn-s btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
+                    Skip ahead
+                  </button>
+                )}
                 <ConfirmButton
                   class="btn-s btn-block btn-ghost"
                   label="End game"

@@ -1,7 +1,7 @@
 // Mounts the current game's Player or Screen component (lazy chunk) inside its
 // data-game sub-palette, with loading and crash states.
 import { Component, type ComponentChildren } from 'preact';
-import { useCallback } from 'preact/hooks';
+import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
 import { useAssets } from '../kit/hooks';
 import type { RoomClient } from '../net/room';
@@ -54,6 +54,14 @@ export function GameStage({
   const assets = useAssets();
   const send = useCallback((a: unknown) => client.action(a), [client]);
   const me = client.state.you?.kind === 'player' ? client.state.you.id : '';
+  const paused = lobby.pause.since !== null;
+  const stage = useRef<HTMLDivElement>(null);
+
+  // A pause closes the keyboard: the game under it is inert and must not keep the focus.
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (paused && focused instanceof HTMLElement && stage.current?.contains(focused)) focused.blur();
+  }, [paused]);
 
   let body: ComponentChildren;
   if (error)
@@ -84,7 +92,12 @@ export function GameStage({
       </Boundary>
     );
   return (
-    <div class={`stage stage-${kind}${sync.syncing ? ' is-syncing' : ''}`} data-game={id ?? undefined} inert={sync.syncing}>
+    <div
+      ref={stage}
+      class={`stage stage-${kind}${sync.syncing ? ' is-syncing' : ''}${paused ? ' is-paused' : ''}`}
+      data-game={id ?? undefined}
+      inert={sync.syncing || paused}
+    >
       {body}
     </div>
   );

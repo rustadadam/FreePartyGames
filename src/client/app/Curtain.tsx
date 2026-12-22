@@ -13,6 +13,17 @@ import { useServerClock } from '../kit/hooks';
 import { HowToPlay } from './HowToPlay';
 import { useGameModule } from './useGameModule';
 
+/** The stage curtain's cloth: two halves and the valance over them (also the TV's pause). */
+export function Drapes() {
+  return (
+    <>
+      <div class="curtain-half curtain-left" aria-hidden="true" />
+      <div class="curtain-half curtain-right" aria-hidden="true" />
+      <div class="curtain-valance" aria-hidden="true" />
+    </>
+  );
+}
+
 export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: CurtainState; kind: 'screen' | 'phone' }) {
   const clock = useServerClock();
   const game = lobby.games.find((g) => g.id === curtain.gameId);
@@ -40,9 +51,7 @@ export function Curtain({ lobby, curtain, kind }: { lobby: Lobby; curtain: Curta
 
   const stage = (
     <div class={`curtain curtain-${kind}${opening ? ' is-opening' : ''}`} data-game={curtain.gameId} role="status">
-      <div class="curtain-half curtain-left" aria-hidden="true" />
-      <div class="curtain-half curtain-right" aria-hidden="true" />
-      <div class="curtain-valance" aria-hidden="true" />
+      <Drapes />
       <div class="curtain-bill">
         <span class="eyebrow">{curtain.first ? 'Tonight at court' : 'Once more at court'}</span>
         <h1 class="curtain-title">{game?.title ?? 'The next game'}</h1>

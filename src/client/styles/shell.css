@@ -1953,6 +1953,11 @@ button.host-option:active:not(:disabled) {
   min-width: 0;
 }
 
+/* Paused: whatever the game stacks or pins inside itself stays under the pause page. */
+.stage.is-paused {
+  isolation: isolate;
+}
+
 /* Reconnected, fresh view on its way: the held screen stays, dimmed and inert (GameStage).
    The dim waits a beat so a quick catch-up never flickers; it lifts at once. */
 .stage-player.is-syncing {
@@ -2781,3 +2786,91 @@ button.host-option:active:not(:disabled) {
     transform: translateY(8px);
   }
 }
+
+/* ---- Pause (app/Pause.tsx): an opaque page on a phone, the curtain again on the TV ---- */
+.paused-page {
+  position: fixed;
+  top: var(--phone-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.paused-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s5);
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--s5) calc(var(--gutter) + var(--safe-r)) calc(var(--safe-b) + var(--s5)) calc(var(--gutter) + var(--safe-l));
+}
+
+.paused-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+}
+
+.paused-mark {
+  width: 56px;
+  height: 56px;
+  color: var(--gilt);
+}
+
+.paused-title {
+  font-size: var(--t-xl);
+  font-style: italic;
+  color: var(--parchment);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .paused-body {
+    flex-direction: row;
+    align-items: center;
+    max-width: 760px;
+    gap: var(--s6);
+    padding-block: var(--s2);
+  }
+
+  .paused-body > .howto {
+    flex: 1;
+  }
+
+  .paused-page .dock {
+    padding-top: var(--s2);
+  }
+}
+
+/* The TV: the same velvet as before the game, swept shut quickly and fully opaque. */
+.curtain-pause {
+  --curtain-open: 500ms;
+  z-index: 20;
+}
+
+.curtain-pause .curtain-half {
+  animation-duration: 400ms;
+}
+
+.curtain-pause .curtain-bill {
+  gap: calc(3 * var(--u));
+  animation-delay: 200ms;
+}
+
+.curtain-pause.is-hung .curtain-half,
+.curtain-pause.is-hung .curtain-bill {
+  animation: none;
+}
+
+.curtain-pause.is-opening {
+  pointer-events: none;
+}
+

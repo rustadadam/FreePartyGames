@@ -7,6 +7,7 @@ import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
 import { useHowToSheet } from './HowToPlay';
+import { PauseButton, PausedPage } from './Pause';
 import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { Curtain } from './Curtain';
@@ -54,8 +55,9 @@ export function PlayerView({
   const seated = lobby.inGame.includes(meId);
   const portraitGame = playing && PORTRAIT_GAME_IDS.has(game?.id ?? '');
   const sideways = useHeldSideways();
-  // The lobby's Next up and the curtain page show How to play themselves.
-  const help = useHowToSheet(game, playing || lobby.phase === 'results');
+  const paused = playing && lobby.pause.since !== null;
+  // The lobby's Next up, the curtain page and the pause page show How to play themselves.
+  const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results');
 
   useEffect(() => {
     if (!portraitGame || typeof window === 'undefined') return;
@@ -127,7 +129,12 @@ export function PlayerView({
           client={client}
           lobby={lobby}
           placement="phone"
-          tools={help.button}
+          tools={
+            <>
+              {help.button}
+              {isHost && playing && !paused && <PauseButton client={client} />}
+            </>
+          }
           head={
             <p class="menu-who">
               {me && <Avatar name={me.name} color={me.color} size="36px" host={me.isHost} />}
@@ -142,9 +149,11 @@ export function PlayerView({
             <>
               {isHost && (playing || lobby.curtain) && (
                 <>
-                  <button type="button" class="btn btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
-                    Skip ahead
-                  </button>
+                  {playing && !paused && (
+                    <button type="button" class="btn btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
+                      Skip ahead
+                    </button>
+                  )}
                   <ConfirmButton
                     class="btn-block"
                     label="End game for everyone"
@@ -226,6 +235,8 @@ export function PlayerView({
           </>
         )}
       </main>
+
+      {paused && game && <PausedPage client={client} gameId={game.id} />}
 
       {(lobby.phase === 'lobby' || lobby.phase === 'results') && (
         <div class="dock">
