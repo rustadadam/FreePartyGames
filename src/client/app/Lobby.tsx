@@ -2,7 +2,7 @@
 // the player wall, the game picker, the host bar, and the selected-game card.
 import { Fragment, type ComponentChildren, type JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Gamepad2 } from 'lucide-preact';
+import { ChevronDown, Gamepad2 } from 'lucide-preact';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
 import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
@@ -153,13 +153,46 @@ function playersLabel(m: Manifest): string {
   return m.minPlayers === m.maxPlayers ? `${m.minPlayers} players` : `${m.minPlayers}–${m.maxPlayers} players`;
 }
 
-/** `compact`: title-only chips (the TV, where seven full cards do not fit beside a wall of players). */
 /**
- * The host's game list. Tapping the picked game again clears it (in the lobby). `open` is drawn
- * right under the picked card (the phone's Next up), so its details unfold where the tap was.
+ * Whether "More games" is unfolded, remembered on this device for this room. A picked game that is
+ * not a classic (picked on another device) unfolds it, and it stays unfolded.
+ */
+function useMoreGames(code: string, forced: boolean): [boolean, (open: boolean) => void] {
+  const key = `fpg:more:${code}`;
+  const [open, setOpen] = useState(() => {
+    try {
+      return sessionStorage.getItem(key) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const remember = (next: boolean) => {
+    setOpen(next);
+    try {
+      sessionStorage.setItem(key, next ? '1' : '0');
+    } catch {
+      // Private mode: remembered until the list is next drawn.
+    }
+  };
+  useEffect(() => {
+    if (forced) remember(true);
+  }, [forced]);
+  return [open || forced, remember];
+}
+
+/**
+ * The host's game list: the classics, then the rest behind "More games". Tapping the picked game
+ * again clears it (in the lobby). `open` is drawn right under the picked card (the phone's Next
+ * up), so its details unfold where the tap was. `compact`: title-only chips (the TV, where full
+ * cards do not fit beside a wall of players).
  */
 export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; client: RoomClient; compact?: boolean; open?: ComponentChildren }) {
   const selRef = useRef<HTMLButtonElement>(null);
+  const classics = lobby.games.filter((g) => g.classic);
+  const rest = lobby.games.filter((g) => !g.classic);
+  const shelved = classics.length > 0 && rest.length > 0;
+  const forced = shelved && rest.some((g) => g.id === lobby.selectedGameId);
+  const [more, setMore] = useMoreGames(lobby.code, forced);
   // Phone: keep the picked game in view above the docked Start (scroll-margin in shell.css), when
   // it is picked (here or on the TV) and when the phone turns. Only a width change counts as a
   // turn: the height also changes as the browser bar hides on scroll, and that must not jump.
@@ -176,40 +209,56 @@ export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; cli
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, [lobby.selectedGameId, compact]);
+
+  const list = (games: Manifest[], label: string, featured = false) => (
+    <div class={`picker${compact ? ' picker-compact' : ''}${featured ? ' is-featured' : ''}`} role="radiogroup" aria-label={label}>
+      {games.map((g) => {
+        const on = g.id === lobby.selectedGameId;
+        const card = (
+          <button
+            key={g.id}
+            ref={on ? selRef : undefined}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            data-game={g.id}
+            class={`picker-card${on ? ' is-on' : ''}`}
+            onClick={() => client.host({ type: 'selectGame', gameId: on && lobby.phase === 'lobby' ? null : g.id })}
+          >
+            <span class="picker-title">{g.title}</span>
+            <span class="picker-tag">{g.tagline}</span>
+            <span class="picker-meta">
+              {playersLabel(g)} · {g.estMinutes} min{g.hidden ? ' · dev' : ''}
+            </span>
+          </button>
+        );
+        return on && open ? (
+          <Fragment key={g.id}>
+            {card}
+            <div class="picker-open">{open}</div>
+          </Fragment>
+        ) : (
+          card
+        );
+      })}
+    </div>
+  );
+
+  if (!shelved) return list(lobby.games, 'Choose a game');
   return (
-    <>
-      <div class={`picker${compact ? ' picker-compact' : ''}`} role="radiogroup" aria-label="Choose a game">
-        {lobby.games.map((g) => {
-          const on = g.id === lobby.selectedGameId;
-          const card = (
-            <button
-              key={g.id}
-              ref={on ? selRef : undefined}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              data-game={g.id}
-              class={`picker-card${on ? ' is-on' : ''}`}
-              onClick={() => client.host({ type: 'selectGame', gameId: on && lobby.phase === 'lobby' ? null : g.id })}
-            >
-              <span class="picker-title">{g.title}</span>
-              <span class="picker-tag">{g.tagline}</span>
-              <span class="picker-meta">
-                {playersLabel(g)} · {g.estMinutes} min{g.hidden ? ' · dev' : ''}
-              </span>
-            </button>
-          );
-          return on && open ? (
-            <Fragment key={g.id}>
-              {card}
-              <div class="picker-open">{open}</div>
-            </Fragment>
-          ) : (
-            card
-          );
-        })}
-      </div>
-    </>
+    <div class="shelf">
+      {list(classics, 'Choose a game', !!compact && !more)}
+      {forced ? (
+        // It can't fold away over the picked game, so it is only the heading of the rest.
+        <p class="shelf-more">More games</p>
+      ) : (
+        <button type="button" class="shelf-more" aria-expanded={more} onClick={() => setMore(!more)}>
+          More games
+          <ChevronDown class="howto-chevron" aria-hidden="true" strokeWidth={2.5} />
+        </button>
+      )}
+      {more && <div class="shelf-rest">{list(rest, 'More games')}</div>}
+    </div>
   );
 }
 

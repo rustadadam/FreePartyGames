@@ -653,6 +653,35 @@ button.host-option:active:not(:disabled) {
   color: var(--muted);
 }
 
+/* The shelf: the classics, one quiet entry, and the rest of the programme behind it. */
+.shelf {
+  display: grid;
+  min-width: 0;
+}
+
+.shelf-more {
+  display: flex;
+  justify-self: center;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0 var(--s4);
+  border: 0;
+  background: none;
+  color: var(--gilt);
+  font-weight: 700;
+  font-size: var(--t-m);
+}
+
+.shelf-more[aria-expanded='true'] .howto-chevron {
+  transform: rotate(180deg);
+}
+
+.shelf-rest {
+  animation: picker-open var(--d-pop) var(--ease-out);
+}
+
 /* Next up: the programme's notice, printed under a gilt rule, no box. */
 .selected {
   display: grid;
@@ -1582,6 +1611,24 @@ button.host-option:active:not(:disabled) {
 .picker-compact .picker-tag,
 .picker-compact .picker-meta {
   display: none;
+}
+
+/* The classics alone on the TV: five titles have room to be bigger. */
+.view-screen .screen-lobby-side .shelf-more {
+  min-height: calc(5 * var(--u));
+  font-size: var(--t-s);
+}
+
+.view-screen:not(.is-crowded) .screen-host .picker-compact.is-featured {
+  grid-template-columns: repeat(auto-fill, minmax(calc(29 * var(--u)), 1fr));
+}
+
+.view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
+  padding: calc(1.8 * var(--u)) 2px;
+}
+
+.view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
+  font-size: calc(3.5 * var(--u));
 }
 
 /* Crowded room (see DENSE_WALL): the wall needs the height, so chips and Next-up tighten. */
