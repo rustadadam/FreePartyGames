@@ -192,11 +192,16 @@ can still join.
 `src/client/app/Curtain.tsx`): two velvet halves sweep shut, the game's name hangs on the bill
 between them, and the Prince gives the game's welcome in front of it (`welcome` the room's first
 time with the game, `back` after; each game's module exports its `moment` as `welcome`). The game
-itself waits: the server begins it when the curtain rises, `CURTAIN_MS` (10 s) after Start, or
-`CURTAIN_BACK_MS` (5.5 s) on a replay, never more than 15 s. The halves part `CURTAIN_OPEN_MS`
+itself waits. The room's first time with it, the curtain stays shut until the host presses Start
+again, which is accepted once the parting would not begin the game before `CURTAIN_MS` (10 s) after
+the lobby's Start (`curtain.opensAt` is null until then). A replay opens on its own after
+`CURTAIN_BACK_MS` (5.5 s). The halves part `CURTAIN_OPEN_MS`
 (1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part. Phones show the curtain as a band across the top, with the game's How to play under it to read while the Prince talks. A game's own `useHost` no longer
-plays an opening: its first phase starts after the welcome. Skip ahead raises the curtain at once;
-End game drops it and goes back to the lobby.
+plays an opening: its first phase starts after the welcome. Skip ahead leaves the curtain alone;
+End game drops it and goes back to the lobby. In a dev room, Start opens any curtain at once.
+
+**Pause (owner decision).** Only the host pauses. Game time stands still: every deadline, `Timer`,
+reveal and song holds, ticks and cues are silent, and all of it carries on with the same time left.
 
 **Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
 programme on the velvet, not as boxes, so it never fights the background. Games are printed
@@ -562,11 +567,12 @@ const spec: KeepsakeSpec = {
 
 | Hook | Returns |
 |---|---|
-| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. |
+| `useServerClock()` | The room's `ServerClock`: `now()` (server ms, on game time: it stands still while paused), `toLocal(serverMs)` (schedule audio and animations on this device), `at(serverMs, fn)` (returns cancel), `paused`, `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins, and every reconnect starts over. Outside a room it falls back to local time. Time anything that follows a server timestamp with `at`, never a bare `setTimeout`, so it holds through a pause. |
+| `usePaused()` | True while the host has paused the game. |
 | `useServerNow(everyMs = 250)` | Server ms, re-rendering on an interval (0 = no ticking). |
 | `useAssets(ids)` | The page-wide asset map. Missing ids are requested once (batched, shared across games and rooms, since ids are content hashes) and appear when they arrive. The `assets` prop that `Player` and `Screen` receive is the same map. |
 | `useAsset<T>(id)` | One asset, or `undefined` while loading. |
-| `useDraft(value, send, opts?)` | Autosave for half-typed text or a half-finished drawing, without server load. Calls `send(value)` only when the page is hidden (`visibilitychange` / `pagehide`) and once `leadMs` (default 1500) before the server-time `deadline`, skipping an empty value, an unchanged one, `enabled: false` (already submitted) and anything after unmount. `opts`: `{ deadline?, enabled?, leadMs?, isEmpty? }`. The game side is in `docs/ADDING_A_GAME.md`, **Drafts (autosave)**. |
+| `useDraft(value, send, opts?)` | Autosave for half-typed text or a half-finished drawing, without server load. Calls `send(value)` only when the page is hidden (`visibilitychange` / `pagehide`) once `leadMs` (default 1500) before the server-time `deadline`, and when the host skips the phase, skipping an empty value, an unchanged one, `enabled: false` (already submitted) and anything after unmount. `opts`: `{ deadline?, enabled?, leadMs?, isEmpty? }`. The game side is in `docs/ADDING_A_GAME.md`, **Drafts (autosave)**. |
 | `useRevealStep(startAt, interval, count, enabled = true)` | The index of the last visible reveal item, from the server clock: -1 before `startAt` (server ms), one more every `interval` ms, capped at `count - 1`. It is the timer inside `RevealStage`; use it when a game draws its own reveal (markers placed absolutely on a picture) and can't use `RevealStage`'s flow layout. Every device stays in step with no extra messages. `startAt` omitted counts from mount; `interval` omitted shows everything. It plays no sound: cue each new step yourself. |
 | `useEphemeral(handler)` | Subscribes to `ephemeral` messages (live, unstored traffic) while mounted. |
 

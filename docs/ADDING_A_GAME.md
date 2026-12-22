@@ -100,7 +100,7 @@ Cookbook and Alphabet Soup size their pages with `--fill-h`.
 
 A half-typed word or half-finished drawing must not be lost when the timer runs out (principle 7 in `docs/DESIGN.md`). The engine re-projects every viewer's view on every action, so drafts are sent rarely and stay out of every view.
 
-**UI.** Call the kit hook next to the input; it sends only when the page is hidden and about 1.5 s before the deadline, and skips empty or unchanged values and anything after the real submit:
+**UI.** Call the kit hook next to the input; it sends only when the page is hidden, about 1.5 s before the deadline and when the host skips the phase (the timer then fires 800 ms later), and skips empty or unchanged values and anything after the real submit:
 
 ```ts
 const [text, setText] = useState('');
@@ -155,6 +155,7 @@ Don't weaken this test to get green. Fix the game.
 ## Rules of thumb
 
 - Put deadlines in views as server timestamps; the kit `Timer` counts down with the phone's clock offset.
+- Pause needs nothing from a game. `ctx.now()` and timers run on game time, which stands still while the host has paused, and so does the client's clock: in the UI, time things with `useServerClock().at(serverMs, fn)`, not `setTimeout`. An action already on its way still arrives during a pause, at the frozen time.
 - Store drawings with `ctx.putAsset(strokes)` and put the returned id in views. Never store a secret as an asset: ids are content hashes, so they can be guessed.
 - Use `ctx.broadcastEphemeral` only for live, public, unstored traffic, such as in-progress stroke points. Spectators receive it too.
 - Validate any user-supplied keys (player ids, indices) against your own state.
