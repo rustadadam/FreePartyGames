@@ -40,8 +40,11 @@ export const HostCmdSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setSetting'), key: Id, value: z.number().finite() }).strict(),
   /** Use `pack` (or the built-in content, null) for this game's next games. Lobby only. */
   z.object({ type: z.literal('setPack'), gameId: Id, pack: PackSchema.nullable() }).strict(),
-  /** In the lobby or results: begin the picked game. While the curtain waits: open it. */
-  z.object({ type: z.literal('start') }).strict(),
+  /**
+   * In the lobby or results: begin the picked game. While the curtain waits: open it. `now` is for
+   * scripts (smoke, the simulator): a dev room opens any curtain at once, other rooms ignore it.
+   */
+  z.object({ type: z.literal('start'), now: z.literal(true).optional() }).strict(),
   z.object({ type: z.literal('pause') }).strict(),
   z.object({ type: z.literal('resume') }).strict(),
   /** `step` is the one from the sender's latest `view`; a skip meant for a phase that is over is ignored. */
