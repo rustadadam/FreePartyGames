@@ -150,6 +150,7 @@ class Music {
     try {
       await deck.el.play();
       if (this.held) return deck.el.pause();
+      if (deck !== this.decks[this.live]) return; // replaced while starting: it is fading out
       const ctx = audioCtx();
       if (ctx && ctx.state !== 'running') await ctx.resume().catch(() => {});
       const running = !ctx || ctx.state === 'running';

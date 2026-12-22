@@ -204,7 +204,8 @@ counts (docked on a host's phone), and nothing stands there before, not even a g
 replay shows the title alone. Phones show the curtain as a band across the top with How to play
 under it. Steps and buttons on the velvet are gold in every game. A game's own `useHost` no longer
 plays an opening: its first phase starts after the welcome. Skip ahead leaves the curtain alone;
-End game drops it and goes back to the lobby. In a dev room, Start opens any curtain at once.
+End game drops it and goes back to the lobby. Scripts (smoke, sim) send `start` with `now: true`,
+which only a dev room honours, to open any curtain at once; a plain Start is the same everywhere.
 
 **Pause (owner decision).** Only the host pauses. Game time stands still: every deadline, `Timer`,
 reveal and song holds, ticks and cues are silent, and all of it carries on with the same time left.

@@ -1,8 +1,15 @@
 // How a phone reads and judges a chain of moves. Pure (no DOM), so it runs in Node tests:
-// the UI feeds it pointer and sensor events with their local times and calls tick() each frame.
+// the UI feeds it pointer and sensor events with their times on moveTime and calls tick() each frame.
+import type { ServerClock } from '../../client/net/clock';
 import type { Puzzle } from './puzzles';
 import { FREEZE_SETTLE_MS, GAP_MS, HOLD_MS, SWIPE_PX, TAP_GAP_MS, type Move, type Shape } from './rules';
 import { isShape, type Point } from './shapes';
+
+/**
+ * The clock moves are timed on: this device's local ms, less the host's pauses, so it stands still
+ * during one. Without a pause it is plain local time. `gameMs` puts a server stamp on it.
+ */
+export const moveTime = (clock: Pick<ServerClock, 'now' | 'offset'>, gameMs = clock.now()) => gameMs - clock.offset;
 
 export type Gesture = 'tap' | 'double' | 'triple' | 'up' | 'down' | 'hold' | 'other';
 
@@ -61,9 +68,14 @@ export class GestureReader {
       return { kind: 'hold', at: this.start.t + HOLD_MS };
     }
     if (!this.taps || t - this.lastTap < TAP_GAP_MS) return null;
-    const kind = this.taps === 1 ? 'tap' : 'double';
+    const kind = this.pending!;
     this.taps = 0;
     return { kind, at: this.lastTap };
+  }
+
+  /** What the taps so far are, should no more follow. */
+  get pending(): 'tap' | 'double' | null {
+    return this.taps === 1 ? 'tap' : this.taps === 2 ? 'double' : null;
   }
 
   /** Time of the last tap while the burst may still grow. */
@@ -98,6 +110,8 @@ export class ChainRunner {
   /** Letter tiles already tapped, in order. */
   picked: number[] = [];
   private tracing = false;
+  /** When the host last paused: a freeze gives time to come to rest again. */
+  private pausedAt = 0;
   private reader = new GestureReader();
 
   constructor(
@@ -124,10 +138,15 @@ export class ChainRunner {
     return !this.done && t >= this.moveAt;
   }
 
+  /** A freeze judges once the phone has had time to come to rest. */
+  private settled(t: number): boolean {
+    return t >= Math.max(this.moveAt, this.pausedAt) + FREEZE_SETTLE_MS;
+  }
+
   down(x: number, y: number, t: number): void {
     if (!this.live(t)) return;
     if (this.move === 'freeze') {
-      if (t >= this.moveAt + FREEZE_SETTLE_MS) this.fail();
+      if (this.settled(t)) this.fail();
       return;
     }
     if (isTrace(this.move)) {
@@ -157,6 +176,16 @@ export class ChainRunner {
   cancel(): void {
     this.tracing = false;
     this.reader.cancel();
+  }
+
+  /** The host paused: a gesture half done is dropped, to be made again in the time that is left. */
+  interrupt(t: number): void {
+    if (this.done) return;
+    this.pausedAt = t;
+    this.cancel();
+    this.stroke = [];
+    // Taps that already make the move are not half done: they still count.
+    if (this.reader.pending !== this.move) this.reader.reset();
   }
 
   /** A tile tapped. The wrong one is a wrong move; when spelling, so is a wrong letter. */
@@ -189,7 +218,7 @@ export class ChainRunner {
 
   /** The phone moved noticeably: only matters while freezing. */
   jolt(t: number): void {
-    if (this.live(t) && this.move === 'freeze' && t >= this.moveAt + FREEZE_SETTLE_MS) this.fail();
+    if (this.live(t) && this.move === 'freeze' && this.settled(t)) this.fail();
   }
 
   tick(t: number): void {
