@@ -2794,6 +2794,14 @@ p.shelf-more {
   animation: rise var(--d-pop) var(--ease-out) 300ms backwards;
 }
 
+/* A phone on its side is short: a lower band, so the steps start on the first screen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .curtain-phone {
+    height: 30vh;
+    min-height: 120px;
+  }
+}
+
 .curtain-half {
   position: absolute;
   top: 0;
@@ -2905,7 +2913,8 @@ p.shelf-more {
 .curtain-bill.is-teaching {
   width: 100%;
   gap: calc(1.4 * var(--u));
-  padding-top: calc(5 * var(--u));
+  /* below the valance */
+  padding-top: calc(8 * var(--u));
 }
 
 .view-screen .curtain-bill.is-teaching .curtain-title {
@@ -2916,6 +2925,18 @@ p.shelf-more {
   --ico: calc(8 * var(--u));
   --step-t: var(--t-l);
   max-width: min(calc(120 * var(--u)), calc(100vw - 72 * var(--u)));
+}
+
+/* 4:3: the lines wrap, so smaller type on tighter rows keeps it all between valance and floor. */
+@media (max-aspect-ratio: 3/2) {
+  .view-screen .curtain-bill .k-steps-l {
+    --step-t: calc(3.8 * var(--u));
+    max-width: calc(100vw - 64 * var(--u));
+  }
+
+  .view-screen .curtain-bill .k-steps-row {
+    padding-block: calc(1.5 * var(--u));
+  }
 }
 
 @media (max-aspect-ratio: 6/5) {
