@@ -47,6 +47,7 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request, and never d
 
 A second, free Worker, `free-party-games-staging`, for trying changes before they go live. It has its own rooms and usage data, and bots are on (`env.staging` in `wrangler.jsonc`).
 
+- **The rule:** any change players can see or hear (game rules, screens, audio, art, the lobby or shell) is tried on staging before its pull request merges. CI, docs, tests and tooling alone can skip it.
 - **Update it:** push a branch to `staging` (`git push origin my-branch:staging --force`), or run **Actions → Deploy staging** by hand with any branch, tag or commit as `ref`. From your machine: `npm run deploy:staging`.
 - **Its address:** `https://free-party-games-staging.<your-subdomain>.workers.dev`. For link previews, add it as the optional repo variable `STAGING_SITE_URL`.
 - It uses the same `CLOUDFLARE_API_TOKEN` secret, and counts toward the same free daily limits, though only while someone is playing on it.
