@@ -410,3 +410,82 @@
 .mk-tv .mk-grid-twocol .mk-title {
   font-size: calc(3.2 * var(--u));
 }
+
+/* The turned letter that still reads as a letter: one V flap across the whole top with the wax
+   seal at its point, ruled paper, and the QR as a postage stamp in the corner (no fold line). */
+.mk-envelope {
+  --stub-w: calc(25 * var(--u));
+}
+
+.mk-envelope .screen-lobby-ticket .ticket {
+  --flap: calc(11 * var(--u));
+  --seal: calc(9.5 * var(--u));
+  transform: rotate(-2deg);
+}
+
+.mk-envelope .screen-lobby-ticket .ticket-main {
+  justify-items: start;
+  padding: calc(5.6 * var(--u)) calc(2 * var(--u)) calc(3 * var(--u)) calc(4.4 * var(--u));
+}
+
+/* The flap and the gilt frame span the whole letter, under the stamp. */
+.mk-envelope .ticket-main::after {
+  right: auto;
+  width: calc(100% + var(--stub-w));
+  background: linear-gradient(180deg, rgb(214 40 73 / 0.2) 0%, rgb(255 210 63 / 0.22) 100%);
+  filter: drop-shadow(0 2px 0 rgb(132 88 32 / 0.35));
+}
+
+.mk-envelope .ticket-main::before {
+  right: auto;
+  width: calc(100% + var(--stub-w) - 20px);
+}
+
+.mk-envelope .screen-lobby-ticket .ticket-code {
+  font-size: min(calc(13.5 * var(--u)), 18cqi);
+}
+
+.mk-envelope .screen-lobby-ticket .ticket-url {
+  justify-content: start;
+  padding: 0;
+}
+
+.mk-envelope .screen-lobby-ticket .ticket-stub {
+  width: var(--stub-w);
+  align-content: end;
+  justify-items: center;
+  border: 0;
+  background: none;
+  padding: calc(6.5 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u)) 0;
+}
+
+/* The QR as a stamp: white, an inner dashed border, a slight tilt and a shadow. */
+.mk-envelope.mk-tv .screen-lobby-ticket .ticket-stub .k-qr {
+  width: 100%;
+  padding: calc(1.2 * var(--u));
+  border-radius: 2px;
+  background: #fff;
+  outline: 2px dashed rgb(124 84 32 / 0.45);
+  outline-offset: calc(-0.6 * var(--u));
+  box-shadow: 0 3px 8px rgb(60 30 10 / 0.3);
+  transform: rotate(3deg);
+}
+
+.mk-envelope .screen-lobby-ticket .ticket-fine {
+  max-width: 100%;
+  font-size: calc(1.6 * var(--u));
+}
+
+/* The playbill beside the upright letter, set at today's size and tilted further, leaning in from the left edge. */
+.mk-tilted .screen-lobby-ticket {
+  margin-left: -3vw;
+}
+
+.mk-tilted .screen-lobby-ticket .ticket {
+  width: calc(53 * var(--u));
+  transform: rotate(-7deg);
+}
+
+.mk-tilted .screen-lobby-ticket .ticket-stub .k-qr {
+  width: calc(27 * var(--u));
+}
