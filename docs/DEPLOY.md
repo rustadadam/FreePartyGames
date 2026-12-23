@@ -35,13 +35,13 @@ The preview image and the app icons (`favicon.png`, `apple-touch-icon.png`, `ico
 
 You can also start it by hand (**Actions → Deploy → Run workflow**) to redeploy, or give a commit SHA, branch or tag as `ref` to put that version live.
 
-CI (`.github/workflows/ci.yml`) runs on every push and pull request, and never deploys:
+CI (`.github/workflows/ci.yml`) runs once on each pull request (a newer push cancels the older run) and by hand, and never deploys. A merge to master is checked by the Deploy workflow's typecheck and tests instead. This keeps Actions use inside a private repo's free minutes:
 
 - **check:** typecheck, unit tests and build.
 - **smoke:** `npm run smoke`, every game played end to end on the real server over real WebSockets.
 - **sim:** `npm run sim:quick`, the lobby in headless Chromium on TV and phone sizes. Its screenshots and report are the `sim-quick` artifact on the run.
 
-`.github/workflows/sim.yml` runs the full browser sim (every game, plus the chaos checks) nightly and by hand, saved as the `sim-full` artifact. Smoke and sim failures are also written as GitHub annotations (`scripts/lib/annotate.ts`), so they show on the pull request's checks and agents can read them through the API without the job log.
+`.github/workflows/sim.yml` runs the full browser sim (every game, plus the chaos checks) weekly (Mondays) and by hand, saved as the `sim-full` artifact. Smoke and sim failures are also written as GitHub annotations (`scripts/lib/annotate.ts`), so they show on the pull request's checks and agents can read them through the API without the job log.
 
 ## Staging
 

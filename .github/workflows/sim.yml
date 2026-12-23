@@ -1,11 +1,11 @@
 name: Full browser sim
 
 # Every game in headless Chromium on TV and phone sizes, with the chaos checks (offline, frozen and
-# half-open connections). Too long for every pull request, so it runs nightly and by hand. Failures
+# half-open connections). Too long for every pull request, so it runs weekly and by hand. Failures
 # show as annotations; screenshots, contact sheets and the report are the `sim-full` artifact.
 on:
   schedule:
-    - cron: '0 9 * * *' # 09:00 UTC, early morning in the US
+    - cron: '0 9 * * 1' # Mondays 09:00 UTC, early morning in the US
   workflow_dispatch:
     inputs:
       games:
