@@ -12,7 +12,8 @@
 //    or an alt (see `normalize` in rules.ts) is refused when it is written.
 //  - Rows from before 2026-12-18 are reworded from the previous pack. Every row added or changed in the
 //    2026-12-18 research pass was checked against its English Wikipedia article (title, answer, fun fact
-//    and that no house fib is also true); facts are in our own words, not copied.
+//    and that no house fib is also true); facts are in our own words, not copied. Rows in the
+//    2026-12-23 block were written from model knowledge and not checked against an article.
 //
 // The articles of the previous pack's sections "Wars, feuds and history's odd moments", "Hoaxes,
 // forgeries and tricks" and "2026-11-29 additions, round 2" belong to Library Liars and are not
@@ -401,6 +402,125 @@ const ROWS: Row[] = [
   ['Reebok', 'Reebok’s name is the Afrikaans word for a kind of African ___.', 'antelope', ['vulture', 'beetle', 'warthog'], 'The founders’ grandson found the word in a dictionary he won in a sprint race.', ['rhebok', 'grey rhebok']],
   ['Yahoo', 'The name Yahoo is said to stand for “Yet Another Hierarchically Organized ___”.', 'Oracle', ['Operator', 'Optimizer', 'Observer']],
   ['Jenga', 'The name of the game Jenga comes from a Swahili word meaning “to ___”.', 'build', ['stack', 'topple', 'balance'], undefined, ['construct', 'build or construct']],
+  // ---- 2026-12-23 additions: written from model knowledge, not checked against an article; worth a spot-check ----
+  // Words and where they come from
+  ['Avocado', 'The word “avocado” comes from a Nahuatl word that also meant ___.', 'testicle', ['green butter', 'soft stone', 'tree egg'], 'The fruit hangs in pairs on the tree.', ['testicles']],
+  ['Disaster', 'The word “disaster” comes from Italian and Latin for an ill-fated ___.', 'star', ['harvest', 'storm', 'voyage'], 'People blamed bad luck on the position of the planets.', ['stars']],
+  ['Window', 'The word “window” comes from Old Norse for “wind ___”.', 'eye', ['hole', 'door', 'gate'], 'Early windows were unglazed holes in the roof.', ['eyes']],
+  ['Nightmare', 'The “mare” in “nightmare” was once a ___ believed to sit on sleepers’ chests.', 'evil spirit', ['female horse', 'black cat', 'sea serpent'], undefined, ['spirit', 'demon', 'goblin', 'evil goblin']],
+  ['Quarantine', 'The word “quarantine” comes from the Venetian for “___ days”.', 'forty', ['ten', 'thirty', 'one hundred'], 'Ships had to wait offshore before passengers could land.', ['40']],
+  ['Sabotage', 'The word “sabotage” comes from the French “sabot”, a kind of ___.', 'wooden shoe', ['hammer', 'iron bar', 'grain sack'], undefined, ['clog', 'clogs', 'shoe', 'wooden clog', 'wooden shoes']],
+  ['Mortgage', 'The word “mortgage” comes from Old French for “___ pledge”.', 'death', ['house', 'silver', 'stone'], 'The pledge “dies” when the debt is paid or the payments stop.', ['dead']],
+  ['Clue', 'A “clue” was originally a ball of ___, like the one Theseus followed out of the labyrinth.', 'thread', ['clay', 'wax', 'glass'], undefined, ['yarn', 'string', 'wool', 'twine']],
+  ['Pumpernickel', 'The name of pumpernickel bread is often explained as old German for a “farting ___”.', 'goblin', ['baker', 'donkey', 'monk'], undefined, ['devil', 'demon', 'imp', 'sprite']],
+  ['Dandelion', 'The name “dandelion” comes from the French for a lion’s ___.', 'tooth', ['mane', 'claw', 'tail'], 'It refers to the jagged leaves.', ['teeth']],
+  ['Robot', 'The word “robot” comes from a Czech word meaning ___.', 'forced labour', ['iron man', 'clockwork', 'puppet'], 'It was first used in a 1920 play by Karel Čapek.', ['forced labor', 'drudgery', 'serf labour', 'serf labor', 'forced work', 'hard work']],
+  ['OK', 'The word “OK” is thought to have started as a jokey spelling of “oll ___”.', 'korrect', ['kaput', 'klear', 'kosher'], 'It caught on in Boston newspapers in 1839.', ['correct']],
+  ['Shampoo', 'The word “shampoo” comes from a Hindi word meaning to ___.', 'knead', ['bathe', 'perfume', 'rinse'], 'It first meant a massage in England.', ['massage', 'press', 'squeeze']],
+  ['Tycoon', 'The word “tycoon” comes from a Japanese title meaning ___.', 'great lord', ['rich merchant', 'ship owner', 'tea master'], 'Foreigners used it for the shogun.', ['great prince', 'lord', 'great ruler', 'shogun']],
+  ['Leotard', 'The leotard is named after Jules Léotard, a French ___.', 'trapeze artist', ['ballet teacher', 'tailor', 'swimmer'], 'He also inspired the song “The Daring Young Man on the Flying Trapeze”.', ['acrobat', 'trapeze performer', 'aerialist', 'gymnast']],
+  ['Nicotine', 'Nicotine is named after Jean Nicot, a French ___ who sent tobacco home from Portugal.', 'ambassador', ['doctor', 'sailor', 'monk'], undefined, ['diplomat', 'envoy']],
+  ['Cardigan', 'The cardigan is named after an earl who led the ___.', 'Charge of the Light Brigade', ['Battle of Waterloo', 'Battle of Trafalgar', 'Relief of Mafeking'], 'His officers wore knitted waistcoats in the cold of the Crimea.', ['Light Brigade', 'charge of the Light Brigade']],
+  ['Bluetooth', 'Bluetooth is named after a Viking king who united the tribes of ___.', 'Denmark', ['Iceland', 'Finland', 'Scotland'], 'Its logo joins his initials in runes.', ['Denmark and Norway', 'Danes']],
+  ['Lego', 'The name Lego comes from the Danish words “leg godt”, meaning ___.', 'play well', ['build high', 'little bricks', 'have fun'], undefined, ['play good']],
+  ['Google', 'Before it was called Google, the search engine was called ___.', 'BackRub', ['Findex', 'SearchStar', 'LinkLoop'], 'It looked at the links pointing back to a page.', ['Back Rub']],
+  ['Twitter', 'Twitter’s working name when it started in 2006 was ___.', 'twttr', ['Chirpr', 'Statusly', 'Blurt'], 'Five-letter text codes were popular for short messages.'],
+  ['Amazon (company)', 'Jeff Bezos first wanted to call Amazon ___.', 'Cadabra', ['Bookworld', 'Abacus', 'Megastore'], 'A lawyer misheard it as “cadaver”.'],
+
+  // Animals
+  ['Owl', 'A group of owls is called a ___.', 'parliament', ['council', 'court', 'hoot']],
+  ['Crow', 'A group of crows is called a ___.', 'murder', ['shadow', 'cackle', 'gloom']],
+  ['Flamingo', 'A group of flamingos is called a ___.', 'flamboyance', ['blush', 'parade', 'sashay'], 'They get their pink colour from the algae and shrimp they eat.', ['stand', 'colony']],
+  ['Rhinoceros', 'A group of rhinos is called a ___.', 'crash', ['thunder', 'stomp', 'rumble']],
+  ['Giraffe', 'A group of giraffes is called a ___.', 'tower', ['steeple', 'spire', 'lookout'], undefined, ['journey']],
+  ['Puffin', 'A baby puffin is called a ___.', 'puffling', ['puffkin', 'pufflet', 'tufty'], undefined, ['pufflings']],
+  ['Donkey', 'A female donkey is called a ___.', 'jenny', ['molly', 'hinny', 'nell'], 'A male donkey is a jack.', ['jennet']],
+  ['Wombat', 'Wombats are famous for droppings shaped like ___.', 'cubes', ['stars', 'rings', 'flat discs'], 'They use them to mark their territory on rocks and logs.', ['cube', 'cube shapes', 'dice', 'squares']],
+  ['Sloth', 'Sloths climb down from their trees about once a week, mainly to ___.', 'go to the toilet', ['drink water', 'eat clay', 'find a mate'], 'It is the riskiest part of their week.', ['poop', 'poo', 'defecate', 'relieve themselves', 'go to the bathroom', 'go to the loo']],
+  ['Octopus', 'An octopus has ___ hearts.', 'three', ['two', 'four', 'five'], 'Its blood is blue.', ['3']],
+  ['Koala', 'Koalas have ___ so like ours that they could confuse a crime scene.', 'fingerprints', ['footprints', 'teeth marks', 'voices'], undefined, ['fingerprint', 'prints', 'finger prints']],
+  ['Shrimp', 'A shrimp’s heart is in its ___.', 'head', ['tail', 'legs', 'back']],
+  ['Butterfly', 'Butterflies taste with their ___.', 'feet', ['wings', 'eyes', 'scales'], undefined, ['foot', 'legs']],
+  ['Hummingbird', 'Hummingbirds are the only birds that can fly ___ for long.', 'backwards', ['in circles', 'in their sleep', 'with eyes shut'], undefined, ['backward', 'in reverse']],
+  ['Axolotl', 'The axolotl can regrow its legs, its tail and even parts of its ___.', 'brain', ['shell', 'beak', 'horns'], undefined, ['heart', 'spinal cord', 'eyes']],
+  ['Narwhal', 'A narwhal’s long spiral tusk is really a ___.', 'tooth', ['horn', 'nose bone', 'fin'], 'It can be up to 3 metres long.', ['canine', 'canine tooth', 'teeth']],
+  ['Pigeon', 'In one experiment, pigeons learned to tell paintings by Monet from paintings by ___.', 'Picasso', ['Van Gogh', 'Rembrandt', 'Dalí']],
+  ['Rat', 'Rats make a squeaky laughing sound when they are ___.', 'tickled', ['frightened', 'fed cheese', 'asleep'], 'The sound is too high for people to hear.', ['tickle', 'being tickled']],
+  ['Owl', 'Owls cannot move their ___ in their sockets, so they turn their heads instead.', 'eyes', ['ears', 'beaks', 'tongues'], undefined, ['eyeballs', 'eye']],
+  ['Waggle dance', 'Honeybees tell each other where to find flowers by doing a ___.', 'waggle dance', ['buzz code', 'humming song', 'wing flash'], undefined, ['dance', 'waggle', 'wiggle dance']],
+  ['Tardigrade', 'Tardigrades, tiny animals that can survive in space, are nicknamed water ___.', 'bears', ['mites', 'fleas', 'worms'], undefined, ['bear', 'moss piglets']],
+  ['Cat', 'Cats sweat mainly through their ___.', 'paws', ['ears', 'noses', 'tails'], undefined, ['paw pads', 'feet', 'pads', 'paw']],
+  ['Goat', 'A goat’s pupils are shaped like ___.', 'rectangles', ['stars', 'hearts', 'circles'], 'The shape gives them a wide view to spot predators.', ['rectangle', 'horizontal slits', 'slits', 'bars', 'rectangular']],
+  ['Dingo Fence', 'Australia’s Dingo Fence, one of the longest fences in the world, was built to protect ___.', 'sheep', ['kangaroos', 'crops', 'towns'], undefined, ['sheep flocks', 'flocks', 'livestock']],
+  ['Lake Natron', 'Birds that die in Tanzania’s Lake Natron can end up looking ___.', 'turned to stone', ['bleached pink', 'frozen solid', 'gold-plated'], 'The water is very salty and alkaline.', ['like stone', 'petrified', 'calcified', 'like statues', 'mummified']],
+
+  // Places
+  ['Unicorn', 'Scotland’s official national animal is the ___.', 'unicorn', ['red stag', 'golden eagle', 'Highland cow'], undefined, ['unicorns']],
+  ['Pitch Lake', 'Pitch Lake in Trinidad is the world’s largest natural deposit of ___.', 'asphalt', ['salt', 'sulphur', 'mercury'], undefined, ['tar', 'bitumen']],
+  ['Lake Baikal', 'Siberia’s Lake Baikal holds about a ___ of the world’s unfrozen fresh water.', 'fifth', ['tenth', 'third', 'half'], undefined, ['one fifth', '20 percent', '20%', 'a fifth']],
+  ['Vatican City', 'Cash machines in Vatican City offer instructions in ___.', 'Latin', ['Esperanto', 'Ancient Greek', 'Aramaic']],
+  ['Iceland', 'Iceland is one of the few places on Earth with no ___.', 'mosquitoes', ['spiders', 'flies', 'moths'], undefined, ['mosquitos', 'mosquito']],
+  ['Russia', 'Russia stretches across ___ time zones.', 'eleven', ['seven', 'nine', 'thirteen'], undefined, ['11']],
+  ['Gross National Happiness', 'Bhutan measures its progress by Gross National ___.', 'Happiness', ['Wellbeing', 'Harmony', 'Contentment']],
+  ['Venice', 'Much of Venice stands on millions of wooden ___ driven into the mud.', 'piles', ['rafts', 'barrels', 'boats'], 'Without air in the mud, the wood hardly rots.', ['stakes', 'poles', 'posts', 'pilings', 'piles of wood']],
+  ['Statue of Liberty', 'When it was new, the Statue of Liberty was a shiny ___ colour.', 'copper', ['gold', 'silver', 'white'], 'It turned green over about 30 years.', ['copper brown', 'brown', 'reddish brown', 'penny']],
+  ['Big Ben', 'Strictly, Big Ben is the name of the great ___ inside the clock tower.', 'bell', ['clock face', 'pendulum', 'staircase'], undefined, ['great bell']],
+  ['Leaning Tower of Pisa', 'Building the Leaning Tower of Pisa took about ___ years.', '200', ['15', '60', '350'], 'Wars kept interrupting the work.', ['199', 'two hundred', 'nearly 200', 'about 200']],
+  ['Great Wall of China', 'Some mortar in the Great Wall of China was made with sticky ___.', 'rice', ['clay', 'egg whites', 'honey'], undefined, ['sticky rice', 'rice flour', 'glutinous rice']],
+  ['Eiffel Tower', 'The Eiffel Tower was only meant to stand for ___ years.', 'twenty', ['five', 'fifty', 'one hundred'], 'It was saved because it was useful as a radio mast.', ['20']],
+  ['Run (island)', 'In 1667 the Dutch kept the tiny nutmeg island of Run and gave England ___.', 'Manhattan', ['Ceylon', 'Java', 'Barbados'], undefined, ['New Amsterdam', 'New York']],
+  ['Glass Beach', 'California’s Glass Beach is covered in smooth glass because it used to be a ___.', 'rubbish dump', ['bottle factory', 'shipwreck site', 'lightning field'], undefined, ['dump', 'garbage dump', 'landfill', 'trash dump', 'dumping ground', 'tip']],
+
+  // Food and drink
+  ['Carrot', 'Before orange carrots became common, most carrots were purple or ___.', 'yellow', ['blue', 'green', 'grey'], undefined, ['white']],
+  ['Peanut', 'Peanuts are not really nuts. They are ___.', 'legumes', ['palm seeds', 'roots', 'grasses'], 'They grow underground in pods.', ['legume', 'beans', 'pulses', 'peas']],
+  ['Strawberry', 'Botanically, strawberries are not berries, but ___ are.', 'bananas', ['raspberries', 'cherries', 'plums'], undefined, ['banana', 'grapes', 'tomatoes', 'avocados']],
+  ['Fredric Baur', 'The chemist who designed the tube for a famous brand of stacked crisps asked for his ashes to be buried in ___.', 'a Pringles can', ['a cereal box', 'a biscuit tin', 'a soup can'], 'His children stopped at a pharmacy on the way to the funeral to buy one.', ['Pringles can', 'Pringles tube', 'a Pringles tube', 'Pringles']],
+  ['Cacao bean', 'The Aztecs used cacao beans as ___.', 'money', ['jewellery', 'dice', 'paint'], undefined, ['currency', 'cash', 'coins']],
+  ['Pineapple', 'A pineapple plant takes about ___ years to grow one pineapple.', 'two', ['five', 'seven', 'ten'], undefined, ['2', 'two years', '18 months']],
+  ['Cashew', 'Each cashew nut grows hanging from the bottom of a fruit called the cashew ___.', 'apple', ['pear', 'plum', 'bell'], undefined, ['cashew apple']],
+  ['Kipferl', 'The croissant is thought to descend from an Austrian pastry called the ___.', 'kipferl', ['strudel', 'brezel', 'krapfen'], undefined, ['kipfel']],
+  ['Wasabi', 'Most “wasabi” served outside Japan is really coloured ___.', 'horseradish', ['mustard', 'ginger', 'green radish'], 'Real wasabi is expensive and loses its taste quickly.', ['horseradish and mustard']],
+  ['Scoville scale', 'The heat of chilli peppers is measured in ___ units.', 'Scoville', ['Heinz', 'Capsa', 'Pepperell'], undefined, ['Scoville heat']],
+  ['Cochineal', 'The red food colouring cochineal is made from crushed ___.', 'insects', ['beetroot', 'red clay', 'rose petals'], undefined, ['bugs', 'scale insects', 'beetles', 'cochineal insects']],
+  ['Tyrian purple', 'Ancient Rome’s royal purple dye came from ___.', 'sea snails', ['beetles', 'berries', 'octopus ink'], 'It took thousands of snails to dye one robe.', ['snails', 'murex', 'shellfish', 'sea snail']],
+  ['Samsung', 'Samsung started out in 1938 selling dried fish and ___.', 'noodles', ['rice', 'tea', 'silk'], undefined, ['groceries']],
+  ['Nintendo', 'Nintendo was founded in 1889 to make ___.', 'playing cards', ['clocks', 'umbrellas', 'toy trains'], undefined, ['cards', 'hanafuda', 'hanafuda cards']],
+
+  // Science, space and tech
+  ['Venus', 'A single day on Venus lasts longer than its ___.', 'year', ['summer', 'moon’s orbit', 'eclipse season'], undefined, ['year on Venus', 'whole year']],
+  ['Saturn', 'Saturn is so light for its size that it would ___ in a big enough bathtub.', 'float', ['melt', 'dissolve', 'freeze'], undefined, ['float on water']],
+  ['Mpemba effect', 'Hot water sometimes freezes faster than cold, an effect named after a Tanzanian ___.', 'schoolboy', ['chemist', 'fisherman', 'chef'], 'He noticed it while making ice cream at school.', ['student', 'pupil', 'boy', 'schoolchild', 'teenager']],
+  ['Lightning', 'A bolt of lightning can be about five times hotter than the surface of the ___.', 'Sun', ['Moon', 'lava', 'Venus'], undefined, ['sun']],
+  ['eBay', 'The first item sold on eBay was a broken ___.', 'laser pointer', ['calculator', 'Game Boy', 'fax machine'], 'The buyer said he collected broken laser pointers.', ['laserpointer']],
+  ['First YouTube video', 'The first video uploaded to YouTube was filmed at a ___.', 'zoo', ['beach', 'skate park', 'birthday party'], 'It is called “Me at the zoo”.', ['San Diego Zoo']],
+  ['Ahoy-hoy', 'Alexander Graham Bell suggested answering the telephone by saying “___”.', 'ahoy', ['hark', 'greetings', 'well met'], 'Thomas Edison’s “hello” won.', ['ahoy-hoy', 'ahoy hoy']],
+  ['Fax', 'The first fax machine was invented before the ___.', 'telephone', ['steam engine', 'railway', 'camera'], 'Alexander Bain patented his design in 1843.', ['phone']],
+  ['Woolly mammoth', 'The last woolly mammoths were still alive when the Egyptians built the ___.', 'pyramids', ['Roman roads', 'Great Wall', 'Parthenon'], 'They survived on Wrangel Island until about 4,000 years ago.', ['pyramid', 'Great Pyramid', 'Great Pyramid of Giza', 'Giza pyramids']],
+  ['Cleopatra', 'Cleopatra lived closer in time to the first Moon landing than to the building of the ___.', 'Great Pyramid', ['Colosseum', 'Parthenon', 'Great Wall'], undefined, ['pyramids', 'Great Pyramid of Giza', 'pyramid']],
+  ['University of Oxford', 'The University of Oxford is older than the ___.', 'Aztec Empire', ['Colosseum', 'Great Wall', 'Stonehenge'], 'Teaching there began around 1096.', ['Aztecs', 'Aztec civilisation', 'Tenochtitlan', 'Aztec civilization']],
+
+  // Sport
+  ['Golf ball', 'Golf balls have dimples because they help the ball ___.', 'fly farther', ['roll straighter', 'float', 'spin less'], undefined, ['go farther', 'go further', 'fly further', 'travel farther', 'travel further']],
+  ['Ancient Olympic Games', 'At the ancient Olympic Games, athletes competed ___.', 'naked', ['in armour', 'in togas', 'in pairs'], undefined, ['nude', 'in the nude', 'without clothes', 'with no clothes']],
+  ['Basketball', 'The first basketball hoops were ___ baskets.', 'peach', ['apple', 'fishing', 'laundry'], 'Someone had to climb up to get the ball out.', ['peach baskets', 'fruit']],
+  ['Shuttlecock', 'Top badminton shuttlecocks are made with ___ feathers.', 'goose', ['chicken', 'swan', 'turkey'], undefined, ['duck', 'goose feathers']],
+  ['Marathon', 'The marathon is 26.2 miles because of a request from the ___ at the 1908 London Olympics.', 'royal family', ['weather', 'Thames', 'track size'], 'The race started at Windsor Castle and ended in front of the royal box.', ['royals', 'royal box', 'king', 'queen', 'princess', 'Queen Alexandra', 'King Edward VII']],
+  ['Hockey puck', 'Ice hockey pucks are frozen before games so they don’t ___.', 'bounce', ['crack', 'melt', 'squeak'], undefined, ['bounce as much', 'bounce too much']],
+  ['Abraham Lincoln', 'Abraham Lincoln is in the National ___ Hall of Fame.', 'Wrestling', ['Boxing', 'Chess', 'Rowing'], 'He lost only one of about 300 matches, the story goes.'],
+
+  // People and history
+  ['Napoleon', 'Napoleon was once attacked by a horde of ___ at a hunting party.', 'rabbits', ['geese', 'bees', 'goats'], 'They had been bought from a farmer and were tame, so they ran at him.', ['bunnies', 'rabbit']],
+  ['Henry III', 'King Henry III’s polar bear, kept at the Tower of London, was allowed to fish in the ___.', 'Thames', ['moat', 'royal pond', 'sea'], 'The sheriffs of London had to pay for its chain and muzzle.', ['River Thames']],
+  ['Ludwig van Beethoven', 'Beethoven is said to have counted out exactly ___ coffee beans per cup.', 'sixty', ['twenty', 'forty', 'one hundred'], undefined, ['60']],
+  ['Wolfgang Amadeus Mozart', 'Mozart had a pet ___ that could sing part of one of his piano concertos.', 'starling', ['canary', 'parrot', 'nightingale'], 'He held a funeral for it when it died.', ['common starling']],
+  ['William Shakespeare', 'In his will, Shakespeare left his wife his “second-best ___”.', 'bed', ['chair', 'horse', 'coat'], undefined, ['bed with the furniture']],
+  ['Charles Dickens', 'Charles Dickens is said to have slept facing ___ for good luck.', 'north', ['south', 'east', 'the door'], undefined, ['northward', 'northwards']],
+  ['Agatha Christie', 'Agatha Christie learned about poisons while working in a ___.', 'pharmacy', ['morgue', 'prison', 'perfume shop'], 'Poison shows up in many of her books.', ['dispensary', 'hospital dispensary', 'chemist', 'chemist’s shop', 'hospital pharmacy']],
+  ['Green Eggs and Ham', 'Dr. Seuss wrote Green Eggs and Ham using only ___ different words.', 'fifty', ['twenty', 'one hundred', 'seventy-five'], 'His publisher bet him he couldn’t.', ['50']],
+  ['Hemingway House', 'Many of the cats at Ernest Hemingway’s house in Key West have ___ toes on a paw.', 'six', ['four', 'three', 'two'], undefined, ['6', 'extra']],
+  ['Calvin Coolidge', 'President Calvin Coolidge kept a pet ___ named Rebecca at the White House.', 'raccoon', ['goat', 'opossum', 'badger'], 'She was sent to be eaten at Thanksgiving, but he kept her instead.', ['racoon']],
+  ['Ancient Egyptian cats', 'Ancient Egyptians shaved off their ___ to mourn a family cat.', 'eyebrows', ['hair', 'beards', 'eyelashes'], undefined, ['eyebrow', 'brows']],
 ];
 
 export const QUESTIONS: readonly Question[] = ROWS.map(([article, prompt, answer, fibs, fact, alts], i) => {
