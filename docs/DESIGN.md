@@ -248,7 +248,8 @@ Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "
 
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
 one-line manifest tagline, both large enough to read from the couch, and the settings. The steps
-are not on it: they are behind the info button in the top corner, and on the curtain before the game.
+are not on it: they are on the curtain before the game and in How to play on every phone. The TV has
+no info button (owner decision): its sheet would cover the screen everyone is watching.
 Every phone, the remote's included, has How to play in its Next up card; on the host's or remote's
 phone that card also holds the game's settings to change.
 
