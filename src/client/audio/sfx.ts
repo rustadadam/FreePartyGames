@@ -110,7 +110,7 @@ class Sfx {
     } catch {
       return; // an odd browser rejecting a parameter must never break the room
     }
-    if (recipe.duck) duck(recipe.duck, 0.3, t - ctx.currentTime);
+    if (recipe.duck) duck(recipe.duck, undefined, t - ctx.currentTime);
   }
 
   /**

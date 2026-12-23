@@ -660,9 +660,18 @@ panel opens upward. The sound switches are on by default and saved on that devic
 `fpg:sfx`, `fpg:voices`), so choices made in the lobby carry into games. Game settings live in the room, not on
 the device: see **Game settings** in `docs/ADDING_A_GAME.md`.
 
-**Ducking.** Music and effects share one `AudioContext` (`src/client/audio/engine.ts`). A big
-stinger (`start`, `fanfare`, a game's verdict sting) drops the music to 30% for the length of the
-sting, then brings it back over half a second.
+**Two audio contexts** (`src/client/audio/engine.ts`). Music plays through its own, with a long
+output buffer (`latencyHint: 'playback'`), so a busy or slow TV doesn't drop beats. Effects, clips
+and game synths keep a short one so they land on time. Keep them apart: connect nothing but music
+to `musicCtx()`.
+
+**Music loop and changes** (`music.ts`). A song starts again where it stops being audible (measured
+from the file, -40 dBFS), not where the file ends. A new song is at full level in 0.2 s while the
+old one fades over 1.5 s.
+
+**Ducking.** A big stinger (`start`, `fanfare`, a game's verdict sting) drops the music to half for
+the length of the sting, and a spoken line to 45% while it lasts: down in 0.15 s, back over 0.6 s.
+A new duck never cuts short or lifts one still holding.
 
 **Shared cues** (`sfx.play(name)`; the shell and kit already fire the ones marked *auto*):
 

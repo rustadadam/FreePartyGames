@@ -8,12 +8,13 @@
 // Each song is downloaded once and played from a blob URL: Cloudflare's static assets ignore
 // HTTP Range requests, which Safari needs to play a plain <audio src>. Two players crossfade
 // between songs and across each song's loop point, through Web Audio gain nodes because iOS
-// ignores HTMLAudioElement.volume. The decks feed the shared engine's music bus, which sound
-// effects duck under big stingers (engine.ts).
+// ignores HTMLAudioElement.volume. A loop starts again where the song stops being audible, not where
+// the file ends (songs end in a few seconds of near silence). The decks feed the engine's music bus,
+// in a context of its own, which effects and spoken lines duck (engine.ts).
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
 import { byFileName } from '../globUrls';
-import { audioCtx, bindUnlock, musicOut } from './engine';
+import { audibleEnd, bindUnlock, musicCtx, musicOut } from './engine';
 
 const FILES = import.meta.glob('../../../songs/*.mp3', { eager: true, query: '?url', import: 'default' }) as Record<
   string,
@@ -35,7 +36,13 @@ export function songFor(key: string): string | null {
 }
 
 const VOLUME = 0.5;
+/** A song leaving fades out over this; a song arriving is up at once, so its opening is heard. */
 const FADE_S = 1.5;
+const FADE_IN_S = 0.2;
+/** The near silence a song is assumed to end in until its audio has been measured. */
+const TAIL_S = 3;
+/** `timeupdate` comes about this often: loop this much early rather than late. */
+const JOIN_S = 0.25;
 const STORE_KEY = 'fpg:music';
 
 interface Deck {
@@ -63,6 +70,8 @@ class Music {
   /** The game is paused: no deck plays. */
   private held = false;
   private blobs = new Map<string, Promise<string>>();
+  /** Where each downloaded song stops being audible, in seconds. */
+  private ends = new Map<string, number>();
   private listeners = new Set<() => void>();
   state: MusicState = { wanted: false, enabled: readEnabled(), blocked: false };
 
@@ -121,6 +130,7 @@ class Music {
       for (const d of this.decks) this.fadeOut(d);
       return;
     }
+    musicCtx(); // made now, so the first tap can start it
     bindUnlock(() => this.unlock());
     void this.switchTo(this.url);
   }
@@ -151,7 +161,7 @@ class Music {
       await deck.el.play();
       if (this.held) return deck.el.pause();
       if (deck !== this.decks[this.live]) return; // replaced while starting: it is fading out
-      const ctx = audioCtx();
+      const ctx = musicCtx();
       if (ctx && ctx.state !== 'running') await ctx.resume().catch(() => {});
       const running = !ctx || ctx.state === 'running';
       this.set({ blocked: !running });
@@ -161,18 +171,19 @@ class Music {
     }
   }
 
-  /** Near the end of the song, start it again on the other deck so the loop never gaps. */
+  /** Where the song goes quiet, start it again on the other deck so the loop never gaps. */
   private nearEnd(i: number): void {
     const deck = this.decks[i];
     if (i !== this.live || this.crossing || !this.url || !deck) return;
-    const left = deck.el.duration - deck.el.currentTime;
-    if (!Number.isFinite(left) || left > FADE_S) return;
+    const end = (deck.url ? this.ends.get(deck.url) : undefined) ?? deck.el.duration - TAIL_S;
+    const left = end - deck.el.currentTime;
+    if (!Number.isFinite(left) || left > JOIN_S) return;
     this.crossing = true;
     void this.switchTo(this.url).finally(() => (this.crossing = false));
   }
 
   private fadeIn(deck: Deck): void {
-    const ctx = audioCtx();
+    const ctx = musicCtx();
     if (!deck.gain || !ctx) {
       deck.el.volume = VOLUME;
       return;
@@ -181,12 +192,12 @@ class Music {
     const now = ctx.currentTime;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(VOLUME, now + FADE_S);
+    g.linearRampToValueAtTime(VOLUME, now + FADE_IN_S);
   }
 
   private fadeOut(deck: Deck): void {
     const gen = deck.gen;
-    const ctx = audioCtx();
+    const ctx = musicCtx();
     if (deck.gain && ctx) {
       const g = deck.gain.gain;
       const now = ctx.currentTime;
@@ -206,7 +217,7 @@ class Music {
     el.preload = 'auto';
     el.addEventListener('timeupdate', () => this.nearEnd(i));
     let gain: GainNode | null = null;
-    const ctx = audioCtx();
+    const ctx = musicCtx();
     const out = musicOut();
     if (ctx && out) {
       gain = ctx.createGain();
@@ -228,11 +239,24 @@ class Music {
           if (!r.ok) throw new Error(`song ${r.status}`);
           return r.blob();
         })
-        .then((b) => URL.createObjectURL(b));
+        .then((b) => {
+          void this.measure(url, b);
+          return URL.createObjectURL(b);
+        });
       p.catch(() => this.blobs.delete(url)); // let a later switch retry
       this.blobs.set(url, p);
     }
     return p;
+  }
+
+  /** Decodes the song once to find where it goes quiet. Failing that, TAIL_S stands in. */
+  private async measure(url: string, song: Blob): Promise<void> {
+    try {
+      const audio = await musicCtx()?.decodeAudioData(await song.arrayBuffer());
+      if (audio) this.ends.set(url, audibleEnd(audio.getChannelData(0), audio.sampleRate));
+    } catch {
+      /* an odd browser or codec: the loop still works */
+    }
   }
 }
 

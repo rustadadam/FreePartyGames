@@ -1,15 +1,16 @@
-// The page's one AudioContext, shared by music, sound effects and any game synth.
+// The page's two AudioContexts. Music has its own with a long output buffer, so a busy or slow
+// device doesn't drop beats; effects, clips and game synths keep a short one, so they land on time.
 //
-//   music decks -> musicBus --\
-//                              +-> destination
-//   effects ----> sfxBus ----/      (sfxBus runs through a gentle compressor)
+//   music decks -> musicBus ------> destination      (musicCtx, latencyHint 'playback')
+//   effects ----> sfxBus ---------> destination      (audioCtx, 'interactive', through a gentle compressor)
 //
-// Ducking lowers musicBus for a moment under a big stinger. Browsers only start audio inside a
-// user gesture, so bindUnlock() resumes the context on the first tap or key press anywhere.
+// Ducking lowers musicBus for a moment under a big stinger or a spoken line. Browsers only start
+// audio inside a user gesture, so bindUnlock() resumes both on the first tap or key press anywhere.
 
 type AudioCtor = typeof AudioContext;
 
 let ctx: AudioContext | null = null;
+let songs: AudioContext | null = null;
 let musicBus: GainNode | null = null;
 let sfxBus: GainNode | null = null;
 let noise: AudioBuffer | null = null;
@@ -19,16 +20,18 @@ const unlockFns = new Set<() => void>();
 /** Effects sit a little under the music's 0.5 so stingers pop without blasting. */
 const SFX_LEVEL = 0.55;
 
-/** The shared context, created on first use. Null where Web Audio is missing. */
-export function audioCtx(): AudioContext | null {
-  if (ctx) return ctx;
+function newContext(latencyHint: AudioContextLatencyCategory): AudioContext | null {
   if (typeof window === 'undefined') return null;
   const w = window as unknown as { AudioContext?: AudioCtor; webkitAudioContext?: AudioCtor };
   const Ctor = w.AudioContext ?? w.webkitAudioContext;
-  if (!Ctor) return null;
-  ctx = new Ctor({ latencyHint: 'interactive' });
-  musicBus = ctx.createGain();
-  musicBus.connect(ctx.destination);
+  return Ctor ? new Ctor({ latencyHint }) : null;
+}
+
+/** The context for effects, created on first use. Null where Web Audio is missing. */
+export function audioCtx(): AudioContext | null {
+  if (ctx) return ctx;
+  ctx = newContext('interactive');
+  if (!ctx) return null;
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14;
   comp.ratio.value = 4;
@@ -39,13 +42,23 @@ export function audioCtx(): AudioContext | null {
   return ctx;
 }
 
+/** The music's own context, created on first use (only the device that plays music needs it). */
+export function musicCtx(): AudioContext | null {
+  if (songs) return songs;
+  songs = newContext('playback');
+  if (!songs) return null;
+  musicBus = songs.createGain();
+  musicBus.connect(songs.destination);
+  return songs;
+}
+
 export function running(): boolean {
   return ctx?.state === 'running';
 }
 
 /** Where music decks connect (ducked under stingers). */
 export function musicOut(): AudioNode | null {
-  return audioCtx() ? musicBus : null;
+  return musicCtx() ? musicBus : null;
 }
 
 /** Where sound effects connect. */
@@ -69,25 +82,59 @@ export function noiseBuffer(): AudioBuffer | null {
   return noise;
 }
 
-/**
- * Drops the music to `depth` (0..1) in 40 ms, holds it for `holdS` seconds, then brings it back
- * over half a second. A newer duck replaces one in progress.
- */
-export function duck(holdS: number, depth = 0.3, delayS = 0): void {
-  if (!ctx || !musicBus) return;
-  const g = musicBus.gain;
-  const t = ctx.currentTime + delayS;
-  g.cancelScheduledValues(ctx.currentTime);
-  g.setValueAtTime(g.value, ctx.currentTime);
-  g.linearRampToValueAtTime(Math.min(g.value, depth), t + 0.04);
-  g.setValueAtTime(depth, t + 0.04 + holdS);
-  g.linearRampToValueAtTime(1, t + 0.54 + holdS);
+/** A dip's edges: quick enough to make room, slow enough not to sound like a missed beat. */
+const DUCK_ATTACK_S = 0.15;
+const DUCK_RELEASE_S = 0.6;
+/** How far a stinger drops the music (a spoken line asks for its own depth). */
+const DUCK_DEPTH = 0.5;
+
+export interface Duck {
+  /** Music context time the music starts coming back. */
+  until: number;
+  /** Its level until then, 0..1. */
+  depth: number;
 }
 
-/** Resume inside a gesture. The silent blip is what finally unlocks iOS Safari. */
-export function unlock(): void {
-  const c = audioCtx();
-  if (!c) return;
+/** A duck still holding at `at` is never cut short or made shallower by a newer one. */
+export function mergeDuck(held: Duck | null, next: Duck, at: number): Duck {
+  if (!held || held.until <= at) return next;
+  return { until: Math.max(held.until, next.until), depth: Math.min(held.depth, next.depth) };
+}
+
+let ducked: Duck | null = null;
+
+/**
+ * Drops the music to `depth` for `holdS` seconds, starting `delayS` from now, then brings it back.
+ * Overlapping ducks add up (mergeDuck).
+ */
+export function duck(holdS: number, depth = DUCK_DEPTH, delayS = 0): void {
+  if (!songs || !musicBus) return;
+  const g = musicBus.gain;
+  const now = songs.currentTime;
+  const start = now + delayS;
+  ducked = mergeDuck(ducked, { until: start + DUCK_ATTACK_S + holdS, depth }, now);
+  g.cancelScheduledValues(now);
+  g.setValueAtTime(g.value, now);
+  g.setValueAtTime(g.value, start); // a delayed duck waits for its sound
+  g.linearRampToValueAtTime(ducked.depth, start + DUCK_ATTACK_S);
+  g.setValueAtTime(ducked.depth, ducked.until);
+  g.linearRampToValueAtTime(1, ducked.until + DUCK_RELEASE_S);
+}
+
+/** Seconds into a song where its audible part ends: the end of the last 50 ms above -40 dBFS. */
+export function audibleEnd(samples: Float32Array, rate: number): number {
+  const size = Math.round(rate * 0.05);
+  for (let end = samples.length; end > 0; end -= size) {
+    const from = Math.max(0, end - size);
+    let power = 0;
+    for (let i = from; i < end; i++) power += samples[i] * samples[i];
+    if (power / (end - from) > 1e-4) return end / rate;
+  }
+  return samples.length / rate; // silent all through: nothing to cut
+}
+
+/** Resumes a context inside a gesture. The silent blip is what finally unlocks iOS Safari. */
+function wake(c: AudioContext): void {
   if (c.state !== 'running') void c.resume().then(() => unlockFns.forEach((fn) => fn()), () => {});
   const o = c.createOscillator();
   const g = c.createGain();
@@ -95,6 +142,13 @@ export function unlock(): void {
   o.connect(g).connect(c.destination);
   o.start();
   o.stop(c.currentTime + 0.01);
+}
+
+export function unlock(): void {
+  const c = audioCtx();
+  if (!c) return;
+  wake(c);
+  if (songs) wake(songs);
   unlockFns.forEach((fn) => fn());
 }
 
