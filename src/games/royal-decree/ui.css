@@ -332,15 +332,12 @@
 }
 
 /* ---- duel ---- */
+/* The two fighters face off, each in their own half from the start, so neither moves. */
 .rd-reveal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: center;
   justify-items: center;
   text-align: center;
-}
-.rd-royal {
-  font-family: var(--font-display);
-  font-size: var(--t-mega);
-  line-height: 1;
-  color: var(--accent-2);
 }
 .rd-fighter {
   display: grid;
@@ -375,10 +372,8 @@
   height: calc(1.4 * var(--u));
 }
 .rd-screen .rd-reveal {
-  gap: calc(1.5 * var(--u));
-}
-.rd-screen .rd-royal {
-  font-size: calc(12 * var(--u));
+  grid-template-columns: repeat(2, calc(36 * var(--u)));
+  justify-content: center;
 }
 .rd-spots {
   display: flex;

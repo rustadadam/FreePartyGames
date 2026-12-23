@@ -176,14 +176,47 @@
   font-weight: 700;
 }
 
-.rh-ledger-col {
+/* The recap never scrolls. It is exactly as tall as the room it has, the newest card keeps its
+   place on top, and the earlier steps sit in columns below: a step that does not fit moves whole
+   into a further column, off to the side, where it is clipped. So the oldest drop out first, whole
+   (a row shows cut only when there is not room for even one). */
+.rh-phone.rh-phone-ledger {
+  height: var(--fill-h);
+  gap: var(--s2);
+}
+
+.rh-ledger-col,
+.rh-screen-ledger-col {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
+  min-height: 0;
+  overflow: hidden;
+  overflow: clip;
+}
+
+.rh-ledger-col {
   width: 100%;
   flex: 1 1 0;
+}
+
+.rh-ledger-col .rh-ledger-row.is-newest {
+  padding: var(--s3);
+}
+
+.rh-ledger-older {
+  --rh-row-gap: 4px;
+  flex: 0 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  column-count: 1;
+  column-gap: var(--s4);
+  overflow: hidden;
+  overflow: clip;
+}
+
+.rh-ledger-older > .rh-ledger-row {
+  break-inside: avoid;
+  margin-bottom: var(--rh-row-gap);
 }
 
 .rh-ledger-row {
@@ -228,6 +261,64 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s2);
+}
+
+.rh-ledger-bailed.is-crowded {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 4px var(--s2);
+  font-size: var(--t-s);
+}
+
+.rh-ledger-bailed.is-crowded > .eyebrow {
+  grid-column: 1 / -1;
+}
+
+.rh-ledger-bailed.is-crowded .k-chip {
+  gap: 6px;
+}
+
+/* An earlier step, on one line: step, odds, who bailed (faces only), outcome. */
+.rh-ledger-row.is-old {
+  display: grid;
+  grid-template-columns: auto 4.4em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s2);
+  padding: 3px var(--s2);
+  font-size: var(--t-s);
+}
+
+/* One width for "Step 1" to "Step 99", so the odds line up down the list. */
+.rh-ledger-row.is-old .eyebrow {
+  width: calc(7ch + 0.9em);
+}
+
+.rh-ledger-row.is-old .eyebrow,
+.rh-ledger-row.is-old .rh-lede {
+  white-space: nowrap;
+}
+
+.rh-ledger-row.is-old .rh-lede {
+  font-size: var(--t-s);
+}
+
+.rh-ledger-row.is-old .rh-ledger-pct {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-m);
+}
+
+.rh-ledger-row.is-old .rh-ledger-sab {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.rh-ledger-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
 }
 
 @keyframes rh-row-in {
@@ -416,27 +507,64 @@
 }
 
 .rh-screen-ledger-col {
-  width: calc(96 * var(--u));
-  max-width: 92%;
-  max-height: calc(64 * var(--u));
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
+  width: calc(116 * var(--u));
+  max-width: 100%;
+  flex: 0 1 auto;
   gap: calc(1.4 * var(--u));
 }
 
-.rh-screen-ledger-col .rh-ledger-row {
+.rh-screen-ledger-col .rh-ledger-row.is-newest {
   padding: calc(1.6 * var(--u)) calc(2.4 * var(--u));
   gap: calc(1 * var(--u));
   border-width: 2px;
 }
 
-.rh-screen-ledger-col .rh-ledger-pct {
+.rh-screen-ledger-col .is-newest .rh-ledger-pct {
   font-size: var(--t-xl);
 }
 
-.rh-screen-ledger-col .rh-ledger-sab {
+.rh-screen-ledger-col .is-newest .rh-ledger-sab {
   font-size: var(--t-s);
+}
+
+.rh-screen-ledger-col .rh-ledger-bailed.is-crowded {
+  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
+  gap: calc(0.8 * var(--u)) calc(1.4 * var(--u));
+}
+
+.rh-screen-ledger-col .rh-ledger-older {
+  --rh-row-gap: calc(0.8 * var(--u));
+  column-gap: calc(1.4 * var(--u));
+}
+
+.rh-screen-ledger-col .rh-ledger-older.is-two {
+  column-count: 2;
+}
+
+.rh-screen-ledger-col .rh-ledger-row.is-old {
+  grid-template-columns: auto 7.6em minmax(0, 1fr) auto;
+  gap: calc(1.2 * var(--u));
+  padding: calc(0.3 * var(--u)) calc(1.4 * var(--u));
+}
+
+/* A TV has the width to keep sabotage beside the odds, and needs the height. */
+.rh-screen-ledger-col .is-old .rh-ledger-pct {
+  flex-direction: row;
+  align-items: center;
+  gap: calc(0.8 * var(--u));
+}
+
+.rh-screen-ledger-col .is-old .rh-ledger-sab {
+  gap: calc(0.3 * var(--u));
+  font-size: var(--t-s);
+}
+
+.rh-screen-ledger-col .is-old .rh-ledger-faces {
+  gap: calc(0.4 * var(--u));
+}
+
+.rh-screen-stage:has(> .rh-screen-ledger-col) {
+  gap: calc(2 * var(--u));
 }
 
 .rh-screen-circle-row {
@@ -471,5 +599,15 @@
 @media (orientation: landscape) and (max-height: 520px) {
   .rh-status-card {
     padding: var(--s3);
+  }
+
+  /* A phone held sideways gives the recap the whole height under the header. */
+  .rh-phone-ledger > .rh-lede,
+  .rh-phone-ledger > .k-rounds {
+    display: none;
+  }
+
+  .rh-ledger-col .rh-ledger-older {
+    column-count: 2;
   }
 }

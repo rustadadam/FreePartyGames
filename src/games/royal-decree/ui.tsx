@@ -448,14 +448,50 @@ const PRACTICE_SPELLING: Puzzle = {
   spell: 'word',
 };
 
+/** Whether this player shook when they last got through the rehearsal (sessionStorage), or null if never. */
+function rehearsedShake(key: string): boolean | null {
+  try {
+    const kept = sessionStorage.getItem(key);
+    return kept === null ? null : kept === '1';
+  } catch {
+    return null; // Storage blocked: practise every time.
+  }
+}
+
+function keepRehearsal(key: string, shake: boolean): void {
+  try {
+    sessionStorage.setItem(key, shake ? '1' : '0');
+  } catch {
+    // Storage blocked: nothing to keep.
+  }
+}
+
 function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>, 'view' | 'send' | 'lobby' | 'me'>) {
   const clock = useServerClock();
   const [steps, setSteps] = useState<Move[] | null>(null);
   const [step, setStep] = useState(0);
   const managed = useRef({ shake: false });
   const ready = view.ready.includes(me);
+  // Once per room for each player, so only a newcomer practises.
+  const key = `fpg:rehearsed:royal-decree:${lobby.code}:${me}`;
+  const [past] = useState(() => rehearsedShake(key));
+  // No taps at all, unless a reload lost the motion permission a shaker needs.
+  const [skip] = useState(() => past === false || (past === true && motionArmed()));
   const finish = () =>
     send({ type: 'ready', ...managed.current, rtt: Number.isFinite(clock.rtt) ? Math.min(10_000, Math.round(clock.rtt)) : 300 });
+
+  const finishAsBefore = () => {
+    managed.current.shake = !!past && motionArmed();
+    finish();
+  };
+
+  // Keyed to `ready`: a phone that slept through a restart still shows the last game's rehearsal,
+  // marked ready, and has to send once the new view says it isn't.
+  useEffect(() => {
+    if (!skip || ready) return;
+    sfx.armLocal();
+    finishAsBefore();
+  }, [ready]);
 
   // Time running out keeps whatever this phone managed so far.
   useEffect(() => {
@@ -463,7 +499,7 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
     return clock.at(view.deadline - 1500, finish);
   }, [ready, view.deadline]);
 
-  if (ready)
+  if (ready || skip)
     return (
       <section class="g-stack g-center rd-center">
         <p class="g-title">Ready!</p>
@@ -487,7 +523,10 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
           class="btn btn-primary btn-block"
           onClick={() => {
             sfx.armLocal();
-            void armSensors().then(() => setSteps(PRACTICE.filter((m) => m !== 'shake' || motionArmed())));
+            void armSensors().then(() => {
+              if (past !== null) finishAsBefore();
+              else setSteps(PRACTICE.filter((m) => m !== 'shake' || motionArmed()));
+            });
           }}
         >
           Arm your sceptre
@@ -497,8 +536,9 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
 
   const move = steps[step];
   const next = () => {
-    if (step + 1 < steps.length) setStep(step + 1);
-    else finish();
+    if (step + 1 < steps.length) return setStep(step + 1);
+    keepRehearsal(key, managed.current.shake);
+    finish();
   };
   return (
     <section class="g-fill rd-turn">
@@ -606,13 +646,11 @@ function DuelReveal({ duel, view, lobby, size }: { duel: Duel; view: RDView; lob
   return (
     <RevealStage
       key={duel.id}
-      class="rd-reveal"
+      class="rd-reveal rd-center"
       startAt={duel.introAt}
       interval={DUEL_STEP_MS}
       sound={() => play('boom')}
       items={[
-        <p class="rd-royal">Royal</p>,
-        <p class="rd-royal">Duel</p>,
         <Fighter id={duel.a} lobby={lobby} view={view} size={size} />,
         <Fighter id={duel.b} lobby={lobby} view={view} size={size} />,
       ]}
@@ -627,7 +665,7 @@ function Duellist({ duel, view, send, lobby, me }: { duel: Duel; view: RDView; s
   const [played, setPlayed] = useState(false);
   if (duel.finished[me] && !played) return <LookUp lobby={lobby} words="Wait for rival" />;
   if (now < duel.goAt - DUEL_HOLD_MS)
-    return hasTv(lobby) ? <LookUp lobby={lobby} words="Royal duel" /> : <DuelReveal duel={duel} view={view} lobby={lobby} size="64px" />;
+    return hasTv(lobby) ? <LookUp lobby={lobby} words="Get ready" /> : <DuelReveal duel={duel} view={view} lobby={lobby} size="96px" />;
   return (
     <section class="g-fill rd-turn">
       <Pad
@@ -814,7 +852,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RDView, RDAction>) {
       if (!duel) return null;
       if (me === duel.a || me === duel.b) return <Duellist key={duel.id} duel={duel} view={view} send={send} lobby={lobby} me={me} />;
       if (hasTv(lobby)) return <LookUp lobby={lobby} words="Watch the duel" />;
-      return <DuelReveal duel={duel} view={view} lobby={lobby} size="64px" />;
+      return <DuelReveal duel={duel} view={view} lobby={lobby} size="96px" />;
     case 'duelResult':
       return duel && <Outcome duel={duel} lobby={lobby} view={view} size="96px" />;
     default:
@@ -999,7 +1037,7 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
         </ul>
       </>
     );
-  else if (view.phase === 'duelIntro' && duel) body = <DuelReveal duel={duel} view={view} lobby={lobby} size={u(10)} />;
+  else if (view.phase === 'duelIntro' && duel) body = <DuelReveal duel={duel} view={view} lobby={lobby} size={u(16)} />;
   else if (view.phase === 'duel' && duel)
     body = (
       <div class="rd-spots rd-big">
