@@ -1707,6 +1707,18 @@ button.host-option:active:not(:disabled) {
   letter-spacing: -0.015em;
 }
 
+/* A wide TV whose guests still sit in one row (nine or fewer) sets the open list three across, so its names read from the couch. A second row of guests takes
+   the height and a 4:3 screen lacks the width: both keep the small type above. */
+@media (min-aspect-ratio: 3/2) {
+  .view-screen:not(:has(.wall-grid > :nth-child(10))) .screen-host .shelf-compact.is-open {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .view-screen:not(:has(.wall-grid > :nth-child(10))) .screen-host .shelf-compact.is-open .picker-title {
+    font-size: calc(2.8 * var(--u));
+  }
+}
+
 .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
   padding: calc(1.6 * var(--u)) 2px;
 }
