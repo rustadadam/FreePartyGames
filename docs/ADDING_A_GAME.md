@@ -15,7 +15,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    - `view(state, viewer)` projects the state for one viewer (`{kind:'player', id}` or `{kind:'screen'}`). **Hide every secret here.** Keep views under 64 KB: reference drawings by asset id.
    - `result(state)` returns `null` until the game is over, then `{scores, summary?}`.
    - `bot.act(view, rng, me)` returns a legal action or `null`. Bots let one person test an 8-player game and let the contract test play your game.
-4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules, steps}` (see `src/client/gameModule.ts` and **Three steps** below). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one. Give the game's classes and keyframes a prefix no other game uses (`cc-`, `coc-`): every stylesheet stays loaded once played, and `tests/styles.test.ts` fails on a shared name. Where players make something worth showing (a drawing, a board, a dish), give the phone a small `KeepsakeButton` that shares it as a picture stamped with the site's address: write the game's picture in a `keepsake.ts` and let the kit do the footer and the sharing (**Keepsakes** in `docs/DESIGN.md`).
+4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules, steps, now}` (see `src/client/gameModule.ts`, **Three steps** and **Right now** below). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one. Give the game's classes and keyframes a prefix no other game uses (`cc-`, `coc-`): every stylesheet stays loaded once played, and `tests/styles.test.ts` fails on a shared name. Where players make something worth showing (a drawing, a board, a dish), give the phone a small `KeepsakeButton` that shares it as a picture stamped with the site's address: write the game's picture in a `keepsake.ts` and let the kit do the footer and the sharing (**Keepsakes** in `docs/DESIGN.md`).
 5. **Register it** with one line in each registry:
    ```ts
    // src/games/registry.server.ts
@@ -49,6 +49,27 @@ const steps: HowSteps = [
   do. The third usually says how you win.
 - No game-only words unless the step itself explains them.
 - True to `logic.ts`. No settings, numbers or odds that a host can change.
+
+## Right now
+
+`now(view)` is what the header's info button answers first: what everyone does in this phase, in one
+or two short plain sentences, or `null` when there is nothing to do (the game is over). Type it on the
+game's own phases, so a new phase fails typecheck until it has a line:
+
+```ts
+const NOW: Record<MyView['phase'], string | null> = {
+  write: 'Make up a fake answer for the blank.',
+  done: null,
+};
+const now = (view: MyView) => NOW[view.phase];
+```
+
+- The **same words for every player**, so an open sheet never gives away a role or a secret. Read
+  only what every view carries alike (the phase and other public fields), never `view.you`.
+- True for the TV, players and watchers, in every step inside the phase. Refine by a public field
+  where one phase asks for two different things (a drawing round, a vote's count).
+- About 20 words at most. Say the goal of the phase, never strategy.
+- A game adds no info button or guide of its own: the shell has the one.
 
 ## Game settings
 
