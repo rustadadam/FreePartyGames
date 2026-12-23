@@ -334,7 +334,6 @@
   gap: var(--s3);
 }
 
-
 .form-error {
   min-height: 1.4em;
   font-weight: 700;
@@ -580,7 +579,13 @@ button.host-option:active:not(:disabled) {
   gap: 0 var(--s4);
 }
 
-/* Phone: the picked game's Next up unfolds right under its card, across the whole list. */
+/* Phone: two across. The picked game's Next up unfolds under its row, across the whole list, and
+   the dense flow lets the next game fill the cell beside the picked one. */
+.view-phone .picker {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+}
+
 .picker-open {
   grid-column: 1 / -1;
   padding: var(--s2) 0 var(--s4);
@@ -600,8 +605,9 @@ button.host-option:active:not(:disabled) {
   }
 }
 
-/* The playbill: the games are printed entries on the velvet, no boxes. Each sits on a faint
-   gilt rule; the picked one is set in gold italic over a gold rule. */
+/* The playbill: every game is a printed entry on the velvet, no boxes, in programme order. Each
+   sits on a faint gilt rule behind a small diamond in its own accent; the picked one is set in its
+   accent, italic, over an accent rule. A game the room can't seat yet dims. */
 .picker-card {
   display: grid;
   gap: var(--s1);
@@ -633,9 +639,29 @@ button.host-option:active:not(:disabled) {
 .picker-title {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: calc(var(--t-m) * 1.45);
+  font-size: calc(var(--t-m) * 1.15);
   line-height: 1.05;
   color: var(--text);
+}
+
+.picker-title::before {
+  content: '';
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  margin: 0 0.45em 0.12em 0;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+
+.picker-card.is-short {
+  opacity: 0.45;
+}
+
+.picker-meta-icon {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
 }
 
 .picker-card.is-on .picker-title {
@@ -643,43 +669,14 @@ button.host-option:active:not(:disabled) {
   font-style: italic;
 }
 
-.picker-tag {
-  font-size: var(--t-s);
-}
-
 .picker-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.8);
+  white-space: nowrap;
   color: var(--muted);
-}
-
-/* The shelf: the classics, one quiet entry, and the rest of the programme behind it. */
-.shelf {
-  display: grid;
-  min-width: 0;
-}
-
-.shelf-more {
-  display: flex;
-  justify-self: center;
-  align-items: center;
-  gap: var(--s2);
-  min-height: var(--tap);
-  margin: 0;
-  padding: 0 var(--s4);
-  border: 0;
-  background: none;
-  color: var(--gilt);
-  font-weight: 700;
-  font-size: var(--t-m);
-}
-
-.shelf-more[aria-expanded='true'] .howto-chevron {
-  transform: rotate(180deg);
-}
-
-.shelf-rest {
-  animation: picker-open var(--d-pop) var(--ease-out);
 }
 
 /* Next up: the programme's notice, printed under a gilt rule, no box. */
@@ -1473,7 +1470,7 @@ button.host-option:active:not(:disabled) {
 .screen-lobby {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 3fr);
   gap: 3.5vw;
   height: 100vh;
   padding: calc(3.5 * var(--u)) 3.5vw;
@@ -1509,7 +1506,6 @@ button.host-option:active:not(:disabled) {
 .screen-lobby-ticket .ticket-stub {
   padding: calc(4.2 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
 }
-
 
 .screen-lobby-ticket .ticket-stub .k-qr {
   width: calc(30 * var(--u));
@@ -1638,107 +1634,7 @@ button.host-option:active:not(:disabled) {
   gap: calc(2.4 * var(--u)) 1.2vw;
 }
 
-.screen-host .picker {
-  grid-template-columns: repeat(auto-fill, minmax(calc(40 * var(--u)), 1fr));
-  gap: calc(1.6 * var(--u));
-}
-
-.view-screen .picker-card {
-  padding: calc(1.6 * var(--u)) 2px;
-}
-
-/* TV picker: title-only chips. The Next-up card carries the tagline, so games and a wall of
-   players fit one screen. When the room is not crowded, chips and Start grow to fill the stage. */
-.screen-host .picker-compact {
-  grid-template-columns: repeat(auto-fill, minmax(calc(22 * var(--u)), 1fr));
-  gap: calc(0.2 * var(--u)) calc(3 * var(--u));
-}
-
-.view-screen .picker-compact .picker-card {
-  padding: calc(1.05 * var(--u)) 2px;
-}
-
-.view-screen .picker-compact .picker-title {
-  font-size: calc(2.9 * var(--u));
-}
-
-.picker-compact .picker-tag,
-.picker-compact .picker-meta {
-  display: none;
-}
-
-/* TV: the shelf is one grid, so More games sits in the cell after the classics whether folded or
-   open, and costs no row of its own. Open, it is four across, so the picked game's settings stay
-   on screen. */
-.view-screen .screen-host .shelf-compact {
-  grid-template-columns: repeat(auto-fill, minmax(calc(29 * var(--u)), 1fr));
-  gap: calc(0.2 * var(--u)) calc(1.4 * var(--u));
-}
-
-.view-screen .screen-host .shelf-compact.is-open {
-  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
-  gap: 0 calc(0.8 * var(--u));
-}
-
-.view-screen.is-crowded .screen-host .shelf-compact:not(.is-open) {
-  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
-  column-gap: calc(2.6 * var(--u));
-}
-
-.view-screen .screen-host .shelf-compact :is(.picker, .shelf-rest) {
-  display: contents;
-}
-
-.view-screen .screen-host .shelf-compact .shelf-more {
-  justify-self: start;
-  align-self: center;
-  min-height: calc(4 * var(--u));
-  padding: 0 2px;
-  font-size: var(--t-s);
-  white-space: nowrap;
-}
-
-.view-screen .screen-host .shelf-compact.is-open .picker-card {
-  padding: calc(0.45 * var(--u)) 2px;
-}
-
-.view-screen .screen-host .shelf.is-open .picker-title {
-  font-size: calc(var(--t-s) * 1.1);
-  letter-spacing: -0.015em;
-}
-
-/* A wide TV whose guests still sit in one row (nine or fewer) sets the open list three across, so its names read from the couch. A second row of guests takes
-   the height and a 4:3 screen lacks the width: both keep the small type above. */
-@media (min-aspect-ratio: 3/2) {
-  .view-screen:not(:has(.wall-grid > :nth-child(10))) .screen-host .shelf-compact.is-open {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .view-screen:not(:has(.wall-grid > :nth-child(10))) .screen-host .shelf-compact.is-open .picker-title {
-    font-size: calc(2.8 * var(--u));
-  }
-}
-
-.view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
-  padding: calc(1.6 * var(--u)) 2px;
-}
-
-.view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
-  font-size: calc(3.85 * var(--u));
-  letter-spacing: -0.01em;
-}
-
-@media (max-aspect-ratio: 3/2) {
-  .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
-    padding: calc(0.9 * var(--u)) 2px;
-  }
-
-  .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
-    font-size: calc(3.35 * var(--u));
-  }
-}
-
-/* Crowded room (see DENSE_WALL): the wall needs the height, so chips and Next-up tighten. */
+/* Crowded room (see DENSE_WALL): the wall needs the height, so the playbill and Next up tighten. */
 .screen-lobby.is-crowded {
   padding-top: calc(3.5 * var(--u));
   padding-bottom: calc(3 * var(--u));
@@ -1755,78 +1651,6 @@ button.host-option:active:not(:disabled) {
 
 .is-crowded .punch {
   width: calc(var(--punch) * 1.08 + 0.3 * var(--u));
-}
-
-.is-crowded .screen-host .picker-compact {
-  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
-  gap: 0 calc(2.6 * var(--u));
-}
-
-.is-crowded .picker-compact .picker-card {
-  padding: calc(0.85 * var(--u)) 2px;
-}
-
-.is-crowded .picker-compact .picker-title {
-  font-size: calc(2.45 * var(--u));
-}
-
-.is-crowded .screen-host-row {
-  margin-top: calc(1.2 * var(--u));
-}
-
-/* Title and players on one line, the tagline (the one-line summary) full width under them.
-   Also the Next-up card under host controls: the picked chip above already says what is next. */
-.is-crowded .selected,
-.screen-host ~ .selected {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  column-gap: calc(2 * var(--u));
-  row-gap: calc(0.6 * var(--u));
-  padding: calc(1.4 * var(--u)) 0 0;
-}
-
-.is-crowded .selected-meta,
-.screen-host ~ .selected .selected-meta {
-  grid-row: 1;
-  grid-column: 2;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.is-crowded .selected-tag,
-.is-crowded .selected-seating,
-.is-crowded .selected-settings,
-.screen-host ~ .selected .selected-tag,
-.screen-host ~ .selected .selected-settings,
-.screen-host ~ .selected .selected-seating {
-  grid-column: 1 / -1;
-}
-
-.is-crowded .selected>.eyebrow,
-.screen-host ~ .selected>.eyebrow {
-  display: none;
-}
-
-.view-screen .picker-title {
-  font-size: var(--t-m);
-}
-
-.screen-host-row {
-  display: flex;
-  align-items: center;
-  gap: calc(1.4 * var(--u));
-  margin-top: calc(1.6 * var(--u));
-}
-
-.screen-host-row .bots {
-  margin: 0;
-  flex: 1;
-  gap: calc(0.6 * var(--u));
-}
-
-.screen-host-row .start {
-  min-width: calc(18 * var(--u));
-  margin-left: auto;
 }
 
 .view-screen .btn {
@@ -1874,25 +1698,99 @@ button.host-option:active:not(:disabled) {
   padding: calc(1.8 * var(--u)) 0 0;
 }
 
-/* TV Next-up: the name and the one-line tagline, couch-sized. The story lives in How to play. */
-.view-screen .selected-tagline .selected-title {
-  font-size: calc(5.4 * var(--u));
+/* TV playbill: every game three across, set to read from the couch; four across once a second row
+   of guests takes the height. A long name ends in an ellipsis rather than pushing the grid. */
+.screen-host .picker {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: calc(2.4 * var(--u));
+}
+
+.view-screen .picker-card {
+  gap: calc(0.3 * var(--u));
+  padding: calc(1.1 * var(--u)) 2px calc(1.2 * var(--u));
+}
+
+.view-screen .picker-title {
+  overflow: hidden;
+  padding-right: 0.1em;
+  font-size: calc(3.1 * var(--u));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.is-crowded .screen-host .picker {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: calc(2.4 * var(--u));
+}
+
+.is-crowded .picker-card {
+  padding: calc(0.7 * var(--u)) 2px calc(0.8 * var(--u));
+}
+
+.view-screen.is-crowded .picker-title {
+  font-size: calc(2.2 * var(--u));
+}
+
+/* Next up and Start share one line under the playbill: the name, the tagline cut to one line,
+   and Start; the settings (or the TV's seating note) run the full width below. The picked entry
+   above already gives the players and time, so the host's TV leaves them out here. */
+.screen-next {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(0.6 * var(--u)) calc(2 * var(--u));
+  padding-top: calc(1.4 * var(--u));
+  border-top: 1px solid var(--rule);
+}
+
+.view-screen .screen-next .selected {
+  display: contents;
+}
+
+.screen-next .selected > * {
+  grid-column: 1 / -1;
+}
+
+.screen-next .selected > .selected-title {
+  grid-column: 1;
+}
+
+.screen-next .selected > .selected-tag {
+  grid-column: 2;
+}
+
+.screen-next > .start {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.screen-next .selected > .eyebrow,
+.screen-host ~ .screen-next .selected-meta {
+  display: none;
+}
+
+.view-screen .screen-next .selected-title {
+  font-size: calc(4.2 * var(--u));
   line-height: 1.05;
 }
 
-.view-screen .selected-tagline .selected-tag {
-  font-size: calc(3.4 * var(--u));
-  line-height: 1.2;
-}
-
-.view-screen.is-crowded .selected-tagline .selected-title,
-.view-screen .screen-host ~ .selected-tagline .selected-title {
-  font-size: var(--t-l);
-}
-
-.view-screen.is-crowded .selected-tagline .selected-tag,
-.view-screen .screen-host ~ .selected-tagline .selected-tag {
+.view-screen .screen-next .selected-tag {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
   font-size: var(--t-m);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.view-screen .screen-next .game-settings {
+  grid-template-columns: repeat(auto-fit, minmax(calc(33 * var(--u)), 1fr));
+  margin-top: 0;
+  padding-top: calc(0.6 * var(--u));
+}
+
+.screen-next .start {
+  min-width: calc(24 * var(--u));
 }
 
 /* Narrower landscape (e.g. 4:3 iPad AirPlay): give the ticket column a fuller share and tighten spacing so 30 players + Next-up fit cleanly. */
@@ -1927,32 +1825,30 @@ button.host-option:active:not(:disabled) {
     margin-bottom: calc(1.2 * var(--u));
   }
 
+  /* Too narrow for four across: the playbill stays three across, a long name wraps, and a crowded
+     room drops the players and time (Next up still gives them) so Start keeps its place. */
+  .screen-host .picker,
+  .is-crowded .screen-host .picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: calc(1.6 * var(--u));
+  }
+
+  .is-crowded .picker-meta {
+    display: none;
+  }
+
+  .view-screen .picker-title,
+  .view-screen.is-crowded .picker-title {
+    font-size: calc(2.6 * var(--u));
+    white-space: normal;
+  }
+
   .view-screen .wall-grid {
     gap: calc(1.4 * var(--u)) 1.2vw;
   }
 
-  .view-screen .picker-compact .picker-card {
-    padding: calc(0.85 * var(--u)) 2px;
-  }
-
-  .is-crowded .screen-host .picker-compact {
-    gap: 0 calc(2.2 * var(--u));
-  }
-
-  .is-crowded .picker-compact .picker-card {
-    padding: calc(0.75 * var(--u)) 2px;
-  }
-
   .view-screen .selected {
     padding: calc(1.4 * var(--u)) 0 0;
-  }
-
-  .view-screen .selected-tagline .selected-title {
-    font-size: calc(5.4 * var(--u));
-  }
-
-  .view-screen .selected-tagline .selected-tag {
-    font-size: calc(3 * var(--u));
   }
 }
 
@@ -2001,7 +1897,6 @@ button.host-option:active:not(:disabled) {
     padding: calc(1.6 * var(--u)) calc(2.4 * var(--u));
   }
 
-
   .screen-lobby-ticket .ticket-stub .k-qr {
     width: calc(18 * var(--u));
   }
@@ -2014,32 +1909,8 @@ button.host-option:active:not(:disabled) {
     gap: calc(1.8 * var(--u));
   }
 
-  .screen-host .picker-compact {
-    grid-template-columns: repeat(auto-fill, minmax(calc(28 * var(--u)), 1fr));
-  }
-
-  .view-screen .picker-compact .picker-title {
-    font-size: calc(2.9 * var(--u));
-  }
-
-  .is-crowded .screen-host .picker-compact {
-    grid-template-columns: repeat(auto-fill, minmax(calc(22 * var(--u)), 1fr));
-  }
-
-  .is-crowded .picker-compact .picker-title {
-    font-size: calc(2.45 * var(--u));
-  }
-
   .view-screen .selected {
     padding: calc(1.5 * var(--u)) 0 0;
-  }
-
-  .view-screen .selected-tagline .selected-title {
-    font-size: calc(5.4 * var(--u));
-  }
-
-  .view-screen .selected-tagline .selected-tag {
-    font-size: calc(3.4 * var(--u));
   }
 }
 

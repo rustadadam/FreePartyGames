@@ -53,16 +53,17 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
                   </span>
                 )}
               </h2>
-              <GamePicker lobby={lobby} client={client} compact />
-              <div class="screen-host-row">
-                {lobby.dev && <AddBots client={client} />}
-                <StartButton lobby={lobby} client={client} />
-              </div>
+              <GamePicker lobby={lobby} client={client} />
+              {lobby.dev && <AddBots client={client} />}
             </section>
           ) : (
             <p class="screen-wait">Our host is choosing the next game from their phone.</p>
           )}
-          <SelectedGame lobby={lobby} seating={!isHost} client={client} />
+          {/* Next up and Start share one line under the playbill. */}
+          <div class="screen-next">
+            <SelectedGame lobby={lobby} seating={!isHost} client={client} />
+            {isHost && <StartButton lobby={lobby} client={client} />}
+          </div>
         </div>
         <RoomMenu client={client} lobby={lobby} placement="tv-corner" tools={help.button} />
         {help.sheet}

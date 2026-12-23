@@ -183,7 +183,8 @@ See **Filling the phone** in `docs/ADDING_A_GAME.md`.
 
 **Screen: "the marquee board".** Landscape (4:3 through 16:9+), or stacked vertically on portrait
 and square frames (`max-aspect-ratio: 6/5`). In the landscape lobby, the ticket takes the left
-two-fifths (code, QR stub, link) and the player wall fills the right; on portrait/square frames,
+third (code, QR stub, link; two-fifths on a 4:3 screen) and the guests, the game list and Next up
+fill the right; on portrait/square frames,
 a horizontal ticket sits across the top above the full-width wall and picker. In a game, the game
 owns the full stage; a thin rail along the bottom keeps the code and link visible so late arrivals
 can still join.
@@ -246,21 +247,26 @@ A game keeps its palette and the parts that are truly its own (a canvas, a pad, 
 Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "brick" shadows;
 `tests/styles.test.ts` enforces that.
 
-**Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
-one-line manifest tagline, both large enough to read from the couch, and the settings. The steps
-are not on it: they are behind the info button in the top corner, and on the curtain before the game.
-Every phone, the remote's included, has How to play in its Next up card; on the host's or remote's
-phone that card also holds the game's settings to change.
+**Lobby, Next up (owner decision).** The TV's Next up is one line under the game list: the game's
+name, its manifest tagline cut to one line, and Start at the end; the settings run the full width
+below. The players and time are on the picked entry above, so the host's TV leaves them out (a TV
+without host controls keeps them). The steps are not on it: they are behind the info button in the
+top corner, and on the curtain before the game. Every phone, the remote's included, has How to play
+in its Next up card; on the host's or remote's phone that card also holds the game's settings to
+change.
 
-**The classics shelf (owner decision).** The game list first shows only the games whose manifest
-says `classic`, then one quiet **More games** that unfolds the rest below (dev games only there);
-unfolded it reads **Hide more games**, chevron up. It always folds: a picked game that is not a
-classic stays in view after the button. On a phone the button stays put under the thumb (folding
-from far down leaves blank room, given back as the page scrolls up). On the TV the shelf is one
-grid with the button in the cell after the fifth classic: the five set large, or unfolded three
-across at about 30 px at 1920, so the picked game's settings stay on screen at 1366x657 and
-1920x1080. Ten or more guests (their wall takes a second row) or a 4:3 screen set the unfolded list
-smaller and closer. Open or closed is remembered on the device for that room (`sessionStorage`).
+**The full playbill (owner decision, replaces the classics shelf).** The game list shows every game
+at once, with no More games button, so the whole room sees what's on and any game starts in two
+taps (pick, then Start). The order is the programme: fewest players first, then by name
+(`programme()` in `app/Lobby.tsx`), whatever order the registry lists them in. Each entry is the
+game's name behind a small diamond in its own accent, and a mono line with a guests icon, the seat
+range and the minutes. A game the room can't seat yet stays pickable but dims and reads "needs N
+more" in place of that line. The TV sets the list three across at about 33 px at 1920, and four
+across once a second row of guests takes the height; a name too long for its column ends in an
+ellipsis. A 4:3 screen keeps three across, lets a long name wrap, and in a crowded room drops the
+mono line so Start stays on screen. A phone sets it two across, and the picked game's Next up
+unfolds under its row (a dense grid flow lets the next game fill the cell beside it). The manifest's
+`classic` flag no longer changes the lobby.
 
 **Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
 tapping a punch (host only) opens its actions. The picked game is scrolled into view above the

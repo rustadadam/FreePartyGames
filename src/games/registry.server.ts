@@ -14,7 +14,7 @@ import courtOfCurses from './court-of-curses/logic';
 import libraryLiars from './library-liars/logic';
 import tapDuel from './_template/logic';
 
-/** The order here is the order the lobby lists them: the five classics first. */
+/** The lobby lists games by fewest players, then name (programme() in Lobby.tsx), not in this order. */
 export const serverGames: GameRegistry = {
   [putItBack.manifest.id]: putItBack,
   [secondWitness.manifest.id]: secondWitness,
