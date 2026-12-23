@@ -103,6 +103,9 @@ export function mergeDuck(held: Duck | null, next: Duck, at: number): Duck {
 
 let ducked: Duck | null = null;
 
+/** A length of time safe to schedule with: finite and never negative. */
+const span = (s: number): number => (Number.isFinite(s) && s > 0 ? s : 0);
+
 /**
  * Drops the music to `depth` for `holdS` seconds, starting `delayS` from now, then brings it back.
  * Overlapping ducks add up (mergeDuck).
@@ -111,8 +114,10 @@ export function duck(holdS: number, depth = DUCK_DEPTH, delayS = 0): void {
   if (!songs || !musicBus) return;
   const g = musicBus.gain;
   const now = songs.currentTime;
-  const start = now + delayS;
-  ducked = mergeDuck(ducked, { until: start + DUCK_ATTACK_S + holdS, depth }, now);
+  // Callers take the delay off the effects clock, which may have moved on: it can come out just below
+  // zero, and a time before this context's 0 throws.
+  const start = now + span(delayS);
+  ducked = mergeDuck(ducked, { until: start + DUCK_ATTACK_S + span(holdS), depth }, now);
   g.cancelScheduledValues(now);
   g.setValueAtTime(g.value, now);
   g.setValueAtTime(g.value, start); // a delayed duck waits for its sound
