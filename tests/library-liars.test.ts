@@ -69,6 +69,13 @@ describe('library-liars: the Scholar facts', () => {
     }
   });
 
+  it('gives a Wikipedia source line to first-shelf stories only', () => {
+    const wiki = ARTICLES.filter((a) => a.source !== null);
+    expect(wiki.length).toBeGreaterThanOrEqual(100);
+    for (const a of wiki) expect(a.source).toBe(`Wikipedia, ${a.article}`);
+    expect(ARTICLES.length - wiki.length).toBeGreaterThanOrEqual(100);
+  });
+
   it('leaves out the rows that were too thin', () => {
     const names = ARTICLES.map((a) => a.article);
     expect(names).not.toContain('Omsk Metro');
@@ -182,7 +189,7 @@ describe('library-liars: the Scholar secret', () => {
     const v = view(voters()[0]);
     expect(v.reveal?.scholar).toBe(s.scholar);
     expect(v.reveal?.briefing).toBe(s.article!.briefing);
-    expect(v.reveal?.source).toBe(s.article!.article);
+    expect(v.reveal?.source).toBe(s.article!.source);
     expect(view().reveal?.scholar).toBe(s.scholar);
   });
 });

@@ -95,8 +95,8 @@ export interface LLYou {
 export interface LLReveal {
   scholar: string;
   briefing: string;
-  /** "Source: Wikipedia, <article>". */
-  source: string;
+  /** The source line ("Wikipedia, <article>"), or null for a story with none. */
+  source: string | null;
   /** Who picked whom (a vote for someone who left still counts). */
   votes: Record<string, string>;
   /** Server ms when the reveal began. */
@@ -322,7 +322,7 @@ export default defineGame<LLState, LLAction, LLSettings>({
       you,
       reveal:
         revealed && s.article && s.scholar && s.revealAt !== null
-          ? { scholar: s.scholar, briefing: s.article.briefing, source: s.article.article, votes: s.votes, startAt: s.revealAt }
+          ? { scholar: s.scholar, briefing: s.article.briefing, source: s.article.source, votes: s.votes, startAt: s.revealAt }
           : null,
     };
   },
