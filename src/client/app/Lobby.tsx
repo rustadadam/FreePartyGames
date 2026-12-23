@@ -1,7 +1,7 @@
 // Lobby building blocks shared by the screen and phone views:
 // the player wall, the game picker, the host bar, and the selected-game card.
 import { Fragment, type ComponentChildren, type JSX } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ChevronDown, Gamepad2 } from 'lucide-preact';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
 import { planSeats, readyCount } from '../../shared/seating';
@@ -153,11 +153,8 @@ function playersLabel(m: Manifest): string {
   return m.minPlayers === m.maxPlayers ? `${m.minPlayers} players` : `${m.minPlayers}–${m.maxPlayers} players`;
 }
 
-/**
- * Whether "More games" is unfolded, remembered on this device for this room. A picked game that is
- * not a classic (picked on another device) unfolds it, and it stays unfolded.
- */
-function useMoreGames(code: string, forced: boolean): [boolean, (open: boolean) => void] {
+/** Whether "More games" is unfolded, remembered on this device for this room. */
+function useMoreGames(code: string): [boolean, (open: boolean) => void] {
   const key = `fpg:more:${code}`;
   const [open, setOpen] = useState(() => {
     try {
@@ -174,15 +171,31 @@ function useMoreGames(code: string, forced: boolean): [boolean, (open: boolean) 
       // Private mode: remembered until the list is next drawn.
     }
   };
-  useEffect(() => {
-    if (forced) remember(true);
-  }, [forced]);
-  return [open || forced, remember];
+  return [open, remember];
 }
 
 /**
- * The host's game list: the classics, then the rest behind "More games". Tapping the picked game
- * again clears it (in the lobby). `open` is drawn right under the picked card (the phone's Next
+ * Blank room left under the list when it folds, so a page scrolled down never shortens under the
+ * thumb and jumps. `hold(px)` as the list folds; it gives the room back as the page scrolls up.
+ */
+function useHeldRoom(): [number, (px: number) => void] {
+  const [room, setRoom] = useState(0);
+  const held = room > 0;
+  useLayoutEffect(() => {
+    if (!held) return;
+    const trim = () =>
+      setRoom((r) => Math.max(0, Math.min(r, Math.ceil(window.scrollY + window.innerHeight - (document.documentElement.scrollHeight - r)))));
+    trim();
+    window.addEventListener('scroll', trim, { passive: true });
+    return () => window.removeEventListener('scroll', trim);
+  }, [held]);
+  return [room, setRoom];
+}
+
+/**
+ * The host's game list: the classics, then the rest behind "More games". Folded, a picked game
+ * from the rest stays in view after the button. Tapping the picked game again clears it (in the
+ * lobby). `open` is drawn right under the picked card (the phone's Next
  * up), so its details unfold where the tap was. `compact`: title-only chips (the TV, where full
  * cards do not fit beside a wall of players).
  */
@@ -191,8 +204,14 @@ export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; cli
   const classics = lobby.games.filter((g) => g.classic);
   const rest = lobby.games.filter((g) => !g.classic);
   const shelved = classics.length > 0 && rest.length > 0;
-  const forced = shelved && rest.some((g) => g.id === lobby.selectedGameId);
-  const [more, setMore] = useMoreGames(lobby.code, forced);
+  const [more, setMore] = useMoreGames(lobby.code);
+  const [room, hold] = useHeldRoom();
+  const restRef = useRef<HTMLDivElement>(null);
+  const toggle = () => {
+    // The TV's list fits its page: only a phone's scrolls.
+    if (!compact) hold(more ? (restRef.current?.offsetHeight ?? 0) : 0);
+    setMore(!more);
+  };
   // Phone: keep the picked game in view above the docked Start (scroll-margin in shell.css), when
   // it is picked (here or on the TV) and when the phone turns. Only a width change counts as a
   // turn: the height also changes as the browser bar hides on scroll, and that must not jump.
@@ -245,19 +264,20 @@ export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; cli
   );
 
   if (!shelved) return list(lobby.games, 'Choose a game');
+  const unfolded = more ? rest : rest.filter((g) => g.id === lobby.selectedGameId);
   return (
-    <div class={`shelf${more ? ' is-open' : ''}`}>
+    <div class={`shelf${compact ? ' shelf-compact' : ''}${more ? ' is-open' : ''}`}>
       {list(classics, 'Choose a game', !!compact && !more)}
-      {forced ? (
-        // It can't fold away over the picked game, so it is only the heading of the rest.
-        <p class="shelf-more">More games</p>
-      ) : (
-        <button type="button" class="shelf-more" aria-expanded={more} onClick={() => setMore(!more)}>
-          More games
-          <ChevronDown class="howto-chevron" aria-hidden="true" strokeWidth={2.5} />
-        </button>
+      <button type="button" class="shelf-more" aria-expanded={more} onClick={toggle}>
+        {more ? 'Hide more games' : 'More games'}
+        <ChevronDown class="howto-chevron" aria-hidden="true" strokeWidth={2.5} />
+      </button>
+      {unfolded.length > 0 && (
+        <div class="shelf-rest" ref={restRef}>
+          {list(unfolded, 'More games')}
+        </div>
       )}
-      {more && <div class="shelf-rest">{list(rest, 'More games')}</div>}
+      {room > 0 && <div aria-hidden="true" style={{ height: `${room}px` }} />}
     </div>
   );
 }

@@ -633,7 +633,7 @@ button.host-option:active:not(:disabled) {
 .picker-title {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: calc(var(--t-m) * 1.25);
+  font-size: calc(var(--t-m) * 1.45);
   line-height: 1.05;
   color: var(--text);
 }
@@ -672,17 +672,6 @@ button.host-option:active:not(:disabled) {
   color: var(--gilt);
   font-weight: 700;
   font-size: var(--t-m);
-}
-
-/* Held open over the picked game it is no button, and reads as the heading it is. */
-p.shelf-more {
-  min-height: 44px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-weight: 500;
-  font-size: calc(var(--t-s) * 0.86);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 .shelf-more[aria-expanded='true'] .howto-chevron {
@@ -1658,11 +1647,11 @@ p.shelf-more {
 }
 
 .view-screen .picker-compact .picker-card {
-  padding: calc(1.2 * var(--u)) 2px;
+  padding: calc(1.05 * var(--u)) 2px;
 }
 
 .view-screen .picker-compact .picker-title {
-  font-size: calc(2.6 * var(--u));
+  font-size: calc(2.9 * var(--u));
 }
 
 .picker-compact .picker-tag,
@@ -1670,57 +1659,62 @@ p.shelf-more {
   display: none;
 }
 
-/* TV, the whole programme: one grid, four across, so the picked game's settings stay on screen.
-   "More games" closes it from the last cell. */
-.view-screen .screen-host .shelf.is-open {
-  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
-  column-gap: calc(1.6 * var(--u));
+/* TV: the shelf is one grid, so More games sits in the cell after the classics whether folded or
+   open, and costs no row of its own. Open, it is four across, so the picked game's settings stay
+   on screen. */
+.view-screen .screen-host .shelf-compact {
+  grid-template-columns: repeat(auto-fill, minmax(calc(29 * var(--u)), 1fr));
+  gap: calc(0.2 * var(--u)) calc(1.4 * var(--u));
 }
 
-.view-screen .screen-host .shelf.is-open :is(.picker, .shelf-rest) {
+.view-screen .screen-host .shelf-compact.is-open {
+  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
+  gap: 0 calc(0.8 * var(--u));
+}
+
+.view-screen.is-crowded .screen-host .shelf-compact:not(.is-open) {
+  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
+  column-gap: calc(2.6 * var(--u));
+}
+
+.view-screen .screen-host .shelf-compact :is(.picker, .shelf-rest) {
   display: contents;
 }
 
-.view-screen .screen-host .shelf.is-open .shelf-more {
-  order: 1;
-  /* It sits in one cell of the grid: on one line. */
-  padding: 0;
+.view-screen .screen-host .shelf-compact .shelf-more {
+  justify-self: start;
+  align-self: center;
+  min-height: calc(4 * var(--u));
+  padding: 0 2px;
+  font-size: var(--t-s);
   white-space: nowrap;
 }
 
-.view-screen .screen-host p.shelf-more {
-  display: none;
+.view-screen .screen-host .shelf-compact.is-open .picker-card {
+  padding: calc(0.45 * var(--u)) 2px;
 }
 
 .view-screen .screen-host .shelf.is-open .picker-title {
-  font-size: var(--t-s);
-}
-
-/* The classics alone on the TV: five titles have room to be bigger. */
-.view-screen .screen-lobby-side .shelf-more {
-  min-height: calc(5 * var(--u));
-  font-size: var(--t-s);
-}
-
-.view-screen:not(.is-crowded) .screen-host .picker-compact.is-featured {
-  grid-template-columns: repeat(auto-fill, minmax(calc(29 * var(--u)), 1fr));
+  font-size: calc(var(--t-s) * 1.1);
+  letter-spacing: -0.015em;
 }
 
 .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
-  padding: calc(1.8 * var(--u)) 2px;
+  padding: calc(1.6 * var(--u)) 2px;
 }
 
 .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
-  font-size: calc(3.5 * var(--u));
+  font-size: calc(3.85 * var(--u));
+  letter-spacing: -0.01em;
 }
 
 @media (max-aspect-ratio: 3/2) {
   .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
-    padding: calc(1.1 * var(--u)) 2px;
+    padding: calc(0.9 * var(--u)) 2px;
   }
 
   .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
-    font-size: calc(3 * var(--u));
+    font-size: calc(3.35 * var(--u));
   }
 }
 
@@ -1749,11 +1743,11 @@ p.shelf-more {
 }
 
 .is-crowded .picker-compact .picker-card {
-  padding: calc(1 * var(--u)) 2px;
+  padding: calc(0.85 * var(--u)) 2px;
 }
 
 .is-crowded .picker-compact .picker-title {
-  font-size: calc(2.2 * var(--u));
+  font-size: calc(2.45 * var(--u));
 }
 
 .is-crowded .screen-host-row {
@@ -1918,7 +1912,7 @@ p.shelf-more {
   }
 
   .view-screen .picker-compact .picker-card {
-    padding: calc(1 * var(--u)) 2px;
+    padding: calc(0.85 * var(--u)) 2px;
   }
 
   .is-crowded .screen-host .picker-compact {
@@ -1926,7 +1920,7 @@ p.shelf-more {
   }
 
   .is-crowded .picker-compact .picker-card {
-    padding: calc(0.9 * var(--u)) 2px;
+    padding: calc(0.75 * var(--u)) 2px;
   }
 
   .view-screen .selected {
@@ -2005,7 +1999,7 @@ p.shelf-more {
   }
 
   .view-screen .picker-compact .picker-title {
-    font-size: calc(2.6 * var(--u));
+    font-size: calc(2.9 * var(--u));
   }
 
   .is-crowded .screen-host .picker-compact {
@@ -2013,7 +2007,7 @@ p.shelf-more {
   }
 
   .is-crowded .picker-compact .picker-title {
-    font-size: calc(2.2 * var(--u));
+    font-size: calc(2.45 * var(--u));
   }
 
   .view-screen .selected {
