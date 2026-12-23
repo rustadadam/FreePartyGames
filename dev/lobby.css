@@ -88,27 +88,41 @@
   font-size: var(--t-s);
 }
 
-/* Next up and Start share one row under the programme. */
+/* Next up is one slim line beside Start: the name, and the tagline cut to one line. */
 .mk-next {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+  align-items: center;
   gap: calc(3 * var(--u));
+  padding-top: calc(1.2 * var(--u));
+  border-top: 1px solid var(--rule);
 }
 
-.mk-next .selected {
-  grid-template-columns: auto minmax(0, 1fr);
+.view-screen .mk-next .selected {
+  display: flex;
   align-items: baseline;
-  column-gap: calc(2 * var(--u));
-  padding-top: calc(1.4 * var(--u));
+  gap: calc(2 * var(--u));
+  min-width: 0;
+  padding: 0;
+  border: 0;
 }
 
 .mk-next .selected > .eyebrow {
   display: none;
 }
 
-.mk-next .selected-tag {
-  grid-column: 1 / -1;
+.view-screen.mk-tv .mk-next .selected-title {
+  flex: none;
+  font-size: calc(4.2 * var(--u));
+}
+
+.view-screen.mk-tv .mk-next .selected-tag {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--t-m);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
 }
 
 .mk-next .start {
@@ -131,7 +145,8 @@
 
 /* The picked entry already shows players and time; with taglines on the entries, so does the tagline. */
 .mk-next .selected-meta,
-.mk-tv:not(.mk-playbill) .mk-next .selected-tag {
+.mk-acts .mk-next .selected-tag,
+.mk-carousel .mk-next .selected-tag {
   display: none;
 }
 
@@ -236,6 +251,135 @@
   font-size: calc(4.6 * var(--u));
 }
 
+/* The letter turned landscape: code and QR side by side across the top left, guests beside it,
+   and the programme gets the whole width below. Same letter rules as a portrait TV (shell.css). */
+.mk-wide-letter.screen-lobby {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'ticket who' 'menu menu' 'next next';
+  gap: calc(2.4 * var(--u)) 4vw;
+  padding: calc(3.4 * var(--u)) 3.5vw calc(3 * var(--u));
+}
+
+.mk-wide-letter .screen-lobby-side {
+  display: contents;
+}
+
+.mk-wide-letter .screen-lobby-ticket {
+  grid-area: ticket;
+}
+
+.mk-wide-letter .screen-who {
+  grid-area: who;
+  align-self: end;
+}
+
+.mk-wide-letter .screen-host {
+  grid-area: menu;
+}
+
+.mk-wide-letter .mk-next {
+  grid-area: next;
+}
+
+.mk-wide-letter .screen-lobby-ticket .ticket {
+  --seal: calc(8.4 * var(--u));
+  --flap: calc(4.6 * var(--u));
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  transform: rotate(-1.2deg);
+}
+
+.mk-wide-letter .screen-lobby-ticket .ticket-main {
+  padding: calc(var(--flap) + 1 * var(--u)) calc(3 * var(--u)) calc(2 * var(--u));
+  gap: calc(1 * var(--u));
+  align-content: center;
+}
+
+.mk-wide-letter .screen-lobby-ticket .ticket-code {
+  font-size: min(calc(14 * var(--u)), 16cqi);
+}
+
+.mk-wide-letter .screen-lobby-ticket .ticket-fine {
+  max-width: calc(21 * var(--u));
+}
+
+.mk-wide-letter .screen-lobby-ticket .ticket-stub {
+  border-top: 0;
+  border-left: 1.5px solid rgb(132 88 32 / 0.38);
+  background: linear-gradient(to right, rgb(120 76 24 / 0.14), transparent 22px);
+  padding: calc(1.6 * var(--u)) calc(2.4 * var(--u));
+}
+
+.mk-tv.mk-wide-letter .screen-lobby-ticket .ticket-stub .k-qr {
+  width: calc(21 * var(--u));
+}
+
+.mk-wide-letter .mk-grid-landscape {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: calc(3 * var(--u));
+}
+
+.mk-tv .mk-grid-landscape .mk-title,
+.mk-tv .mk-groups .mk-title {
+  font-size: calc(3.7 * var(--u));
+  white-space: nowrap;
+}
+
+/* Grouped by the fewest players each game needs: a mono label, then that group's games. */
+.mk-group {
+  display: grid;
+  grid-template-columns: calc(17 * var(--u)) minmax(0, 1fr);
+  align-items: baseline;
+  border-bottom: 1px solid var(--rule);
+}
+
+.mk-group-h {
+  font-family: var(--font-mono);
+  font-size: var(--t-s);
+  color: var(--gilt);
+}
+
+.mk-groups .mk-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: calc(3 * var(--u));
+}
+
+.mk-groups .mk-entry {
+  border-bottom: 0;
+  padding: calc(0.7 * var(--u)) 2px;
+}
+
+.mk-tv .mk-groups .mk-title {
+  font-size: calc(3.6 * var(--u));
+}
+
+.mk-tv .mk-groups .mk-meta {
+  display: none;
+}
+
+/* The letter as today, and the programme two across beside it. */
+.mk-tv .mk-grid-twocol {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(3 * var(--u));
+}
+
+.mk-tv .mk-grid-twocol .mk-entry {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  padding: calc(0.9 * var(--u)) 2px;
+}
+
+.mk-tv .mk-grid-twocol .mk-w {
+  display: none;
+}
+
+.mk-tv .mk-grid-twocol .mk-title {
+  font-size: calc(3.5 * var(--u));
+  white-space: nowrap;
+}
+
 /* ---------- Phone ---------- */
 
 .mk-phone .mk-grid-playbill {
@@ -253,4 +397,16 @@
 .mk-phone .mk-tabs {
   margin: 0 calc(-1 * var(--gutter)) var(--s3);
   padding: 0 var(--gutter);
+}
+
+.mk-wide-letter .mk-grid-landscape .mk-entry {
+  padding: calc(1.5 * var(--u)) 2px;
+}
+
+.mk-wide-letter .screen-host {
+  align-self: center;
+}
+
+.mk-tv .mk-grid-twocol .mk-title {
+  font-size: calc(3.2 * var(--u));
 }

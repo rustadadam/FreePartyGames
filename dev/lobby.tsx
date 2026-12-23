@@ -1,7 +1,7 @@
 // Lobby preview: the real TV and phone lobby with fake guests and a stub client, plus mockups of
 // other game-menu layouts. Dev only, not built. Open /dev/lobby.html under `npm run dev`.
 // Params: view (screen|phone), n (guests, default 6), game (picked id, default forgery),
-// more (1 = More games open), opt (current|playbill|acts|carousel).
+// more (1 = More games open), opt (current|playbill|acts|carousel|landscape|groups|twocol).
 import { render, type ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import '../src/client/fonts';
@@ -68,6 +68,9 @@ const ACTS: { name: string; ids: string[] }[] = [
   { name: 'The Court', ids: ['put-it-back', 'royal-decree', 'red-handed', 'court-of-curses'] },
 ];
 
+/** The programme's order: fewest players first, then by name. */
+const byPlayers = (a: Manifest, b: Manifest) => a.minPlayers - b.minPlayers || a.title.localeCompare(b.title);
+
 const seats = (g: Manifest) => (g.minPlayers === g.maxPlayers ? `${g.minPlayers}` : `${g.minPlayers}–${g.maxPlayers}`);
 
 /** One printed entry on the programme: title, players and time, dimmed when the room can't seat it yet. */
@@ -105,7 +108,7 @@ function Entry({ g, lobby, pick, tag }: { g: Manifest; lobby: Lobby; pick: (id: 
 function Menu({ lobby, pick, cols = 1, open }: { lobby: Lobby; pick: (id: string) => void; cols?: number; open?: ComponentChildren }) {
   const byId = (id: string) => lobby.games.find((g) => g.id === id)!;
   const [act, setAct] = useState(() => Math.max(0, ACTS.findIndex((a) => a.ids.includes(lobby.selectedGameId ?? ''))));
-  const tag = opt !== 'playbill';
+  const tag = ['acts', 'carousel'].includes(opt);
   const list = (games: Manifest[]) => {
     const at = games.findIndex((g) => g.id === lobby.selectedGameId);
     const rowEnd = at < 0 ? -1 : Math.min(games.length - 1, at - (at % cols) + cols - 1);
@@ -133,12 +136,26 @@ function Menu({ lobby, pick, cols = 1, open }: { lobby: Lobby; pick: (id: string
       </div>
     );
   }
-  return <div class={`mk-grid mk-grid-${opt}`}>{list(lobby.games)}</div>;
+  const games = [...lobby.games].sort(byPlayers);
+  if (opt === 'groups') {
+    const mins = [...new Set(games.map((g) => g.minPlayers))];
+    return (
+      <div class="mk-groups">
+        {mins.map((m) => (
+          <div key={m} class="mk-group">
+            <span class="mk-group-h">{m}+ players</span>
+            <div class="mk-grid">{list(games.filter((g) => g.minPlayers === m))}</div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return <div class={`mk-grid mk-grid-${opt}`}>{list(opt === 'carousel' ? lobby.games : games)}</div>;
 }
 
 function TvMock({ lobby, client, pick }: { lobby: Lobby; client: RoomClient; pick: (id: string) => void }) {
   return (
-    <main class={`view-screen screen-lobby mk-tv mk-${opt}${lobby.players.length > DENSE_WALL ? ' is-crowded' : ''}`}>
+    <main class={`view-screen screen-lobby mk-tv mk-${opt}${['landscape', 'groups'].includes(opt) ? ' mk-wide-letter' : ''}${lobby.players.length > DENSE_WALL ? ' is-crowded' : ''}`}>
       <div class="screen-lobby-ticket">
         <Ticket code={lobby.code} maxPlayers={lobby.maxPlayers} copyLink />
       </div>
