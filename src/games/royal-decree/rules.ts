@@ -58,7 +58,7 @@ export const MAX_CHAIN = 10;
 
 export const REHEARSAL_MS = 60_000;
 export const COUNTDOWN_MS = 3000;
-/** The duel reveal: "Royal", "Duel", first player, second player. */
+/** The duel reveal: one fighter, then the other, then both stand while the Prince speaks. */
 export const DUEL_STEP_MS = 1250;
 export const DUEL_REVEAL_MS = 4 * DUEL_STEP_MS;
 export const DUEL_HOLD_MS = 3000;
