@@ -210,6 +210,12 @@ function useLedgerShownCount(startAt: number | null, stepMs: number, count: numb
   return Math.min(count, Math.floor(t / stepMs) + 1);
 }
 
+/** Past this many bailed guests the newest card lays their chips out in even columns, to stay short. */
+const LEDGER_CROWD = { phone: 4, screen: 10 };
+/** Past this many earlier steps the TV lists them in two columns. */
+const LEDGER_ONE_COLUMN = 3;
+
+/** One step of the recap: the newest is a full card, earlier ones a single compact line. */
 function LedgerStepRow({
   entry,
   lobby,
@@ -218,7 +224,7 @@ function LedgerStepRow({
 }: {
   entry: LedgerEntry;
   lobby: Lobby;
-  newest: boolean;
+  newest?: boolean;
   screen?: boolean;
 }) {
   // The big number is the chance the clues were about; sabotage sits beside it, never folded in.
@@ -230,17 +236,43 @@ function LedgerStepRow({
         ? `BUST (${entry.roll})`
         : `SAFE (${entry.roll})`;
   const outcomeClass = entry.stayerCount === 0 ? 'rh-outcome-bail' : entry.busted ? 'rh-outcome-bust' : 'rh-outcome-safe';
+  const step = <span class="eyebrow">Step {entry.step}</span>;
+  const outcome = <span class={`rh-lede ${outcomeClass}`}>{outcomeText}</span>;
+
+  if (!newest) {
+    return (
+      <div class="rh-ledger-row is-old">
+        {step}
+        <span class="rh-ledger-pct">
+          {entry.basePct}%
+          {sabotage > 0 && (
+            <span class="rh-ledger-sab">
+              <Flame size={screen ? u(2.2) : 11} strokeWidth={2.5} aria-hidden="true" />+{sabotage}%
+              <span class="sr-only"> sabotage</span>
+            </span>
+          )}
+        </span>
+        <span class="rh-ledger-faces">
+          {entry.bailedIds.map((id) => {
+            const p = playerOf(lobby, id);
+            return <Avatar key={id} name={p?.name ?? '?'} color={p?.color ?? 'currentColor'} size={screen ? u(3) : '18px'} />;
+          })}
+        </span>
+        {outcome}
+      </div>
+    );
+  }
 
   return (
-    <div class={`rh-ledger-row${newest ? ' is-newest' : ''}`}>
+    <div class="rh-ledger-row is-newest">
       <div class="rh-ledger-row-head">
-        <span class="eyebrow">Step {entry.step}</span>
+        {step}
         <span class="rh-ledger-pct">
           {entry.basePct}%{sabotage > 0 && <span class="rh-ledger-sab"> +{sabotage}% sabotage</span>}
         </span>
-        <span class={`rh-lede ${outcomeClass}`}>{outcomeText}</span>
+        {outcome}
       </div>
-      <div class="rh-ledger-bailed">
+      <div class={`rh-ledger-bailed${entry.bailedIds.length > LEDGER_CROWD[screen ? 'screen' : 'phone'] ? ' is-crowded' : ''}`}>
         <span class="eyebrow">Bailed:</span>
         {entry.bailedIds.length > 0 ? (
           entry.bailedIds.map((id) => <PlayerChip key={id} lobby={lobby} id={id} size={screen ? u(4) : '24px'} />)
@@ -256,17 +288,22 @@ function LedgerReveal({ view, lobby, screen }: { view: RHView; lobby: Lobby; scr
   const entries = view.ledger ?? [];
   const shown = useLedgerShownCount(view.ledgerStartAt, view.ledgerStepMs, entries.length);
   useSfxCue(shown, (n) => n > 1 && play('ledger'));
-  // Newest revealed step always appears at the top, pushing earlier steps down the column.
-  const visible = entries.slice(0, shown).reverse();
-  const newestStep = visible[0]?.step;
+  // Newest revealed step on top, earlier ones below it. What does not fit is the oldest, and the
+  // list drops it whole (ui.css): the recap never scrolls.
+  const [latest, ...older] = entries.slice(0, shown).reverse();
 
   return (
     <>
       <RoundDots round={shown} rounds={entries.length} noun="Step" size={screen ? u(2.2) : undefined} />
       <div class={screen ? 'rh-screen-ledger-col' : 'rh-ledger-col'} aria-live="polite">
-        {visible.map((e) => (
-          <LedgerStepRow key={`${e.round}-${e.step}`} entry={e} lobby={lobby} newest={e.step === newestStep} screen={screen} />
-        ))}
+        {latest && <LedgerStepRow key={latest.step} entry={latest} lobby={lobby} newest screen={screen} />}
+        {older.length > 0 && (
+          <div class={`rh-ledger-older${screen && older.length > LEDGER_ONE_COLUMN ? ' is-two' : ''}`}>
+            {older.map((e) => (
+              <LedgerStepRow key={e.step} entry={e} lobby={lobby} screen={screen} />
+            ))}
+          </div>
+        )}
       </div>
     </>
   );
@@ -421,7 +458,7 @@ function Player({ view, send, lobby, me }: PlayerProps<RHView, RHAction>) {
 
   if (view.phase === 'ledger' && view.ledger) {
     return (
-      <section class="rh-phone">
+      <section class="rh-phone rh-phone-ledger g-fill">
         <PhoneHeader view={view} />
         <p class="rh-lede">Round {view.round} True Death Odds</p>
         <LedgerReveal view={view} lobby={lobby} />
