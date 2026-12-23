@@ -489,3 +489,8 @@
 .mk-tilted .screen-lobby-ticket .ticket-stub .k-qr {
   width: calc(27 * var(--u));
 }
+
+/* The first playbill with the letter set straight. */
+.mk-straight .screen-lobby-ticket .ticket {
+  transform: none;
+}

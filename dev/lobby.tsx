@@ -1,7 +1,7 @@
 // Lobby preview: the real TV and phone lobby with fake guests and a stub client, plus mockups of
 // other game-menu layouts. Dev only, not built. Open /dev/lobby.html under `npm run dev`.
 // Params: view (screen|phone), n (guests, default 6), game (picked id, default forgery),
-// more (1 = More games open), opt (current|playbill|acts|carousel|landscape|groups|twocol|envelope|tilted).
+// more (1 = More games open), opt (current|playbill|acts|carousel|landscape|groups|twocol|envelope|tilted|straight).
 import { render, type ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import '../src/client/fonts';
@@ -150,13 +150,13 @@ function Menu({ lobby, pick, cols = 1, open }: { lobby: Lobby; pick: (id: string
       </div>
     );
   }
-  const grid = { envelope: 'landscape', tilted: 'playbill' }[opt] ?? opt;
+  const grid = { envelope: 'landscape', tilted: 'playbill', straight: 'playbill' }[opt] ?? opt;
   return <div class={`mk-grid mk-grid-${grid}`}>{list(opt === 'carousel' ? lobby.games : games)}</div>;
 }
 
 function TvMock({ lobby, client, pick }: { lobby: Lobby; client: RoomClient; pick: (id: string) => void }) {
   return (
-    <main class={`view-screen screen-lobby mk-tv mk-${opt}${['landscape', 'groups', 'envelope'].includes(opt) ? ' mk-wide-letter' : ''}${lobby.players.length > DENSE_WALL ? ' is-crowded' : ''}`}>
+    <main class={`view-screen screen-lobby mk-tv mk-${opt}${opt === 'straight' ? ' mk-playbill' : ''}${['landscape', 'groups', 'envelope'].includes(opt) ? ' mk-wide-letter' : ''}${lobby.players.length > DENSE_WALL ? ' is-crowded' : ''}`}>
       <div class="screen-lobby-ticket">
         <Ticket code={lobby.code} maxPlayers={lobby.maxPlayers} copyLink />
       </div>
