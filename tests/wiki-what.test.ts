@@ -243,7 +243,9 @@ describe('wiki-what truth check', () => {
     // Only the writer's own view carries the flag, and no view carries the answer.
     expect(view(b).you!.refused).toBe(false);
     for (const v of [view(a), view(b), screen()]) {
-      expect(JSON.stringify(v).toLowerCase()).not.toContain(x.answer.toLowerCase());
+      // As a whole word, so a short answer ("pi") doesn't match inside another word ("pick").
+      const answerWord = new RegExp(`\\b${x.answer.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+      expect(JSON.stringify(v).toLowerCase()).not.toMatch(answerWord);
       if (!x.prompt.includes(x.article)) expect(JSON.stringify(v)).not.toContain(x.article);
     }
     expect(st().phase).toBe('write');
