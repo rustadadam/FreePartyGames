@@ -4,7 +4,7 @@
 // their source row in the original Wiki-what pack. Rows from the "2026-12-18 additions" block on are
 // any strange-but-true story (people, events, places, hoaxes, micronations, capers); each was checked
 // against its English Wikipedia article (exact title, every fact in the briefing) and none appears in
-// Wiki-what's pack. A Scholar reads a briefing in about 20 seconds and then talks about the topic.
+// Wiki-what's pack. A second shelf of stories from anywhere, with no source line, is in content-more.ts. A Scholar reads a briefing in about 20 seconds and then talks about the topic.
 // OWNER SPOT-CHECK: each row is [Wikipedia article title, briefing, facts, optional display title]. A bare name
 // ("Ali Dia") gets a display title that hints its field ("Ali Dia, footballer") from a fact in the row, so a
 // bluffer has something to bluff from. Rows with only two facts (a thin briefing) are left out.
@@ -12,11 +12,14 @@
 // the Scholar dry. They were written from model knowledge on 2026-12-19 and were not checked against the
 // articles, so they are worth a spot-check.
 // `article` is the exact Wikipedia title (it is the "Source: Wikipedia, ..." line, and the key that
-// keeps these articles out of Wiki-what's pack). Pure data: no imports.
+// keeps these articles out of Wiki-what's pack). Pure data apart from the second shelf.
+import { MORE_ROWS } from './content-more';
 
 export interface Article {
-  /** The English Wikipedia article title, as shown in the source line at the reveal. */
+  /** The pack's unique key: the English Wikipedia article title on this shelf, the shown title on the second. */
   article: string;
+  /** The source line at the reveal ("Wikipedia, <article>"), or null for a story not tied to one article. */
+  source: string | null;
   /** What the table sees: the article title without its disambiguation bracket, or a display title that hints its field. */
   title: string;
   /** 2-3 short sentences. Only the Scholar sees this until the reveal. */
@@ -187,9 +190,13 @@ const ROWS: Row[] = [
 /** The shown title: the article title with a trailing "(...)" disambiguation removed, unless overridden. */
 const stripBracket = (article: string): string => article.replace(/\s*\([^)]*\)\s*$/, '');
 
-export const ARTICLES: readonly Article[] = ROWS.map(([article, briefing, facts, title]) => ({
-  article,
-  title: title ?? stripBracket(article),
-  briefing,
-  facts,
-}));
+export const ARTICLES: readonly Article[] = [
+  ...ROWS.map(([article, briefing, facts, title]) => ({
+    article,
+    source: `Wikipedia, ${article}`,
+    title: title ?? stripBracket(article),
+    briefing,
+    facts,
+  })),
+  ...MORE_ROWS.map(([title, briefing, facts]) => ({ article: title, source: null, title, briefing, facts })),
+];

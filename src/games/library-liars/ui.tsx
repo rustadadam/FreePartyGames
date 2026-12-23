@@ -144,7 +144,7 @@ function RevealBoard({ view, lobby, step, tv }: { view: LLView; lobby: Lobby; st
       </ul>
       <div ref={story} class={`ll-story${last ? ' is-on' : ''}`} aria-live="polite" aria-hidden={last ? undefined : 'true'}>
         <p class="ll-story-text">{r.briefing}</p>
-        <p class="ll-source">Source: Wikipedia, {r.source}</p>
+        {r.source && <p class="ll-source">Source: {r.source}</p>}
       </div>
     </div>
   );
