@@ -1,14 +1,16 @@
 // A phone in the room: portrait, one-handed. Header stub, content, docked action.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
 import { Avatar } from '../kit/Avatar';
 import { LookUp } from '../kit/LookUp';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
+import { useHowToSheet } from './HowToPlay';
+import { PauseButton, PausedPage } from './Pause';
 import { AddBots, GamePicker, hostName, PlayerWall, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
-import { Curtain } from './Curtain';
+import { Curtain, CurtainStart, useCurtainStart } from './Curtain';
 import { RoomMenu } from './RoomMenu';
 import { ShareButton, Ticket, TicketStub } from './Ticket';
 
@@ -53,6 +55,18 @@ export function PlayerView({
   const seated = lobby.inGame.includes(meId);
   const portraitGame = playing && PORTRAIT_GAME_IDS.has(game?.id ?? '');
   const sideways = useHeldSideways();
+  // A new page starts at its top: the lobby's list may have been scrolled far down when Start was
+  // tapped. A layout effect, so the picker's scroll to the picked game still comes after it.
+  const page = `${lobby.phase}:${lobby.currentGameId ?? lobby.curtain?.gameId ?? ''}`;
+  useLayoutEffect(() => window.scrollTo(0, 0), [page]);
+  const paused = playing && lobby.pause.since !== null;
+  // Seatless during a game: the page names it, where a long name always fits.
+  const watching = playing && !seated && !paused;
+  const curtainStart = useCurtainStart(client, lobby.curtain);
+  // The lobby's Next up, the curtain page and the pause page show How to play themselves.
+  // A seat in the game is what has a view of it: whoever only watches gets the three steps.
+  const live = playing && seated && sync.viewGameId === game?.id ? view : null;
+  const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results', lobby.phase, live);
 
   useEffect(() => {
     if (!portraitGame || typeof window === 'undefined') return;
@@ -119,11 +133,19 @@ export function PlayerView({
       {portraitGame && sideways && <div class="portrait-overlay" role="status">Turn your phone upright to play {game?.title ?? 'this game'}.</div>}
       <header class="phone-head">
         <TicketStub code={lobby.code} />
-        <span class="phone-head-title">{lobby.phase === 'lobby' ? 'Lobby' : (game?.title ?? '')}</span>
+        <span class="phone-head-title">
+          <span>{lobby.phase === 'lobby' ? 'Lobby' : watching ? '' : (game?.title ?? '')}</span>
+        </span>
         <RoomMenu
           client={client}
           lobby={lobby}
           placement="phone"
+          tools={
+            <>
+              {help.button}
+              {isHost && playing && !paused && <PauseButton client={client} />}
+            </>
+          }
           head={
             <p class="menu-who">
               {me && <Avatar name={me.name} color={me.color} size="36px" host={me.isHost} />}
@@ -138,9 +160,11 @@ export function PlayerView({
             <>
               {isHost && (playing || lobby.curtain) && (
                 <>
-                  <button type="button" class="btn btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
-                    Skip ahead
-                  </button>
+                  {playing && !paused && (
+                    <button type="button" class="btn btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
+                      Skip ahead
+                    </button>
+                  )}
                   <ConfirmButton
                     class="btn-block"
                     label="End game for everyone"
@@ -155,6 +179,7 @@ export function PlayerView({
           )}
         </RoomMenu>
       </header>
+      {help.sheet}
 
       <main class="phone-body">
         {lobby.phase === 'lobby' && (
@@ -208,11 +233,11 @@ export function PlayerView({
           (seated ? (
             <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="player" />
           ) : (
-            // Watching this one (the header names the game): look up, you're in the next.
-            <LookUp lobby={lobby} words="You're up next" />
+            // Watching this one: look up, you're in the next.
+            <LookUp lobby={lobby} eyebrow={game?.title} words="You're up next" />
           ))}
 
-        {lobby.curtain && <Curtain lobby={lobby} curtain={lobby.curtain} kind="phone" />}
+        {lobby.curtain && <Curtain client={client} lobby={lobby} curtain={lobby.curtain} kind="phone" />}
 
         {lobby.phase === 'results' && (
           <>
@@ -221,6 +246,14 @@ export function PlayerView({
           </>
         )}
       </main>
+
+      {paused && game && <PausedPage client={client} gameId={game.id} />}
+
+      {isHost && curtainStart && (
+        <div class="dock">
+          <CurtainStart onStart={curtainStart} class=" btn-block" />
+        </div>
+      )}
 
       {(lobby.phase === 'lobby' || lobby.phase === 'results') && (
         <div class="dock">

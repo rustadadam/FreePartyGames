@@ -3,7 +3,8 @@
 // SMOKE_PLAYERS=30 plays with that many players in the room (1-30): each game seats its own
 // cap and the rest spectate. SMOKE_GAMES=forgery,tap-duel plays only those games.
 // Players pick actions with the game's own bot.act() on the view they receive.
-// If no view changes for STALE_SKIP_MS the screen sends a `skip` host command (logged).
+// Each game is paused and resumed once. If no view changes for STALE_SKIP_MS the screen sends a
+// `skip` host command, naming the step it sees as a real device does (logged).
 import WebSocket from 'ws';
 import { MAX_PLAYERS } from '../src/core/engine';
 import { Rng } from '../src/core/rng';
@@ -25,6 +26,7 @@ const FATAL_ERRORS = new Set(['bad_message', 'bad_action', 'game_error', 'not_jo
 class Client {
   view: unknown = null;
   viewGameId: string | null = null;
+  step: string | null = null;
   viewChangedAt = Date.now();
   lobby: Lobby | null = null;
   you: Viewer | null = null;
@@ -38,6 +40,7 @@ class Client {
       if (msg.type === 'view') {
         this.view = msg.gameView;
         this.viewGameId = msg.gameId;
+        this.step = msg.step;
         this.viewChangedAt = Date.now();
         this.views.push(msg.gameView);
       } else if (msg.type === 'room') this.lobby = msg.lobby;
@@ -132,11 +135,11 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
 
   screen.send({ type: 'host', cmd: { type: 'selectGame', gameId } });
   // Start lowers the stage curtain (about 10 s of the host's welcome). Check it falls,
-  // then skip it the way the host's Skip ahead does, so the run stays quick.
+  // then open it with the scripts' `now`, which a dev room honours, so the run stays quick.
   const curtain = screen.waitFor((m) => m.type === 'room' && m.lobby.phase === 'curtain');
   screen.send({ type: 'host', cmd: { type: 'start' } });
   await curtain;
-  screen.send({ type: 'host', cmd: { type: 'skip' } });
+  screen.send({ type: 'host', cmd: { type: 'start', now: true } });
   const started = (await screen.waitFor((m) => m.type === 'room' && m.lobby.phase === 'playing')) as Extract<ServerMsg, { type: 'room' }>;
   const seats = Math.min(PLAYERS, def.manifest.maxPlayers);
   if (started.lobby.inGame.length !== seats) throw new Error(`expected ${seats} seated, got ${started.lobby.inGame.length}`);
@@ -147,6 +150,12 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
     const m = await refused;
     extra.close();
     if (m.type !== 'error' || m.code !== 'room_full') throw new Error(`player ${PLAYERS + 1} was not refused with room_full: ${m.type}`);
+  }
+
+  for (const type of ['pause', 'resume'] as const) {
+    const told = screen.waitFor((m) => m.type === 'room' && (m.lobby.pause.since !== null) === (type === 'pause'));
+    screen.send({ type: 'host', cmd: { type } });
+    await told;
   }
 
   const rng = new Rng(seed);
@@ -162,7 +171,7 @@ async function playGame(base: string, gameId: string, seed: number): Promise<str
     if (Date.now() - lastChange > STALE_SKIP_MS && screen.lobby?.phase === 'playing') {
       skips++;
       console.log(`  [${gameId}] no view change for ${STALE_SKIP_MS / 1000}s: screen sends skip #${skips}`);
-      screen.send({ type: 'host', cmd: { type: 'skip' } });
+      screen.send({ type: 'host', cmd: { type: 'skip', step: screen.step ?? undefined } });
       for (const c of all) c.viewChangedAt = Date.now();
     }
   }, BOT_INTERVAL_MS);

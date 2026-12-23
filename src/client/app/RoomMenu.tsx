@@ -1,20 +1,19 @@
 // The one menu on every device: a gear (labelled Settings in the lobby) that opens a panel with,
 // top to bottom,
-//   0. How to play    (everyone, once a game is picked or on: the game's own Rules, folded),
-//      Custom pack    (the host's phone, between games, when the selected game takes one),
+//   0. Custom pack    (the host's phone, between games, when the selected game takes one),
 //   1. Room settings  (only the device that plays the room's audio: Music, Sound effects, Voices and Pop-ups),
 // Game settings are not here: they sit with the game in the lobby (Settings.tsx).
 //   2. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
 //      skip, end the game, leave).
-// Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail.
+// Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail; the
+// other buttons there (info, pause) sit beside the gear as `tools`.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
-import { BookOpen, ChevronDown, Settings } from 'lucide-preact';
+import { Settings } from 'lucide-preact';
 import type { CustomPack, Lobby } from '../../shared/types';
 import { music, useMusicState } from '../audio/music';
 import { sfx, showsPopups, useSfxState } from '../audio/sfx';
 import type { RoomClient } from '../net/room';
-import { LazyRules } from './Lobby';
 import { PackEditor, PackSection } from './CustomPack';
 import { Switch } from './Settings';
 
@@ -25,6 +24,7 @@ export function RoomMenu({
   lobby,
   placement,
   head,
+  tools,
   children,
 }: {
   client: RoomClient;
@@ -32,6 +32,8 @@ export function RoomMenu({
   placement: MenuPlacement;
   /** Shown first in the panel (the phone puts "who am I" here). */
   head?: ComponentChildren;
+  /** Buttons beside the gear. A tap on one shuts the menu. */
+  tools?: ComponentChildren;
   /** Room actions, last in the panel. A function gets `close`, to shut the menu after an action. */
   children?: ComponentChildren | ((close: () => void) => ComponentChildren);
 }) {
@@ -63,6 +65,11 @@ export function RoomMenu({
   return (
     <>
       <section ref={root} class={`menu menu-${placement}`} aria-label="Menu">
+        {tools && (
+          <div class="menu-tools" onClick={close}>
+            {tools}
+          </div>
+        )}
         <button
           type="button"
           class={`menu-gear${lobby.phase === 'lobby' ? ' menu-gear-labelled' : ''}`}
@@ -78,7 +85,6 @@ export function RoomMenu({
         {open && (
           <div class="menu-panel" id={panelId}>
             {head}
-            <HowToPlay lobby={lobby} />
             {pack && (
               <PackSection
                 pack={pack}
@@ -137,30 +143,5 @@ export function RoomMenu({
       />
     )}
     </>
-  );
-}
-
-/** The playing (else the picked) game's Rules, folded behind one row so the panel stays short. */
-function HowToPlay({ lobby }: { lobby: Lobby }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const game = lobby.games.find((g) => g.id === (lobby.currentGameId ?? lobby.selectedGameId));
-  if (!game) return null;
-  return (
-    <div class="menu-section menu-rules" data-game={game.id}>
-      <button type="button" class="menu-row menu-disclose" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <BookOpen class="menu-row-icon" aria-hidden="true" strokeWidth={2.25} />
-        <span class="switch-label">
-          How to play
-          <span class="switch-hint">{game.title}</span>
-        </span>
-        <ChevronDown class="menu-chevron" aria-hidden="true" strokeWidth={2.5} />
-      </button>
-      {open && (
-        <div class="menu-rules-body" id={id}>
-          <LazyRules id={game.id} />
-        </div>
-      )}
-    </div>
   );
 }

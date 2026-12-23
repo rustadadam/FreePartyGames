@@ -1,0 +1,16 @@
+# One week of caching for Vite's hashed audio, fonts and images (docs/DEPLOY.md, Caching).
+# Never add .js, .css or a bare /assets/* rule: a missing file is answered with index.html and
+# status 200, the rule applies to that answer too, and a browser would keep HTML as a script for a week.
+# A week, not a year and not immutable: a sound or picture cached wrong this way heals by itself.
+/assets/*.mp3
+  Cache-Control: public, max-age=604800
+/assets/*.woff2
+  Cache-Control: public, max-age=604800
+/assets/*.woff
+  Cache-Control: public, max-age=604800
+/assets/*.webp
+  Cache-Control: public, max-age=604800
+/assets/*.png
+  Cache-Control: public, max-age=604800
+/assets/*.jpg
+  Cache-Control: public, max-age=604800

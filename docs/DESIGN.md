@@ -192,11 +192,43 @@ can still join.
 `src/client/app/Curtain.tsx`): two velvet halves sweep shut, the game's name hangs on the bill
 between them, and the Prince gives the game's welcome in front of it (`welcome` the room's first
 time with the game, `back` after; each game's module exports its `moment` as `welcome`). The game
-itself waits: the server begins it when the curtain rises, `CURTAIN_MS` (10 s) after Start, or
-`CURTAIN_BACK_MS` (5.5 s) on a replay, never more than 15 s. The halves part `CURTAIN_OPEN_MS`
-(1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part. Phones show the curtain as a band across the top, with the game's How to play under it to read while the Prince talks. A game's own `useHost` no longer
-plays an opening: its first phase starts after the welcome. Skip ahead raises the curtain at once;
-End game drops it and goes back to the lobby.
+itself waits. The room's first time with it, the curtain stays shut until the host presses Start
+again, which is accepted once the parting would not begin the game before `CURTAIN_MS` (10 s) after
+the lobby's Start (`curtain.opensAt` is null until then). A replay opens on its own after
+`CURTAIN_BACK_MS` (5.5 s). The halves part `CURTAIN_OPEN_MS`
+(1.6 s) before the game begins, so its first screen is revealed. The valance is drawn up as they part.
+
+On the room's first time the TV puts the game's three steps, large, under the title, kept to the
+middle so the Prince stands clear; the Start button appears under them on the host's devices once it
+counts (docked on a host's phone), and nothing stands there before, not even a greyed button. A
+replay shows the title alone. Phones show the curtain as a band across the top with How to play
+under it. Steps and buttons on the velvet are gold in every game. A game's own `useHost` no longer
+plays an opening: its first phase starts after the welcome. Skip ahead leaves the curtain alone;
+End game drops it and goes back to the lobby. Scripts (smoke, sim) send `start` with `now: true`,
+which only a dev room honours, to open any curtain at once; a plain Start is the same everywhere.
+
+**Pause (owner decision).** Only the host pauses. Game time stands still: every deadline, `Timer`,
+reveal and song holds, ticks and cues are silent, and all of it carries on with the same time left.
+The host's pause button sits beside the gear (`src/client/app/Pause.tsx`). While paused nothing of
+the game shows: the TV sweeps the curtain shut over the board (so nobody can study it) with
+"Paused", the three steps and Resume; a phone lays an opaque page under its header with the pause
+mark, "Paused", How to play and, for the host, a docked Resume. The game stays mounted and inert
+underneath, so typed text and drawings survive, and the keyboard closes. It stays inert for 300 ms
+after the resume, so a second tap on Resume never lands in it; the clock runs at once. The TV's
+menu opens over the curtains (`.screen-stage` is its own stacking layer).
+
+**How to play (owner decision).** One component (`src/client/app/HowToPlay.tsx`): the game's three
+steps, then **Full rules**, folded, which unfolds its `Rules`. The long text is never shown unasked.
+It is in a phone's Next up card, under a phone's curtain, on the pause page, and behind the **info
+button** (lucide `Info`) beside the gear: during a game and its results on every device (watchers
+too), and in the TV lobby for the picked game. It is the only such button: no game draws its own.
+The button opens a sheet over the page (a modal `<dialog>`: close button, Escape or a tap outside),
+which pauses nothing and leaves the game mounted. A change of phase closes it.
+
+**Right now (owner decision).** In play the sheet leads with the eyebrow "Right now" and the game's
+`now(view)` line set large, following the view as the game moves on, then one **Full rules** that
+unfolds the three steps and the `Rules` text. With no line (the lobby, results, a finished game, or
+someone watching without a seat) it shows the game's name and the three steps as above.
 
 **Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
 programme on the velvet, not as boxes, so it never fights the background. Games are printed
@@ -215,14 +247,25 @@ Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "
 `tests/styles.test.ts` enforces that.
 
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
-one-line manifest tagline, both large enough to read from the couch. The story paragraph and the
-steps are not on the TV: they are the top of the game's **How to play** (the `RulesSheet`, opened
-from the gear menu). Every phone, the remote's included, shows the full rules in its Next up
-card; on the remote's phone that card also holds the game's settings to change.
+one-line manifest tagline, both large enough to read from the couch, and the settings. The steps
+are not on it: they are behind the info button in the top corner, and on the curtain before the game.
+Every phone, the remote's included, has How to play in its Next up card; on the host's or remote's
+phone that card also holds the game's settings to change.
+
+**The classics shelf (owner decision).** The game list first shows only the games whose manifest
+says `classic`, then one quiet **More games** that unfolds the rest below (dev games only there);
+unfolded it reads **Hide more games**, chevron up. It always folds: a picked game that is not a
+classic stays in view after the button. On a phone the button stays put under the thumb (folding
+from far down leaves blank room, given back as the page scrolls up). On the TV the shelf is one
+grid with the button in the cell after the fifth classic: the five set large, or unfolded three
+across at about 30 px at 1920, so the picked game's settings stay on screen at 1366x657 and
+1920x1080. Ten or more guests (their wall takes a second row) or a 4:3 screen set the unfolded list
+smaller and closer. Open or closed is remembered on the device for that room (`sessionStorage`).
 
 **Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
 tapping a punch (host only) opens its actions. The picked game is scrolled into view above the
-docked Start when it is picked, on this phone or on the TV, and when the phone turns.
+docked Start when it is picked, on this phone or on the TV, and when the phone turns. Any other new
+page (a phase change, a new game) starts at its top, under an opaque header.
 
 ```
 Lobby                                   In game
@@ -347,7 +390,7 @@ second one.
 Everything below is exported from `src/client/kit/index.ts`:
 
 ```ts
-import { Timer, Vote, KeepsakeButton, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
+import { Timer, Vote, HowStepsList, KeepsakeButton, PromptCard, ExpandableText, RoleCard, PointsNote, DrawingCanvas, StrokeView, PlayerChip, DoneWall, RoundDots, LookUp, u, useAssets, useDraft } from '../../client/kit';
 ```
 
 Kit styles load once with the shell; a game never imports kit CSS. Preview every component
@@ -406,7 +449,7 @@ rounds small and filled, the current one larger in the accent, rounds to come ho
 <RoundDots round={view.round} rounds={view.rounds} />
 ```
 
-**`<LookUp lobby words? />`**: the phone page while the TV shows the thing (a reveal, a tally, a
+**`<LookUp lobby words? eyebrow? />`**: the phone page while the TV shows the thing (a reveal, a tally, a
 song, a game you sit out): one big TV glyph in the game accent and at most three words ("Watch the
 strips"). Without a TV (`lobby.screenConnected` false, or not a TV room) the glyph hides and only
 the words stay, so the same call works in both rooms. In landscape the glyph and words sit side by
@@ -450,6 +493,12 @@ closing Total line. Renders nothing for an empty list. Put it as the last child 
 above the dock. `size="l"` for the TV. Never a table. Compute the lines in `logic.ts` and put
 only the viewer's own lines in that viewer's view (e.g. `you.earned`); a line that names a secret role
 waits until that role is revealed.
+
+**`<HowStepsList steps size? />`**: a game in three steps, the short version of its `Rules`: a big
+symbol in the game's accent with one line beside it, between gilt rules, no boxes. `steps` is the
+game module's `steps` (`HowSteps`: exactly three `{ icon, text }`; the writing rules are in **Three
+steps**, `docs/ADDING_A_GAME.md`). It is sized by `--u` inside `.view-screen`. `size="l"` where the
+steps are the main thing on the page. The shell always draws it through **How to play**.
 
 **`<RulesSheet story how scoring? note? />`**: the body of every game's `Rules`. `story` is one
 scene-setting paragraph in the storyteller's voice; `how` is the steps of play, in order; `scoring`
@@ -562,11 +611,12 @@ const spec: KeepsakeSpec = {
 
 | Hook | Returns |
 |---|---|
-| `useServerClock()` | The room's `ServerClock`: `now()` (server ms), `toLocal(serverMs)` (schedule audio and animations on this device), `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins. Outside a room it falls back to local time. |
+| `useServerClock()` | The room's `ServerClock`: `now()` (server ms, on game time: it stands still while paused), `toLocal(serverMs)` (schedule audio and animations on this device), `at(serverMs, fn)` (returns cancel), `paused`, `offset`, `rtt`, `synced`, `subscribe(fn)`. NTP-style: a burst of 5 pings on join, then one every 60 s; the lowest-rtt sample of the last 8 wins, and every reconnect starts over. Outside a room it falls back to local time. Time anything that follows a server timestamp with `at`, never a bare `setTimeout`, so it holds through a pause. |
+| `usePaused()` | True while the host has paused the game. |
 | `useServerNow(everyMs = 250)` | Server ms, re-rendering on an interval (0 = no ticking). |
 | `useAssets(ids)` | The page-wide asset map. Missing ids are requested once (batched, shared across games and rooms, since ids are content hashes) and appear when they arrive. The `assets` prop that `Player` and `Screen` receive is the same map. |
 | `useAsset<T>(id)` | One asset, or `undefined` while loading. |
-| `useDraft(value, send, opts?)` | Autosave for half-typed text or a half-finished drawing, without server load. Calls `send(value)` only when the page is hidden (`visibilitychange` / `pagehide`) and once `leadMs` (default 1500) before the server-time `deadline`, skipping an empty value, an unchanged one, `enabled: false` (already submitted) and anything after unmount. `opts`: `{ deadline?, enabled?, leadMs?, isEmpty? }`. The game side is in `docs/ADDING_A_GAME.md`, **Drafts (autosave)**. |
+| `useDraft(value, send, opts?)` | Autosave for half-typed text or a half-finished drawing, without server load. Calls `send(value)` only when the page is hidden (`visibilitychange` / `pagehide`) once `leadMs` (default 1500) before the server-time `deadline`, and when the host skips the phase, skipping an empty value, an unchanged one, `enabled: false` (already submitted) and anything after unmount. `opts`: `{ deadline?, enabled?, leadMs?, isEmpty? }`. The game side is in `docs/ADDING_A_GAME.md`, **Drafts (autosave)**. |
 | `useRevealStep(startAt, interval, count, enabled = true)` | The index of the last visible reveal item, from the server clock: -1 before `startAt` (server ms), one more every `interval` ms, capped at `count - 1`. It is the timer inside `RevealStage`; use it when a game draws its own reveal (markers placed absolutely on a picture) and can't use `RevealStage`'s flow layout. Every device stays in step with no extra messages. `startAt` omitted counts from mount; `interval` omitted shows everything. It plays no sound: cue each new step yourself. |
 | `useEphemeral(handler)` | Subscribes to `ephemeral` messages (live, unstored traffic) while mounted. |
 
@@ -594,20 +644,35 @@ the results, so the host can change them before Play again. They are hidden duri
 (sound, voices, pop-ups, room actions) are in the gear menu, which reads **Settings** next to the
 gear in the lobby so it is easy to find.
 
+**Header buttons.** Beside the gear, in one row and one style (`.tool-btn`): **info** then the host's
+**pause**. On a phone they are 48px (44px at 380px wide or less) and the game's title takes what
+is left: whole, on up to two lines, or not at all (never cut off). Whoever watches a game without a
+seat reads its name on the page instead, over "You're up next".
+
 **Menu.** One gear on every device (`RoomMenu`, `src/client/app/RoomMenu.tsx`, icon from
 `lucide-preact`) opens one panel, top to bottom: **Custom pack** (the host's
 phone only, when the game declares `packSlots`: the house pack, packs saved on the device, and a
 full-screen editor, see **Custom packs** in `docs/ADDING_A_GAME.md`), **Room settings** (the **Music**,
 **Sound effects**, **Voices** and **Pop-ups** switches, only on the audio device) and the device's room actions (phone: share,
-skip ahead, end game, leave room; TV: skip ahead and end game, for the host). The gear sits in the
+skip ahead, end game, leave room; TV: skip ahead and end game, for the host). Skip ahead is only
+there while a game runs unpaused; How to play is not in this menu (see **How to play**). The gear sits in the
 phone header, top-right of the TV lobby, and at the end of the TV's footer rail in a game, where the
 panel opens upward. The sound switches are on by default and saved on that device (`fpg:music`,
 `fpg:sfx`, `fpg:voices`), so choices made in the lobby carry into games. Game settings live in the room, not on
 the device: see **Game settings** in `docs/ADDING_A_GAME.md`.
 
-**Ducking.** Music and effects share one `AudioContext` (`src/client/audio/engine.ts`). A big
-stinger (`start`, `fanfare`, a game's verdict sting) drops the music to 30% for the length of the
-sting, then brings it back over half a second.
+**Two audio contexts** (`src/client/audio/engine.ts`). Music plays through its own, with a long
+output buffer (`latencyHint: 'playback'`), so a busy or slow TV doesn't drop beats. Effects, clips
+and game synths keep a short one so they land on time. Keep them apart: connect nothing but music
+to `musicCtx()`.
+
+**Music loop and changes** (`music.ts`). A song starts again where it stops being audible (measured
+from the file, -40 dBFS), not where the file ends. A new song is at full level in 0.2 s while the
+old one fades over 1.5 s.
+
+**Ducking.** A big stinger (`start`, `fanfare`, a game's verdict sting) drops the music to half for
+the length of the sting, and a spoken line to 45% while it lasts: down in 0.15 s, back over 0.6 s.
+A new duck never cuts short or lifts one still holding.
 
 **Shared cues** (`sfx.play(name)`; the shell and kit already fire the ones marked *auto*):
 

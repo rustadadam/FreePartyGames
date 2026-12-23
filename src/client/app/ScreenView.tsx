@@ -3,6 +3,8 @@ import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
+import { useHowToSheet } from './HowToPlay';
+import { PauseButton, PauseCurtain } from './Pause';
 import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
 import { Curtain } from './Curtain';
@@ -14,6 +16,15 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
   const kick = (id: string) => client.host({ type: 'kick', playerId: id });
   const makeRemote = (id: string) => client.host({ type: 'setRemote', playerId: id });
   const remote = remotePlayer(lobby);
+  const paused = lobby.pause.since !== null;
+  // In the lobby the info button explains the picked game; both curtains have the steps on them already.
+  const gameId = lobby.phase === 'lobby' ? lobby.selectedGameId : lobby.currentGameId;
+  const help = useHowToSheet(
+    lobby.games.find((g) => g.id === gameId),
+    lobby.phase !== 'curtain' && !paused,
+    lobby.phase,
+    lobby.phase === 'playing' && sync.viewGameId === gameId ? view : null,
+  );
 
   if (lobby.phase === 'lobby') {
     return (
@@ -53,7 +64,8 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           )}
           <SelectedGame lobby={lobby} seating={!isHost} client={client} />
         </div>
-        <RoomMenu client={client} lobby={lobby} placement="tv-corner" />
+        <RoomMenu client={client} lobby={lobby} placement="tv-corner" tools={help.button} />
+        {help.sheet}
       </main>
     );
   }
@@ -62,7 +74,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
     <main class="view-screen screen-play">
       <div class="screen-stage">
         {lobby.curtain ? (
-          <Curtain lobby={lobby} curtain={lobby.curtain} kind="screen" />
+          <Curtain client={client} lobby={lobby} curtain={lobby.curtain} kind="screen" />
         ) : lobby.phase === 'results' ? (
           <div class="screen-results">
             <Results lobby={lobby} kind="screen" />
@@ -70,6 +82,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
         ) : (
           <GameStage lobby={lobby} view={view} sync={sync} client={client} kind="screen" />
         )}
+        {lobby.phase === 'playing' && lobby.currentGameId && <PauseCurtain client={client} gameId={lobby.currentGameId} paused={paused} />}
       </div>
       <footer class="rail">
         <span class="ticket-mini">{lobby.code}</span>
@@ -90,14 +103,26 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
             )}
           </span>
         )}
-        <RoomMenu client={client} lobby={lobby} placement="tv-rail">
+        <RoomMenu
+          client={client}
+          lobby={lobby}
+          placement="tv-rail"
+          tools={
+            <>
+              {help.button}
+              {isHost && lobby.phase === 'playing' && !paused && <PauseButton client={client} />}
+            </>
+          }
+        >
           {(close) =>
             isHost &&
             (lobby.phase === 'playing' || lobby.phase === 'curtain') && (
               <>
-                <button type="button" class="btn btn-s btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
-                  Skip ahead
-                </button>
+                {lobby.phase === 'playing' && !paused && (
+                  <button type="button" class="btn btn-s btn-block" onClick={() => (client.host({ type: 'skip' }), close())}>
+                    Skip ahead
+                  </button>
+                )}
                 <ConfirmButton
                   class="btn-s btn-block btn-ghost"
                   label="End game"
@@ -109,6 +134,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           }
         </RoomMenu>
       </footer>
+      {help.sheet}
     </main>
   );
 }

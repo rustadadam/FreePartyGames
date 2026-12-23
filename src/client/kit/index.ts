@@ -27,6 +27,7 @@ export { QR, type QRProps } from './QR';
 export { RoleCard, type RoleCardProps } from './RoleCard';
 export { PointsNote, type PointsLine, type PointsNoteProps } from './PointsNote';
 export { RulesSheet, type RulesSheetProps } from './RulesSheet';
+export { HowStepsList, type HowStep, type HowSteps, type HowStepsListProps } from './HowSteps';
 export { PlayerChip, playerOf, type PlayerChipProps } from './PlayerChip';
 export { DoneWall, type DoneWallProps } from './DoneWall';
 export { RoundDots, type RoundDotsProps } from './RoundDots';
@@ -34,7 +35,7 @@ export { LookUp, type LookUpProps } from './LookUp';
 export { Cameo, CAMEO_HOLD_MS, type CameoCue, type CameoProps, type CameoShot } from './Cameo';
 export { u } from './units';
 export { useDraft, type UseDraftOptions } from './useDraft';
-export { useServerClock, useServerNow, useAssets, useAsset, useEphemeral } from './hooks';
+export { useServerClock, useServerNow, usePaused, useAssets, useAsset, useEphemeral } from './hooks';
 // Sound effects: games trigger cues through these, never Web Audio directly (docs/DESIGN.md, Sound).
 export {
   sfx,

@@ -2,7 +2,7 @@
 // mono under a hairline, and at the reveal every fib gets a tilted "HEARSAY" stamp, with its
 // author(s) named and its victims shown as punches.
 import { useState } from 'preact/hooks';
-import { Check, Clock, Library, Pencil, Trophy, Users, X } from 'lucide-preact';
+import { Check, Clock, Library, Pencil, Search, Trophy, Users, VenetianMask, X } from 'lucide-preact';
 import {
   Avatar,
   Cameo,
@@ -26,6 +26,7 @@ import {
 } from '../../client/kit';
 import { PRINCE_ART } from '../../client/cast/prince';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import type { Lobby } from '../../shared/types';
 // Type-only imports from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { RevealOpt, WikiAction, WikiView } from './logic';
@@ -418,6 +419,23 @@ function Screen({ view, lobby }: ScreenProps<WikiView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: VenetianMask, text: 'Make up a fake answer for the blank.' },
+  { icon: Search, text: 'Tap the answer you think is real.' },
+  { icon: Trophy, text: 'Win points: guess right, or fool friends.' },
+];
+
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<WikiView['phase'], string | null> = {
+  write: 'Make up a fake answer for the blank.',
+  guess: 'Tap the answer you think is the real one.',
+  reveal: 'Watch the fake answers unmasked, then the real one.',
+  done: null,
+};
+/** In a big court only some guests write each time. */
+const now = (view: WikiView) =>
+  view.phase === 'write' && view.writers.length < activeIds(view).length ? 'Some guests make up a fake answer this time. Everyone else waits.' : NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -433,4 +451,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps, now, welcome: moment } satisfies ClientGameModule;

@@ -107,10 +107,10 @@ class Sfx {
     }
     try {
       recipe.play(lib.makeVoice(ctx, bus, t, p, o.n ?? 1));
+      if (recipe.duck) duck(recipe.duck, undefined, t - ctx.currentTime);
     } catch {
-      return; // an odd browser rejecting a parameter must never break the room
+      /* an odd browser rejecting a parameter must never break the room */
     }
-    if (recipe.duck) duck(recipe.duck, 0.3, t - ctx.currentTime);
   }
 
   /**

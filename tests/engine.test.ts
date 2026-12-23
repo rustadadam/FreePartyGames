@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import { createHarness, findLeaks, recordViews, type TestClient } from '../src/core/testkit';
-import { Room, CURTAIN_BACK_MS, CURTAIN_MS, LEAVE_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
+import { Room, CURTAIN_BACK_MS, CURTAIN_MS, START_EARLY_MS, LEAVE_GRACE_MS, SKIP_GRACE_MS, RECENT_DROP_MS, MAX_ASSETS_MSG_BYTES, MAX_PLAYERS, PLAYER_COLORS } from '../src/core/engine';
 import type { AnyGame } from '../src/core/game';
 import tapDuel, { type TapState } from '../src/games/_template/logic';
 import { CODE_ALPHABET, generateCode, isValidCode, normalizeCode } from '../src/shared/roomCode';
-import { HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, ClientMsgSchema, type HostCmd } from '../src/shared/protocol';
+import { CURTAIN_OPEN_MS, HB_REQUEST, HB_RESPONSE, MAX_MESSAGE_BYTES, MAX_NAME_LENGTH, ClientMsgSchema, type HostCmd } from '../src/shared/protocol';
 import { planSeats, readyCount } from '../src/shared/seating';
 import { serverGames } from '../src/games/registry.server';
 import { inkOn } from '../src/client/kit/Avatar';
@@ -156,9 +157,21 @@ describe('host controls', () => {
     h.clock.advance(1);
     h.room.fireDueTimers();
     expect(h.lobby().host).toEqual({ kind: 'player', id: rest[0].id });
-    // Reconnecting does not take host back.
+    // The player who made the room takes host controls back on return, also from an old snapshot.
+    h.restart();
     h.join('Host', { token: host.welcome()!.token });
+    expect(h.lobby().host).toEqual({ kind: 'player', id: host.id });
+  });
+
+  it('leaving on purpose gives the room up for good', () => {
+    const { h, host, rest } = hostPlayerRoom(2);
+    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    const token = host.welcome()!.token;
+    h.send(host, { type: 'leave' }); // mid-game: the seat is kept
+    h.join('Host', { token });
     expect(h.lobby().host).toEqual({ kind: 'player', id: rest[0].id });
+    const { ownerId: _o, ...old } = JSON.parse(JSON.stringify(h.room.snapshot()));
+    expect(Room.restore(old, h.deps).getLobby().host).toEqual({ kind: 'player', id: rest[0].id });
   });
 
   it('host passes immediately when the host leaves, skipping disconnected players', () => {
@@ -205,45 +218,84 @@ describe('host controls', () => {
     expect(h.lobby().phase).toBe('lobby');
   });
 
-  it('the curtain holds the game until it rises, shorter on a replay', () => {
-    const h = createHarness({ curtain: true });
+  /** A curtain room, as in production unless `dev`. */
+  function curtainRoom(dev = false) {
+    const shown = { ...tapDuel, manifest: { ...tapDuel.manifest, hidden: false } } as AnyGame;
+    const h = createHarness({ curtain: true, dev, games: { [GAME]: shown } });
     const host = h.join('Host');
-    h.join('P1');
-    h.join('P2');
+    const p1 = h.join('P1');
     h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
-    h.send(host, { type: 'host', cmd: { type: 'start' } });
-    expect(h.lobby().phase).toBe('curtain');
-    expect(h.lobby().curtain).toMatchObject({ gameId: GAME, first: true });
-    expect(h.lobby().currentGameId).toBeNull();
-    // Locked while it is down.
-    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: null } });
+    const cmd = (c: HostCmd) => h.send(host, { type: 'host', cmd: c });
+    const wait = (ms: number) => {
+      h.clock.advance(ms);
+      h.room.fireDueTimers();
+    };
+    cmd({ type: 'start' });
+    return { h, host, p1, cmd, wait };
+  }
+
+  it('the first curtain waits for Start, which cannot open it early', () => {
+    const { h, host, cmd, wait } = curtainRoom();
+    const until = h.clock.now() + CURTAIN_MS;
+    expect(h.lobby().curtain).toEqual({ gameId: GAME, until, first: true, opensAt: null });
+    expect(h.room.nextAlarmAt()).toBeNull();
+    // Locked while it is down, and Skip no longer touches it.
+    cmd({ type: 'selectGame', gameId: null });
     expect(host.last('error')?.code).toBe('bad_command');
-    h.clock.advance(CURTAIN_MS - 1);
-    h.room.fireDueTimers();
+    const errors = host.all('error').length;
+    cmd({ type: 'skip' });
+    wait(CURTAIN_MS - CURTAIN_OPEN_MS - START_EARLY_MS - 1);
+    cmd({ type: 'start' });
+    expect(h.lobby().curtain!.opensAt).toBeNull();
+    wait(1);
+    cmd({ type: 'start' });
+    cmd({ type: 'start' }); // repeated: ignored
+    expect(h.lobby().curtain!.opensAt).toBe(until);
+    expect(host.all('error')).toHaveLength(errors);
+    // Taken early, the game still begins no sooner than `until`.
+    wait(CURTAIN_OPEN_MS + START_EARLY_MS - 1);
     expect(h.lobby().phase).toBe('curtain');
-    h.clock.advance(1);
-    h.room.fireDueTimers();
+    wait(1);
     expect(h.lobby().phase).toBe('playing');
-    expect(h.lobby().currentGameId).toBe(GAME);
     expect(h.lobby().curtain).toBeNull();
-    // A replay: a short welcome back, and Skip raises it at once.
-    h.send(host, { type: 'host', cmd: { type: 'returnToLobby' } });
-    h.send(host, { type: 'host', cmd: { type: 'start' } });
-    expect(h.lobby().curtain).toMatchObject({ first: false });
-    expect(h.lobby().curtain!.until - h.clock.now()).toBe(CURTAIN_BACK_MS);
-    h.send(host, { type: 'host', cmd: { type: 'skip' } });
+  });
+
+  it('a late Start opens after the parting; a replay opens on its own', () => {
+    const { h, cmd, wait } = curtainRoom();
+    wait(60_000);
+    cmd({ type: 'start' });
+    expect(h.lobby().curtain!.opensAt).toBe(h.clock.now() + CURTAIN_OPEN_MS);
+    wait(CURTAIN_OPEN_MS);
+    expect(h.lobby().phase).toBe('playing');
+    cmd({ type: 'returnToLobby' });
+    cmd({ type: 'start' });
+    const at = h.clock.now() + CURTAIN_BACK_MS;
+    expect(h.lobby().curtain).toEqual({ gameId: GAME, until: at, first: false, opensAt: at });
+    wait(CURTAIN_BACK_MS - 100);
+    cmd({ type: 'start' }); // nothing to open
+    expect(h.lobby().curtain!.opensAt).toBe(at);
+    wait(100);
+    expect(h.lobby().phase).toBe('playing');
+  });
+
+  it('only a script\'s start-now opens a curtain at once, and only in a dev room', () => {
+    const prod = curtainRoom();
+    prod.cmd({ type: 'start', now: true });
+    expect(prod.h.lobby().curtain!.opensAt).toBeNull();
+    const { h, cmd } = curtainRoom(true);
+    cmd({ type: 'start' }); // a double tap on Start behaves as in production
+    cmd({ type: 'start' });
+    expect(h.lobby().curtain!.opensAt).toBeNull();
+    cmd({ type: 'start', now: true });
     expect(h.lobby().phase).toBe('playing');
   });
 
   it('a curtain that rises on too few players goes back to the lobby', () => {
-    const h = createHarness({ curtain: true });
-    const host = h.join('Host');
-    const p1 = h.join('P1');
-    h.send(host, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
-    h.send(host, { type: 'host', cmd: { type: 'start' } });
+    const { h, p1, cmd, wait } = curtainRoom();
     h.send(p1, { type: 'leave' });
-    h.clock.advance(CURTAIN_MS);
-    h.room.fireDueTimers();
+    wait(CURTAIN_MS);
+    cmd({ type: 'start' });
+    wait(CURTAIN_OPEN_MS);
     expect(h.lobby().phase).toBe('lobby');
     expect(h.lobby().curtain).toBeNull();
   });
@@ -288,6 +340,166 @@ describe('host controls', () => {
     expect(host.last('error')?.code).toBe('bad_command');
     expect(h.lobby().players).toHaveLength(1);
     expect(h.lobby().games.some((g) => g.id === GAME)).toBe(false); // hidden game
+  });
+});
+
+interface Desk {
+  round: number;
+  drafts: Record<string, string>;
+  submitted: Record<string, string>;
+}
+/** A writing round of 60 s that never ends the game: time running out submits the drafts and opens the next round. */
+const desk: AnyGame = {
+  ...tapDuel,
+  actionSchema: z.object({ text: z.string(), done: z.boolean().optional() }),
+  setup: (ctx): Desk => {
+    ctx.setTimer('write', 60_000);
+    return { round: 1, drafts: {}, submitted: {} };
+  },
+  onAction: (s: Desk, ctx, id, a: { text: string; done?: boolean }) => {
+    s.drafts[id] = a.text;
+    if (!a.done) return;
+    s.round++;
+    ctx.setTimer('write', 60_000);
+  },
+  onTimer: (s: Desk, ctx) => {
+    Object.assign(s.submitted, s.drafts);
+    s.round++;
+    ctx.setTimer('write', 60_000);
+  },
+  onPlayerLeave: undefined,
+  view: (s: Desk) => ({ round: s.round }),
+  result: () => null,
+};
+
+describe('pause', () => {
+  const host = (h: ReturnType<typeof createHarness>, c: TestClient, cmd: HostCmd) => h.send(c, { type: 'host', cmd });
+  const wait = (h: ReturnType<typeof createHarness>, ms: number) => {
+    h.clock.advance(ms);
+    h.room.fireDueTimers();
+  };
+  const state = (h: ReturnType<typeof createHarness>) => h.room.snapshot().game!.state as TapState;
+
+  it('freezes game timers and deadlines, survives sleep, and resumes with the same time left', () => {
+    const { h, host: boss, rest } = hostPlayerRoom(1);
+    host(h, boss, { type: 'start' });
+    h.step(); // the signal: a 5 s deadline is running
+    const due = h.room.nextAlarmAt()!;
+    const left = due - h.clock.now();
+    const view = rest[0].view();
+    host(h, boss, { type: 'pause' });
+    host(h, boss, { type: 'pause' }); // repeated: ignored
+    expect(h.lobby().pause).toEqual({ since: h.clock.now(), total: 0 });
+    expect(h.room.nextAlarmAt()).toBeNull(); // else the Durable Object alarm would refire forever
+    h.restart();
+    wait(h, 60_000);
+    host(h, boss, { type: 'skip' });
+    expect(rest[0].view()).toEqual(view);
+    host(h, boss, { type: 'resume' });
+    expect(h.lobby().pause).toEqual({ since: null, total: 60_000 });
+    expect(h.room.nextAlarmAt()! - h.clock.now()).toBe(left);
+    wait(h, left - 1);
+    expect(state(h).phase).toBe('go');
+    wait(h, 1);
+    expect(state(h).phase).toBe('reveal');
+  });
+
+  it('accepts an action already in flight at the frozen time, and returning to the lobby clears it', () => {
+    const { h, host: boss, rest } = hostPlayerRoom(1);
+    host(h, boss, { type: 'start' });
+    h.step();
+    host(h, boss, { type: 'pause' });
+    wait(h, 60_000);
+    h.send(rest[0], { type: 'action', payload: { type: 'tap' } });
+    expect(state(h)).toMatchObject({ phase: 'reveal', winner: rest[0].id });
+    expect(h.room.nextAlarmAt()).toBeNull(); // the next phase waits too
+    host(h, boss, { type: 'returnToLobby' });
+    expect(h.lobby().pause).toEqual({ since: null, total: 0 });
+  });
+
+  it('a grace that runs out during a pause passes the host but tells the game only after resume', () => {
+    const h = createHarness({ games: { [GAME]: desk } });
+    const [boss, next, stays, goes] = ['Host', 'Next', 'Stays', 'Goes'].map((n) => h.join(n));
+    host(h, boss, { type: 'selectGame', gameId: GAME });
+    host(h, boss, { type: 'start' });
+    const left = () => h.room.snapshot().game!.left;
+    host(h, boss, { type: 'pause' });
+    boss.disconnect();
+    wait(h, LEAVE_GRACE_MS);
+    expect(h.lobby().host).toEqual({ kind: 'player', id: next.id }); // someone here can resume
+    expect(left()).toEqual([]);
+    host(h, next, { type: 'kick', playerId: goes.id }); // on purpose: told at once
+    expect(left()).toEqual([goes.id]);
+    expect(stays.id).not.toBe(goes.id);
+    host(h, next, { type: 'resume' });
+    wait(h, LEAVE_GRACE_MS - 1);
+    expect(left()).toEqual([goes.id]);
+    wait(h, 1);
+    expect(left()).toEqual([goes.id, boss.id]);
+  });
+});
+
+describe('skip from a device', () => {
+  function room() {
+    const h = createHarness({ games: { [GAME]: desk } });
+    const tv = h.join('TV', { role: 'screen' });
+    const remote = h.join('Remote');
+    const p = h.join('P1');
+    h.send(tv, { type: 'host', cmd: { type: 'selectGame', gameId: GAME } });
+    h.send(tv, { type: 'host', cmd: { type: 'start' } });
+    const state = () => h.room.snapshot().game!.state as Desk;
+    const skip = (c: TestClient, step = c.last('view')!.step!) => h.send(c, { type: 'host', cmd: { type: 'skip', step } });
+    const wait = (ms: number) => {
+      h.clock.advance(ms);
+      h.room.fireDueTimers();
+    };
+    return { h, tv, remote, p, state, skip, wait };
+  }
+
+  it('a drafted text survives, and the phase ends once however many times Skip is pressed', () => {
+    const { h, tv, remote, p, state, skip, wait } = room();
+    const step = tv.last('view')!.step!;
+    skip(tv, step);
+    skip(remote, step); // at the same moment on the other device
+    expect([tv, remote, p].map((c) => c.all('flush').length)).toEqual([0, 1, 1]); // phones: send what you typed
+    h.send(p, { type: 'action', payload: { text: 'half a sent' } });
+    wait(SKIP_GRACE_MS - 1);
+    skip(remote, step);
+    expect(state().round).toBe(1);
+    wait(1);
+    expect(state()).toMatchObject({ round: 2, submitted: { [p.id]: 'half a sent' } });
+    skip(remote, step); // pressed on a screen that had not caught up
+    wait(SKIP_GRACE_MS);
+    expect(state().round).toBe(2);
+    expect(tv.last('error')).toBeUndefined();
+    expect(remote.last('error')).toBeUndefined();
+  });
+
+  it('a phase that ends by itself during the grace is not skipped again; a pause holds the grace', () => {
+    const { h, tv, p, state, skip, wait } = room();
+    skip(tv);
+    h.send(p, { type: 'action', payload: { text: 'sent', done: true } });
+    wait(SKIP_GRACE_MS);
+    expect(state().round).toBe(2);
+    skip(tv);
+    h.send(tv, { type: 'host', cmd: { type: 'pause' } });
+    wait(60_000);
+    expect(state().round).toBe(2);
+    h.send(tv, { type: 'host', cmd: { type: 'resume' } });
+    wait(SKIP_GRACE_MS);
+    expect(state().round).toBe(3);
+  });
+
+  it('Skip pressed just as the time runs out advances one phase', () => {
+    const { h, tv, state, skip } = room();
+    const step = tv.last('view')!.step!;
+    h.clock.advance(60_000);
+    skip(tv, step);
+    h.room.fireDueTimers();
+    skip(tv, step);
+    h.clock.advance(SKIP_GRACE_MS);
+    h.room.fireDueTimers();
+    expect(state().round).toBe(2);
   });
 });
 

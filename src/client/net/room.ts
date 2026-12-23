@@ -34,6 +34,8 @@ export interface RoomState {
   view: unknown;
   /** The game `view` belongs to (null between games). Compare with `lobby.currentGameId` before rendering it. */
   viewGameId: string | null;
+  /** The latest view's skip token, sent back with `skip`. */
+  step: string | null;
   ended: EndReason | null;
   /** Last non-fatal server error, for a toast. `at` changes on each error. */
   notice: { code: ErrorCode | 'delivery_timeout'; message: string; at: number } | null;
@@ -77,6 +79,7 @@ export class RoomClient {
     lobby: null,
     view: null,
     viewGameId: null,
+    step: null,
     ended: null,
     notice: null,
   };
@@ -85,6 +88,7 @@ export class RoomClient {
   private token: string | undefined;
   private listeners = new Set<() => void>();
   private ephemeralListeners = new Set<(payload: unknown) => void>();
+  private flushListeners = new Set<() => void>();
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setTimeout> | null = null;
   private hbTimer: ReturnType<typeof setInterval> | null = null;
@@ -149,14 +153,21 @@ export class RoomClient {
     return () => this.ephemeralListeners.delete(fn);
   }
 
+  /** The host is skipping: send half-finished work now (useDraft). */
+  onFlush(fn: () => void): () => void {
+    this.flushListeners.add(fn);
+    return () => this.flushListeners.delete(fn);
+  }
+
   action(payload: unknown): void {
     if (this.state.ended) return;
     if (isTransientAction(payload)) return this.send({ type: 'action', payload });
     this.outbox.submit(payload);
   }
 
+  /** A `skip` carries the step on screen now, so two taps (or two devices) skip one phase, not two. */
   host(cmd: HostCmd): void {
-    this.send({ type: 'host', cmd });
+    this.send({ type: 'host', cmd: cmd.type === 'skip' ? { ...cmd, step: cmd.step ?? this.state.step ?? undefined } : cmd });
   }
 
   /**
@@ -307,6 +318,10 @@ export class RoomClient {
         this.ping();
         return;
       case 'room': {
+        // Right after a deploy, a room may still run the version from before pause.
+        msg.lobby.pause ??= { since: null, total: 0 };
+        // Before the view that follows, so its deadlines are read against the right game time.
+        this.clock.setPause(msg.lobby.pause);
         telemetry.lobby(msg.lobby);
         const caughtUp = this.welcomed && this.state.status === 'syncing' && !this.awaitsView(msg.lobby);
         if (caughtUp) this.caughtUp();
@@ -315,8 +330,11 @@ export class RoomClient {
       case 'view': {
         const caughtUp = this.welcomed && this.state.status === 'syncing';
         if (caughtUp) this.caughtUp();
-        return this.set({ view: msg.gameView, viewGameId: msg.gameId, ...(caughtUp ? { status: 'open' as const } : {}) });
+        return this.set({ view: msg.gameView, viewGameId: msg.gameId, step: msg.step, ...(caughtUp ? { status: 'open' as const } : {}) });
       }
+      case 'flush':
+        for (const fn of this.flushListeners) fn();
+        return;
       case 'hbAck':
         return;
       case 'ephemeral':

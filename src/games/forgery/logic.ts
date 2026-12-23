@@ -5,7 +5,8 @@
 // draw. Then: everyone but the forger gets a category and a secret word; the forger gets only the
 // category. Players take turns (the host picks how many laps, fixed shuffled order), one continuous stroke each on a
 // shared canvas, in their seat color. Then everyone votes for the forger. A forger who is
-// caught gets one typed guess at the word (the UI offers type-ahead from a long word list).
+// caught gets one typed guess at the word (the UI offers type-ahead from a long word list; a custom
+// pack's words are not on it, so those rounds take any text).
 //
 // Secrets: the word lives only in `state.word` and in the views of the artists. The forger's
 // identity lives only in `state.forger` and in the forger's own view; it is projected to
@@ -20,7 +21,7 @@ import { makeDrawing, STROKE_UNITS, strokeBoxHeight, type Stroke } from '../../s
 import { StrokeSchema } from '../../shared/strokeSchema';
 import type { PackSlot, SettingField } from '../../shared/types';
 import { CATEGORIES, type Category } from './content';
-import { GUESS_WORDS, normalizeGuess } from './words';
+import { GUESS_WORDS, looseGuess, normalizeGuess } from './words';
 import { ASPECT, GUESS_MS, LAPS, MAX_PLAYERS, MAX_ROUNDS, MIN_PLAYERS, POINTS, REVEAL_MS, ROLE_MS, STROKE_W, TURN_MS, VOTE_MS } from './rules';
 
 const MAX_Y = strokeBoxHeight(ASPECT);
@@ -145,6 +146,8 @@ export interface ForgeryView {
   /** Lines each player draws this game. */
   laps: number;
   deadline: number | null;
+  /** A custom pack is in use: the forger's guess is any text, with no list to pick from. */
+  freeGuess: boolean;
   /** Public: everyone, forger included, knows the category. */
   category: string;
   /** Seated players in seat order (for vote options and bots). */
@@ -294,6 +297,18 @@ function endRound(s: ForgeryState, ctx: GameCtx, outcome: Outcome): void {
   armPhase(s, ctx, REVEAL_MS, { key: 'next' });
 }
 
+/** A typed guess in the form it is kept and shown, or '' for nothing typed. */
+function cleanGuess(s: ForgeryState, raw: string): string {
+  return s.custom ? raw.trim().replace(/\s+/g, ' ') : normalizeGuess(raw);
+}
+
+/** The forger's one guess is in. */
+function takeGuess(s: ForgeryState, ctx: GameCtx, guess: string): void {
+  const right = s.custom ? looseGuess(guess) === looseGuess(s.word) : guess === s.word;
+  s.guess = guess;
+  endRound(s, ctx, right ? 'stolen' : 'caught');
+}
+
 function clampPts(p: number[]): number[] {
   return p.map((v, i) => Math.min(v, i % 2 ? MAX_Y : STROKE_UNITS));
 }
@@ -307,6 +322,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
     estMinutes: 12,
+    classic: true,
   },
   defaultSettings: { rounds: MAX_ROUNDS, turnSeconds: TURN_MS / 1000, laps: LAPS },
   settingsFields,
@@ -376,10 +392,8 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
       }
       case 'guess': {
         if (s.phase !== 'guess' || playerId !== s.forger) return;
-        const guess = normalizeGuess(action.word);
-        if (!guess) return;
-        s.guess = guess;
-        endRound(s, ctx, guess === s.word ? 'stolen' : 'caught');
+        const guess = cleanGuess(s, action.word);
+        if (guess) takeGuess(s, ctx, guess);
         return;
       }
       case 'draft': {
@@ -401,12 +415,10 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
     } else if (key === 'vote' && s.phase === 'vote') {
       resolveVote(s, ctx);
     } else if (key === 'guess' && s.phase === 'guess') {
-      // Time is up: submit the forger's autosaved guess if it is a real word, else no guess.
-      const draft = s.guessDraft ? normalizeGuess(s.guessDraft) : '';
-      if (draft && GUESS_WORDS.includes(draft)) {
-        s.guess = draft;
-        endRound(s, ctx, draft === s.word ? 'stolen' : 'caught');
-      } else endRound(s, ctx, 'caught');
+      // Time is up: submit the forger's autosaved guess if it could have been sent, else no guess.
+      const draft = s.guessDraft ? cleanGuess(s, s.guessDraft) : '';
+      if (draft && (s.custom || GUESS_WORDS.includes(draft))) takeGuess(s, ctx, draft);
+      else endRound(s, ctx, 'caught');
     } else if (key === 'next' && s.phase === 'reveal') {
       if (s.round >= s.rounds) finishGame(s, ctx);
       else startRound(s, ctx);
@@ -451,6 +463,7 @@ export default defineGame<ForgeryState, ForgeryAction, ForgerySettings>({
       turnMs: s.turnMs,
       laps: s.laps,
       deadline: s.deadline,
+      freeGuess: !!s.custom,
       category: categoriesOf(s)[s.category].title,
       players: s.playerIds,
       gone: s.gone,

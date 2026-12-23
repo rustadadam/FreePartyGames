@@ -1,9 +1,11 @@
 // A room's audio on this device: the song for the current phase, whether this device is the
 // room's audio device, and the shell's cues (joins, leaves, game picked, start, results, back).
-// Cues are derived from lobby changes, so they need nothing from the server.
+// Cues are derived from lobby changes, so they need nothing from the server. While the host has
+// paused, the song stops where it is and nothing else sounds.
 import { useEffect, useRef } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
-import { useRoomMusic } from './music';
+import { hush } from './clips';
+import { music, useRoomMusic } from './music';
 import { pentatonic, sfx } from './sfx';
 
 export function useRoomAudio(lobby: Lobby | null, plays: boolean): void {
@@ -11,6 +13,17 @@ export function useRoomAudio(lobby: Lobby | null, plays: boolean): void {
   useEffect(() => sfx.setDevice(plays), [plays]);
   useEffect(() => () => sfx.setDevice(false), []);
   useShellCues(lobby);
+  const paused = !!lobby && lobby.pause.since !== null;
+  useEffect(() => {
+    if (!paused) return;
+    const release = sfx.hold();
+    hush();
+    music.setHeld(true);
+    return () => {
+      release();
+      music.setHeld(false);
+    };
+  }, [paused]);
 }
 
 function useShellCues(lobby: Lobby | null): void {

@@ -3,7 +3,7 @@
 // (src/client/kit) and the sub-palette; names and colors come from `lobby`, views carry ids.
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Check, MoveDiagonal2, Palette, Pencil, X } from 'lucide-preact';
+import { Brush, Check, ChefHat, MoveDiagonal2, Palette, Pencil, Trophy, X } from 'lucide-preact';
 import {
   Avatar,
   DEFAULT_COLORS,
@@ -30,6 +30,7 @@ import {
   type Stroke,
 } from '../../client/kit';
 import type { AssetMap, ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -884,6 +885,23 @@ function Screen({ view, lobby, assets: _shared }: ScreenProps<CookView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: Brush, text: 'Draw a food and an object.' },
+  { icon: ChefHat, text: 'Build a dish from your friends’ drawings.' },
+  { icon: Trophy, text: 'Rank the dishes. Top dishes win points.' },
+];
+
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<CookView['phase'], string | null> = {
+  draw: 'Draw a scene prop and name it.',
+  cook: 'Arrange your friends’ drawings into a dish, title it, and serve it.',
+  vote: 'Rank your favourite dishes, best first. You can’t rank your own.',
+  reveal: 'See which dishes came out on top.',
+  done: null,
+};
+/** The first drawing is the ingredient, the second the scene prop. */
+const now = (view: CookView) => (view.phase === 'draw' && view.round === 1 ? 'Draw an ingredient and name it.' : NOW[view.phase]);
+
 function Rules() {
   return (
     <RulesSheet
@@ -902,4 +920,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

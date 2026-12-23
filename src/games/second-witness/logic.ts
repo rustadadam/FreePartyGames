@@ -353,6 +353,7 @@ export default defineGame<SWState, SWAction, SWSettings>({
     maxPlayers: MAX_PLAYERS,
     screen: 'optional',
     estMinutes: 12,
+    classic: true,
   },
   defaultSettings: { set: 0, rounds: ROUNDS, writeSeconds: WRITE_MS / 1000, groupSeconds: GROUP_MS / 1000 },
   settingsFields,

@@ -1,6 +1,6 @@
 // Royal Decree UI. On the holder's phone the whole page is the gesture pad; the TV shows who
 // holds a sceptre, what they are being asked and who is still in.
-import { ArrowDown, ArrowUp, Check, Hash, Heart, LayoutGrid, Snowflake, Type, Vibrate, X } from 'lucide-preact';
+import { ArrowDown, ArrowUp, Check, Hash, Heart, LayoutGrid, Pointer, Snowflake, Type, Vibrate, Wand, X } from 'lucide-preact';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
@@ -15,6 +15,7 @@ import {
   sfx,
   u,
   useEphemeral,
+  usePaused,
   useServerClock,
   useServerNow,
   useSfxCue,
@@ -22,11 +23,11 @@ import {
 } from '../../client/kit';
 import { PRINCE_ART } from '../../client/cast/prince';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
-import { localNow } from '../../client/net/clock';
+import type { HowSteps } from '../../client/kit';
 import type { Lobby } from '../../shared/types';
 // Type-only import from logic.ts: a value import would pull zod and the game logic into this chunk.
 import type { RDAction, RDView, Turn } from './logic';
-import { ChainRunner } from './gestures';
+import { ChainRunner, moveTime } from './gestures';
 import type { Puzzle, Tile } from './puzzles';
 import {
   DUEL_HOLD_MS,
@@ -54,7 +55,7 @@ type Touch = { n: number; start?: boolean; pts?: number[]; aspect?: number; tile
 interface Live {
   /** The move being worked on. */
   n: number;
-  /** Local ms that move began, for its time bar (move 0 starts from when the turn appeared). */
+  /** When that move began (moveTime), for its time bar (move 0 starts from when the turn appeared). */
   since: number | null;
   /** The latest touch: its points so far (0..1000 on the pad), and a count that ticks per touch. */
   touch: { seq: number; n: number; pts: number[]; aspect: number } | null;
@@ -188,7 +189,7 @@ function Steps({ count, at }: { count: number; at: number }) {
   );
 }
 
-/** The whole gesture surface: shows each move in turn and judges it on this phone's clock. */
+/** The whole gesture surface: shows each move in turn and judges it on this phone's clock (moveTime). */
 function Pad({
   moves,
   puzzles,
@@ -205,7 +206,7 @@ function Pad({
   puzzles?: readonly (Puzzle | null)[];
   /** Null is practice: no clock, wrong touches ignored. */
   windows: readonly number[] | null;
-  /** Local ms the first move starts. */
+  /** When the first move starts, on moveTime. */
   startAt: number;
   onStep?(n: number): void;
   onDone(times: number[], failed: boolean): void;
@@ -217,6 +218,7 @@ function Pad({
   obeyed?: string;
   children?: ComponentChildren;
 }) {
+  const clock = useServerClock();
   const ref = useRef<ChainRunner | null>(null);
   const run = (ref.current ??= new ChainRunner(moves, windows, startAt, puzzles));
   const trail = useRef<SVGPolylineElement>(null);
@@ -230,7 +232,7 @@ function Pad({
   const [, redraw] = useState('');
 
   const sync = () => {
-    const now = localNow();
+    const now = moveTime(clock);
     const last = reported.current;
     if (run.index !== last.index) calls.current.onStep?.(run.index);
     if (run.done && !last.done) calls.current.onDone(run.times, run.failed);
@@ -242,39 +244,52 @@ function Pad({
     if (state !== seen.current) redraw((seen.current = state));
   };
 
+  /** Gives the runner a touch, a motion or a tick. While the host has paused, nothing counts. */
+  const feed = (event: (t: number) => void) => {
+    if (clock.paused) return;
+    event(moveTime(clock));
+    sync();
+  };
+
   useEffect(() => {
     // Clear any leftover text input focus (e.g. nickname input) so iOS Shake-to-Undo does not pop up.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     window.getSelection?.()?.removeAllRanges?.();
     let frame = 0;
     const loop = () => {
-      run.tick(localNow());
-      sync();
+      feed((t) => run.tick(t));
       frame = requestAnimationFrame(loop);
     };
     loop();
     const needs = (m: Move) => moves.includes(m);
     const stop = watchSensors(
       {
-        shake: needs('shake') ? (t) => (run.shake(t), sync()) : undefined,
-        jolt: needs('freeze') ? (t) => (run.jolt(t), sync()) : undefined,
+        shake: needs('shake') ? () => feed((t) => run.shake(t)) : undefined,
+        jolt: needs('freeze') ? () => feed((t) => run.jolt(t)) : undefined,
+        idle: () => clock.paused,
       },
       windows === null,
     );
+    const unsubscribe = clock.subscribe(() => {
+      if (!clock.paused) return;
+      run.interrupt(moveTime(clock));
+      finger.current = null;
+    });
     return () => {
       cancelAnimationFrame(frame);
       stop();
+      unsubscribe();
     };
   }, []);
 
-  const now = localNow();
+  const now = moveTime(clock);
   const live = !run.done && now >= run.moveAt;
   const waiting = !run.done && !live;
 
-  const down = (x: number, y: number) => (run.down(x, y, localNow()), sync());
-  const move = (x: number, y: number) => (run.pointerMove(x, y, localNow()), sync());
-  const up = () => (run.up(localNow()), sync());
-  const pick = (i: number) => (run.pick(i, localNow()), sync());
+  const down = (x: number, y: number) => feed((t) => run.down(x, y, t));
+  const move = (x: number, y: number) => feed((t) => run.pointerMove(x, y, t));
+  const up = () => feed((t) => run.up(t));
+  const pick = (i: number) => feed((t) => run.pick(i, t));
   const puzzle = live ? run.puzzle : null;
   /** Where a pointer is on the pad, so the trail is drawn under the finger. */
   const at = (e: JSX.TargetedPointerEvent<HTMLDivElement>): [number, number] => {
@@ -284,7 +299,7 @@ function Pad({
   };
   // The TV's echo. Sent before the move is judged, so `n` is the move the touch was for.
   const touch = (t: Touch) => {
-    if (!run.done && run.windows) calls.current.onTouch?.(t);
+    if (!clock.paused && !run.done && run.windows) calls.current.onTouch?.(t);
   };
   const onGrid = (v: number, size: number) => Math.max(0, Math.min(1000, Math.round((v / (size || 1)) * 1000)));
   const fingerDown = (pad: HTMLElement, x: number, y: number) => {
@@ -445,8 +460,7 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
   // Time running out keeps whatever this phone managed so far.
   useEffect(() => {
     if (ready || !view.deadline) return;
-    const t = setTimeout(finish, Math.max(0, clock.toLocal(view.deadline) - localNow() - 1500));
-    return () => clearTimeout(t);
+    return clock.at(view.deadline - 1500, finish);
   }, [ready, view.deadline]);
 
   if (ready)
@@ -497,7 +511,7 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
         moves={[move]}
         puzzles={move === 'pick' ? [PRACTICE_PUZZLE] : move === 'spell' ? [PRACTICE_SPELLING] : []}
         windows={null}
-        startAt={localNow()}
+        startAt={moveTime(clock)}
         onDone={() => {
           if (move === 'shake') managed.current.shake = true;
           next();
@@ -513,7 +527,8 @@ function Rehearsal({ view, send, lobby, me }: Pick<PlayerProps<RDView, RDAction>
 }
 
 function Holding({ turn, view, send, me }: { turn: Turn; view: RDView; send(a: RDAction): void; me: string }) {
-  const [startAt] = useState(() => localNow() + (turn.golden ? GOLDEN_LEAD_MS : LEAD_MS));
+  const clock = useServerClock();
+  const [startAt] = useState(() => moveTime(clock) + (turn.golden ? GOLDEN_LEAD_MS : LEAD_MS));
   useEffect(() => {
     play('land', { local: true });
     navigator.vibrate?.(turn.golden ? [80, 60, 80, 60, 240] : [80, 60, 80]);
@@ -620,7 +635,7 @@ function Duellist({ duel, view, send, lobby, me }: { duel: Duel; view: RDView; s
         moves={duel.moves}
         puzzles={duel.puzzles}
         windows={duel.windows}
-        startAt={clock.toLocal(duel.goAt)}
+        startAt={moveTime(clock, duel.goAt)}
         onStep={(n) => n < duel.moves.length && send({ type: 'live', turnId: duel.id, n })}
         onTouch={(t) => send({ type: 'live', turnId: duel.id, ...t })}
         onDone={(times, failed) => {
@@ -673,13 +688,14 @@ const MAX_TRAIL = 600;
 
 /** Each chain's progress and touches, from the holders' `live` messages (TV and other phones). */
 function useLive(): Record<string, Live> {
+  const clock = useServerClock();
   const [live, setLive] = useState<Record<string, Live>>({});
   useEphemeral((p) => {
     const m = p as Partial<Touch> & { kind?: string; turnId?: number; id?: string };
     if (m?.kind !== 'rd-step' || typeof m.turnId !== 'number' || typeof m.id !== 'string' || typeof m.n !== 'number') return;
     const key = stepKey(m.turnId, m.id);
     const n = m.n;
-    const at = localNow();
+    const at = moveTime(clock);
     setLive((all) => {
       const was = all[key] ?? NO_LIVE;
       const next: Live = { ...was };
@@ -699,10 +715,11 @@ function useLive(): Record<string, Live> {
   return live;
 }
 
-/** Local ms each turn was first seen here: its first move starts one catch beat later. */
+/** When each turn was first seen here (moveTime): its first move starts one catch beat later. */
 function useFirstSeen(ids: readonly number[]): ReadonlyMap<number, number> {
+  const clock = useServerClock();
   const seen = useRef(new Map<number, number>());
-  const now = localNow();
+  const now = moveTime(clock);
   for (const id of ids) if (!seen.current.has(id)) seen.current.set(id, now);
   return seen.current;
 }
@@ -742,15 +759,16 @@ function useCues(view: RDView, room: string, cameo?: (cue: CameoCue) => void): v
     if (name) at(name);
   });
   // A lost life. The duel's loser is announced after the suspense line, with the verdict on screen.
-  const verdict = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(verdict.current), []);
+  const clock = useServerClock();
+  const verdict = useRef<() => void>();
+  useEffect(() => () => verdict.current?.(), []);
   useSfxCue(view.hit?.n, () => {
     const out = !!view.hit?.out;
     const land = (duel: boolean) => {
       play(out ? 'out' : 'hit');
       at(duel ? (out ? 'duelOut' : 'duelHit') : out ? 'out' : 'hit');
     };
-    if (view.phase === 'duelResult') verdict.current = setTimeout(() => land(true), SUSPENSE_MS);
+    if (view.phase === 'duelResult') verdict.current = clock.at(clock.now() + SUSPENSE_MS, () => land(true));
     else land(false);
   });
   // Synth cues (sfx.ts), with a recorded effect layered on the landings and the golden sceptre.
@@ -838,8 +856,15 @@ function TouchEcho({ touch, line }: { touch: NonNullable<Live['touch']>; line: b
 
 /** The time left for this move, drawn by CSS from the moment it began on the holder's phone. */
 function Drain({ since, ms }: { since: number; ms: number }) {
-  const [delay] = useState(() => Math.round(since - localNow()));
-  return <span class="rd-drain rd-drain-tv" style={{ animationDuration: `${ms}ms`, animationDelay: `${delay}ms` }} />;
+  const clock = useServerClock();
+  const paused = usePaused();
+  const [delay] = useState(() => Math.round(since - moveTime(clock)));
+  return (
+    <span
+      class="rd-drain rd-drain-tv"
+      style={{ animationDuration: `${ms}ms`, animationDelay: `${delay}ms`, animationPlayState: paused ? 'paused' : 'running' }}
+    />
+  );
 }
 
 interface Chain {
@@ -865,7 +890,7 @@ function Spotlight({
   /** Set once the chain is over: it stands for a moment before the sceptre moves on. */
   result: { ok: boolean } | null;
   live: Live;
-  /** Local ms the first move began. */
+  /** When the first move began, on moveTime. */
   firstAt: number;
   view: RDView;
   lobby: Lobby;
@@ -953,7 +978,7 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
               golden={t.golden}
               result={t.result}
               live={live[stepKey(t.id, t.holder)] ?? NO_LIVE}
-              firstAt={(firstSeen.get(t.id) ?? localNow()) + (t.golden ? GOLDEN_LEAD_MS : LEAD_MS)}
+              firstAt={(firstSeen.get(t.id) ?? moveTime(clock)) + (t.golden ? GOLDEN_LEAD_MS : LEAD_MS)}
               view={view}
               lobby={lobby}
               big={big}
@@ -986,7 +1011,7 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
             golden={false}
             result={duel.finished[id] ? { ok: duel.finished[id].ok } : null}
             live={live[stepKey(duel.id, id)] ?? NO_LIVE}
-            firstAt={clock.toLocal(duel.goAt)}
+            firstAt={moveTime(clock, duel.goAt)}
             view={view}
             lobby={lobby}
             big
@@ -1005,6 +1030,27 @@ function Screen({ view, lobby }: ScreenProps<RDView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: Pointer, text: 'Practise each move on your phone.' },
+  { icon: Wand, text: 'Your turn? Do each move, fast.' },
+  { icon: Heart, text: 'Last player with lives left wins.' },
+];
+
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<RDView['phase'], string | null> = {
+  rehearsal: 'Arm your sceptre on your phone, then try each move once.',
+  countdown: 'Get ready. The sceptre is about to land.',
+  play: 'Holding a sceptre? Do each move before time runs out, or lose a life.',
+  duelIntro: 'The Royal Duel is next. The last two get the same moves at once.',
+  duel: 'The last two do their moves at once. Everyone else watches.',
+  duelResult: 'See how the duel went.',
+  crown: 'See who takes the crown.',
+  done: null,
+};
+/** A golden sceptre is on the table for all to see, and missing it costs nothing. */
+const now = (view: RDView) =>
+  view.phase === 'play' && view.turns.some((t) => t.golden) ? 'Holding a sceptre? Do each move in time. A miss costs a life. Gold wins one back.' : NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -1013,13 +1059,13 @@ function Rules() {
         'Try each move once. Say yes to motion.',
         'When the sceptre lands on you, do each move as it appears.',
         'Trace shapes in one line, and read every “tap” and “spell” decree closely.',
-        'Out of lives? Wait for the golden sceptre: obey all five moves to come back with one life.',
+        'Out of lives? The golden sceptre may find you: obey all five moves to come back with one life.',
         'The last two meet in the Royal Duel: ten moves each, at once, faster and faster.',
       ]}
       scoring={['One point, plus one for every guest you outlast.']}
-      note="A wrong move or a slow one costs a life, but a poor shape can be drawn again while there’s time. Freeze means touch nothing and hold still. The golden sceptre comes once to each guest who is out, first out first."
+      note="A wrong move or a slow one costs a life, but a poor shape can be drawn again while there’s time. Freeze means touch nothing and hold still. While three or more are still in, the golden sceptre visits guests who are out, first out first, once each at most."
     />
   );
 }
 
-export default { Player, Screen, Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps, now, welcome: moment } satisfies ClientGameModule;

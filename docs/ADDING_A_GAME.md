@@ -5,7 +5,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
 ## Steps
 
 1. **Copy the template.** `cp -r src/games/_template src/games/my-game`. The template is Tap Duel, a tiny reference game.
-2. **Set the manifest** in `logic.ts`: a unique kebab-case `id`, `title`, `tagline`, `minPlayers`, `maxPlayers`, `screen` (`'required' | 'optional' | 'none'`) and `estMinutes`. Leave out `hidden: true` (that flag only lists a game in dev builds). `maxPlayers` is your game's own cap (at most 30, the room size): `setup` never gets more players than that, and players over it spectate your game and get no view.
+2. **Set the manifest** in `logic.ts`: a unique kebab-case `id`, `title`, `tagline`, `minPlayers`, `maxPlayers`, `screen` (`'required' | 'optional' | 'none'`) and `estMinutes`. Leave out `classic: true` (the short list the lobby shows first; which games are on it is the owner's call). Leave out `hidden: true` (that flag only lists a game in dev builds). `maxPlayers` is your game's own cap (at most 30, the room size): `setup` never gets more players than that, and players over it spectate your game and get no view.
 3. **Write the logic** in `logic.ts`. It stays pure TypeScript: no DOM, no Cloudflare, no `Math.random` or `Date.now` (use `ctx.rng` and `ctx.now()`).
    - `actionSchema`: a strict zod schema for every action a phone can send. Nothing reaches `onAction` without passing it.
    - `setup(ctx, players, settings, pack)` returns the initial state. State must be plain JSON: it is snapshotted when the room hibernates.
@@ -15,7 +15,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    - `view(state, viewer)` projects the state for one viewer (`{kind:'player', id}` or `{kind:'screen'}`). **Hide every secret here.** Keep views under 64 KB: reference drawings by asset id.
    - `result(state)` returns `null` until the game is over, then `{scores, summary?}`.
    - `bot.act(view, rng, me)` returns a legal action or `null`. Bots let one person test an 8-player game and let the contract test play your game.
-4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules}` (see `src/client/gameModule.ts`). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one. Give the game's classes and keyframes a prefix no other game uses (`cc-`, `coc-`): every stylesheet stays loaded once played, and `tests/styles.test.ts` fails on a shared name. Where players make something worth showing (a drawing, a board, a dish), give the phone a small `KeepsakeButton` that shares it as a picture stamped with the site's address: write the game's picture in a `keepsake.ts` and let the kit do the footer and the sharing (**Keepsakes** in `docs/DESIGN.md`).
+4. **Write the UI** in `ui.tsx`, default-exporting `{Player, Screen, Rules, steps, now}` (see `src/client/gameModule.ts`, **Three steps** and **Right now** below). Import only *types* from `logic.ts`, so zod and the logic stay out of the browser chunk. Reuse `src/client/kit/` (DrawingCanvas, StrokeView, Timer, Vote, PromptCard, RevealStage, Avatar, PlayerChip, DoneWall, RoundDots, LookUp, `u()`, hooks); its props are documented in `docs/DESIGN.md` under **Kit**. Add a `[data-game="my-game"]` sub-palette in `src/client/styles/tokens.css` if you want one. Give the game's classes and keyframes a prefix no other game uses (`cc-`, `coc-`): every stylesheet stays loaded once played, and `tests/styles.test.ts` fails on a shared name. Where players make something worth showing (a drawing, a board, a dish), give the phone a small `KeepsakeButton` that shares it as a picture stamped with the site's address: write the game's picture in a `keepsake.ts` and let the kit do the footer and the sharing (**Keepsakes** in `docs/DESIGN.md`).
 5. **Register it** with one line in each registry:
    ```ts
    // src/games/registry.server.ts
@@ -25,9 +25,51 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
    // src/games/registry.client.ts
    'my-game': () => import('./my-game/ui').then((m) => m.default),
    ```
+   The lobby lists games in the registry's order, so add yours at the end (before `tap-duel`), in both.
 6. **Add music (optional).** Drop an MP3 named after the game id into `songs/` (`songs/my-game.mp3`). The TV, or the host's phone when there's no TV, loops it during the game; the lobby does the same with `songs/lobby.mp3`. A game or the lobby may have several (`my-game2.mp3`, `lobby2.mp3`, ...): one is picked at random each time, never the same twice in a row. A game without a file plays in silence. No code change is needed, and `tests/songs.test.ts` fails if a file's name matches no game. Kit components already make sound (timer ticks, reveal whooshes, card flicks); add a few signature cues from your game's own `sfx.ts` with `defineSfx` (see **Sound** in `docs/DESIGN.md`).
 7. **Test it.** `npm test` runs `tests/contract.test.ts` over every registered game. Add `tests/my-game.test.ts` for your game's own rules, and for any secret use `recordViews()` / `findLeaks()` from `src/core/testkit.ts`.
 8. **Play it.** `npm run build && npm run worker`, open `http://localhost:8787`, host a room, and use **Add bots**. `npm run smoke` plays every game end to end over real WebSockets.
+
+## Three steps
+
+Players rarely finish reading a game's rules. So every game also tells itself in three `steps`,
+shown with the kit's `HowStepsList` on the TV's first curtain, on the pause page and wherever a
+phone shows How to play; `Rules` stays as the full text behind them.
+
+```ts
+const steps: HowSteps = [
+  { icon: Eye, text: 'Look at the picture and remember it.' },
+  { icon: MapPin, text: 'Tap where your object was.' },
+  { icon: Target, text: 'Pick a ring. Smaller wins more points.' },
+];
+```
+
+- One `lucide-preact` icon and one line of **at most 8 words** each; all three are read in 10 seconds.
+- Plain, literal English that a non-native speaker understands, in play order, saying what **you**
+  do. The third usually says how you win.
+- No game-only words unless the step itself explains them.
+- True to `logic.ts`. No settings, numbers or odds that a host can change.
+
+## Right now
+
+`now(view)` is what the header's info button answers first: what everyone does in this phase, in one
+or two short plain sentences, or `null` when there is nothing to do (the game is over). Type it on the
+game's own phases, so a new phase fails typecheck until it has a line:
+
+```ts
+const NOW: Record<MyView['phase'], string | null> = {
+  write: 'Make up a fake answer for the blank.',
+  done: null,
+};
+const now = (view: MyView) => NOW[view.phase];
+```
+
+- The **same words for every player**, so an open sheet never gives away a role or a secret. Read
+  only what every view carries alike (the phase and other public fields), never `view.you`.
+- True for the TV, players and watchers, in every step inside the phase. Refine by a public field
+  where one phase asks for two different things (a drawing round, a vote's count).
+- About 20 words at most. Say the goal of the phase, never strategy.
+- A game adds no info button or guide of its own: the shell has the one.
 
 ## Game settings
 
@@ -100,7 +142,7 @@ Cookbook and Alphabet Soup size their pages with `--fill-h`.
 
 A half-typed word or half-finished drawing must not be lost when the timer runs out (principle 7 in `docs/DESIGN.md`). The engine re-projects every viewer's view on every action, so drafts are sent rarely and stay out of every view.
 
-**UI.** Call the kit hook next to the input; it sends only when the page is hidden and about 1.5 s before the deadline, and skips empty or unchanged values and anything after the real submit:
+**UI.** Call the kit hook next to the input; it sends only when the page is hidden, about 1.5 s before the deadline and when the host skips the phase (the timer then fires 800 ms later), and skips empty or unchanged values and anything after the real submit:
 
 ```ts
 const [text, setText] = useState('');
@@ -155,6 +197,7 @@ Don't weaken this test to get green. Fix the game.
 ## Rules of thumb
 
 - Put deadlines in views as server timestamps; the kit `Timer` counts down with the phone's clock offset.
+- Pause needs nothing from a game. `ctx.now()` and timers run on game time, which stands still while the host has paused, and so does the client's clock: in the UI, time things with `useServerClock().at(serverMs, fn)`, not `setTimeout`. An action already on its way still arrives during a pause, at the frozen time.
 - Store drawings with `ctx.putAsset(strokes)` and put the returned id in views. Never store a secret as an asset: ids are content hashes, so they can be guessed.
 - Use `ctx.broadcastEphemeral` only for live, public, unstored traffic, such as in-progress stroke points. Spectators receive it too.
 - Validate any user-supplied keys (player ids, indices) against your own state.

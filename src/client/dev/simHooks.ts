@@ -115,6 +115,10 @@ function watchSnags(h: FpgHandle): void {
 // Create the handle at load so the sim can see the page before a room mounts.
 handle();
 
+let registry: Promise<typeof import('../../games/registry.server')> | null = null;
+/** The games' bots, fetched once. */
+const loadBots = () => (registry ??= import('../../games/registry.server'));
+
 /** Mirrors a room connection into window.__fpg. Returns a detach function. */
 export function attach(client: RoomClient): () => void {
   const h = handle();
@@ -149,6 +153,8 @@ export function attach(client: RoomClient): () => void {
     const rng = new Rng((Math.random() * 2 ** 31) | 0);
     let busy = false;
     let lastStep: string | null = null;
+    // Fetched now, while the phone is surely online: the drop-out check may cut it off before its first action.
+    if (autopilotFlag) loadBots().catch(() => undefined); // a failure is reported when a bot acts
     timer = setInterval(() => {
       if (!h.autopilot || busy) return;
       const s = client.state;
@@ -165,7 +171,7 @@ export function attach(client: RoomClient): () => void {
         }
       }
       busy = true;
-      void import('../../games/registry.server')
+      void loadBots()
         .then(({ serverGames }) => {
           const def = serverGames[id];
           const action = def?.bot.act(JSON.parse(JSON.stringify(s.view)), rng, me);

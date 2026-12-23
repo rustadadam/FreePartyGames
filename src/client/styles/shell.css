@@ -633,7 +633,7 @@ button.host-option:active:not(:disabled) {
 .picker-title {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: calc(var(--t-m) * 1.25);
+  font-size: calc(var(--t-m) * 1.45);
   line-height: 1.05;
   color: var(--text);
 }
@@ -651,6 +651,35 @@ button.host-option:active:not(:disabled) {
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.8);
   color: var(--muted);
+}
+
+/* The shelf: the classics, one quiet entry, and the rest of the programme behind it. */
+.shelf {
+  display: grid;
+  min-width: 0;
+}
+
+.shelf-more {
+  display: flex;
+  justify-self: center;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  margin: 0;
+  padding: 0 var(--s4);
+  border: 0;
+  background: none;
+  color: var(--gilt);
+  font-weight: 700;
+  font-size: var(--t-m);
+}
+
+.shelf-more[aria-expanded='true'] .howto-chevron {
+  transform: rotate(180deg);
+}
+
+.shelf-rest {
+  animation: picker-open var(--d-pop) var(--ease-out);
 }
 
 /* Next up: the programme's notice, printed under a gilt rule, no box. */
@@ -676,9 +705,126 @@ button.host-option:active:not(:disabled) {
   font-weight: 700;
 }
 
-.selected-rules {
+/* ---- How to play (app/HowToPlay.tsx): the three steps, the full rules behind one quiet line ---- */
+.howto {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.howto-more {
+  display: flex;
+  justify-self: center;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 0;
+  background: none;
+  color: var(--gilt);
+  font-size: var(--t-s);
+  font-weight: 700;
+}
+
+.howto-chevron {
+  width: 1.2em;
+  height: 1.2em;
+  transition: transform var(--d-fast) var(--ease-out);
+}
+
+.howto-more[aria-expanded='true'] .howto-chevron {
+  transform: rotate(180deg);
+}
+
+.howto-full {
   color: var(--muted);
   font-size: var(--t-s);
+  text-align: left;
+}
+
+/* The info sheet: up from the bottom on a phone, a card in the middle of the TV. */
+.howto-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - var(--safe-t) - var(--s7));
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-top: 2px solid var(--gilt);
+  border-radius: var(--r-l) var(--r-l) 0 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.howto-sheet[open] {
+  animation: rise var(--d-pop) var(--ease-out);
+}
+
+.howto-sheet::backdrop {
+  background: rgb(6 2 16 / 0.72);
+}
+
+.howto-sheet-body {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s4) calc(var(--gutter) + var(--safe-r)) calc(var(--safe-b) + var(--s4)) calc(var(--gutter) + var(--safe-l));
+}
+
+.howto-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.howto-head h2 {
+  font-size: var(--t-l);
+  font-style: italic;
+}
+
+.howto-head.is-now {
+  align-items: center;
+}
+
+/* What to do right now: the one thing on the sheet. */
+.howto-now {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--t-m) * 1.5);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.howto-head .tool-btn {
+  width: 48px;
+  height: 48px;
+}
+
+.view-screen .howto-sheet {
+  width: calc(130 * var(--u));
+  max-width: 92vw;
+  max-height: 88vh;
+  margin: auto;
+  border: 2px solid var(--gilt);
+  border-radius: calc(2 * var(--u));
+}
+
+.view-screen .howto-sheet-body {
+  gap: calc(2.4 * var(--u));
+  padding: calc(3.5 * var(--u)) calc(5 * var(--u));
+}
+
+.view-screen .howto-head h2,
+.view-screen .howto-now {
+  font-size: var(--t-xl);
+}
+
+.view-screen .howto-head .tool-btn {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
 }
 
 /* The host's settings editor, part of the Next up card: a hairline above it, no card of its own. */
@@ -800,21 +946,44 @@ button.host-option:active:not(:disabled) {
   gap: var(--s3);
   height: calc(var(--safe-t) + var(--phone-head-h));
   padding: calc(var(--safe-t) + var(--s2)) calc(var(--gutter) + var(--safe-r)) var(--s2) calc(var(--gutter) + var(--safe-l));
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  /* Opaque: a page scrolled under it must not show through. */
+  background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
 
+/* Shown whole, on up to two lines, or not at all: beside an empty strut, a name that has no room
+   (under 7em, or under its longest word) wraps below the box and is clipped. Screen readers still
+   read it. */
 .phone-head-title {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
   min-width: 0;
+  height: 2.5em;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-family: var(--font-mono);
   font-size: calc(var(--t-s) * 0.86);
+  line-height: 1.25;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.phone-head-title::before {
+  content: '';
+  height: 100%;
+}
+
+.phone-head-title > span {
+  flex: 1 0 min-content;
+  align-self: center;
+  min-width: 7em;
+}
+
+/* One short word, never a third line: it needs no floor. */
+.phase-lobby .phone-head-title > span {
+  min-width: 0;
 }
 
 /* ---- Phone frame sizes, shared with games (docs/ADDING_A_GAME.md, Filling the phone) ----
@@ -973,9 +1142,19 @@ button.host-option:active:not(:disabled) {
    Phone: full-width sheet under the header. TV: a card under the lobby gear, or above the footer rail. */
 .menu {
   position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
 }
 
+.menu-tools {
+  display: contents;
+}
+
+/* The gear and the buttons beside it (info, pause, a sheet's close). */
+.tool-btn,
 .menu-gear {
+  flex: none;
   display: grid;
   place-items: center;
   width: var(--tap);
@@ -986,6 +1165,15 @@ button.host-option:active:not(:disabled) {
   background: var(--surface);
   color: var(--muted);
   touch-action: manipulation;
+}
+
+.tool-btn:active {
+  opacity: 0.7;
+}
+
+.tool-btn svg {
+  width: 55%;
+  height: 55%;
 }
 
 .menu .menu-gear.menu-gear-labelled {
@@ -1073,32 +1261,6 @@ button.host-option:active:not(:disabled) {
   flex: 1;
   min-width: 0;
   display: grid;
-}
-
-/* "How to play": one folded row; the game's Rules open inside the panel, in the game's palette. */
-.menu-row-icon,
-.menu-chevron {
-  flex: none;
-  width: 1.2em;
-  height: 1.2em;
-}
-
-.menu-row-icon {
-  color: var(--accent);
-}
-
-.menu-chevron {
-  color: var(--muted);
-  transition: transform var(--d-fast) var(--ease-out);
-}
-
-.menu-disclose[aria-expanded='true'] .menu-chevron {
-  transform: rotate(180deg);
-}
-
-.menu-rules-body {
-  padding: var(--s2) 0 var(--s3);
-  font-size: var(--t-s);
 }
 
 .switch-hint {
@@ -1265,10 +1427,19 @@ button.host-option:active:not(:disabled) {
   max-height: 80vh;
 }
 
-/* Phone: a header-sized gear. */
-.menu-phone .menu-gear {
+/* Phone: header-sized buttons, a little smaller on a narrow phone so the title keeps some room. */
+.menu-phone .menu-gear,
+.menu-phone .tool-btn {
   width: 48px;
   height: 48px;
+}
+
+@media (max-width: 380px) {
+  .menu-phone .menu-gear,
+  .menu-phone .tool-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 /* TV, in a game: the gear ends the footer rail and the card opens upward. */
@@ -1280,7 +1451,8 @@ button.host-option:active:not(:disabled) {
   margin-left: 0;
 }
 
-.menu-tv-rail .menu-gear {
+.menu-tv-rail .menu-gear,
+.menu-tv-rail .tool-btn {
   width: calc(6 * var(--u));
   height: calc(6 * var(--u));
 }
@@ -1360,6 +1532,10 @@ button.host-option:active:not(:disabled) {
   overflow: hidden auto;
 }
 
+.screen-lobby:not(.is-crowded) .screen-lobby-side:has(.screen-host) {
+  gap: calc(1.8 * var(--u));
+}
+
 /* TV game settings, inside Next up: fields sit in two columns, hints are left to the phone, and the steppers shrink to the TV's units, so the lobby never
    scrolls sideways. */
 .view-screen .game-settings {
@@ -1369,9 +1545,23 @@ button.host-option:active:not(:disabled) {
   padding-top: calc(1.2 * var(--u));
 }
 
-.view-screen .game-settings > .eyebrow,
 .view-screen .game-settings > .menu-choice-field {
   grid-column: 1 / -1;
+}
+
+/* Height is what the TV lobby lacks: the steppers say what they are, and a choice keeps to one line. */
+.view-screen .game-settings > .eyebrow {
+  display: none;
+}
+
+.view-screen .game-settings > .menu-choice-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.view-screen .game-settings > .menu-choice-field > .switch-label {
+  flex: none;
 }
 
 .view-screen .game-settings .menu-row,
@@ -1398,6 +1588,12 @@ button.host-option:active:not(:disabled) {
 
 .view-screen .game-settings .stepper-value {
   min-width: 2.6em;
+}
+
+/* As tall as the corner buttons, so the guests' wall starts below them. */
+.screen-who .screen-h {
+  align-items: center;
+  min-height: calc(6 * var(--u));
 }
 
 .screen-h {
@@ -1459,16 +1655,87 @@ button.host-option:active:not(:disabled) {
 }
 
 .view-screen .picker-compact .picker-card {
-  padding: calc(1.2 * var(--u)) 2px;
+  padding: calc(1.05 * var(--u)) 2px;
 }
 
 .view-screen .picker-compact .picker-title {
-  font-size: calc(2.6 * var(--u));
+  font-size: calc(2.9 * var(--u));
 }
 
 .picker-compact .picker-tag,
 .picker-compact .picker-meta {
   display: none;
+}
+
+/* TV: the shelf is one grid, so More games sits in the cell after the classics whether folded or
+   open, and costs no row of its own. Open, it is four across, so the picked game's settings stay
+   on screen. */
+.view-screen .screen-host .shelf-compact {
+  grid-template-columns: repeat(auto-fill, minmax(calc(29 * var(--u)), 1fr));
+  gap: calc(0.2 * var(--u)) calc(1.4 * var(--u));
+}
+
+.view-screen .screen-host .shelf-compact.is-open {
+  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
+  gap: 0 calc(0.8 * var(--u));
+}
+
+.view-screen.is-crowded .screen-host .shelf-compact:not(.is-open) {
+  grid-template-columns: repeat(auto-fill, minmax(calc(21 * var(--u)), 1fr));
+  column-gap: calc(2.6 * var(--u));
+}
+
+.view-screen .screen-host .shelf-compact :is(.picker, .shelf-rest) {
+  display: contents;
+}
+
+.view-screen .screen-host .shelf-compact .shelf-more {
+  justify-self: start;
+  align-self: center;
+  min-height: calc(4 * var(--u));
+  padding: 0 2px;
+  font-size: var(--t-s);
+  white-space: nowrap;
+}
+
+.view-screen .screen-host .shelf-compact.is-open .picker-card {
+  padding: calc(0.45 * var(--u)) 2px;
+}
+
+.view-screen .screen-host .shelf.is-open .picker-title {
+  font-size: calc(var(--t-s) * 1.1);
+  letter-spacing: -0.015em;
+}
+
+/* A wide TV whose guests still sit in one row (nine or fewer) sets the open list three across, so its names read from the couch. A second row of guests takes
+   the height and a 4:3 screen lacks the width: both keep the small type above. */
+@media (min-aspect-ratio: 3/2) {
+  .view-screen:not(:has(.wall-grid > :nth-child(10))) .screen-host .shelf-compact.is-open {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .view-screen:not(:has(.wall-grid > :nth-child(10))) .screen-host .shelf-compact.is-open .picker-title {
+    font-size: calc(2.8 * var(--u));
+  }
+}
+
+.view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
+  padding: calc(1.6 * var(--u)) 2px;
+}
+
+.view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
+  font-size: calc(3.85 * var(--u));
+  letter-spacing: -0.01em;
+}
+
+@media (max-aspect-ratio: 3/2) {
+  .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-card {
+    padding: calc(0.9 * var(--u)) 2px;
+  }
+
+  .view-screen:not(.is-crowded) .picker-compact.is-featured .picker-title {
+    font-size: calc(3.35 * var(--u));
+  }
 }
 
 /* Crowded room (see DENSE_WALL): the wall needs the height, so chips and Next-up tighten. */
@@ -1496,11 +1763,11 @@ button.host-option:active:not(:disabled) {
 }
 
 .is-crowded .picker-compact .picker-card {
-  padding: calc(1 * var(--u)) 2px;
+  padding: calc(0.85 * var(--u)) 2px;
 }
 
 .is-crowded .picker-compact .picker-title {
-  font-size: calc(2.2 * var(--u));
+  font-size: calc(2.45 * var(--u));
 }
 
 .is-crowded .screen-host-row {
@@ -1536,7 +1803,6 @@ button.host-option:active:not(:disabled) {
 }
 
 .is-crowded .selected>.eyebrow,
-.is-crowded .selected-rules,
 .screen-host ~ .selected>.eyebrow {
   display: none;
 }
@@ -1657,12 +1923,16 @@ button.host-option:active:not(:disabled) {
     margin-bottom: calc(0.6 * var(--u));
   }
 
+  .screen-who .screen-h {
+    margin-bottom: calc(1.2 * var(--u));
+  }
+
   .view-screen .wall-grid {
     gap: calc(1.4 * var(--u)) 1.2vw;
   }
 
   .view-screen .picker-compact .picker-card {
-    padding: calc(1 * var(--u)) 2px;
+    padding: calc(0.85 * var(--u)) 2px;
   }
 
   .is-crowded .screen-host .picker-compact {
@@ -1670,7 +1940,7 @@ button.host-option:active:not(:disabled) {
   }
 
   .is-crowded .picker-compact .picker-card {
-    padding: calc(0.9 * var(--u)) 2px;
+    padding: calc(0.75 * var(--u)) 2px;
   }
 
   .view-screen .selected {
@@ -1749,7 +2019,7 @@ button.host-option:active:not(:disabled) {
   }
 
   .view-screen .picker-compact .picker-title {
-    font-size: calc(2.6 * var(--u));
+    font-size: calc(2.9 * var(--u));
   }
 
   .is-crowded .screen-host .picker-compact {
@@ -1757,7 +2027,7 @@ button.host-option:active:not(:disabled) {
   }
 
   .is-crowded .picker-compact .picker-title {
-    font-size: calc(2.2 * var(--u));
+    font-size: calc(2.45 * var(--u));
   }
 
   .view-screen .selected {
@@ -1783,6 +2053,8 @@ button.host-option:active:not(:disabled) {
   position: relative; /* the box a game's Cameo rises in */
   min-height: 0;
   overflow: hidden;
+  /* Its curtains stay under the rail's menu. */
+  isolation: isolate;
 }
 
 .screen-stage>.stage {
@@ -1840,6 +2112,11 @@ button.host-option:active:not(:disabled) {
   align-content: start;
   gap: var(--s4);
   min-width: 0;
+}
+
+/* Paused: whatever the game stacks or pins inside itself stays under the pause page. */
+.stage.is-paused {
+  isolation: isolate;
 }
 
 /* Reconnected, fresh view on its way: the held screen stays, dimmed and inert (GameStage).
@@ -2540,6 +2817,13 @@ button.host-option:active:not(:disabled) {
   position: absolute;
 }
 
+/* On the velvet the steps and buttons are gold whatever the game: its own accent can vanish into
+   the crimson. */
+.curtain[data-game] {
+  --accent: var(--marquee);
+  --accent-ink: var(--night);
+}
+
 /* Phones: the curtain is a band across the top, and the game's How to play reads under it. */
 .curtain-page {
   display: grid;
@@ -2556,6 +2840,14 @@ button.host-option:active:not(:disabled) {
 
 .curtain-rules {
   animation: rise var(--d-pop) var(--ease-out) 300ms backwards;
+}
+
+/* A phone on its side is short: a lower band, so the steps start on the first screen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .curtain-phone {
+    height: 30vh;
+    min-height: 120px;
+  }
 }
 
 .curtain-half {
@@ -2664,9 +2956,152 @@ button.host-option:active:not(:disabled) {
   font-size: var(--t-mega);
 }
 
+/* The TV's first curtain: the title, the three steps under it, then room for Start. The steps keep
+   to the middle, clear of the Prince, who stands about 34u in from the right edge. */
+.curtain-bill.is-teaching {
+  width: 100%;
+  gap: calc(1.4 * var(--u));
+  /* below the valance */
+  padding-top: calc(8 * var(--u));
+}
+
+.view-screen .curtain-bill.is-teaching .curtain-title {
+  font-size: calc(10 * var(--u));
+}
+
+.view-screen .curtain-bill .k-steps-l {
+  --ico: calc(8 * var(--u));
+  --step-t: var(--t-l);
+  max-width: min(calc(120 * var(--u)), calc(100vw - 72 * var(--u)));
+}
+
+/* 4:3: the lines wrap, so smaller type on tighter rows keeps it all between valance and floor. */
+@media (max-aspect-ratio: 3/2) {
+  .view-screen .curtain-bill .k-steps-l {
+    --step-t: calc(3.8 * var(--u));
+    max-width: calc(100vw - 64 * var(--u));
+  }
+
+  .view-screen .curtain-bill .k-steps-row {
+    padding-block: calc(1.5 * var(--u));
+  }
+}
+
+@media (max-aspect-ratio: 6/5) {
+  .view-screen .curtain-bill .k-steps-l {
+    max-width: 100%;
+  }
+}
+
+.curtain-go {
+  display: grid;
+  place-items: center;
+  min-height: calc(8 * var(--u));
+  margin-top: calc(1 * var(--u));
+}
+
+.curtain-go .btn {
+  min-width: calc(30 * var(--u));
+  min-height: calc(8 * var(--u));
+  font-size: calc(3.6 * var(--u));
+  animation: rise var(--d-pop) var(--ease-out);
+}
+
 @keyframes rise {
   from {
     opacity: 0;
     transform: translateY(8px);
   }
 }
+
+/* ---- Pause (app/Pause.tsx): an opaque page on a phone, the curtain again on the TV ---- */
+.paused-page {
+  position: fixed;
+  top: var(--phone-top);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.paused-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s5);
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--s5) calc(var(--gutter) + var(--safe-r)) calc(var(--safe-b) + var(--s5)) calc(var(--gutter) + var(--safe-l));
+}
+
+.paused-head {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+}
+
+.paused-mark {
+  width: 56px;
+  height: 56px;
+  color: var(--gilt);
+}
+
+.paused-title {
+  font-size: var(--t-xl);
+  font-style: italic;
+  color: var(--parchment);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .paused-body {
+    flex-direction: row;
+    align-items: center;
+    max-width: 760px;
+    gap: var(--s6);
+    padding-block: var(--s2);
+  }
+
+  .paused-body > .howto {
+    flex: 1;
+  }
+
+  .paused-page .dock {
+    padding-top: var(--s2);
+  }
+
+  .paused-page .k-steps-row {
+    padding-block: var(--s2);
+  }
+}
+
+/* The TV: the same velvet as before the game, swept shut quickly and fully opaque. */
+.curtain-pause {
+  --curtain-open: 500ms;
+  z-index: 20;
+}
+
+.curtain-pause .curtain-half {
+  animation-duration: 400ms;
+}
+
+.curtain-pause .curtain-bill {
+  gap: calc(3 * var(--u));
+  animation-delay: 200ms;
+}
+
+.curtain-pause.is-hung .curtain-half,
+.curtain-pause.is-hung .curtain-bill {
+  animation: none;
+}
+
+.curtain-pause.is-opening {
+  pointer-events: none;
+}
+

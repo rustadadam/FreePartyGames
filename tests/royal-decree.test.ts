@@ -1,6 +1,7 @@
 // Royal Decree: sceptre counts, the lottery, the time and chain curves, turn reports, the royal
 // duel and the way a phone judges gestures.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { ServerClock, localNow } from '../src/client/net/clock';
 import type { GameCtx } from '../src/core/game';
 import { Rng } from '../src/core/rng';
 import royalDecree, {
@@ -19,7 +20,7 @@ import royalDecree, {
 } from '../src/games/royal-decree/logic';
 import { drawPuzzle, WORDS } from '../src/games/royal-decree/puzzles';
 import { isShape, type Point } from '../src/games/royal-decree/shapes';
-import { ChainRunner, GestureReader } from '../src/games/royal-decree/gestures';
+import { ChainRunner, GestureReader, moveTime } from '../src/games/royal-decree/gestures';
 import {
   DUEL_HOLD_MS,
   DUEL_REVEAL_MS,
@@ -496,6 +497,50 @@ describe('royal-decree gestures', () => {
     run.down(0, 0, 200_000);
     run.tick(200_700);
     expect(run).toMatchObject({ done: true, failed: false });
+  });
+
+  it('times moves on a clock that stands still while the host has paused', () => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const clock = new ServerClock();
+    const start = moveTime(clock);
+    expect(start).toBeCloseTo(localNow(), 1);
+    const run = new ChainRunner(['up'], [1000], start);
+    vi.advanceTimersByTime(600);
+    clock.setPause({ since: localNow(), total: 0 });
+    run.interrupt(moveTime(clock));
+    vi.advanceTimersByTime(60_000);
+    expect(moveTime(clock) - start).toBeCloseTo(600, -1);
+    clock.setPause({ since: null, total: 60_000 });
+    vi.advanceTimersByTime(300);
+    run.down(0, 200, moveTime(clock));
+    run.pointerMove(0, 100, moveTime(clock));
+    expect(run).toMatchObject({ done: true, failed: false });
+    expect(run.times[0]).toBeCloseTo(900, -1);
+    vi.useRealTimers();
+  });
+
+  it('drops a gesture half done at a pause, not one already made', () => {
+    const half = new ChainRunner(['double'], [2000], 0);
+    tap(half, 100);
+    half.interrupt(200);
+    tap(half, 600);
+    tap(half, 700);
+    half.tick(1200);
+    expect(half).toMatchObject({ done: true, failed: false, times: [730] });
+
+    const made = new ChainRunner(['tap'], [1000], 0);
+    tap(made, 950);
+    made.interrupt(990);
+    made.tick(980 + TAP_GAP_MS);
+    expect(made).toMatchObject({ done: true, failed: false, times: [980] });
+
+    // Picking the phone back up after a pause does not break a freeze.
+    const freeze = new ChainRunner(['freeze'], [FREEZE_MS], 0);
+    freeze.interrupt(800);
+    freeze.jolt(800 + FREEZE_SETTLE_MS - 1);
+    expect(freeze.done).toBe(false);
+    freeze.jolt(800 + FREEZE_SETTLE_MS);
+    expect(freeze.failed).toBe(true);
   });
 });
 

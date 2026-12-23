@@ -162,6 +162,10 @@
   font-size: var(--t-xl);
   line-height: 1.05;
 }
+.k-lookup-eyebrow {
+  display: block;
+  margin-bottom: var(--s3);
+}
 /* Landscape phone: glyph and words side by side, so the page needs no scroll. */
 @media (orientation: landscape) and (max-height: 520px) {
   .k-lookup {
@@ -946,4 +950,55 @@
   to {
     transform: translateY(100%) scaleX(var(--k-cameo-x));
   }
+}
+
+/* ---- HowStepsList: a game in three steps, a big symbol beside a short line ---- */
+.k-steps {
+  --ico: 40px;
+  --step-t: var(--t-m);
+  width: 100%;
+  margin: 0 auto;
+  padding: 0;
+  border-block: 1px solid var(--rule);
+  list-style: none;
+  text-align: left;
+}
+.k-steps-row {
+  display: grid;
+  grid-template-columns: var(--ico) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4) 2px;
+  font-size: var(--step-t);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+.k-steps-row + .k-steps-row {
+  border-top: var(--rule-dot);
+}
+.k-steps-icon {
+  display: grid;
+  color: var(--accent);
+}
+.k-steps-icon svg {
+  width: 100%;
+  height: auto;
+}
+.k-steps-l {
+  --ico: 52px;
+  --step-t: var(--t-l);
+}
+.view-screen .k-steps {
+  --ico: calc(8 * var(--u));
+  --step-t: var(--t-l);
+  max-width: calc(110 * var(--u));
+}
+.view-screen .k-steps-l {
+  --ico: calc(11 * var(--u));
+  --step-t: calc(5.4 * var(--u));
+  max-width: calc(130 * var(--u));
+}
+.view-screen .k-steps-row {
+  gap: calc(3.5 * var(--u));
+  padding: calc(2.4 * var(--u)) var(--u);
 }

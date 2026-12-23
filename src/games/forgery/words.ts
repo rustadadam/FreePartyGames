@@ -1073,6 +1073,17 @@ export function normalizeGuess(text: string): string {
   return text.toLowerCase().replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/** What looseGuess drops: accents, then all but letters, digits and the marks that make another letter (दिन/दान, が/か). */
+const LOOSE = /(?=\p{M})(?![\u3099\u309a])\p{Diacritic}|[^\p{Alphabetic}\p{N}\u3099\u309a]/gu;
+
+/**
+ * The form a custom pack's word and the guess at it are compared in: any script, ignoring case, accents,
+ * spaces and punctuation. A word with no letters or digits at all is compared as typed.
+ */
+export function looseGuess(text: string): string {
+  return text.normalize('NFKD').toLowerCase().replace(LOOSE, '') || text.trim();
+}
+
 /** Words to offer for what has been typed so far: words that start with it first, then words that contain it. */
 export function suggestWords(typed: string, limit = 6): string[] {
   const q = normalizeGuess(typed);

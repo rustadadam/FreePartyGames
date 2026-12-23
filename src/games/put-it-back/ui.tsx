@@ -5,7 +5,7 @@
 // (points; the picture too without a TV). TV: the picture at full height, with the timer, who is
 // done, or the marker now landing beside it.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Check } from 'lucide-preact';
+import { Check, Eye, MapPin, Target } from 'lucide-preact';
 import {
   Avatar,
   DoneWall,
@@ -23,6 +23,7 @@ import {
   useSfxCount,
 } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -387,6 +388,21 @@ function Screen({ view, lobby }: ScreenProps<PIBView>) {
   );
 }
 
+const steps: HowSteps = [
+  { icon: Eye, text: 'Look at the picture and remember it.' },
+  { icon: MapPin, text: 'Tap where your object was.' },
+  { icon: Target, text: 'Pick a ring. Smaller wins more points.' },
+];
+
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<PIBView['phase'], string | null> = {
+  look: 'Study the picture and remember where everything is.',
+  place: 'Tap where your object was, choose a ring, and set it down.',
+  reveal: 'See where everything was, and whose ring caught it.',
+  done: null,
+};
+const now = (view: PIBView) => NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -407,4 +423,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

@@ -2,9 +2,11 @@
 import { unlock } from '../../client/audio/engine';
 
 export interface SensorHandlers {
-  shake?(t: number): void;
+  shake?(): void;
   /** A noticeable bump, for freeze. */
-  jolt?(t: number): void;
+  jolt?(): void;
+  /** True while motion counts for nothing (the host has paused). */
+  idle?(): boolean;
 }
 
 /** m/s², without gravity. */
@@ -40,6 +42,11 @@ export function watchSensors(handlers: SensorHandlers, practice = false): () => 
   let lastPeak = 0;
   let peak = 0;
   const onMotion = (e: DeviceMotionEvent) => {
+    // Not even as the first half of a shake.
+    if (handlers.idle?.()) {
+      lastPeak = 0;
+      return;
+    }
     const a = e.acceleration;
     const g = e.accelerationIncludingGravity;
     let m: number;
@@ -47,7 +54,7 @@ export function watchSensors(handlers: SensorHandlers, practice = false): () => 
     else if (g && g.x !== null) m = Math.abs(Math.hypot(g.x ?? 0, g.y ?? 0, g.z ?? 0) - 9.81);
     else return;
     const t = now();
-    if (m > JOLT) handlers.jolt?.(t);
+    if (m > JOLT) handlers.jolt?.();
     if (m < (practice ? SHAKE_PRACTICE : shakeThreshold)) return;
     peak = Math.max(peak, m);
     const gap = t - lastPeak;
@@ -55,7 +62,7 @@ export function watchSensors(handlers: SensorHandlers, practice = false): () => 
     lastPeak = t;
     if (gap > SHAKE_GAP_MAX) return;
     if (practice) shakeThreshold = clamp(peak * 0.6, SHAKE_PRACTICE, 18);
-    handlers.shake?.(t);
+    handlers.shake?.();
   };
   if (motionOn) window.addEventListener('devicemotion', onMotion);
 

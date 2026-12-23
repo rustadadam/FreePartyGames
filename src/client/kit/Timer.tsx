@@ -1,8 +1,10 @@
 // Countdown to a server-time deadline. Uses the room's server clock, so every
-// device shows the same number regardless of its own clock. On the room's audio device it ticks
-// through the last seconds (climbing in pitch) and buzzes at zero.
+// device shows the same number regardless of its own clock, and it stands still while the host has
+// paused. On the room's audio device it ticks through the last seconds (climbing in pitch) and
+// buzzes at zero.
 import { useEffect, useRef } from 'preact/hooks';
 import { sfx } from '../audio/sfx';
+import { localNow } from '../net/clock';
 import { useServerClock, useServerNow } from './hooks';
 
 /** Ticks start at this many seconds left (or at `urgentAt`, if that is sooner). */
@@ -44,15 +46,17 @@ export function Timer({ deadline, total, size = 'm', urgentAt = 5, onExpire, lab
   }, [deadline, secs, quiet, urgentAt]);
 
   // The buzzer is scheduled for the deadline itself: the server moves on at that moment, often
-  // before this Timer renders a zero. It is cancelled only if the phase ends early.
+  // before this Timer renders a zero. It is cancelled only by a pause (and set again after) or if
+  // the phase ends early, judged on the local clock: the game clock can jump when a game ends.
   useEffect(() => {
     const ms = deadline ? deadline - clock.now() : 0;
-    if (quiet || !deadline || ms <= 0) return;
+    if (quiet || !deadline || ms <= 0 || clock.paused) return;
+    const due = localNow() + ms;
     const t = setTimeout(() => sfx.play('timeUp'), ms);
     return () => {
-      if (clock.now() < deadline - ENDED_EARLY_MS) clearTimeout(t);
+      if (clock.paused || localNow() < due - ENDED_EARLY_MS) clearTimeout(t);
     };
-  }, [deadline, quiet, clock]);
+  }, [deadline, quiet, clock, clock.pause]);
 
   useEffect(() => {
     if (deadline && left === 0 && fired.current !== deadline) {

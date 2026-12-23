@@ -3,7 +3,7 @@
 // Icons mean one thing each: Eye = show my secret, ArrowLeftRight = a trade, Sparkles = Pure,
 // Skull = Cursed, Search = Inspect, Gavel = the Royal Veto, Lock = a power locked this round,
 // Ban = burned by a Veto, CircleCheck / CircleX = the Herald's check, History = your history,
-// Scale = the Royal Vault, BookOpen = the court roles, Info = the how-to-play guide, Clock = time left. The eight relic glyphs only ever mean relics.
+// Scale = the Royal Vault, BookOpen = the court roles, Clock = time left. The eight relic glyphs only ever mean relics.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import {
@@ -28,7 +28,6 @@ import {
   Gem,
   History,
   Hourglass,
-  Info,
   KeyRound,
   Lock,
   MessageSquare,
@@ -39,6 +38,7 @@ import {
   Skull,
   Smartphone,
   Sparkles,
+  Vault,
   Wine,
   X,
 } from 'lucide-preact';
@@ -59,6 +59,7 @@ import {
 } from '../../client/kit';
 import type { VoteOption } from '../../client/kit';
 import type { ClientGameModule, PlayerProps, ScreenProps } from '../../client/gameModule';
+import type { HowSteps } from '../../client/kit';
 import { hostPlayer, hostScreen } from '../../client/cast/withHost';
 import { moment, useHost } from './cast';
 import type { Lobby } from '../../shared/types';
@@ -616,32 +617,6 @@ function HistoryModal({
   );
 }
 
-// ---------- guide (phone) ----------
-
-/** What to do right now, per phase. The guide is a teaching page, so it states the goal. Same text for every player. */
-const GUIDE_NOW: Record<Phase, string[]> = {
-  role: ['Check your side and your role. The Promenade starts soon.'],
-  promenade: [
-    'Go and talk privately with others and make trades, to learn who they are and to collect relics that match your side.',
-  ],
-  offering: ['Offer one relic to the Vault, or Inspect one instead to see how it shows.'],
-  audience: ['Everyone talks it over before the vote.', 'Your own offering shows what it really was.'],
-  veto: ['Choose someone to Veto, or skip.'],
-  'veto-reveal': ['The Veto is revealed. Then the next round begins.'],
-  verdict: ['The game is over. Everyone\'s side is revealed.'],
-  done: ['The game is over. Everyone\'s side is revealed.'],
-};
-
-const GUIDE_ROLES: Record<RoleId, string> = {
-  prince: 'Learns who holds two Pure relics and who holds two Cursed. Pure offerings count double.',
-  pretender: 'Learns the same list. Cursed offerings count double.',
-  blesser: 'Once a round, turns a relic Pure as it is handed over.',
-  appraiser: 'Learns how the last relic they received shows.',
-  defiler: 'Once a round, turns a relic Cursed as it is handed over.',
-  illusionist: 'Relics they hand over show Pure to Loyalists.',
-  herald: 'Can be on either side. Checks one trade partner after the Promenade.',
-};
-
 /** The once-a-round hand-over power: the Blesser's bless (sparkles) or the Defiler's curse (skull). */
 function PowerSwitch({ curse, on, onToggle }: { curse: boolean; on: boolean; onToggle: () => void }) {
   return (
@@ -658,67 +633,6 @@ function PowerSwitch({ curse, on, onToggle }: { curse: boolean; on: boolean; onT
   );
 }
 
-function GuideModal({ phase, onClose }: { phase: Phase; onClose: () => void }) {
-  const buttons: { icon: ComponentChildren; text: string }[] = [
-    { icon: <Eye size={20} aria-hidden="true" />, text: 'Shows your role and the information only your role gets.' },
-    { icon: <History size={20} aria-hidden="true" />, text: 'Your ledger: past trades, offerings and results.' },
-    { icon: <ArrowLeftRight size={20} aria-hidden="true" />, text: '1/2 means 1 trade made this round, 2 needed.' },
-    { icon: <Clock size={20} aria-hidden="true" />, text: 'Time left in this step.' },
-    { icon: <Info size={20} aria-hidden="true" />, text: 'Opens this guide.' },
-  ];
-  return (
-    <div class="coc-modal-backdrop" onClick={onClose}>
-      <div class="coc-modal" role="dialog" aria-modal="true" aria-label="How to play" onClick={(e) => e.stopPropagation()}>
-        <div class="coc-modal-head">
-          <span class="coc-icon-label">
-            <Info size={20} aria-hidden="true" />
-            <strong>How to play</strong>
-          </span>
-          <button type="button" class="coc-icon-btn" aria-label="Close guide" onClick={onClose}>
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-        <section class="g-notice coc-guide-sec is-now" aria-label="Right now">
-          <h4 class="eyebrow">Right now</h4>
-          {GUIDE_NOW[phase].map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </section>
-        <section class="g-notice coc-guide-sec" aria-label="Your buttons">
-          <h4 class="eyebrow">Your buttons</h4>
-          <ul class="coc-guide-list">
-            {buttons.map((b) => (
-              <li key={b.text}>
-                <span class="coc-guide-icon">{b.icon}</span>
-                <span>{b.text}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section class="g-notice coc-guide-sec" aria-label="The sides">
-          <h4 class="eyebrow">The sides</h4>
-          <p>Loyalists fill the Vault with Pure relics.</p>
-          <p>Usurpers fill it with Cursed relics, or get the Crowned Prince Vetoed.</p>
-        </section>
-        <section class="coc-guide-sec" aria-label="The roles">
-          <h4 class="eyebrow">The roles</h4>
-          <p>
-            Every court has a Prince, a Pretender, a Defiler, a Blesser and an Appraiser. The Illusionist and Herald appear in some games.
-          </p>
-          <ul class="coc-guide-roles">
-            {ROLE_GROUPS.flatMap((g) => g.ids).map((id) => (
-              <li key={id}>
-                <strong>{ROLES[id].name}</strong>
-                <span>{GUIDE_ROLES[id]}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-    </div>
-  );
-}
-
 // ---------- Phone (Player) ----------
 
 
@@ -730,7 +644,6 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
   /** Secret info not seen yet. Lit for every player at the same moments, so it is never a tell. */
   const [unseen, setUnseen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
   const [tradePick, setTradePick] = useState<0 | 1 | null>(null);
   /** The Blesser's bless or the Defiler's curse, switched on for the relic being handed over. */
   const [power, setPower] = useState(false);
@@ -786,9 +699,6 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
       <div class="coc-bar">
         <RoundDots round={view.round} rounds={view.maxRounds} />
         <div class="coc-bar-actions">
-          <button type="button" class="coc-icon-btn" aria-label="How to play" onClick={() => setGuideOpen(true)}>
-            <Info size={19} aria-hidden="true" />
-          </button>
           {hasHistory && (
             <button type="button" class="coc-icon-btn" aria-label="Your history" onClick={() => setHistoryOpen(true)}>
               <History size={19} aria-hidden="true" />
@@ -812,7 +722,6 @@ function Player({ view, lobby, me, send }: PlayerProps<V, CourtAction>) {
       </div>
       {!tv && playing && <MiniVault view={view} />}
       {secretOpen && <SecretDrawer view={view} you={you} lobby={lobby} />}
-      {guideOpen && <GuideModal phase={view.phase} onClose={() => setGuideOpen(false)} />}
       {historyOpen && <HistoryModal view={view} you={you} lobby={lobby} secret={secretOpen} onClose={() => setHistoryOpen(false)} />}
     </>
   );
@@ -1466,6 +1375,33 @@ function Screen({ view, lobby }: ScreenProps<V>) {
 
 // ---------- Rules ----------
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<V['phase'], string | null> = {
+  role: 'Check your side and your role. The Promenade starts soon.',
+  promenade: 'Talk in private and trade relics, to learn who is who and collect your side’s relics.',
+  offering: 'Offer one relic to the Vault, or Inspect one instead to see how it shows.',
+  audience: 'Talk it over before the vote. If you offered a relic, see what it really was.',
+  veto: 'Choose someone to Veto, or skip.',
+  'veto-reveal': 'See who was Vetoed, if anyone.',
+  verdict: 'Everyone’s side is revealed. See who won.',
+  done: null,
+};
+const now = (view: V) => NOW[view.phase];
+
+const steps: HowSteps = [
+  { icon: Eye, text: 'Check your phone: loyal, or Usurper traitor?' },
+  { icon: ArrowLeftRight, text: 'Swap items, then put one in the vault.' },
+  { icon: Vault, text: 'Loyalists want Pure items. Usurpers want Cursed.' },
+];
+
+/** What the phone's own buttons and counters mean. */
+const BUTTONS = [
+  { Icon: Eye, text: 'Your secret: your role, your power and what you know about your relics.' },
+  { Icon: History, text: 'Your history: past trades, offerings and results.' },
+  { Icon: ArrowLeftRight, text: 'Your trades this round. 1/2 means 1 made, 2 needed.' },
+  { Icon: Clock, text: 'Time left in this step.' },
+];
+
 function Rules() {
   const [rolesOpen, setRolesOpen] = useState(false);
   return (
@@ -1485,9 +1421,20 @@ function Rules() {
           'Usurpers, 10 points each: the court Vetoes the Crowned Prince.',
           'Usurpers, 10 points each: the last round ends before the Vault is filled with Pure.',
         ]}
-        note="The Crowned Prince's Pure offerings and the Pretender's Cursed ones count double. A guest who was just Vetoed cannot be Vetoed the next round. Tap the eye on your phone to see your secret: your role, your power and what you know about your relics."
+        note="The Crowned Prince's Pure offerings and the Pretender's Cursed ones count double. A guest who was just Vetoed cannot be Vetoed the next round."
       />
+      <ul class="coc-keys" aria-label="Your buttons">
+        {BUTTONS.map(({ Icon, text }) => (
+          <li key={text}>
+            <span class="coc-key">
+              <Icon size={20} aria-hidden="true" />
+            </span>
+            <span>{text}</span>
+          </li>
+        ))}
+      </ul>
       <div>
+        <p class="coc-cast">Every court has a Prince, a Pretender, a Defiler, a Blesser and an Appraiser. The Illusionist and Herald appear in some games.</p>
         <button type="button" class="coc-drawer-btn" aria-expanded={rolesOpen} onClick={() => setRolesOpen((x) => !x)}>
           <span class="coc-icon-label">
             <BookOpen size={16} aria-hidden="true" />
@@ -1501,4 +1448,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

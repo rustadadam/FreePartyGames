@@ -2,6 +2,7 @@
 import type { FunctionComponent } from 'preact';
 import type { Lobby } from '../shared/types';
 import type { CameoCue } from './kit/Cameo';
+import type { HowSteps } from './kit/HowSteps';
 
 /** Asset id -> data, filled as `assets` messages arrive. */
 export type AssetMap = Record<string, unknown>;
@@ -28,6 +29,17 @@ export interface ClientGameModule {
   Player: FunctionComponent<PlayerProps>;
   Screen: FunctionComponent<ScreenProps>;
   Rules: FunctionComponent;
+  /** The game in three steps, shown with the kit's HowStepsList. `Rules` is the full text behind them. */
+  steps: HowSteps;
+  /**
+   * What everyone does in this phase, in one or two short plain sentences; null when there is
+   * nothing to do (the game is over). The same words for every player, so an open sheet never gives
+   * away a role or a secret, and true for the TV, players and watchers: read only what every view
+   * carries alike (the phase and other public fields, never `you`). About 20 words at most; say the
+   * goal of the phase, never strategy. Called with the view of whoever is looking.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  now: (view: any) => string | null;
   /**
    * The host's opening, played over the closed curtain before the game begins (app/Curtain.tsx):
    * the full `welcome` the room's first time with the game, a short `back` after. Returns the

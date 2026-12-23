@@ -246,6 +246,8 @@ async function playItem(browser: Browser, measure: Page, app: string, api: strin
             seen.add(key);
             console.log(`  phase ${key}`);
             await capture(item, key, party, rep, shots);
+            // The first curtain waits for Start; the sim's dev rooms open it at once.
+            if (phase === 'curtain') await party.host({ type: 'start', now: true });
             since = Date.now(); // the bots get their full dwell after the captures, not what is left of it
           } else await party.autopilot(true); // phones pause themselves on each new step (hold=1)
           if (phase === 'results') break;
