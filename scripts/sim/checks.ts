@@ -228,13 +228,14 @@ export async function runChaos(
     if (mode === 'freeze') await cdp!.send('Page.setWebLifecycleState', { state: 'active' });
     const resumed = Date.now();
 
-    const ws = await pulse(api, party.code, `Pulse ${mode}`);
+    const name = `P ${mode}`; // within MAX_NAME_LENGTH for every mode, or the server refuses the join
+    const ws = await pulse(api, party.code, name);
     sockets.push(ws);
     // The TV versions that include the pulse player.
     let pulseAt = 0;
     while (!pulseAt && Date.now() - resumed < 10_000) {
       const lobby: Lobby | null = await party.tv.lobby();
-      if (lobby?.players.some((p) => p.name === `Pulse ${mode}`)) pulseAt = Date.now();
+      if (lobby?.players.some((p) => p.name === name)) pulseAt = Date.now();
       else await sleep(50);
     }
     let resyncMs: number | null = null;
@@ -245,7 +246,7 @@ export async function runChaos(
       fresh.add(tv.lobbyHash);
       if (me.status === 'open' && fresh.has(me.lobbyHash)) {
         const lobby = await party.tv.lobby();
-        if (lobby?.players.some((p) => p.name === `Pulse ${mode}`)) {
+        if (lobby?.players.some((p) => p.name === name)) {
           const entry = me.lobbyLog.find((e) => e.at >= resumed && fresh.has(e.hash));
           resyncMs = Math.max(0, (entry?.at ?? Date.now()) - resumed);
           break;
