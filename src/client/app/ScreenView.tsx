@@ -3,7 +3,6 @@ import type { Lobby } from '../../shared/types';
 import type { RoomClient } from '../net/room';
 import { ConfirmButton } from './ConfirmButton';
 import { GameStage, type StageSync } from './GameStage';
-import { useHowToSheet } from './HowToPlay';
 import { PauseButton, PauseCurtain } from './Pause';
 import { AddBots, DENSE_WALL, GamePicker, PlayerWall, RemoteMark, remotePlayer, SelectedGame, StartButton, wallSize } from './Lobby';
 import { Results } from './Results';
@@ -17,14 +16,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
   const makeRemote = (id: string) => client.host({ type: 'setRemote', playerId: id });
   const remote = remotePlayer(lobby);
   const paused = lobby.pause.since !== null;
-  // In the lobby the info button explains the picked game; both curtains have the steps on them already.
-  const gameId = lobby.phase === 'lobby' ? lobby.selectedGameId : lobby.currentGameId;
-  const help = useHowToSheet(
-    lobby.games.find((g) => g.id === gameId),
-    lobby.phase !== 'curtain' && !paused,
-    lobby.phase,
-    lobby.phase === 'playing' && sync.viewGameId === gameId ? view : null,
-  );
+  // The TV has no How to play button: its sheet would cover the screen everyone watches. Phones keep it.
 
   if (lobby.phase === 'lobby') {
     return (
@@ -53,19 +45,19 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
                   </span>
                 )}
               </h2>
-              <GamePicker lobby={lobby} client={client} compact />
-              <div class="screen-host-row">
-                {lobby.dev && <AddBots client={client} />}
-                <StartButton lobby={lobby} client={client} />
-              </div>
+              <GamePicker lobby={lobby} client={client} />
+              {lobby.dev && <AddBots client={client} />}
             </section>
           ) : (
             <p class="screen-wait">Our host is choosing the next game from their phone.</p>
           )}
-          <SelectedGame lobby={lobby} seating={!isHost} client={client} />
+          {/* Next up and Start share one line under the playbill. */}
+          <div class="screen-next">
+            <SelectedGame lobby={lobby} seating={!isHost} client={client} />
+            {isHost && <StartButton lobby={lobby} client={client} />}
+          </div>
         </div>
-        <RoomMenu client={client} lobby={lobby} placement="tv-corner" tools={help.button} />
-        {help.sheet}
+        <RoomMenu client={client} lobby={lobby} placement="tv-corner" />
       </main>
     );
   }
@@ -108,10 +100,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           lobby={lobby}
           placement="tv-rail"
           tools={
-            <>
-              {help.button}
-              {isHost && lobby.phase === 'playing' && !paused && <PauseButton client={client} />}
-            </>
+            isHost && lobby.phase === 'playing' && !paused && <PauseButton client={client} />
           }
         >
           {(close) =>
@@ -134,7 +123,6 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
           }
         </RoomMenu>
       </footer>
-      {help.sheet}
     </main>
   );
 }

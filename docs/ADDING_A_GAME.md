@@ -5,7 +5,7 @@ A game plugs in through one contract, `GameDefinition` in `src/core/game.ts`, an
 ## Steps
 
 1. **Copy the template.** `cp -r src/games/_template src/games/my-game`. The template is Tap Duel, a tiny reference game.
-2. **Set the manifest** in `logic.ts`: a unique kebab-case `id`, `title`, `tagline`, `minPlayers`, `maxPlayers`, `screen` (`'required' | 'optional' | 'none'`) and `estMinutes`. Leave out `classic: true` (the short list the lobby shows first; which games are on it is the owner's call). Leave out `hidden: true` (that flag only lists a game in dev builds). `maxPlayers` is your game's own cap (at most 30, the room size): `setup` never gets more players than that, and players over it spectate your game and get no view.
+2. **Set the manifest** in `logic.ts`: a unique kebab-case `id`, `title`, `tagline`, `minPlayers`, `maxPlayers`, `screen` (`'required' | 'optional' | 'none'`) and `estMinutes`. The lobby lists every game, fewest players first, so nothing in the manifest sets its place. Leave out `hidden: true` (that flag only lists a game in dev builds). `maxPlayers` is your game's own cap (at most 30, the room size): `setup` never gets more players than that, and players over it spectate your game and get no view.
 3. **Write the logic** in `logic.ts`. It stays pure TypeScript: no DOM, no Cloudflare, no `Math.random` or `Date.now` (use `ctx.rng` and `ctx.now()`).
    - `actionSchema`: a strict zod schema for every action a phone can send. Nothing reaches `onAction` without passing it.
    - `setup(ctx, players, settings, pack)` returns the initial state. State must be plain JSON: it is snapshotted when the room hibernates.
@@ -52,7 +52,7 @@ const steps: HowSteps = [
 
 ## Right now
 
-`now(view)` is what the header's info button answers first: what everyone does in this phase, in one
+`now(view)` is what the info button on each phone answers first: what everyone does in this phase, in one
 or two short plain sentences, or `null` when there is nothing to do (the game is over). Type it on the
 game's own phases, so a new phase fails typecheck until it has a line:
 

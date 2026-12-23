@@ -1,8 +1,8 @@
 // Lobby building blocks shared by the screen and phone views:
 // the player wall, the game picker, the host bar, and the selected-game card.
-import { Fragment, type ComponentChildren, type JSX } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { ChevronDown, Gamepad2 } from 'lucide-preact';
+import type { ComponentChildren, JSX } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Gamepad2, Users } from 'lucide-preact';
 import type { Lobby, LobbyPlayer, Manifest } from '../../shared/types';
 import { planSeats, readyCount } from '../../shared/seating';
 import { Avatar } from '../kit/Avatar';
@@ -134,11 +134,16 @@ export function RemoteMark() {
 export function startBlocker(lobby: Lobby): string | null {
   const g = lobby.games.find((m) => m.id === lobby.selectedGameId);
   if (!g) return 'Pick a game';
-  // Only players here right now count: one whose phone dropped (inside the grace) can't make a game startable.
-  const n = readyCount(lobby.players);
-  if (n < g.minPlayers) return `Need ${g.minPlayers - n} more ${g.minPlayers - n === 1 ? 'guest' : 'guests'}`;
+  const short = guestsShort(lobby, g);
+  if (short) return `Need ${short} more ${short === 1 ? 'guest' : 'guests'}`;
   if (g.screen === 'required' && !lobby.screenConnected) return 'This game needs the TV screen';
   return null;
+}
+
+/** How many more guests `g` needs before it can start, 0 when the room has enough. Only players here right
+ * now count: one whose phone dropped (inside the grace) can't make a game startable. */
+export function guestsShort(lobby: Lobby, g: Manifest): number {
+  return Math.max(0, g.minPlayers - readyCount(lobby.players));
 }
 
 /** "20 play, 6 watch" when the room holds more players than the selected game seats, else null. */
@@ -149,74 +154,33 @@ export function seatingNote(lobby: Lobby): string | null {
   return watching.length ? `${seated.length} play, ${watching.length} watch` : null;
 }
 
+/** "3–20", or "4" when a game seats exactly that many. */
+function seatRange(m: Manifest): string {
+  return m.minPlayers === m.maxPlayers ? `${m.minPlayers}` : `${m.minPlayers}–${m.maxPlayers}`;
+}
+
 function playersLabel(m: Manifest): string {
-  return m.minPlayers === m.maxPlayers ? `${m.minPlayers} players` : `${m.minPlayers}–${m.maxPlayers} players`;
+  return `${seatRange(m)} players`;
 }
 
-/** Whether "More games" is unfolded, remembered on this device for this room. */
-function useMoreGames(code: string): [boolean, (open: boolean) => void] {
-  const key = `fpg:more:${code}`;
-  const [open, setOpen] = useState(() => {
-    try {
-      return sessionStorage.getItem(key) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const remember = (next: boolean) => {
-    setOpen(next);
-    try {
-      sessionStorage.setItem(key, next ? '1' : '0');
-    } catch {
-      // Private mode: remembered until the list is next drawn.
-    }
-  };
-  return [open, remember];
+/** The programme's order: the fewest players first, then by name, so the list reads the same in every room. */
+export function programme(games: readonly Manifest[]): Manifest[] {
+  return [...games].sort((a, b) => a.minPlayers - b.minPlayers || a.title.localeCompare(b.title));
 }
 
 /**
- * Blank room left under the list when it folds, so a page scrolled down never shortens under the
- * thumb and jumps. `hold(px)` as the list folds; it gives the room back as the page scrolls up.
+ * The host's game list, the playbill: every game at once, in programme order. A game the room can't
+ * seat yet stays pickable but dims and says how many more it needs. Tapping the picked game again
+ * clears it (in the lobby). `open` is drawn under the picked game's row (the phone's Next up), so its
+ * details unfold where the tap was: it spans the row, and the list's dense flow fills the gap it leaves.
  */
-function useHeldRoom(): [number, (px: number) => void] {
-  const [room, setRoom] = useState(0);
-  const held = room > 0;
-  useLayoutEffect(() => {
-    if (!held) return;
-    const trim = () =>
-      setRoom((r) => Math.max(0, Math.min(r, Math.ceil(window.scrollY + window.innerHeight - (document.documentElement.scrollHeight - r)))));
-    trim();
-    window.addEventListener('scroll', trim, { passive: true });
-    return () => window.removeEventListener('scroll', trim);
-  }, [held]);
-  return [room, setRoom];
-}
-
-/**
- * The host's game list: the classics, then the rest behind "More games". Folded, a picked game
- * from the rest stays in view after the button. Tapping the picked game again clears it (in the
- * lobby). `open` is drawn right under the picked card (the phone's Next
- * up), so its details unfold where the tap was. `compact`: title-only chips (the TV, where full
- * cards do not fit beside a wall of players).
- */
-export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; client: RoomClient; compact?: boolean; open?: ComponentChildren }) {
+export function GamePicker({ lobby, client, open }: { lobby: Lobby; client: RoomClient; open?: ComponentChildren }) {
   const selRef = useRef<HTMLButtonElement>(null);
-  const classics = lobby.games.filter((g) => g.classic);
-  const rest = lobby.games.filter((g) => !g.classic);
-  const shelved = classics.length > 0 && rest.length > 0;
-  const [more, setMore] = useMoreGames(lobby.code);
-  const [room, hold] = useHeldRoom();
-  const restRef = useRef<HTMLDivElement>(null);
-  const toggle = () => {
-    // The TV's list fits its page: only a phone's scrolls.
-    if (!compact) hold(more ? (restRef.current?.offsetHeight ?? 0) : 0);
-    setMore(!more);
-  };
   // Phone: keep the picked game in view above the docked Start (scroll-margin in shell.css), when
   // it is picked (here or on the TV) and when the phone turns. Only a width change counts as a
   // turn: the height also changes as the browser bar hides on scroll, and that must not jump.
   useEffect(() => {
-    if (compact) return;
+    if (!open) return;
     const show = () => selRef.current?.scrollIntoView({ block: 'nearest' });
     show();
     let width = window.innerWidth;
@@ -227,12 +191,13 @@ export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; cli
     };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
-  }, [lobby.selectedGameId, compact]);
+  }, [lobby.selectedGameId, !!open]);
 
-  const list = (games: Manifest[], label: string, featured = false) => (
-    <div class={`picker${compact ? ' picker-compact' : ''}${featured ? ' is-featured' : ''}`} role="radiogroup" aria-label={label}>
-      {games.map((g) => {
+  return (
+    <div class="picker" role="radiogroup" aria-label="Choose a game">
+      {programme(lobby.games).flatMap((g) => {
         const on = g.id === lobby.selectedGameId;
+        const short = guestsShort(lobby, g);
         const card = (
           <button
             key={g.id}
@@ -241,43 +206,32 @@ export function GamePicker({ lobby, client, compact, open }: { lobby: Lobby; cli
             role="radio"
             aria-checked={on}
             data-game={g.id}
-            class={`picker-card${on ? ' is-on' : ''}`}
+            class={`picker-card${on ? ' is-on' : ''}${short ? ' is-short' : ''}`}
             onClick={() => client.host({ type: 'selectGame', gameId: on && lobby.phase === 'lobby' ? null : g.id })}
           >
             <span class="picker-title">{g.title}</span>
-            <span class="picker-tag">{g.tagline}</span>
             <span class="picker-meta">
-              {playersLabel(g)} · {g.estMinutes} min{g.hidden ? ' · dev' : ''}
+              {short ? (
+                `needs ${short} more`
+              ) : (
+                <>
+                  <Users class="picker-meta-icon" aria-hidden="true" strokeWidth={2.5} />
+                  {seatRange(g)}
+                  <span class="sr-only"> players</span> · {g.estMinutes} min{g.hidden ? ' · dev' : ''}
+                </>
+              )}
             </span>
           </button>
         );
-        return on && open ? (
-          <Fragment key={g.id}>
-            {card}
-            <div class="picker-open">{open}</div>
-          </Fragment>
-        ) : (
-          card
-        );
+        return on && open
+          ? [
+              card,
+              <div key="open" class="picker-open">
+                {open}
+              </div>,
+            ]
+          : [card];
       })}
-    </div>
-  );
-
-  if (!shelved) return list(lobby.games, 'Choose a game');
-  const unfolded = more ? rest : rest.filter((g) => g.id === lobby.selectedGameId);
-  return (
-    <div class={`shelf${compact ? ' shelf-compact' : ''}${more ? ' is-open' : ''}`}>
-      {list(classics, 'Choose a game', !!compact && !more)}
-      <button type="button" class="shelf-more" aria-expanded={more} onClick={toggle}>
-        {more ? 'Hide more games' : 'More games'}
-        <ChevronDown class="howto-chevron" aria-hidden="true" strokeWidth={2.5} />
-      </button>
-      {unfolded.length > 0 && (
-        <div class="shelf-rest" ref={restRef}>
-          {list(unfolded, 'More games')}
-        </div>
-      )}
-      {room > 0 && <div aria-hidden="true" style={{ height: `${room}px` }} />}
     </div>
   );
 }
