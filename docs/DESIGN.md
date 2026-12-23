@@ -257,9 +257,10 @@ says `classic`, then one quiet **More games** that unfolds the rest below (dev g
 unfolded it reads **Hide more games**, chevron up. It always folds: a picked game that is not a
 classic stays in view after the button. On a phone the button stays put under the thumb (folding
 from far down leaves blank room, given back as the page scrolls up). On the TV the shelf is one
-grid with the button in the cell after the fifth classic: the five set large, or unfolded four or
-five across, so the picked game's settings stay on screen at 1366x657 and 1920x1080. Open or closed
-is remembered on the device for that room (`sessionStorage`).
+grid with the button in the cell after the fifth classic: the five set large, or unfolded three
+across at about 30 px at 1920, so the picked game's settings stay on screen at 1366x657 and
+1920x1080. Ten or more guests (their wall takes a second row) or a 4:3 screen set the unfolded list
+smaller and closer. Open or closed is remembered on the device for that room (`sessionStorage`).
 
 **Lobby, phone.** No hint lines: the remote is marked by the controller glyph by its name, and
 tapping a punch (host only) opens its actions. The picked game is scrolled into view above the
