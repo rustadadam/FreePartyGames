@@ -3,6 +3,7 @@
 // "?" sheet and the pause page all draw this (docs/DESIGN.md, How to play).
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { ChevronDown, X } from 'lucide-preact';
+import type { Lobby } from '../../shared/types';
 import { HowStepsList, type HowStepsListProps } from '../kit/HowSteps';
 import { useGameModule } from './useGameModule';
 
@@ -40,11 +41,11 @@ interface Named {
  * carries on: reading the rules pauses nothing. `button` goes with the header's tools, `sheet`
  * anywhere in the view. Both are null when `show` is false or there is no game to explain.
  */
-export function useHowToSheet(game: Named | undefined, show: boolean) {
+export function useHowToSheet(game: Named | undefined, show: boolean, phase: Lobby['phase']) {
   const [open, setOpen] = useState(false);
   const available = show && !!game;
-  // A page that loses its "?" (or turns to another game) never keeps the old sheet over it.
-  useEffect(() => setOpen(false), [available, game?.id]);
+  // A new page (another phase or game, or one without a "?") never keeps the old sheet over it.
+  useEffect(() => setOpen(false), [phase, available, game?.id]);
   return {
     button: available ? (
       <button type="button" class="tool-btn" aria-label="How to play" aria-haspopup="dialog" onClick={() => setOpen(true)}>

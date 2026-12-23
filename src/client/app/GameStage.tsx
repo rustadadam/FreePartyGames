@@ -1,12 +1,15 @@
 // Mounts the current game's Player or Screen component (lazy chunk) inside its
 // data-game sub-palette, with loading and crash states.
 import { Component, type ComponentChildren } from 'preact';
-import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Lobby } from '../../shared/types';
 import { useAssets } from '../kit/hooks';
 import type { RoomClient } from '../net/room';
 import { telemetry } from '../net/telemetry';
 import { useGameModule } from './useGameModule';
+
+/** How long the game stays inert after a resume, so a second tap on Resume never lands in it. */
+const RESUME_GUARD_MS = 300;
 
 /** Which game the held view belongs to, and whether a fresh one is still on its way. */
 export interface StageSync {
@@ -56,6 +59,13 @@ export function GameStage({
   const me = client.state.you?.kind === 'player' ? client.state.you.id : '';
   const paused = lobby.pause.since !== null;
   const stage = useRef<HTMLDivElement>(null);
+  // True from a pause until RESUME_GUARD_MS past the resume.
+  const [guarded, setGuarded] = useState(false);
+  useEffect(() => {
+    if (paused) return setGuarded(true);
+    const id = setTimeout(() => setGuarded(false), RESUME_GUARD_MS);
+    return () => clearTimeout(id);
+  }, [paused]);
 
   // A pause closes the keyboard: the game under it is inert and must not keep the focus.
   useLayoutEffect(() => {
@@ -96,7 +106,7 @@ export function GameStage({
       ref={stage}
       class={`stage stage-${kind}${sync.syncing ? ' is-syncing' : ''}${paused ? ' is-paused' : ''}`}
       data-game={id ?? undefined}
-      inert={sync.syncing || paused}
+      inert={sync.syncing || paused || guarded}
     >
       {body}
     </div>

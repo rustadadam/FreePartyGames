@@ -64,7 +64,7 @@ export function PlayerView({
   const watching = playing && !seated && !paused;
   const curtainStart = useCurtainStart(client, lobby.curtain);
   // The lobby's Next up, the curtain page and the pause page show How to play themselves.
-  const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results');
+  const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results', lobby.phase);
 
   useEffect(() => {
     if (!portraitGame || typeof window === 'undefined') return;

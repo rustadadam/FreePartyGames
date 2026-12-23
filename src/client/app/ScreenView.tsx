@@ -22,6 +22,7 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
   const help = useHowToSheet(
     lobby.games.find((g) => g.id === gameId),
     lobby.phase !== 'curtain' && !paused,
+    lobby.phase,
   );
 
   if (lobby.phase === 'lobby') {

@@ -2039,6 +2039,8 @@ p.shelf-more {
   position: relative; /* the box a game's Cameo rises in */
   min-height: 0;
   overflow: hidden;
+  /* Its curtains stay under the rail's menu. */
+  isolation: isolate;
 }
 
 .screen-stage>.stage {

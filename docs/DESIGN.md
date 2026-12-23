@@ -213,14 +213,16 @@ The host's pause button sits beside the gear (`src/client/app/Pause.tsx`). While
 the game shows: the TV sweeps the curtain shut over the board (so nobody can study it) with
 "Paused", the three steps and Resume; a phone lays an opaque page under its header with the pause
 mark, "Paused", How to play and, for the host, a docked Resume. The game stays mounted and inert
-underneath, so typed text and drawings survive, and the keyboard closes.
+underneath, so typed text and drawings survive, and the keyboard closes. It stays inert for 300 ms
+after the resume, so a second tap on Resume never lands in it; the clock runs at once. The TV's
+menu opens over the curtains (`.screen-stage` is its own stacking layer).
 
 **How to play (owner decision).** One component (`src/client/app/HowToPlay.tsx`): the game's three
 steps, then **Full rules**, folded, which unfolds its `Rules`. The long text is never shown unasked.
 It is in a phone's Next up card, under a phone's curtain, on the pause page, and behind the **?**
 beside the gear: during a game and its results on every device (watchers too), and in the TV lobby
 for the picked game. The "?" opens a sheet over the page (a modal `<dialog>`: close button, Escape
-or a tap outside), which pauses nothing and leaves the game mounted.
+or a tap outside), which pauses nothing and leaves the game mounted. A change of phase closes it.
 
 **Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
 programme on the velvet, not as boxes, so it never fights the background. Games are printed
