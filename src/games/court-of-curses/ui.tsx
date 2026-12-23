@@ -1468,6 +1468,9 @@ function Screen({ view, lobby }: ScreenProps<V>) {
 
 // ---------- Rules ----------
 
+/** What to do right now (ClientGameModule.now). */
+const now = (view: V) => (view.phase === 'done' ? null : GUIDE_NOW[view.phase].join(' '));
+
 const steps: HowSteps = [
   { icon: Eye, text: 'Check your phone: loyal, or Usurper traitor?' },
   { icon: ArrowLeftRight, text: 'Swap items, then put one in the vault.' },
@@ -1509,4 +1512,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

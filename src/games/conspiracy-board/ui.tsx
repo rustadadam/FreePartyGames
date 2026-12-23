@@ -1499,6 +1499,31 @@ const steps: HowSteps = [
   { icon: Trophy, text: 'Vote for the best story. Votes score.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<CbView['phase'], string | null> = {
+  'drop-person': 'Take a photo of a suspect, or deal a royal card, and name it.',
+  'drop-item': 'Take a photo of a clue, or deal a royal card, and title it.',
+  connect: 'Pin the clues to your board and tie red strings between them.',
+  write: 'Write the conspiracy behind another player’s board.',
+  mark: 'Circle the proof in red on the board you wrote about.',
+  'case-vote': 'Rank your favourite conspiracies. The top three move on.',
+  'grand-pick': 'Pick the Mastermind behind all three winning boards.',
+  'grand-write': 'Write a Grand Conspiracy that ties all three boards together.',
+  'grand-vote': 'Vote for the best Grand Conspiracy.',
+  finale: 'See the winning Grand Conspiracy.',
+  done: null,
+};
+/** A vote shows every entry first, and the board vote ends on its count. */
+const CASE_VOTE_STEPS: Partial<Record<NonNullable<CbView['sub']>, string>> = {
+  show: 'Read each board. The vote comes next.',
+  tally: 'See which three conspiracies move on.',
+};
+const now = (view: CbView) => {
+  if (view.phase === 'case-vote' && view.sub) return CASE_VOTE_STEPS[view.sub] ?? NOW[view.phase];
+  if (view.phase === 'grand-vote' && view.sub === 'show') return 'Read every Grand Conspiracy. The vote comes next.';
+  return NOW[view.phase];
+};
+
 function Rules() {
   return (
     <RulesSheet
@@ -1519,4 +1544,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

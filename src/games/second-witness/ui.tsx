@@ -406,6 +406,16 @@ const steps: HowSteps = [
   { icon: Users, text: 'Same answer as someone else? You both score.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<SWView['phase'], string | null> = {
+  write: 'Write up to three answers to the prompt, in secret.',
+  group: 'Put your answers with any that mean the same, then tap Done.',
+  reveal: 'Watch the answers turn over. Shared answers score.',
+  twins: 'See which pairs think most alike.',
+  done: null,
+};
+const now = (view: SWView) => NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -425,4 +435,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

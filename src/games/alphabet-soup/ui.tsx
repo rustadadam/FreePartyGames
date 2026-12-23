@@ -451,6 +451,14 @@ const steps: HowSteps = [
   { icon: Zap, text: 'Type the word. Faster teams score more.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<ASView['phase'], string | null> = {
+  play: 'Find the players with your colour, spell your word together, and type it.',
+  reveal: 'See every team’s word and points.',
+  done: null,
+};
+const now = (view: ASView) => NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -470,4 +478,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

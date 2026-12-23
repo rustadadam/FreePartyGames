@@ -425,6 +425,17 @@ const steps: HowSteps = [
   { icon: Trophy, text: 'Win points: guess right, or fool friends.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<WikiView['phase'], string | null> = {
+  write: 'Make up a fake answer for the blank.',
+  guess: 'Tap the answer you think is the real one.',
+  reveal: 'Watch the fake answers unmasked, then the real one.',
+  done: null,
+};
+/** In a big court only some guests write each time. */
+const now = (view: WikiView) =>
+  view.phase === 'write' && view.writers.length < activeIds(view).length ? 'Some guests make up a fake answer this time. Everyone else waits.' : NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -440,4 +451,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps, now, welcome: moment } satisfies ClientGameModule;

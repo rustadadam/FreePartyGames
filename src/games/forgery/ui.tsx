@@ -641,6 +641,17 @@ const steps: HowSteps = [
   { icon: VenetianMask, text: 'Vote for who doesn’t know the word.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<V['phase'], string | null> = {
+  role: 'Check your secret card, and keep it to yourself.',
+  draw: 'Take turns adding one line each to the shared drawing.',
+  vote: 'Vote for who you think is the Forger.',
+  guess: 'The Forger was caught and gets one guess at the secret word.',
+  reveal: 'See who the Forger was, and the secret word.',
+  done: null,
+};
+const now = (view: V) => NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -662,4 +673,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

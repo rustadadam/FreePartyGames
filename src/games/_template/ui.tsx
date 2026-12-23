@@ -97,8 +97,17 @@ const steps: HowSteps = [
   { icon: Trophy, text: 'First tap wins. Too early, you’re out.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<TapView['phase'], string | null> = {
+  wait: 'Wait for TAP. Tap too soon and you are out for this round.',
+  go: 'Tap! The first tap wins the point.',
+  reveal: 'See who took the point.',
+  done: null,
+};
+const now = (view: TapView) => NOW[view.phase];
+
 function Rules() {
   return <p>When the screen calls TAP, be the first to tap! Jump the gun and you kindly sit the round out.</p>;
 }
 
-export default { Player, Screen, Rules, steps } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps, now } satisfies ClientGameModule;

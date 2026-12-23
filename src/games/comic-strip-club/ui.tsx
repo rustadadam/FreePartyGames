@@ -548,6 +548,18 @@ const steps: HowSteps = [
   { icon: Trophy, text: 'Vote for your favourite. Votes win points.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<CscView['phase'], string | null> = {
+  prompt: 'Type one sentence to start a comic. Someone else will draw it.',
+  draw: 'Look at the last panel, then draw what happens next.',
+  reveal: 'Watch every comic strip, panel by panel.',
+  vote: 'Vote for your favourite comic strip, but not the one you started.',
+  tally: 'See which comic strips won the votes.',
+  done: null,
+};
+/** The first panel has only the sentence to go on. */
+const now = (view: CscView) => (view.phase === 'draw' && view.round === 1 ? 'Draw the first panel for the sentence on your phone.' : NOW[view.phase]);
+
 function Rules() {
   return (
     <RulesSheet
@@ -562,4 +574,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

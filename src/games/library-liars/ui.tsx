@@ -314,6 +314,15 @@ const steps: HowSteps = [
   { icon: Vote, text: 'Vote for who really read it.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<LLView['phase'], string | null> = {
+  brief: 'The three on the stand read their cards. Everyone else thinks of questions.',
+  ask: 'The three on the stand answer questions. Everyone else votes for the real reader.',
+  reveal: 'See who was bluffing, who really read it, and the true story.',
+  done: null,
+};
+const now = (view: LLView) => NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -331,4 +340,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;
