@@ -80,7 +80,7 @@ Dead, Hades): variety, chance and a cooldown. In every game:
   moments (the final round, someone going out, a winner), from the side, always facing the middle
   of the screen. The opening takes turns between his stool and his proclamation. King Mustard
   (`KING`, from the left) slips in rarely, taking turns with the Prince at a mishap. Most lines are voice only.
-- **Title cards** (a parchment banner sweeping across the stage, "The Royal Duel") mark the
+- **Title cards** (a parchment banner sweeping across the stage, "The Grand Conspiracy") mark the
   biggest phases only: two or three per game at most.
 - **Suspense.** A result worth waiting for gets a breath first: his line, then the reveal on every
   screen at once.

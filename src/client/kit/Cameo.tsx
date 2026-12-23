@@ -1,6 +1,6 @@
 // A character popping up from the bottom edge of the TV stage for a moment (the Prince cheering,
 // the King stumbling in), like a puppet over the edge of a theatre, and the title card that marks
-// a big phase ("The Royal Duel"), a parchment banner sweeping across the stage. One cue shows one
+// a big phase ("The Grand Conspiracy"), a parchment banner sweeping across the stage. One cue shows one
 // to two figures, one per side, a title, or both; a newer cue replaces the one on screen. Only transform animates, the
 // images are decoded up front (`preload`), and it never takes taps. It is decoration that echoes
 // what the room already hears and sees, so screen readers skip it.
