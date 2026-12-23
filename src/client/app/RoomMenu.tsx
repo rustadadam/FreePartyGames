@@ -6,7 +6,7 @@
 //   2. room actions: "Refresh my screen" (everyone), then the caller's own (`children`: share,
 //      skip, end the game, leave).
 // Phones mount it in the header, the TV in the lobby corner and in the in-game footer rail; the
-// other buttons there ("?", pause) sit beside the gear as `tools`.
+// other buttons there (info, pause) sit beside the gear as `tools`.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Settings } from 'lucide-preact';

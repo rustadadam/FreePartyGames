@@ -742,7 +742,7 @@ button.host-option:active:not(:disabled) {
   text-align: left;
 }
 
-/* The "?" sheet: up from the bottom on a phone, a card in the middle of the TV. */
+/* The info sheet: up from the bottom on a phone, a card in the middle of the TV. */
 .howto-sheet {
   width: 100%;
   max-width: 560px;
@@ -784,6 +784,20 @@ button.host-option:active:not(:disabled) {
   font-style: italic;
 }
 
+.howto-head.is-now {
+  align-items: center;
+}
+
+/* What to do right now: the one thing on the sheet. */
+.howto-now {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: calc(var(--t-m) * 1.5);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
 .howto-head .tool-btn {
   width: 48px;
   height: 48px;
@@ -803,7 +817,8 @@ button.host-option:active:not(:disabled) {
   padding: calc(3.5 * var(--u)) calc(5 * var(--u));
 }
 
-.view-screen .howto-head h2 {
+.view-screen .howto-head h2,
+.view-screen .howto-now {
   font-size: var(--t-xl);
 }
 
@@ -1136,7 +1151,7 @@ button.host-option:active:not(:disabled) {
   display: contents;
 }
 
-/* The gear and the buttons beside it ("?", pause, a sheet's close). */
+/* The gear and the buttons beside it (info, pause, a sheet's close). */
 .tool-btn,
 .menu-gear {
   flex: none;
@@ -1152,20 +1167,13 @@ button.host-option:active:not(:disabled) {
   touch-action: manipulation;
 }
 
-.tool-btn {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: calc(var(--t-m) * 1.35);
-  line-height: 1;
-}
-
 .tool-btn:active {
   opacity: 0.7;
 }
 
 .tool-btn svg {
-  width: 50%;
-  height: 50%;
+  width: 55%;
+  height: 55%;
 }
 
 .menu .menu-gear.menu-gear-labelled {

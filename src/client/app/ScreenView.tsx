@@ -17,12 +17,13 @@ export function ScreenView({ client, lobby, view, sync }: { client: RoomClient; 
   const makeRemote = (id: string) => client.host({ type: 'setRemote', playerId: id });
   const remote = remotePlayer(lobby);
   const paused = lobby.pause.since !== null;
-  // In the lobby "?" explains the picked game; both curtains have the steps on them already.
+  // In the lobby the info button explains the picked game; both curtains have the steps on them already.
   const gameId = lobby.phase === 'lobby' ? lobby.selectedGameId : lobby.currentGameId;
   const help = useHowToSheet(
     lobby.games.find((g) => g.id === gameId),
     lobby.phase !== 'curtain' && !paused,
     lobby.phase,
+    lobby.phase === 'playing' && sync.viewGameId === gameId ? view : null,
   );
 
   if (lobby.phase === 'lobby') {

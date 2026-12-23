@@ -219,10 +219,16 @@ menu opens over the curtains (`.screen-stage` is its own stacking layer).
 
 **How to play (owner decision).** One component (`src/client/app/HowToPlay.tsx`): the game's three
 steps, then **Full rules**, folded, which unfolds its `Rules`. The long text is never shown unasked.
-It is in a phone's Next up card, under a phone's curtain, on the pause page, and behind the **?**
-beside the gear: during a game and its results on every device (watchers too), and in the TV lobby
-for the picked game. The "?" opens a sheet over the page (a modal `<dialog>`: close button, Escape
-or a tap outside), which pauses nothing and leaves the game mounted. A change of phase closes it.
+It is in a phone's Next up card, under a phone's curtain, on the pause page, and behind the **info
+button** (lucide `Info`) beside the gear: during a game and its results on every device (watchers
+too), and in the TV lobby for the picked game. It is the only such button: no game draws its own.
+The button opens a sheet over the page (a modal `<dialog>`: close button, Escape or a tap outside),
+which pauses nothing and leaves the game mounted. A change of phase closes it.
+
+**Right now (owner decision).** In play the sheet leads with the eyebrow "Right now" and the game's
+`now(view)` line set large, following the view as the game moves on, then one **Full rules** that
+unfolds the three steps and the `Rules` text. With no line (the lobby, results, a finished game, or
+someone watching without a seat) it shows the game's name and the three steps as above.
 
 **Lobby, the playbill (owner decision).** The lobby's right side is set like a printed evening
 programme on the velvet, not as boxes, so it never fights the background. Games are printed
@@ -242,7 +248,7 @@ Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "
 
 **Lobby, Next up (owner decision).** The TV's Next-up card shows only the game's name and its
 one-line manifest tagline, both large enough to read from the couch, and the settings. The steps
-are not on it: they are behind the **?** in the top corner, and on the curtain before the game.
+are not on it: they are behind the info button in the top corner, and on the curtain before the game.
 Every phone, the remote's included, has How to play in its Next up card; on the host's or remote's
 phone that card also holds the game's settings to change.
 
@@ -637,7 +643,7 @@ the results, so the host can change them before Play again. They are hidden duri
 (sound, voices, pop-ups, room actions) are in the gear menu, which reads **Settings** next to the
 gear in the lobby so it is easy to find.
 
-**Header buttons.** Beside the gear, in one row and one style (`.tool-btn`): **?** then the host's
+**Header buttons.** Beside the gear, in one row and one style (`.tool-btn`): **info** then the host's
 **pause**. On a phone they are 48px (44px at 380px wide or less) and the game's title takes what
 is left: whole, on up to two lines, or not at all (never cut off). Whoever watches a game without a
 seat reads its name on the page instead, over "You're up next".

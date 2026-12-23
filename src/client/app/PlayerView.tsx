@@ -64,7 +64,9 @@ export function PlayerView({
   const watching = playing && !seated && !paused;
   const curtainStart = useCurtainStart(client, lobby.curtain);
   // The lobby's Next up, the curtain page and the pause page show How to play themselves.
-  const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results', lobby.phase);
+  // A seat in the game is what has a view of it: whoever only watches gets the three steps.
+  const live = playing && seated && sync.viewGameId === game?.id ? view : null;
+  const help = useHowToSheet(game, (playing && !paused) || lobby.phase === 'results', lobby.phase, live);
 
   useEffect(() => {
     if (!portraitGame || typeof window === 'undefined') return;
