@@ -645,13 +645,16 @@ button.host-option:active:not(:disabled) {
 }
 
 .picker-title::before {
+  /* A diamond drawn inside its own box (not a rotated square, whose corners poke past the box and
+     got clipped at the card's edge). */
   content: '';
   display: inline-block;
-  width: 0.42em;
-  height: 0.42em;
-  margin: 0 0.45em 0.12em 0;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.4em;
+  vertical-align: 0.08em;
   background: var(--accent);
-  transform: rotate(45deg);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 }
 
 .picker-card.is-short {

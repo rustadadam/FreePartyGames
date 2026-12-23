@@ -52,7 +52,7 @@ const steps: HowSteps = [
 
 ## Right now
 
-`now(view)` is what the header's info button answers first: what everyone does in this phase, in one
+`now(view)` is what the info button on each phone answers first: what everyone does in this phase, in one
 or two short plain sentences, or `null` when there is nothing to do (the game is over). Type it on the
 game's own phases, so a new phase fails typecheck until it has a line:
 

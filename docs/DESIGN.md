@@ -250,10 +250,10 @@ Frames it still needs use a 1px `--rule`, never 2px `--line` borders or offset "
 **Lobby, Next up (owner decision).** The TV's Next up is one line under the game list: the game's
 name, its manifest tagline cut to one line, and Start at the end; the settings run the full width
 below. The players and time are on the picked entry above, so the host's TV leaves them out (a TV
-without host controls keeps them). The steps are not on it: they are behind the info button in the
-top corner, and on the curtain before the game. Every phone, the remote's included, has How to play
-in its Next up card; on the host's or remote's phone that card also holds the game's settings to
-change.
+without host controls keeps them). The steps are not on it: they are on the curtain before the game
+and in How to play on every phone. The TV has no info button (owner decision): its sheet would cover
+the screen everyone is watching. Every phone, the remote's included, has How to play in its Next up
+card; on the host's or remote's phone that card also holds the game's settings to change.
 
 **The full playbill (owner decision, replaces the classics shelf).** The game list shows every game
 at once, with no More games button, so the whole room sees what's on and any game starts in two
