@@ -1,8 +1,15 @@
 name: CI
 
+# Runs once per change: on pull requests, and by hand. A push to master is checked by the Deploy
+# workflow (typecheck and tests) before it deploys, so CI doesn't run again there. A newer push to the
+# same pull request cancels the older run, to save Actions minutes now the repo may be private.
 on:
-  push:
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
