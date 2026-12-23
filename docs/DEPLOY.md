@@ -48,7 +48,18 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request, and never d
 A second, free Worker, `free-party-games-staging`, for trying changes before they go live. It has its own rooms and usage data, and bots are on (`env.staging` in `wrangler.jsonc`).
 
 - **The rule:** any change players can see or hear (game rules, screens, audio, art, the lobby or shell) is tried on staging before its pull request merges. CI, docs, tests and tooling alone can skip it.
-- **Update it:** push a branch to `staging` (`git push origin my-branch:staging --force`), or run **Actions → Deploy staging** by hand with any branch, tag or commit as `ref`. From your machine: `npm run deploy:staging`.
+- **Update it:** staging is shared between sessions, so add to what is there and never force-push over it. Merge your branch into a throwaway branch made from `origin/staging`, and push that:
+
+  ```sh
+  git fetch origin
+  git switch -c staging-my-branch origin/staging
+  git merge my-branch
+  git push origin HEAD:staging   # rejected? git fetch origin && git merge origin/staging, then push again
+  git switch my-branch && git branch -d staging-my-branch
+  ```
+
+  Don't merge `staging` into your PR branch, which would pull others' unmerged work into your pull request. Force-push only when the owner asks for staging to be reset.
+- **By hand:** run **Actions → Deploy staging** with any branch, tag or commit as `ref`, or `npm run deploy:staging` from your machine. Both deploy exactly the ref or checkout you give them, so it must already contain `origin/staging`, or others' work drops off the staging site.
 - **Its address:** `https://free-party-games-staging.<your-subdomain>.workers.dev`. For link previews, add it as the optional repo variable `STAGING_SITE_URL`.
 - It uses the same `CLOUDFLARE_API_TOKEN` secret, and counts toward the same free daily limits, though only while someone is playing on it.
 

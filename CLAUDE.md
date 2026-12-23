@@ -19,4 +19,8 @@ Free Party Games is a free Jackbox-style party platform. A host opens a room, an
 - **Tests stay lean.** Test invariants that must not change, and tests that speed up development. Add no alerting.
 - **Design.** Load `.agents/skills/frontend-design/SKILL.md` (or `.claude/skills/frontend-design/SKILL.md`) and read [docs/DESIGN.md](docs/DESIGN.md) and [docs/LESSONS.md](docs/LESSONS.md) before building or reshaping UI. Design for phones first, and make screen views readable from a couch.
 - **Original content.** Games are original in name, art, prompts and music. Don't recreate an existing commercial game's name, art or text.
-- **Staging first.** Any change players can see or hear (a game's rules, screens, audio, art, the lobby or shell) goes to staging before it merges: push the branch with `git push origin <branch>:staging --force`, say in the PR that it's on staging, and leave the merge until the owner has tried it there. Changes to CI, docs, tests or tooling alone can merge straight away. See [docs/DEPLOY.md](docs/DEPLOY.md#staging).
+- **Staging first.** Any change players can see or hear (a game's rules, screens, audio, art, the lobby or shell) goes to staging before it merges: add the branch to staging, say in the PR that it's on staging, and leave the merge until the owner has tried it there. Changes to CI, docs, tests or tooling alone can merge straight away. See [docs/DEPLOY.md](docs/DEPLOY.md#staging).
+  - Staging is shared between sessions, so add to what is there and never force-push over it.
+  - `git fetch`, make a throwaway branch from `origin/staging`, merge your branch into it, and `git push origin HEAD:staging`. If the push is rejected, fetch and merge again.
+  - Don't merge staging into your PR branch, which would pull others' unmerged work into your PR.
+  - Force-push only when the owner asks for staging to be reset.
