@@ -554,6 +554,17 @@ const steps: HowSteps = [
   { icon: DoorOpen, text: 'Leave (Bail) before the trap to score.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<RHView['phase'], string | null> = {
+  decide: 'Still inside? Choose Stay or Bail. Bailed safely? You may pay to rig the trap.',
+  revealBail: 'See who bailed and what share each one takes.',
+  revealOutcome: 'See whether the trap caught those still inside.',
+  ledger: 'See the true trap odds for each step of this round.',
+  roundEnd: 'See the scores, then tap Next round.',
+  done: null,
+};
+const now = (view: RHView) => NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -573,4 +584,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

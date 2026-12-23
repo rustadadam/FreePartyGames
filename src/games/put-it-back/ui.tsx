@@ -394,6 +394,15 @@ const steps: HowSteps = [
   { icon: Target, text: 'Pick a ring. Smaller wins more points.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<PIBView['phase'], string | null> = {
+  look: 'Study the picture and remember where everything is.',
+  place: 'Tap where your object was, choose a ring, and set it down.',
+  reveal: 'See where everything was, and whose ring caught it.',
+  done: null,
+};
+const now = (view: PIBView) => NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -414,4 +423,4 @@ function Rules() {
   );
 }
 
-export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player: hostPlayer(Player, useHost), Screen: hostScreen(Screen, useHost), Rules, steps, now, welcome: moment } satisfies ClientGameModule;

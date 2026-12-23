@@ -1036,6 +1036,21 @@ const steps: HowSteps = [
   { icon: Heart, text: 'Last player with lives left wins.' },
 ];
 
+/** What to do right now, per phase (ClientGameModule.now): the same words for everyone. */
+const NOW: Record<RDView['phase'], string | null> = {
+  rehearsal: 'Arm your sceptre on your phone, then try each move once.',
+  countdown: 'Get ready. The sceptre is about to land.',
+  play: 'Holding a sceptre? Do each move before time runs out, or lose a life.',
+  duelIntro: 'The Royal Duel is next. The last two get the same moves at once.',
+  duel: 'The last two do their moves at once. Everyone else watches.',
+  duelResult: 'See how the duel went.',
+  crown: 'See who takes the crown.',
+  done: null,
+};
+/** A golden sceptre is on the table for all to see, and missing it costs nothing. */
+const now = (view: RDView) =>
+  view.phase === 'play' && view.turns.some((t) => t.golden) ? 'Holding a sceptre? Do each move in time. A miss costs a life. Gold wins one back.' : NOW[view.phase];
+
 function Rules() {
   return (
     <RulesSheet
@@ -1053,4 +1068,4 @@ function Rules() {
   );
 }
 
-export default { Player, Screen, Rules, steps, welcome: moment } satisfies ClientGameModule;
+export default { Player, Screen, Rules, steps, now, welcome: moment } satisfies ClientGameModule;
